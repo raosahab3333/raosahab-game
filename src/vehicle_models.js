@@ -27,15 +27,21 @@
     if (barEl) barEl.style.width = `${Math.max(0, Math.min(100, pct || 0))}%`;
   }
 
-  function makeGlbProgressHandler(label) {
+  function makeGlbProgressHandler(label, expectedBytes = 0) {
     return (xhr) => {
-      if (xhr && xhr.lengthComputable && xhr.total > 0) {
-        const pct = Math.round((xhr.loaded / xhr.total) * 100);
-        const mbLoaded = (xhr.loaded / (1024 * 1024)).toFixed(1);
-        const mbTotal = (xhr.total / (1024 * 1024)).toFixed(1);
-        setModelLoadStatus(`Loading ${label} 3D model: ${pct}% (${mbLoaded} / ${mbTotal} MB)`, pct);
-      } else if (xhr && xhr.loaded > 0) {
-        const mbLoaded = (xhr.loaded / (1024 * 1024)).toFixed(1);
+      if (!xhr || !xhr.loaded) return;
+      const total = Math.max(xhr.total || 0, expectedBytes || 0);
+      const mbLoaded = (xhr.loaded / (1024 * 1024)).toFixed(1);
+      if (total > 0) {
+        const rawPct = Math.round((xhr.loaded / total) * 100);
+        const pct = Math.min(99, Math.max(1, rawPct));
+        const mbTotal = (total / (1024 * 1024)).toFixed(1);
+        if (rawPct >= 99) {
+          setModelLoadStatus(`Parsing ${label} 3D model... (${mbLoaded} MB)`, 99);
+        } else {
+          setModelLoadStatus(`Loading ${label} 3D model: ${pct}% (${mbLoaded} / ${mbTotal} MB)`, pct);
+        }
+      } else {
         setModelLoadStatus(`Loading ${label} 3D model: ${mbLoaded} MB...`, 50);
       }
     };
@@ -1196,9 +1202,9 @@
           if (typeof onReady === "function") onReady(parts);
           resolve(parts);
         },
-        makeGlbProgressHandler("Scorpio-N"),
+        makeGlbProgressHandler("Scorpio-N", 57813844),
         (err) => {
-          setModelLoadStatus(null);
+          setModelLoadStatus("Failed to load Scorpio-N 3D model — please refresh", 100);
           console.error("Failed to load scorpio_n.glb:", err);
           reject(err);
         }
@@ -1766,9 +1772,9 @@
             pivot.updateMatrixWorld(true);
             resolveLoad({ rawScene, pivot });
           },
-          makeGlbProgressHandler("Defender 110"),
+          makeGlbProgressHandler("Defender 110", 23758140),
           (err) => {
-            setModelLoadStatus(null);
+            setModelLoadStatus("Failed to load Defender 110 3D model — please refresh", 100);
             _defenderGlbLoadPromise = null;
             rejectLoad(err);
           }
