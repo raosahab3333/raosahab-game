@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BharatDrive 3D — Indian Expressway & Residence Driving Simulator</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="vendor/three.min.js"></script>
+  <script defer src="vendor/GLTFLoader.js"></script>
+  <script defer src="src/math.js"></script>
+  <script defer src="src/vehicles.js"></script>
+  <script defer src="src/track.js"></script>
+  <script defer src="src/toll.js"></script>
+  <script defer src="src/tire.js"></script>
+  <script defer src="src/drivetrain.js"></script>
+  <script defer src="src/physics.js"></script>
+  <script defer src="src/workshop.js"></script>
+  <script defer src="src/audio.js"></script>
+  <script defer src="src/radio.js"></script>
+  <script defer src="src/world_builder.js"></script>
+  <script defer src="src/scorpio_displays.js"></script>
+  <script defer src="src/vehicle_models.js"></script>
+  <script defer src="src/renderer.js"></script>
+  <script defer src="src/ui.js"></script>
+  <script defer src="src/main.js"></script>
+</head>
+<body>
+  <canvas id="sim-canvas"></canvas>
+
+  <!-- Minimal Always-Visible Top-Left GTA-Style FPS -->
+  <div id="fps-counter" aria-label="Frames Per Second">-- FPS</div>
+
+  <!-- Optional Detailed Performance Monitor (Hidden by default; toggle in Settings) -->
+  <div id="perf-monitor" class="hidden" aria-label="Detailed Performance Monitor">
+    <span id="pm-fps">-- FPS</span>
+    <span id="pm-ms">-- ms</span>
+    <span id="pm-calls">-- calls</span>
+    <span id="pm-tris">-- tris</span>
+  </div>
+
+  <!-- TOP-LEFT: Radar Mini-Map, Status Pills, Vehicle Telemetry Silhouette & CUSTOM Trigger -->
+  <section id="left-hud">
+    <div class="tl-top-row">
+      <div class="radar-wrap" title="Open Full Map [M]">
+        <canvas id="minimap-canvas" width="116" height="116"></canvas>
+        <span class="radar-north">N</span>
+      </div>
+      <div class="tl-pills">
+        <div class="th-pill">
+          <span class="status-dot"></span>
+          <span id="zone-badge">HOME RESIDENCE</span>
+        </div>
+        <div class="th-pill muted" id="veh-cam-pill">SCORPIO-N Z8L · CHASE</div>
+        <div class="th-pill zone-sel-wrap">
+          <select id="zone-select" title="Fast Travel to Map Zone"></select>
+        </div>
+      </div>
+    </div>
+
+    <div class="th-card vehicle-card" id="vehicle-status-card" title="Click to toggle Telemetry [Tab]">
+      <svg class="veh-sil-svg" viewBox="0 0 36 68" fill="none" stroke="currentColor" stroke-width="1.6">
+        <rect x="6" y="4" width="24" height="60" rx="6"/>
+        <rect x="9" y="15" width="18" height="12" rx="2" stroke-opacity="0.65"/>
+        <rect x="9" y="31" width="18" height="24" rx="2" stroke-opacity="0.45"/>
+        <line x1="6" y1="22" x2="30" y2="22" stroke-opacity="0.4"/>
+      </svg>
+      <div class="veh-card-stats">
+        <div id="veh-fuel-range">57 L · ~680 km</div>
+        <div class="veh-card-sub" id="veh-tire-summary">33 PSI · 86°C · 0% DMG</div>
+      </div>
+    </div>
+
+    <div class="tl-actions">
+      <button id="btn-setup" class="th-btn custom-btn" title="Open Vehicle Workshop [T]">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="ico orange">
+          <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
+        </svg>
+        <span>CUSTOM</span>
+      </button>
+      <button id="btn-telemetry" class="th-btn icon-chip" title="Toggle Telemetry & Timing [Tab]">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="ico">
+          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+        </svg>
+        <span>TELEM</span>
+      </button>
+    </div>
+
+    <!-- Compact In-Dash Indian Radio Widget -->
+    <div id="radio-widget" class="th-card radio-widget">
+      <div class="radio-top">
+        <span class="radio-brand">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="ico radio-ico" aria-hidden="true">
+            <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/>
+            <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/>
+            <circle cx="12" cy="12" r="2"/>
+            <path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/>
+            <path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/>
+          </svg>
+          <span id="radio-station-name" class="radio-name" title="Indian Radio">Hindi Gold Radio</span>
+        </span>
+        <span id="radio-live-badge" class="radio-status off" title="Radio stream status">
+          <span class="radio-dot"></span>
+          <span id="radio-status-text">OFF</span>
+        </span>
+      </div>
+      <div class="radio-controls">
+        <div class="radio-transport">
+          <button id="radio-prev" class="radio-btn" title="Previous station">
+            <svg viewBox="0 0 24 24" fill="currentColor" class="radio-btn-ico"><polygon points="19 20 9 12 19 4 19 20"/><rect x="5" y="4" width="2.5" height="16"/></svg>
+          </button>
+          <button id="radio-play" class="radio-btn play" title="Play / Pause radio">
+            <svg id="radio-play-ico" viewBox="0 0 24 24" fill="currentColor" class="radio-btn-ico"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+          </button>
+          <button id="radio-next" class="radio-btn" title="Next station">
+            <svg viewBox="0 0 24 24" fill="currentColor" class="radio-btn-ico"><polygon points="5 4 15 12 5 20 5 4"/><rect x="16.5" y="4" width="2.5" height="16"/></svg>
+          </button>
+        </div>
+        <select id="radio-station-select" class="th-select radio-select" title="Select Indian radio station"></select>
+        <div class="radio-vol-wrap">
+          <button id="radio-mute" class="radio-vol-btn" title="Mute / Unmute radio">
+            <svg id="radio-vol-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="radio-btn-ico">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+              <path d="M15.5 8.5a5 5 0 0 1 0 7"/>
+            </svg>
+          </button>
+          <input id="radio-volume" class="radio-volume" type="range" min="0" max="100" step="1" value="70" title="Radio volume" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Collapsible Performance & Telemetry Drawer (hidden unless toggled via [Tab] / TELEM) -->
+    <div id="telemetry-panel" class="th-card telem-drawer hidden">
+      <div class="sub-label">PERFORMANCE & TIMING <button id="btn-reset-timing" class="mini-btn">CLEAR</button></div>
+      <div class="perf-grid">
+        <div><span>0–60</span><strong id="perf-060">--</strong></div>
+        <div><span>0–100</span><strong id="perf-0100">--</strong></div>
+        <div><span>400 m</span><strong id="perf-400m">--</strong></div>
+        <div><span>100 m</span><strong id="perf-100m">--</strong></div>
+        <div><span>200 m</span><strong id="perf-200m">--</strong></div>
+        <div><span>Trap</span><strong id="perf-trap">--</strong></div>
+        <div><span>100–0</span><strong id="perf-brake">--</strong></div>
+        <div><span>Peak</span><strong id="perf-vmax">0 km/h</strong></div>
+        <div><span>Roll</span><strong id="perf-roll">0.0°</strong></div>
+      </div>
+      <div class="tel-top-row">
+        <canvas id="gg-canvas" width="108" height="108"></canvas>
+        <canvas id="trace-canvas" width="218" height="108"></canvas>
+      </div>
+      <div id="corners-grid" class="corners-grid"></div>
+    </div>
+  </section>
+
+  <!-- TOP-RIGHT: Trailhead Square Icon Toolbar -->
+  <header id="top-right-toolbar">
+    <button id="btn-drive-mode" class="sq-btn" title="Cycle 4XPLOR Driving Mode">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M4 15h16M6 15l2-6h8l2 6"/>
+        <circle cx="7.5" cy="17.5" r="2"/>
+        <circle cx="16.5" cy="17.5" r="2"/>
+      </svg>
+      <span id="lbl-drive-mode">NORM</span>
+    </button>
+    <button id="btn-cruise" class="sq-btn" title="Toggle Cruise Control">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M12 4a8 8 0 1 0 7.75 10"/>
+        <path d="M12 12l4-4"/>
+        <path d="M16 4l2 2"/>
+      </svg>
+      <span id="lbl-cruise">CRUISE</span>
+    </button>
+    <button id="btn-dash-settings" class="sq-btn" title="All Vehicle Panels [U]">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <rect x="4" y="4" width="4" height="6" rx="1"/>
+        <rect x="16" y="4" width="4" height="6" rx="1"/>
+        <rect x="4" y="14" width="4" height="6" rx="1"/>
+        <rect x="16" y="14" width="4" height="6" rx="1"/>
+        <line x1="8" y1="7" x2="16" y2="7"/>
+        <line x1="8" y1="17" x2="16" y2="17"/>
+        <line x1="12" y1="7" x2="12" y2="17"/>
+      </svg>
+      <span>PANELS</span>
+    </button>
+    <button id="btn-driver-zone" class="sq-btn" title="Driver & Fast Travel Info">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <circle cx="9" cy="7" r="3"/>
+        <path d="M3 20v-1a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v1"/>
+        <circle cx="17" cy="9" r="2.2"/>
+        <path d="M21 20v-1a3.5 3.5 0 0 0-3-3.4"/>
+      </svg>
+      <span>SOLO</span>
+    </button>
+    <button id="btn-map" class="sq-btn" title="Full World Map [M]">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/>
+        <line x1="9" y1="3" x2="9" y2="18"/>
+        <line x1="15" y1="6" x2="15" y2="21"/>
+      </svg>
+      <span>MAP</span>
+    </button>
+    <button id="btn-menu" class="sq-btn" title="Settings & Menu [Esc]">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <line x1="4" y1="7" x2="20" y2="7"/>
+        <circle cx="9" cy="7" r="2" fill="currentColor"/>
+        <line x1="4" y1="12" x2="20" y2="12"/>
+        <circle cx="15" cy="12" r="2" fill="currentColor"/>
+        <line x1="4" y1="17" x2="20" y2="17"/>
+        <circle cx="10" cy="17" r="2" fill="currentColor"/>
+      </svg>
+      <span>SETTINGS</span>
+    </button>
+    <button id="btn-pause" class="sq-btn" title="Pause Simulation [P]">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <line x1="9" y1="5" x2="9" y2="19"/>
+        <line x1="15" y1="5" x2="15" y2="19"/>
+      </svg>
+      <span>PAUSE</span>
+    </button>
+  </header>
+
+  <!-- UPPER-RIGHT STACK: Narrow right-edge column leaving upper-center completely open -->
+  <div id="upper-right-stack">
+    <!-- 1. ALWAYS-VISIBLE STABILITY PANEL (Upper Portion on Right Edge) -->
+    <section id="always-stability-bar" class="th-card right-card">
+      <div class="ctrl-grid-2x2">
+        <button id="btn-abs-tile" class="th-toggle-tile active" title="Toggle ABS [J]">
+          <span class="tt-head">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="ico-sm"><circle cx="12" cy="12" r="7"/><path d="M5 7a9 9 0 0 0 0 10M19 7a9 9 0 0 1 0 10"/></svg>
+            <span class="tt-name">ABS</span>
+          </span>
+          <span id="dash-abs-note" class="tt-state">ON</span>
+        </button>
+        <button id="btn-tcs-tile" class="th-toggle-tile active" title="Toggle TCS [K]">
+          <span class="tt-head">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="ico-sm"><path d="M6 17c1-3 0-5-1-7m13 7c-1-3 0-5 1-7"/><rect x="8" y="6" width="8" height="8" rx="2"/></svg>
+            <span class="tt-name">TCS</span>
+          </span>
+          <span id="dash-tcs-note" class="tt-state">ON</span>
+        </button>
+        <button id="btn-esc-tile" class="th-toggle-tile active" title="Toggle ESC">
+          <span class="tt-head">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="ico-sm"><path d="M5 18c2-2 5-2 7 0s5 2 7 0"/><rect x="8" y="6" width="8" height="7" rx="2"/></svg>
+            <span class="tt-name">ESC</span>
+          </span>
+          <span id="dash-esc-note" class="tt-state">ON</span>
+        </button>
+        <button id="btn-steer-tile" class="th-toggle-tile active" title="Toggle Steering Assist">
+          <span class="tt-head">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="ico-sm"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M4 12h6M14 12h6M12 14v6"/></svg>
+            <span class="tt-name">STEER</span>
+          </span>
+          <span id="dash-steer-note" class="tt-state">ON</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 2. ALWAYS-VISIBLE DRIVETRAIN PANEL (Lower Portion Directly Below on Right Edge) -->
+    <section id="always-drivetrain-bar" class="th-card right-card">
+      <div class="drv-top-row">
+        <div class="seg-group" title="Transfer Case [1 / 2 / 3]">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="ico-xs seg-ico"><circle cx="6" cy="6" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/><path d="M6 8v8M18 8v8M6 12h12"/></svg>
+          <button class="mode-btn" data-4wd="2H">2H</button>
+          <button class="mode-btn active" data-4wd="4H">AWD·4H</button>
+          <button class="mode-btn" data-4wd="4L">4L</button>
+        </div>
+        <div class="seg-group seg-tx" title="Transmission Mode [Ctrl+Q]">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="ico-xs seg-ico"><path d="M6 6v12M12 6v12M18 6v6M6 12h12"/></svg>
+          <button id="btn-tx-auto" class="tx-btn active" data-tx="auto">AUTO</button>
+          <button id="btn-tx-manual" class="tx-btn" data-tx="manual">MAN</button>
+        </div>
+      </div>
+      <div class="diff-row diff-row-2">
+        <button id="btn-diff-front" class="diff-btn" title="Front Differential Lock">
+          <span class="diff-lbl">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="ico-xs"><circle cx="12" cy="12" r="4"/><line x1="2" y1="12" x2="8" y2="12"/><line x1="16" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="8"/></svg>
+            FRONT
+          </span>
+          <strong id="lbl-diff-front">OPEN</strong>
+        </button>
+        <button id="btn-diff-rear" class="diff-btn" title="Rear Differential Lock">
+          <span class="diff-lbl">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="ico-xs"><circle cx="12" cy="12" r="4"/><line x1="2" y1="12" x2="8" y2="12"/><line x1="16" y1="12" x2="22" y2="12"/><line x1="12" y1="16" x2="12" y2="22"/></svg>
+            REAR
+          </span>
+          <strong id="lbl-diff-rear">MLD LSD</strong>
+        </button>
+      </div>
+      <div class="drv-action-row">
+        <button id="btn-engine-start" class="drv-key-btn running" title="Engine Start / Stop [I]">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" class="ico-key" aria-hidden="true">
+            <circle cx="7.5" cy="12" r="4"/>
+            <circle cx="7.5" cy="12" r="1.3" fill="currentColor"/>
+            <path d="M11.5 12H21M17 12v3M20 12v2.5"/>
+          </svg>
+          <span class="dk-text"><span>ENGINE</span><strong id="lbl-engine-start">ON</strong></span>
+        </button>
+        <button id="btn-eco-sport-mode" class="drv-mode-btn mode-normal" title="Drive Mode: ECO / NORMAL / SPORT [Q]">
+          <span class="dm-lbl">MODE [Q]</span>
+          <strong id="lbl-eco-sport-mode">NORMAL</strong>
+        </button>
+      </div>
+    </section>
+
+    <!-- 3. SEPARATE CLICKABLE BUTTONS FOR SECONDARY PANELS (Directly Below on Right Edge) -->
+    <nav id="secondary-launchers" class="secondary-launchers" aria-label="Vehicle Configuration Panels">
+      <button id="btn-open-lighting" class="panel-chip" data-open-panel="lighting" title="Lighting Settings">LIGHTS</button>
+      <button id="btn-open-suspension" class="panel-chip" data-open-panel="suspension" title="Ride Height & Suspension">RIDE</button>
+      <button id="btn-open-tyres" class="panel-chip" data-open-panel="tyres" title="Tyre Pressure Settings">PSI</button>
+      <button id="btn-open-diffs" class="panel-chip" data-open-panel="diffs" title="Differential Settings">DIFFS</button>
+      <button id="btn-open-offroad" class="panel-chip" data-open-panel="offroad" title="Off-Road Recovery & Utilities">OFF-RD</button>
+      <button id="btn-open-seat" class="panel-chip" data-open-panel="seat" title="Driver Seat & Cockpit Camera [V]">SEAT</button>
+    </nav>
+
+  <!-- SECONDARY COLLAPSIBLE PANELS (Hidden by default; open only when requested) -->
+  <section id="dash-settings-panel" class="th-card controls-deck hidden">
+    <div class="deck-header">
+      <div class="deck-tabs">
+        <button class="deck-tab" data-dtab="lighting">LIGHTS</button>
+        <button class="deck-tab" data-dtab="suspension">RIDE / SUSP</button>
+        <button class="deck-tab" data-dtab="tyres">TYRE PSI</button>
+        <button class="deck-tab" data-dtab="diffs">DIFFERENTIALS</button>
+        <button class="deck-tab" data-dtab="offroad">OFF-RD</button>
+        <button class="deck-tab" data-dtab="seat">SEAT</button>
+        <button class="deck-tab" data-dtab="all">ALL</button>
+      </div>
+      <div class="deck-head-right">
+        <button id="btn-info-screen" class="mini-btn" title="Switch 3D Cabin Screen">SCREEN: MAP</button>
+        <button id="btn-close-dash" class="mini-btn" title="Close Panel [U]">✕</button>
+      </div>
+    </div>
+
+    <div class="deck-panels">
+      <!-- Lighting Settings (Hidden until requested) -->
+      <div id="panel-lighting" class="ctrl-group hidden" data-panel="lighting">
+        <div class="sub-label">EXTERIOR & CABIN LIGHTING</div>
+        <div class="light-grid">
+          <button id="btn-lights-cycle" class="ctrl-pill" title="Headlights [L]">LIGHTS: <strong id="lbl-headlights">LOW</strong></button>
+          <button id="btn-drl" class="ctrl-pill active">DRL: <strong id="lbl-drl">ON</strong></button>
+          <button id="btn-fog" class="ctrl-pill">FOG: <strong id="lbl-fog">OFF</strong></button>
+          <button id="btn-ind-l" class="ctrl-pill" title="Left Indicator [Q]">◀ IND</button>
+          <button id="btn-ind-r" class="ctrl-pill" title="Right Indicator [E]">IND ▶</button>
+          <button id="btn-hazard" class="ctrl-pill" title="Hazard Lights [G]">HAZARD</button>
+        </div>
+      </div>
+
+      <!-- Ride Height & Suspension (Hidden until requested) -->
+      <div id="panel-suspension" class="ctrl-group hidden" data-panel="suspension">
+        <div class="sub-label">RIDE HEIGHT & SUSPENSION MAPPING</div>
+        <div class="ride-row">
+          <div class="seg-group">
+            <span class="seg-lbl">HEIGHT</span>
+            <button class="rh-btn" data-rh="-20">LOW (-20mm)</button>
+            <button class="rh-btn active" data-rh="0">NORM</button>
+            <button class="rh-btn" data-rh="35">HIGH (+35mm)</button>
+          </div>
+          <div class="seg-group">
+            <span class="seg-lbl">SUSP</span>
+            <button class="sm-btn" data-sm="comfort">COMFORT</button>
+            <button class="sm-btn active" data-sm="normal">NORM</button>
+            <button class="sm-btn" data-sm="sport">SPORT</button>
+            <button class="sm-btn" data-sm="offroad">OFF-ROAD</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tyre Pressure (4-Corner PSI, Hidden until requested) -->
+      <div id="panel-tyres" class="ctrl-group hidden" data-panel="tyres">
+        <div class="psi-head">
+          <span>INDIVIDUAL TYRE PRESSURE</span>
+          <span class="psi-rec">REC: 33 PSI</span>
+        </div>
+        <div class="psi-grid">
+          <div class="psi-box" data-w="0"><span>FL</span><strong id="psi-0">33</strong><div class="psi-btns"><button data-dp="-1">−</button><button data-dp="1">+</button></div></div>
+          <div class="psi-box" data-w="1"><span>FR</span><strong id="psi-1">33</strong><div class="psi-btns"><button data-dp="-1">−</button><button data-dp="1">+</button></div></div>
+          <div class="psi-box" data-w="2"><span>RL</span><strong id="psi-2">33</strong><div class="psi-btns"><button data-dp="-1">−</button><button data-dp="1">+</button></div></div>
+          <div class="psi-box" data-w="3"><span>RR</span><strong id="psi-3">33</strong><div class="psi-btns"><button data-dp="-1">−</button><button data-dp="1">+</button></div></div>
+        </div>
+        <div id="psi-warn" class="tile-note">All pressures nominal (33 PSI)</div>
+      </div>
+
+      <!-- Differential Settings (Center Diff & Lock All, Hidden until requested) -->
+      <div id="panel-diffs" class="ctrl-group hidden" data-panel="diffs">
+        <div class="sub-label">CENTER DIFFERENTIAL & LOCK CONTROLS</div>
+        <div class="diff-row">
+          <button id="btn-diff-center" class="diff-btn" title="Center Differential Lock"><span>CENTER DIFF</span><strong id="lbl-diff-center">AUTO</strong></button>
+          <button id="btn-all-lockers" class="off-btn" title="Lock/Unlock All Differentials">ALL LOCKERS</button>
+        </div>
+        <div class="tile-note">Front & Rear locks are always reachable above; use Center Diff for 50/50 4WD axle coupling.</div>
+      </div>
+
+      <!-- Additional Off-Road & Quick Controls (Hidden until requested) -->
+      <div id="panel-offroad" class="ctrl-group hidden" data-panel="offroad">
+        <div class="sub-label">OFF-ROAD HARDWARE & UTILITIES</div>
+        <div class="offroad-grid">
+          <button id="btn-winch" class="off-btn" title="Deploy/Release Front Winch Anchor">WINCH</button>
+          <button id="btn-winch-in" class="off-btn" title="Reel Winch Cable IN">WINCH IN</button>
+          <button id="btn-winch-out" class="off-btn" title="Pay Winch Cable OUT">WINCH OUT</button>
+          <button id="btn-recover" class="off-btn" title="Upright & Recover Vehicle">RECOVER</button>
+          <button id="btn-boards" class="off-btn" title="Deploy Off-Road Traction Boards">BOARDS</button>
+          <button id="btn-camera" class="off-btn" title="Cycle Camera [C]">CAM</button>
+          <button id="btn-horn" class="off-btn" title="Sound Horn [H]">HORN</button>
+          <button id="btn-road-wet" class="off-btn" title="Toggle Dry / Wet Asphalt">DRY ROAD</button>
+          <button id="btn-xray" class="off-btn" title="X-Ray Chassis & Suspension [B]">X-RAY [B]</button>
+          <button id="btn-reset" class="off-btn danger" title="Reset Vehicle [R]">RESET [R]</button>
+        </div>
+        <div id="offroad-status" class="tile-note">Ready · All hardware functional</div>
+      </div>
+
+      <!-- Driver Seat & Cockpit Camera Adjustment (Hidden until requested) -->
+      <div id="panel-seat" class="ctrl-group hidden" data-panel="seat">
+        <div class="sub-label">DRIVER SEAT & COCKPIT VIEW</div>
+        <div class="seat-list">
+          <div class="seat-row">
+            <div class="seat-head"><span>Seat Fore / Aft</span><strong id="seat-val-fore">0.0 cm</strong></div>
+            <div class="seat-ctrl">
+              <button class="seat-step" data-skey="foreAftCm" data-sstep="-0.5">−</button>
+              <input id="seat-fore-aft" type="range" min="-18" max="18" step="0.5" value="0">
+              <button class="seat-step" data-skey="foreAftCm" data-sstep="0.5">+</button>
+            </div>
+          </div>
+          <div class="seat-row">
+            <div class="seat-head"><span>Seat Height</span><strong id="seat-val-height">0.0 cm</strong></div>
+            <div class="seat-ctrl">
+              <button class="seat-step" data-skey="heightCm" data-sstep="-0.5">−</button>
+              <input id="seat-height" type="range" min="-10" max="12" step="0.5" value="0">
+              <button class="seat-step" data-skey="heightCm" data-sstep="0.5">+</button>
+            </div>
+          </div>
+          <div class="seat-row">
+            <div class="seat-head"><span>Eye Height</span><strong id="seat-val-eye">0.0 cm</strong></div>
+            <div class="seat-ctrl">
+              <button class="seat-step" data-skey="eyeHeightCm" data-sstep="-0.5">−</button>
+              <input id="seat-eye" type="range" min="-8" max="10" step="0.5" value="0">
+              <button class="seat-step" data-skey="eyeHeightCm" data-sstep="0.5">+</button>
+            </div>
+          </div>
+          <div class="seat-row">
+            <div class="seat-head"><span>Seat Tilt (Up / Down)</span><strong id="seat-val-tilt">0.0°</strong></div>
+            <div class="seat-ctrl">
+              <button class="seat-step" data-skey="tiltDeg" data-sstep="-0.5">−</button>
+              <input id="seat-tilt" type="range" min="-15" max="15" step="0.5" value="0">
+              <button class="seat-step" data-skey="tiltDeg" data-sstep="0.5">+</button>
+            </div>
+          </div>
+          <div class="seat-row">
+            <div class="seat-head"><span>Cockpit FOV</span><strong id="seat-val-fov">68°</strong></div>
+            <div class="seat-ctrl">
+              <button class="seat-step" data-skey="fovDeg" data-sstep="-1">−</button>
+              <input id="seat-fov" type="range" min="50" max="88" step="1" value="68">
+              <button class="seat-step" data-skey="fovDeg" data-sstep="1">+</button>
+            </div>
+          </div>
+          <div class="seat-row">
+            <div class="seat-head"><span>Camera Shake</span><strong id="seat-val-shake">35%</strong></div>
+            <div class="seat-ctrl">
+              <button id="btn-seat-shake" class="seat-shake-btn active">ON</button>
+              <input id="seat-shake" type="range" min="0" max="100" step="5" value="35">
+            </div>
+          </div>
+        </div>
+        <div class="seat-actions">
+          <button id="btn-seat-reset" class="off-btn">RESET</button>
+          <button id="btn-seat-save" class="off-btn active">SAVE SEAT</button>
+        </div>
+        <div id="seat-status" class="tile-note">Per-vehicle cockpit profile</div>
+      </div>
+    </div>
+  </section>
+  </div>
+
+  <!-- BOTTOM-RIGHT: Trailhead Circular Instrument Cluster & Sequential Manual Selector -->
+  <section id="cluster-panel">
+    <div class="cluster-secondary th-card">
+      <div class="torque-dial-wrap">
+        <canvas id="torque-canvas" width="96" height="96"></canvas>
+        <div class="torque-center">
+          <div id="torque-val">0</div>
+          <span>NM</span>
+        </div>
+      </div>
+      <div class="cluster-bars">
+        <div class="cb-row"><span>THR</span><div class="cb-track"><div id="bar-throttle" class="cb-fill thr"></div></div></div>
+        <div class="cb-row"><span>BRK</span><div class="cb-track"><div id="bar-brake" class="cb-fill brk"></div></div></div>
+        <div class="cb-row"><span>HBK</span><div class="cb-track"><div id="bar-handbrake" class="cb-fill hbk"></div></div></div>
+        <div class="cb-row"><span>STR</span><div class="cb-track"><div id="bar-steer" class="cb-fill str"></div></div></div>
+      </div>
+      <div class="cluster-specs">
+        <div id="rpm-val">750 RPM</div>
+        <div id="boost-val">-0.35 bar</div>
+        <div id="odo-val">ODO 0.0 km</div>
+        <div id="engine-info">Fuel 100% · 86°C</div>
+      </div>
+    </div>
+
+    <div class="cluster-primary">
+      <canvas id="tach-canvas" width="184" height="184"></canvas>
+      <div class="tach-center">
+        <div id="shift-hint" class="shift-hint hidden">▲ SHIFT</div>
+        <div id="speed-val">0</div>
+        <div class="speed-unit">KM/H</div>
+        <div class="gear-row-inline">
+          <span id="tx-mode-pill" class="inline-tag">AUTO</span>
+          <div id="gear-val" class="gear-box">D1</div>
+          <span id="awd-pill" class="inline-tag orange">4H</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="cluster-footer th-card">
+      <div class="aid-row">
+        <span id="badge-eng" class="aid-badge armed" title="Toggle Engine [I]">ENG</span>
+        <span id="badge-lights" class="aid-badge armed" title="Toggle Lights [L]">LOW</span>
+        <span id="badge-ind-l" class="aid-badge off">◀</span>
+        <span id="badge-ind-r" class="aid-badge off">▶</span>
+        <span id="badge-abs" class="aid-badge armed clickable" title="Toggle ABS [J]">ABS ON</span>
+        <span id="badge-tcs" class="aid-badge armed clickable" title="Toggle TCS [K]">TCS ON</span>
+        <span id="badge-esc" class="aid-badge armed clickable" title="Toggle ESC">ESC ON</span>
+      </div>
+      <div class="manual-strip">
+        <button id="btn-gear-down" class="gear-step-btn" title="Shift Down [X]">X ▼</button>
+        <button id="btn-gear-n" class="gear-step-btn" title="Neutral [N]">N</button>
+        <button id="btn-gear-up" class="gear-step-btn" title="Shift Up [Z]">Z ▲</button>
+        <button id="btn-hpattern" class="gear-step-btn" title="Toggle Interactive Gear Gate">GATE</button>
+        <span id="gear-warning" class="gear-warn hidden"></span>
+      </div>
+      <div id="hpattern-gate" class="hpattern-gate hidden">
+        <button data-g="-1">R</button>
+        <button data-g="0">N</button>
+        <button data-g="1">1</button>
+        <button data-g="2">2</button>
+        <button data-g="3">3</button>
+        <button data-g="4">4</button>
+        <button data-g="5">5</button>
+        <button data-g="6">6</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- OPTIONAL COMPACT TOUCH / MANUAL OVERLAY (Off by default; enable in Settings) -->
+  <section id="mobile-overlay" class="hidden">
+    <div class="mob-steer">
+      <button id="mob-left">◀</button>
+      <button id="mob-right">▶</button>
+    </div>
+    <div class="mob-gears">
+      <button id="mob-gear-down">GEAR −</button>
+      <button id="mob-gear-up">GEAR +</button>
+    </div>
+    <div class="mob-pedals">
+      <button id="mob-brake">BRK</button>
+      <button id="mob-throttle">GAS</button>
+    </div>
+  </section>
+
+  <!-- FULL VEHICLE WORKSHOP MODAL (Opened by CUSTOM button or [T]) -->
+  <aside id="setup-drawer" class="workshop-modal hidden">
+    <div class="ws-shell">
+      <div class="ws-header">
+        <div class="ws-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="ico orange">
+            <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
+          </svg>
+          <div>
+            <div class="ws-kicker">WORKSHOP</div>
+            <h2 id="ws-vehicle-name">SCORPIO-N Z8L ADAS</h2>
+          </div>
+        </div>
+        <div class="ws-actions">
+          <select id="ws-saved-select" title="Load Saved Configuration"></select>
+          <button id="btn-ws-save" title="Save Current Configuration">SAVE</button>
+          <button id="btn-ws-delete" title="Delete Selected Save">DEL</button>
+          <button id="btn-ws-reset-tab" title="Reset Current Tab to Stock">RESET TAB</button>
+          <button id="btn-setup-reset" title="Restore Full Stock Configuration">RESTORE STOCK</button>
+          <button id="btn-ws-apply" class="primary-orange">APPLY</button>
+          <button id="btn-setup-close" title="Close Workshop [T]">✕</button>
+        </div>
+      </div>
+
+      <div id="ws-engine-bar" class="ws-engine-bar hidden"></div>
+      <div id="ws-presets" class="ws-presets"></div>
+      <div id="ws-tabs" class="ws-tabs"></div>
+
+      <div class="ws-body">
+        <!-- Live 3D Vehicle Preview & Performance Estimate Table -->
+        <div class="ws-preview-col">
+          <div class="ws-canvas-box">
+            <canvas id="workshop-preview-canvas" width="420" height="245"></canvas>
+            <div class="ws-preview-hint">Drag to inspect 3D build · Updates live</div>
+          </div>
+          <div class="ws-est-card">
+            <div class="ws-est-head">
+              <span>ESTIMATE (PHYSICS MODEL)</span>
+              <span>STOCK</span>
+              <span>NOW</span>
+            </div>
+            <div id="ws-est-rows" class="ws-est-rows"></div>
+            <div id="ws-measured-row" class="ws-measured-row">MEASURED BEST RUN: 0–60 -- · 0–100 -- · VMAX --</div>
+          </div>
+        </div>
+
+        <!-- Active Tab Settings & Sliders -->
+        <div class="ws-fields-col">
+          <p id="ws-tab-desc" class="ws-tab-desc"></p>
+          <div id="setup-form" class="setup-form"></div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- COMPACT BOTTOM-LEFT EXPRESSWAY JOURNEY & TOLL HUD -->
+  <section id="journey-hud" class="th-card journey-hud" aria-label="Expressway Journey and Toll Status">
+    <div class="jh-top">
+      <span class="jh-title">CORRIDOR · <strong id="jh-total-km">55.0 KM</strong></span>
+      <span class="jh-wallet-wrap">
+        <span id="jh-wallet" class="jh-wallet">₹1500</span>
+        <button id="btn-toll-mode" class="jh-chip active" title="Toggle FASTag Automatic / Manual Cash Mode">FASTag</button>
+        <button id="btn-toll-modal" class="jh-chip" title="Toll Rates, Wallet Recharge & Receipts">RATES</button>
+      </span>
+    </div>
+    <div class="jh-bar-bg"><div id="jh-prog-bar" class="jh-bar-fill" style="width:0%"></div></div>
+    <div class="jh-stats">
+      <span>Dist: <strong id="jh-dist">0.0 km</strong></span>
+      <span>Rem: <strong id="jh-rem">55.0 km</strong></span>
+      <span>Spd: <strong id="jh-spd">0 km/h</strong></span>
+    </div>
+    <div class="jh-toll-meta">
+      <div>Next: <strong id="jh-next-toll">Toll Plaza 1 (18.0 km)</strong></div>
+      <div>Last: <strong id="jh-last-toll">--</strong></div>
+    </div>
+    <div id="jh-alert" class="jh-alert hidden">
+      <div id="jh-alert-title" class="jh-alert-title"></div>
+      <div id="jh-alert-sub" class="jh-alert-sub"></div>
+      <div class="jh-alert-btns">
+        <button id="btn-pay-cash" class="jh-act-btn orange hidden">PAY CASH</button>
+        <button id="btn-topup-quick" class="jh-act-btn hidden">+₹500 TOP UP</button>
+        <button id="btn-refuel-quick" class="jh-act-btn green hidden">FUEL FULL</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- TOLL PLAZA RATES, WALLET & RECEIPTS MODAL (Hidden by default) -->
+  <div id="toll-modal" class="modal-overlay hidden">
+    <div class="modal-card toll-modal-card">
+      <div class="modal-head">
+        <h2>TOLL PLAZA RATES · WALLET & RECEIPTS</h2>
+        <button id="btn-close-toll">CLOSE</button>
+      </div>
+      <div class="tm-wallet-bar">
+        <span>Active Vehicle Category: <strong id="tm-veh-cat">Car / SUV (Scorpio-N)</strong></span>
+        <span>Wallet: <strong id="tm-wallet-val" class="orange">₹1500</strong></span>
+        <div class="tm-topup-btns">
+          <button id="btn-tm-topup-500" class="mini-btn">+₹500</button>
+          <button id="btn-tm-topup-1000" class="mini-btn">+₹1000</button>
+        </div>
+      </div>
+      <div class="tm-section-title">SAMPLE CONFIGURABLE TOLL RATES (₹ INR)</div>
+      <div id="tm-rates-table" class="tm-rates-grid"></div>
+      <div class="tm-section-title">RECENT TOLL RECEIPTS</div>
+      <div id="tm-receipts-list" class="tm-receipts-list">
+        <div class="tm-empty">No toll crossings recorded yet.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full-Screen Navigation Map Overlay [M] -->
+  <div id="map-overlay" class="modal-overlay hidden">
+    <div class="modal-card map-modal">
+      <div class="modal-head">
+        <h2>NAVIGATION MAP · HOME RESIDENCE & 55 KM EXPRESSWAY</h2>
+        <button id="btn-close-map">CLOSE [M]</button>
+      </div>
+      <canvas id="fullmap-canvas" width="760" height="520"></canvas>
+      <div class="map-legend">
+        <span>Click map or zone to fast-travel:</span>
+        <div id="map-zone-buttons" class="map-zone-btns"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Menu & Settings Modal [Esc] -->
+  <div id="main-menu" class="modal-overlay">
+    <div class="modal-card menu-modal">
+      <div class="menu-brand">BHARAT<span>DRIVE 3D</span></div>
+      <p class="menu-sub">Realistic Indian Open-World Off-Road & Performance Simulator</p>
+
+      <div class="menu-tabs">
+        <button class="menu-tab active" data-tab="start">Drive</button>
+        <button class="menu-tab" data-tab="vehicle">Vehicles</button>
+        <button class="menu-tab" data-tab="settings">Settings</button>
+        <button class="menu-tab" data-tab="controls">Controls & Bindings</button>
+      </div>
+
+      <div id="tab-start" class="menu-body">
+        <div class="vehicle-highlight">
+          <strong id="menu-active-veh-name">Active Vehicle: Mahindra Scorpio-N Z8L ADAS Diesel 4WD</strong>
+          <span id="menu-active-veh-sub">Stealth Black · 2.2L mHawk (175 PS / 400 Nm) · 6-Spd Auto/Manual · 4XPLOR 2H/4H/4L</span>
+        </div>
+        <div class="menu-actions">
+          <button id="btn-start-driving" class="primary-btn">START DRIVING</button>
+          <button id="btn-menu-switch-veh">VEHICLES & ENGINES</button>
+          <button id="btn-menu-open-map">OPEN WORLD MAP</button>
+        </div>
+      </div>
+
+      <div id="tab-vehicle" class="menu-body hidden">
+        <div id="vehicle-catalog" class="vehicle-catalog"></div>
+      </div>
+
+      <div id="tab-settings" class="menu-body hidden">
+        <div class="settings-grid">
+          <label>
+            <span>Graphics Quality Preset</span>
+            <select id="gfx-preset">
+              <option value="low">Low (Max FPS)</option>
+              <option value="medium" selected>Medium (Recommended iGPU)</option>
+              <option value="high">High (Visual Quality)</option>
+            </select>
+          </label>
+          <label>
+            <span>Render Resolution Scale (<em id="gfx-scale-val">0.90x</em>)</span>
+            <input id="gfx-scale" type="range" min="0.5" max="1.25" step="0.05" value="0.9">
+          </label>
+          <label>
+            <span>Shadow Quality</span>
+            <select id="gfx-shadows">
+              <option value="off">Off (Fastest)</option>
+              <option value="low">Low (512 px)</option>
+              <option value="medium" selected>Medium (1024 px)</option>
+              <option value="high">High (2048 px)</option>
+            </select>
+          </label>
+          <label>
+            <span>View Distance (<em id="gfx-dist-val">1200 m</em>)</span>
+            <input id="gfx-dist" type="range" min="600" max="3000" step="100" value="1200">
+          </label>
+          <label>
+            <span>Vegetation Density</span>
+            <select id="gfx-veg">
+              <option value="low">Low (35%)</option>
+              <option value="medium" selected>Medium (65%)</option>
+              <option value="high">High (100%)</option>
+            </select>
+          </label>
+          <label>
+            <span>Environmental Detail</span>
+            <select id="gfx-detail">
+              <option value="low">Low (Minimal Props)</option>
+              <option value="medium" selected>Medium (Balanced)</option>
+              <option value="high">High (Full Detail)</option>
+            </select>
+          </label>
+          <label class="check-line">
+            <span>Anti-Aliasing (MSAA · Reload to apply)</span>
+            <input id="gfx-aa" type="checkbox" checked>
+          </label>
+          <label class="check-line">
+            <span>Show Detailed Performance Monitor (FPS / ms / Calls / Tris)</span>
+            <input id="set-perf-mon" type="checkbox">
+          </label>
+          <label class="check-line">
+            <span>Engine & Surface Audio</span>
+            <input id="set-audio" type="checkbox" checked>
+          </label>
+          <label class="check-line">
+            <span>Keyboard Steering Assist Smoothing</span>
+            <input id="set-kb-filter" type="checkbox" checked>
+          </label>
+          <label class="check-line">
+            <span>Show Compact Touch / Manual Overlay</span>
+            <input id="set-mobile-overlay" type="checkbox">
+          </label>
+        </div>
+      </div>
+
+      <div id="tab-controls" class="menu-body hidden">
+        <div class="kb-head-note">Click any keybinding to remap. Press Esc to cancel capture.</div>
+        <div id="keybind-grid" class="controls-grid"></div>
+        <div style="margin-top:10px;text-align:right">
+          <button id="btn-reset-keys" class="mini-btn" style="float:none">Restore Default Keys</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Banner -->
+  <div id="pause-banner" class="pause-banner hidden">
+    <div>PAUSED · PRESS [P] TO RESUME</div>
+  </div>
+</body>
+</html>

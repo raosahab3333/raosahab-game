@@ -1,0 +1,784 @@
+(function (global) {
+  "use strict";
+
+  const ApexSim = (global.ApexSim = global.ApexSim || {});
+  const M = ApexSim.Math;
+
+  const KEYBIND_STORAGE = "bharatdrive_keys_v1";
+  const DEFAULT_KEYBINDS = {
+    throttle: "KeyW",
+    brake: "KeyS",
+    steerLeft: "KeyA",
+    steerRight: "KeyD",
+    handbrake: "Space",
+    shiftUp: "KeyZ",
+    shiftDown: "KeyX",
+    neutral: "KeyN",
+    reverse: "KeyF",
+    camera: "KeyC",
+    lights: "KeyL",
+    indLeft: "BracketLeft",
+    indRight: "BracketRight",
+    hazard: "KeyG",
+    horn: "KeyH",
+    engine: "KeyI",
+    xray: "KeyB",
+    controlsPanel: "KeyU",
+    workshop: "KeyT",
+    map: "KeyM",
+    pause: "KeyP",
+    reset: "KeyR",
+  };
+
+  function loadKeybinds() {
+    try {
+      const raw = global.localStorage.getItem(KEYBIND_STORAGE);
+      return raw ? { ...DEFAULT_KEYBINDS, ...JSON.parse(raw) } : { ...DEFAULT_KEYBINDS };
+    } catch (_) {
+      return { ...DEFAULT_KEYBINDS };
+    }
+  }
+
+  function saveKeybinds(kb) {
+    try {
+      global.localStorage.setItem(KEYBIND_STORAGE, JSON.stringify(kb));
+    } catch (_) {}
+  }
+
+  function startApp() {
+    const canvas = document.getElementById("sim-canvas");
+    const renderer = ApexSim.Renderer.createRenderer(canvas);
+    const audio = ApexSim.Audio.createAudioEngine();
+    ApexSim._audio = audio;
+    const radio = ApexSim.Radio ? ApexSim.Radio.createRadioEngine() : null;
+    ApexSim._radio = radio;
+
+    let currentVehicleId = "scorpio_n_z8l_4wd";
+    let currentZoneId = "house";
+    try {
+      const savedZone = global.localStorage.getItem("bharatdrive_zone");
+      if (savedZone && ApexSim.Track.SPAWN_ZONES[savedZone]) currentZoneId = savedZone;
+    } catch (_) {}
+
+    let sim = ApexSim.Physics.createSimState(currentVehicleId, currentZoneId);
+    sim.infotainmentPage = "map";
+    let xRay = false;
+    let forceVecs = false;
+    let autoReverseHoldTimer = 0;
+
+    let keybinds = loadKeybinds();
+    let listeningAction = null;
+
+    const kbFilterRef = { enabled: true };
+    const keys = Object.create(null);
+    const touchState = { left: false, right: false, throttle: false, brake: false, horn: false };
+    let gpPrevUp = false;
+    let gpPrevDown = false;
+    let smoothSteer = 0;
+    let smoothThrottle = 0;
+    let smoothBrake = 0;
+
+    const refreshHUD = () => ui.updateHUD(sim, renderer.getCameraMode());
+
+    function selectVehicle(vehicleId) {
+      if (!ApexSim.VEHICLES[vehicleId]) return;
+      const prevPos = { ...sim.pos };
+      const prevQuat = { ...sim.quat };
+      const prevZone = sim.zoneId;
+      const prevToll = sim.toll;
+      const prevRoad = sim.roadCondition;
+      const prevLight = { ...sim.lighting };
+
+      currentVehicleId = vehicleId;
+      sim = ApexSim.Physics.createSimState(vehicleId, prevZone);
+      const g = ApexSim.Track.getGroundSample(prevPos.x, prevPos.y, prevPos.z);
+      sim.pos = { x: prevPos.x, y: prevPos.y, z: g.z + sim.derived.cgH };
+      sim.prevPos = { ...sim.pos };
+      sim.renderPos = { ...sim.pos };
+      sim.quat = prevQuat;
+      sim.prevQuat = { ...prevQuat };
+      sim.renderQuat = { ...prevQuat };
+      if (prevToll) sim.toll = prevToll;
+      sim.roadCondition = prevRoad || "dry";
+      sim.lighting = prevLight;
+      sim.infotainmentPage = "map";
+
+      renderer.rebuildCar(sim.spec, sim);
+      renderer.applyCustomization(sim.setup, sim);
+      ui.renderVehicleCatalog(vehicleId);
+      ui.buildSetupControls(sim);
+      ui.syncSeatControls();
+      refreshHUD();
+    }
+
+    const ui = ApexSim.UI.createUI({
+      onStartDriving() {
+        audio.init();
+      },
+      onSelectVehicle(vehicleId) {
+        selectVehicle(vehicleId);
+      },
+      onZoneChange(zid) {
+        currentZoneId = zid;
+        ui.els.zoneSelect.value = zid;
+        try { global.localStorage.setItem("bharatdrive_zone", zid); } catch (_) {}
+        ApexSim.Physics.resetToZone(sim, zid);
+        refreshHUD();
+      },
+      onTeleportPoint(ix, iy) {
+        const g = ApexSim.Track.getGroundSample(ix, iy);
+        sim.pos = M.vec3(ix, iy, g.z + sim.derived.cgH);
+        sim.prevPos = { ...sim.pos };
+        sim.renderPos = { ...sim.pos };
+        sim.vel = M.vec3(0, 0, 0);
+        sim.omegaBody = M.vec3(0, 0, 0);
+        sim.quat = M.quatIdentity();
+        sim.prevQuat = { ...sim.quat };
+        sim.renderQuat = { ...sim.quat };
+      },
+      onCycleCamera() {
+        renderer.cycleCamera();
+        refreshHUD();
+      },
+      onToggleXRay() {
+        xRay = !xRay;
+        renderer.setXRay(xRay);
+        ui.els.btnXray.classList.toggle("active", xRay);
+      },
+      onTogglePause() {
+        sim.paused = !sim.paused;
+        refreshHUD();
+      },
+      onReset() {
+        ApexSim.Physics.resetToZone(sim, currentZoneId);
+        refreshHUD();
+      },
+      onResetTiming() {
+        sim.timing = ApexSim.Physics.createSimState(currentVehicleId, currentZoneId).timing;
+        refreshHUD();
+      },
+      onTransferMode(mode) {
+        ApexSim.Physics.setTransferMode(sim, mode);
+        if (mode === "2H") {
+          sim.drivetrain.diffLockFront = false;
+          sim.drivetrain.diffLockCenter = false;
+        }
+        refreshHUD();
+      },
+      onTerrainMode(mode) {
+        ApexSim.Physics.setTerrainMode(sim, mode);
+        refreshHUD();
+      },
+      onCycleTerrainMode() {
+        const order = ["normal", "snow", "mud", "sand"];
+        const next = order[(order.indexOf(sim.drivetrain.terrainMode) + 1) % order.length];
+        ApexSim.Physics.setTerrainMode(sim, next);
+        refreshHUD();
+      },
+      onToggleCruise() {
+        ApexSim.Physics.toggleCruiseControl(sim);
+        refreshHUD();
+      },
+      onGearboxMode(mode) {
+        ApexSim.Physics.setGearboxMode(sim, mode);
+        ui.buildSetupControls(sim);
+        refreshHUD();
+      },
+      onShiftUp() {
+        ApexSim.Physics.shiftUp(sim);
+        refreshHUD();
+      },
+      onShiftDown() {
+        ApexSim.Physics.shiftDown(sim);
+        refreshHUD();
+      },
+      onShiftNeutral() {
+        ApexSim.Physics.shiftNeutral(sim);
+        refreshHUD();
+      },
+      onSelectGear(g) {
+        ApexSim.Physics.selectGear(sim, g);
+        refreshHUD();
+      },
+      onToggleDiff(which) {
+        const drv = sim.drivetrain;
+        const cur = which === "front" ? drv.diffLockFront : which === "rear" ? drv.diffLockRear : drv.diffLockCenter;
+        ApexSim.Physics.setDiffLock(sim, which, !cur);
+        refreshHUD();
+      },
+      onToggleAllLockers() {
+        const drv = sim.drivetrain;
+        const lock = !(drv.diffLockRear && (drv.diffLockFront || drv.transferMode === "2H"));
+        ApexSim.Physics.setDiffLock(sim, "rear", lock);
+        ApexSim.Physics.setDiffLock(sim, "front", lock);
+        ApexSim.Physics.setDiffLock(sim, "center", lock);
+        refreshHUD();
+      },
+      onToggleEngine() {
+        ApexSim.Physics.toggleEngine(sim);
+        refreshHUD();
+      },
+      onCycleEcoSportMode() {
+        ApexSim.Physics.cycleDriveMode(sim);
+        refreshHUD();
+      },
+      onCycleLights() {
+        sim.lighting.headlights = (sim.lighting.headlights + 1) % 3;
+        refreshHUD();
+      },
+      onToggleDrl() {
+        sim.lighting.drl = sim.lighting.drl === false;
+        refreshHUD();
+      },
+      onToggleFog() {
+        sim.lighting.fog = !sim.lighting.fog;
+        refreshHUD();
+      },
+      onToggleInd(side) {
+        if (side === "left") {
+          sim.lighting.leftIndicator = !sim.lighting.leftIndicator;
+          if (sim.lighting.leftIndicator) sim.lighting.rightIndicator = false;
+        } else {
+          sim.lighting.rightIndicator = !sim.lighting.rightIndicator;
+          if (sim.lighting.rightIndicator) sim.lighting.leftIndicator = false;
+        }
+        refreshHUD();
+      },
+      onToggleHazard() {
+        sim.lighting.hazards = !sim.lighting.hazards;
+        refreshHUD();
+      },
+      onSetRideHeight(mm) {
+        ApexSim.Physics.applySetupToSpec(sim, { rideHeightOffsetMm: mm, rideHeightFrontMm: mm, rideHeightRearMm: mm });
+        renderer.applyCustomization(sim.setup, sim);
+        ui.buildSetupControls(sim);
+        refreshHUD();
+      },
+      onSetSuspMode(mode) {
+        ApexSim.Physics.applySetupToSpec(sim, { suspMode: mode });
+        ui.buildSetupControls(sim);
+        refreshHUD();
+      },
+      onAdjustCornerPsi(idx, delta) {
+        const cur = (sim.wheels[idx] && sim.wheels[idx].coldPsi) || 33;
+        ApexSim.Physics.setCornerPsi(sim, idx, cur + delta);
+        ui.buildSetupControls(sim);
+        refreshHUD();
+      },
+      onToggleWinch() {
+        ApexSim.Physics.toggleWinch(sim);
+        refreshHUD();
+      },
+      onWinchReel(dir) {
+        ApexSim.Physics.setWinchReel(sim, dir);
+        refreshHUD();
+      },
+      onRecover() {
+        ApexSim.Physics.recoverVehicle(sim);
+        refreshHUD();
+      },
+      onDeployBoards() {
+        ApexSim.Physics.deployTractionBoards(sim);
+        refreshHUD();
+      },
+      onHornHold(down) {
+        touchState.horn = !!down;
+      },
+      onToggleRoadWet() {
+        sim.roadCondition = sim.roadCondition === "wet" ? "dry" : "wet";
+        refreshHUD();
+      },
+      onEnsureCockpitView() {
+        if (renderer.getCameraMode().id !== "cockpit") {
+          renderer.setCameraIndex(3);
+          refreshHUD();
+        }
+      },
+      onGetSeatPrefs: () => renderer.getSeatPrefs(),
+      onSetSeatPrefs: (patch) => renderer.setSeatPrefs(patch),
+      onSaveSeatPrefs: () => renderer.saveSeatPrefs(),
+      onResetSeatPrefs: () => renderer.resetSeatPrefs(),
+      onTouchInput(name, down) {
+        touchState[name] = !!down;
+      },
+      onSetupChange(patch) {
+        ApexSim.Physics.applySetupToSpec(sim, patch);
+        renderer.applyCustomization(sim.setup, sim);
+        refreshHUD();
+      },
+      onSetAbs(enabled) {
+        ApexSim.Physics.setAbsEnabled(sim, enabled);
+        ui.buildSetupControls(sim);
+        refreshHUD();
+      },
+      onToggleAbs() {
+        const caps = ApexSim.Physics.getElectronicsCapabilities(sim);
+        if (caps.absSupported) {
+          ApexSim.Physics.setAbsEnabled(sim, !caps.absEnabled);
+          ui.buildSetupControls(sim);
+          refreshHUD();
+        }
+      },
+      onSetTcs(enabled) {
+        const caps = ApexSim.Physics.getElectronicsCapabilities(sim);
+        if (caps.tcsSupported) {
+          ApexSim.Physics.setTcsEnabled(sim, enabled);
+          ui.buildSetupControls(sim);
+          refreshHUD();
+        }
+      },
+      onToggleTcs() {
+        const caps = ApexSim.Physics.getElectronicsCapabilities(sim);
+        if (caps.tcsSupported) {
+          ApexSim.Physics.setTcsEnabled(sim, !caps.tcsUserEnabled);
+          ui.buildSetupControls(sim);
+          refreshHUD();
+        }
+      },
+      onSetEsc(enabled) {
+        ApexSim.Physics.setEscEnabled(sim, enabled);
+        ui.buildSetupControls(sim);
+        refreshHUD();
+      },
+      onToggleEsc() {
+        const caps = ApexSim.Physics.getElectronicsCapabilities(sim);
+        ApexSim.Physics.setEscEnabled(sim, !caps.escEnabled);
+        ui.buildSetupControls(sim);
+        refreshHUD();
+      },
+      onSetSteerAssist(enabled) {
+        ApexSim.Physics.setSteerAssist(sim, enabled);
+        ui.buildSetupControls(sim);
+        refreshHUD();
+      },
+      onToggleSteerAssist() {
+        const caps = ApexSim.Physics.getElectronicsCapabilities(sim);
+        ApexSim.Physics.setSteerAssist(sim, !caps.steerAssist);
+        ui.buildSetupControls(sim);
+        refreshHUD();
+      },
+      onToggleInfoScreen() {
+        sim.infotainmentPage = sim.infotainmentPage === "settings" ? "map" : "settings";
+        refreshHUD();
+      },
+      onResetSetup() {
+        const fresh = ApexSim.cloneVehicleSpec(currentVehicleId);
+        sim.baseSpec = ApexSim.cloneVehicleSpec(currentVehicleId);
+        sim.spec = fresh;
+        sim.setup = ApexSim.Physics.extractSetupFromSpec(fresh);
+        ApexSim.Physics.applySetupToSpec(sim, sim.setup);
+        renderer.applyCustomization(sim.setup, sim);
+        ui.buildSetupControls(sim);
+        refreshHUD();
+      },
+      onGraphicsChange(patch) {
+        renderer.applyGraphicsSettings(patch);
+        try {
+          const full = { ...renderer.getGraphicsSettings(), perfMonitor: ui.isPerfMonitorOpen() };
+          global.localStorage.setItem("bharatdrive_gfx_v2", JSON.stringify(full));
+        } catch (_) {}
+      },
+      onTogglePerfMonitor(enabled) {
+        try {
+          const full = { ...renderer.getGraphicsSettings(), perfMonitor: !!enabled };
+          global.localStorage.setItem("bharatdrive_gfx_v2", JSON.stringify(full));
+        } catch (_) {}
+      },
+      onSetAudio(enabled) {
+        if (enabled) audio.init();
+        audio.setMuted(!enabled);
+      },
+      onSetKbFilter(enabled) {
+        kbFilterRef.enabled = !!enabled;
+      },
+      onResetKeys() {
+        keybinds = { ...DEFAULT_KEYBINDS };
+        saveKeybinds(keybinds);
+        renderKeybindPanel();
+      },
+      onToggleTollMode() {
+        if (!ApexSim.Toll) return;
+        ApexSim.Toll.setPaymentMethod(sim, sim.toll.paymentMethod === "fastag" ? "manual" : "fastag");
+        refreshHUD();
+      },
+      onPayManualToll() {
+        if (!ApexSim.Toll) return;
+        ApexSim.Toll.payManualToll(sim);
+        refreshHUD();
+      },
+      onTopUpWallet(amt) {
+        if (!ApexSim.Toll) return;
+        ApexSim.Toll.topUpWallet(sim, amt || 500);
+        refreshHUD();
+      },
+      onRefuel() {
+        if (!ApexSim.Toll) return;
+        ApexSim.Toll.refuelAtStation(sim);
+        refreshHUD();
+      },
+      onSetTollRate(cat, plazaId, val) {
+        if (!ApexSim.Toll) return;
+        ApexSim.Toll.setTollRate(sim, cat, plazaId, val);
+        refreshHUD();
+      },
+      onRadioToggle() {
+        if (radio) radio.togglePlay();
+      },
+      onRadioPrev() {
+        if (radio) radio.prevStation();
+      },
+      onRadioNext() {
+        if (radio) radio.nextStation();
+      },
+      onRadioSelect(id) {
+        if (radio) radio.selectStation(id, true);
+      },
+      onRadioVolume(vol) {
+        if (radio) radio.setVolume(vol);
+      },
+      onRadioMute() {
+        if (radio) radio.toggleMute();
+      },
+    });
+
+    if (radio) {
+      radio.subscribe((state) => ui.updateRadio(state));
+    }
+
+    function renderKeybindPanel() {
+      ui.renderKeybinds(keybinds, listeningAction, (action) => {
+        listeningAction = action;
+        renderKeybindPanel();
+      });
+    }
+    renderKeybindPanel();
+
+    ui.els.zoneSelect.value = currentZoneId;
+    ui.buildSetupControls(sim);
+    renderer.rebuildCar(sim.spec, sim);
+    renderer.applyCustomization(sim.setup, sim);
+
+    // Restore saved graphics settings cleanly (defaulting to Medium preset for iGPUs)
+    try {
+      const savedRaw = global.localStorage.getItem("bharatdrive_gfx_v2") || global.localStorage.getItem("bharatdrive_gfx");
+      const gs = savedRaw ? JSON.parse(savedRaw) : { ...renderer.getGraphicsSettings(), perfMonitor: false };
+      renderer.applyGraphicsSettings(gs);
+      if (gs.preset && ui.els.gfxPreset) ui.els.gfxPreset.value = gs.preset;
+      if (gs.renderScale && ui.els.gfxScale) {
+        ui.els.gfxScale.value = gs.renderScale;
+        ui.els.gfxScaleVal.textContent = `${Number(gs.renderScale).toFixed(2)}x`;
+      }
+      if (gs.shadowQuality && ui.els.gfxShadows) ui.els.gfxShadows.value = gs.shadowQuality;
+      if (gs.drawDistance && ui.els.gfxDist) {
+        ui.els.gfxDist.value = gs.drawDistance;
+        ui.els.gfxDistVal.textContent = `${gs.drawDistance} m`;
+      }
+      if (gs.vegetationDensity && ui.els.gfxVeg) ui.els.gfxVeg.value = gs.vegetationDensity;
+      if (gs.envDetail && ui.els.gfxDetail) ui.els.gfxDetail.value = gs.envDetail;
+      if (ui.els.gfxAA) ui.els.gfxAA.checked = gs.antialias !== false;
+      ui.togglePerfMonitor(!!gs.perfMonitor);
+    } catch (_) {}
+
+    const unlockAudio = () => {
+      if (!audio.isEnabled() && ui.els.setAudio.checked) audio.init();
+    };
+
+    // Keyboard Event Handler (Supports remapped bindings + Sequential Z/X Manual Gearbox)
+    global.addEventListener("keydown", (e) => {
+      if (listeningAction) {
+        e.preventDefault();
+        if (e.code !== "Escape") {
+          keybinds[listeningAction] = e.code;
+          saveKeybinds(keybinds);
+        }
+        listeningAction = null;
+        renderKeybindPanel();
+        return;
+      }
+
+      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "SELECT")) return;
+      unlockAudio();
+      const code = e.code;
+      if (code === "KeyQ") {
+        if (e.ctrlKey) {
+          e.preventDefault();
+          const nextTx = sim.controls.gearboxMode === "auto" ? "manual" : "auto";
+          ApexSim.Physics.setGearboxMode(sim, nextTx);
+          ui.buildSetupControls(sim);
+          refreshHUD();
+          return;
+        }
+        if (!keys[code]) {
+          keys[code] = true;
+          ApexSim.Physics.cycleDriveMode(sim);
+          refreshHUD();
+        }
+        return;
+      }
+      if (!keys[code]) {
+        keys[code] = true;
+        if (code === keybinds.shiftUp) {
+          ApexSim.Physics.shiftUp(sim);
+          refreshHUD();
+        } else if (code === keybinds.shiftDown) {
+          ApexSim.Physics.shiftDown(sim);
+          refreshHUD();
+        } else if (code === keybinds.neutral) {
+          if (sim.drivetrain.gear === 0) ApexSim.Physics.selectGear(sim, 1);
+          else ApexSim.Physics.shiftNeutral(sim);
+          refreshHUD();
+        } else if (code === keybinds.reverse) {
+          ApexSim.Physics.selectGear(sim, -1);
+          refreshHUD();
+        } else if (code === keybinds.camera) {
+          renderer.cycleCamera();
+          refreshHUD();
+        } else if (code === keybinds.reset) {
+          ApexSim.Physics.resetToZone(sim, currentZoneId);
+          refreshHUD();
+        } else if (code === keybinds.lights) {
+          sim.lighting.headlights = (sim.lighting.headlights + 1) % 3;
+          refreshHUD();
+        } else if (code === keybinds.indLeft) {
+          sim.lighting.leftIndicator = !sim.lighting.leftIndicator;
+          if (sim.lighting.leftIndicator) sim.lighting.rightIndicator = false;
+          refreshHUD();
+        } else if (code === keybinds.indRight) {
+          sim.lighting.rightIndicator = !sim.lighting.rightIndicator;
+          if (sim.lighting.rightIndicator) sim.lighting.leftIndicator = false;
+          refreshHUD();
+        } else if (code === keybinds.hazard) {
+          sim.lighting.hazards = !sim.lighting.hazards;
+          refreshHUD();
+        } else if (code === keybinds.pause) {
+          sim.paused = !sim.paused;
+          refreshHUD();
+        } else if (code === keybinds.map) {
+          ui.toggleMap();
+        } else if (code === "Digit1") {
+          ApexSim.Physics.setTransferMode(sim, "2H");
+          sim.drivetrain.diffLockFront = false;
+          sim.drivetrain.diffLockCenter = false;
+          refreshHUD();
+        } else if (code === "Digit2") {
+          ApexSim.Physics.setTransferMode(sim, "4H");
+          refreshHUD();
+        } else if (code === "Digit3") {
+          ApexSim.Physics.setTransferMode(sim, "4L");
+          refreshHUD();
+        } else if (code === keybinds.engine) {
+          ApexSim.Physics.toggleEngine(sim);
+          refreshHUD();
+        } else if (code === keybinds.xray) {
+          xRay = !xRay;
+          renderer.setXRay(xRay);
+        } else if (code === "KeyV") {
+          ui.openSecondaryPanel("seat");
+          ui.els.btnXray.classList.toggle("active", xRay);
+        } else if (code === "KeyV") {
+          forceVecs = !forceVecs;
+          renderer.setForceVectors(forceVecs);
+        } else if (code === keybinds.workshop) {
+          ui.toggleSetupDrawer();
+        } else if (code === keybinds.controlsPanel) {
+          ui.toggleDashSettings();
+          sim.infotainmentPage = sim.infotainmentPage === "settings" ? "map" : "settings";
+          refreshHUD();
+        } else if (code === "KeyJ") {
+          const caps = ApexSim.Physics.getElectronicsCapabilities(sim);
+          if (caps.absSupported) {
+            ApexSim.Physics.setAbsEnabled(sim, !caps.absEnabled);
+            ui.buildSetupControls(sim);
+            refreshHUD();
+          }
+        } else if (code === "KeyK") {
+          const caps = ApexSim.Physics.getElectronicsCapabilities(sim);
+          if (caps.tcsSupported) {
+            ApexSim.Physics.setTcsEnabled(sim, !caps.tcsUserEnabled);
+            ui.buildSetupControls(sim);
+            refreshHUD();
+          }
+        } else if (code === "Tab") {
+          e.preventDefault();
+          ui.toggleTelemetry();
+        } else if (code === "Enter") {
+          if (sim.toll && sim.toll.pendingManual && ApexSim.Toll) {
+            ApexSim.Toll.payManualToll(sim);
+            refreshHUD();
+          } else if (sim.toll && sim.toll.atFuelStation && ApexSim.Toll) {
+            ApexSim.Toll.refuelAtStation(sim);
+            refreshHUD();
+          }
+        } else if (code === "Escape") {
+          if (ui.els.tollModal && !ui.els.tollModal.classList.contains("hidden")) ui.toggleTollModal(false);
+          else if (!ui.els.mapOverlay.classList.contains("hidden")) ui.toggleMap(false);
+          else if (!ui.els.setupDrawer.classList.contains("hidden")) ui.toggleSetupDrawer(false);
+          else ui.toggleMenu();
+        }
+      }
+      if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(code)) {
+        e.preventDefault();
+      }
+    });
+
+    global.addEventListener("keyup", (e) => {
+      keys[e.code] = false;
+    });
+
+    let dragging = false;
+    let downX = 0, downY = 0;
+    let lastMX = 0, lastMY = 0;
+    canvas.addEventListener("mousedown", (e) => {
+      unlockAudio();
+      dragging = true;
+      downX = e.clientX;
+      downY = e.clientY;
+      lastMX = e.clientX;
+      lastMY = e.clientY;
+    });
+    global.addEventListener("mouseup", (e) => {
+      if (dragging && Math.hypot(e.clientX - downX, e.clientY - downY) < 6) {
+        if (renderer.pickInfotainmentClick && renderer.pickInfotainmentClick(e.clientX, e.clientY, sim)) {
+          refreshHUD();
+        }
+      }
+      dragging = false;
+    });
+    global.addEventListener("mousemove", (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - lastMX;
+      const dy = e.clientY - lastMY;
+      lastMX = e.clientX;
+      lastMY = e.clientY;
+      if (renderer.getCameraMode().id === "orbit") {
+        renderer.updateOrbit(dx, dy, 0);
+      }
+    });
+    canvas.addEventListener("wheel", (e) => {
+      if (renderer.getCameraMode().id === "orbit") {
+        renderer.updateOrbit(0, 0, e.deltaY);
+        e.preventDefault();
+      }
+    }, { passive: false });
+
+    global.addEventListener("resize", () => renderer.resize());
+    renderer.resize();
+
+    function readRawInputs() {
+      let rawThrottle = keys[keybinds.throttle] || keys["ArrowUp"] || touchState.throttle ? 1 : 0;
+      let rawBrake = keys[keybinds.brake] || keys["ArrowDown"] || touchState.brake ? 1 : 0;
+      let rawSteer =
+        (keys[keybinds.steerLeft] || keys["ArrowLeft"] || touchState.left ? 1 : 0) -
+        (keys[keybinds.steerRight] || keys["ArrowRight"] || touchState.right ? 1 : 0);
+      const handbrake = keys[keybinds.handbrake] ? 1 : 0;
+      const horn = !!keys[keybinds.horn] || touchState.horn;
+
+      let usingGamepad = false;
+      if (navigator.getGamepads) {
+        const pads = navigator.getGamepads();
+        for (let i = 0; i < pads.length; i++) {
+          const gp = pads[i];
+          if (!gp) continue;
+          const ax0 = Math.abs(gp.axes[0]) > 0.05 ? -gp.axes[0] : 0;
+          const rt = gp.buttons[7] ? gp.buttons[7].value : 0;
+          const lt = gp.buttons[6] ? gp.buttons[6].value : 0;
+          const rb = !!(gp.buttons[5] && gp.buttons[5].pressed);
+          const lb = !!(gp.buttons[4] && gp.buttons[4].pressed);
+          if (rb && !gpPrevUp) ApexSim.Physics.shiftUp(sim);
+          if (lb && !gpPrevDown) ApexSim.Physics.shiftDown(sim);
+          gpPrevUp = rb;
+          gpPrevDown = lb;
+          if (Math.abs(ax0) > 0.05 || rt > 0.05 || lt > 0.05) {
+            usingGamepad = true;
+            rawSteer = ax0;
+            rawThrottle = rt;
+            rawBrake = lt;
+          }
+        }
+      }
+
+      // Cruise Control closed-loop speed hold
+      if (sim.cruiseControl.enabled) {
+        if (rawBrake > 0.1 || handbrake > 0.1 || sim.drivetrain.gear <= 0 || rawThrottle > 0.55) {
+          sim.cruiseControl.enabled = false;
+        } else {
+          const err = sim.cruiseControl.targetKmh - sim.speedKmh;
+          rawThrottle = M.clamp(0.18 + err * 0.06, 0, 0.90);
+        }
+      }
+
+      const hasAnyInput = rawThrottle !== 0 || rawBrake !== 0 || rawSteer !== 0 || handbrake !== 0 || horn || sim.cruiseControl.enabled;
+      if (hasAnyInput) sim.rawControls.active = true;
+      sim.rawControls.throttle = rawThrottle;
+      sim.rawControls.brake = rawBrake;
+      sim.rawControls.steer = rawSteer;
+      sim.rawControls.handbrake = handbrake;
+      sim.rawControls.horn = horn;
+      sim.rawControls.usingGamepad = usingGamepad;
+      sim.rawControls.kbFilterEnabled = kbFilterRef.enabled;
+    }
+
+    let lastTimeMs = performance.now();
+    let fpsLastMs = performance.now();
+    let fpsSmoothed = 0;
+    let frameMsSmoothed = 16.67;
+    let fpsAccumSec = 0;
+    let fpsFrames = 0;
+    function loop(nowMs) {
+      const dt = M.clamp((nowMs - lastTimeMs) / 1000, 0.001, 0.05);
+      lastTimeMs = nowMs;
+
+      const wallNow = performance.now();
+      const realDt = Math.max(0.0005, (wallNow - fpsLastMs) / 1000);
+      fpsLastMs = wallNow;
+      fpsFrames++;
+      fpsAccumSec += realDt;
+      if (fpsSmoothed === 0 && fpsFrames >= 2) {
+        fpsSmoothed = 1 / realDt;
+        frameMsSmoothed = realDt * 1000;
+      } else if (fpsAccumSec >= 0.25) {
+        fpsSmoothed = fpsFrames / fpsAccumSec;
+        frameMsSmoothed = (fpsAccumSec / fpsFrames) * 1000;
+        fpsFrames = 0;
+        fpsAccumSec = 0;
+      }
+
+      readRawInputs();
+      ApexSim.Physics.stepFrame(sim, dt);
+      renderer.update(sim, dt);
+      const camNow = renderer.getCameraMode();
+      audio.update(sim, camNow ? camNow.id : "chase", renderer.getOrbitDist ? renderer.getOrbitDist() : 6.4);
+      const perfData = ui.isPerfMonitorOpen()
+        ? { ...renderer.getPerfStats(), frameMs: frameMsSmoothed }
+        : null;
+      ui.updateHUD(sim, renderer.getCameraMode(), fpsSmoothed || (1 / realDt), perfData);
+
+      requestAnimationFrame(loop);
+    }
+
+    requestAnimationFrame(loop);
+
+    ApexSim.app = {
+      getSim: () => sim,
+      getRenderer: () => renderer,
+      getUI: () => ui,
+      getAudio: () => audio,
+      getFps: () => fpsSmoothed,
+      getKeybinds: () => ({ ...keybinds }),
+      selectVehicle,
+      setZone: (zid) => {
+        currentZoneId = zid;
+        ui.els.zoneSelect.value = zid;
+        ApexSim.Physics.resetToZone(sim, zid);
+      },
+      closeMenu: () => ui.toggleMenu(false),
+      setXRay: (v) => {
+        xRay = !!v;
+        renderer.setXRay(xRay);
+        ui.els.btnXray.classList.toggle("active", xRay);
+      },
+    };
+  }
+
+  global.addEventListener("DOMContentLoaded", startApp);
+})(window);

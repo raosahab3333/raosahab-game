@@ -1,0 +1,1765 @@
+(function (global) {
+  "use strict";
+
+  const ApexSim = (global.ApexSim = global.ApexSim || {});
+  const M = ApexSim.Math;
+
+  function makeAsphaltTexture(isDark) {
+    const c = document.createElement("canvas");
+    c.width = 512;
+    c.height = 512;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = isDark ? "#4a4f57" : "#585e68";
+    ctx.fillRect(0, 0, 512, 512);
+    // Longitudinal roller/tyre wear subtle variations
+    for (let s = 0; s < 32; s++) {
+      const yBand = (s / 32) * 512;
+      ctx.fillStyle = s % 2 === 0 ? "rgba(255,255,255,0.032)" : "rgba(0,0,0,0.042)";
+      ctx.fillRect(0, yBand, 512, 8 + (s % 5));
+    }
+    // Mineral stone aggregate flecks (visible cleanly across mip levels)
+    for (let i = 0; i < 14000; i++) {
+      const v = (isDark ? 48 : 62) + Math.floor(Math.random() * 68);
+      const sz = i % 5 === 0 ? 4 : 3;
+      ctx.fillStyle = `rgb(${v},${v + 2},${v + 4})`;
+      ctx.fillRect(Math.random() * 512, Math.random() * 512, sz, sz);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(7, 7);
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  function makePlasterTexture() {
+    const c = document.createElement("canvas");
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#efeae0";
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 3500; i++) {
+      const v = 210 + Math.floor(Math.random() * 35);
+      ctx.fillStyle = `rgb(${v},${v - 2},${v - 6})`;
+      ctx.fillRect(Math.random() * 256, Math.random() * 256, 3, 3);
+    }
+    const g = ctx.createLinearGradient(0, 195, 0, 256);
+    g.addColorStop(0, "rgba(80,68,52,0)");
+    g.addColorStop(1, "rgba(70,58,44,0.28)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 195, 256, 61);
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+
+  function makeSignTexture(title, subtitle, bg = "#1e3a8a", fg = "#ffffff") {
+    const c = document.createElement("canvas");
+    c.width = 512;
+    c.height = 160;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 512, 160);
+    ctx.strokeStyle = fg;
+    ctx.lineWidth = 6;
+    ctx.strokeRect(8, 8, 496, 144);
+    ctx.fillStyle = fg;
+    ctx.font = "bold 36px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(title, 256, 74, 464);
+    if (subtitle) {
+      ctx.font = "bold 22px sans-serif";
+      ctx.fillStyle = "#fde047";
+      ctx.fillText(subtitle, 256, 122, 464);
+    }
+    return new THREE.CanvasTexture(c);
+  }
+
+  // Merge static positioned/scaled BufferGeometries sharing a material into one draw call
+  function mergeEntries(entries, withVertexColor = false) {
+    if (!entries || entries.length === 0) return null;
+    let totalVerts = 0;
+    let totalIdx = 0;
+    for (let i = 0; i < entries.length; i++) {
+      const g = entries[i].geo;
+      totalVerts += g.attributes.position.count;
+      totalIdx += g.index ? g.index.count : g.attributes.position.count;
+    }
+
+    const pos = new Float32Array(totalVerts * 3);
+    const norm = new Float32Array(totalVerts * 3);
+    const uv = new Float32Array(totalVerts * 2);
+    const col = withVertexColor ? new Float32Array(totalVerts * 3) : null;
+    const idx = new (totalVerts > 65535 ? Uint32Array : Uint16Array)(totalIdx);
+
+    const v3 = new THREE.Vector3();
+    const nMat = new THREE.Matrix3();
+    let vOff = 0;
+    let iOff = 0;
+
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i];
+      const g = e.geo;
+      const m = e.matrix;
+      nMat.getNormalMatrix(m);
+      const pAttr = g.attributes.position;
+      const nAttr = g.attributes.normal;
+      const uAttr = g.attributes.uv;
+      const cAttr = g.attributes.color;
+      const vCount = pAttr.count;
+      const cr = e.color ? e.color.r : 1;
+      const cg = e.color ? e.color.g : 1;
+      const cb = e.color ? e.color.b : 1;
+
+      for (let v = 0; v < vCount; v++) {
+        const vo = (vOff + v) * 3;
+        v3.fromBufferAttribute(pAttr, v).applyMatrix4(m);
+        pos[vo] = v3.x;
+        pos[vo + 1] = v3.y;
+        pos[vo + 2] = v3.z;
+
+        if (nAttr) {
+          v3.fromBufferAttribute(nAttr, v).applyMatrix3(nMat).normalize();
+          norm[vo] = v3.x;
+          norm[vo + 1] = v3.y;
+          norm[vo + 2] = v3.z;
+        } else {
+          norm[vo] = 0;
+          norm[vo + 1] = 1;
+          norm[vo + 2] = 0;
+        }
+
+        if (uAttr) {
+          const uo = (vOff + v) * 2;
+          uv[uo] = uAttr.getX(v);
+          uv[uo + 1] = uAttr.getY(v);
+        }
+
+        if (col) {
+          if (cAttr) {
+            col[vo] = cAttr.getX(v) * cr;
+            col[vo + 1] = cAttr.getY(v) * cg;
+            col[vo + 2] = cAttr.getZ(v) * cb;
+          } else {
+            col[vo] = cr;
+            col[vo + 1] = cg;
+            col[vo + 2] = cb;
+          }
+        }
+      }
+
+      if (g.index) {
+        const gi = g.index;
+        for (let k = 0; k < gi.count; k++) idx[iOff + k] = gi.getX(k) + vOff;
+        iOff += gi.count;
+      } else {
+        for (let k = 0; k < vCount; k++) idx[iOff + k] = k + vOff;
+        iOff += vCount;
+      }
+      vOff += vCount;
+    }
+
+    const out = new THREE.BufferGeometry();
+    out.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    out.setAttribute("normal", new THREE.BufferAttribute(norm, 3));
+    out.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+    if (col) out.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    out.setIndex(new THREE.BufferAttribute(idx, 1));
+    out.computeBoundingSphere();
+    return out;
+  }
+
+  let _sharedSignPoleGeo = null;
+  let _sharedSignPoleMat = null;
+  let _sharedUnitBoxGeo = null;
+
+  function getSharedUnitBox() {
+    if (!_sharedUnitBoxGeo) _sharedUnitBoxGeo = new THREE.BoxGeometry(1, 1, 1);
+    return _sharedUnitBoxGeo;
+  }
+
+  function createSignboard(title, subtitle, bg, fg, w = 5.5, h = 1.8) {
+    if (!_sharedSignPoleGeo) {
+      _sharedSignPoleGeo = new THREE.CylinderGeometry(0.08, 0.08, 4.2, 6);
+      _sharedSignPoleMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.65, roughness: 0.4 });
+    }
+    const g = new THREE.Group();
+    const p1 = new THREE.Mesh(_sharedSignPoleGeo, _sharedSignPoleMat);
+    p1.position.set(-w * 0.36, 2.1, 0);
+    const p2 = new THREE.Mesh(_sharedSignPoleGeo, _sharedSignPoleMat);
+    p2.position.set(w * 0.36, 2.1, 0);
+    const board = new THREE.Mesh(
+      getSharedUnitBox(),
+      new THREE.MeshStandardMaterial({ map: makeSignTexture(title, subtitle, bg, fg), roughness: 0.5 })
+    );
+    board.scale.set(w, h, 0.14);
+    board.position.set(0, 3.6, 0);
+    g.add(p1, p2, board);
+    return g;
+  }
+
+  function buildWorld(scene) {
+    const asphaltTex = makeAsphaltTexture(false);
+    const darkAsphaltTex = makeAsphaltTexture(true);
+    const plasterTex = makePlasterTexture();
+
+    const vegInstancedMeshes = [];
+    const shadowCasterGroups = [];
+    const reflectiveMaterials = [];
+    const distanceZones = [];
+    const detailGroups = [];
+
+    // 1. Home Residence & Km 0 Ground Terrain (smoothly hands off to streaming expressway terrain at s >= 240m)
+    const minX = -260, maxX = 280, minY = -260, maxY = 260;
+    const gx = 64, gy = 64;
+    const tPos = new Float32Array((gx + 1) * (gy + 1) * 3);
+    const tCol = new Float32Array((gx + 1) * (gy + 1) * 3);
+    const tNorm = new Float32Array((gx + 1) * (gy + 1) * 3);
+    const tIdx = new Uint16Array(gx * gy * 6);
+    const tRow = gy + 1;
+
+    for (let ix = 0; ix <= gx; ix++) {
+      const isoX = M.lerp(minX, maxX, ix / gx);
+      for (let iy = 0; iy <= gy; iy++) {
+        const isoY = M.lerp(minY, maxY, iy / gy);
+        const s = ApexSim.Track.sampleHeightAndSurface(isoX, isoY, 0);
+        const isRoadOrYard = s.roadType !== "field";
+        const drop = isRoadOrYard ? -0.20 : 0;
+        const p3 = M.isoVecToThree({ x: isoX, y: isoY, z: s.z + drop });
+        const o = (ix * tRow + iy) * 3;
+        tPos[o] = p3.x;
+        tPos[o + 1] = p3.y;
+        tPos[o + 2] = p3.z;
+        tNorm[o] = 0; tNorm[o + 1] = 1; tNorm[o + 2] = 0;
+
+        // Multi-crop agricultural palette surrounding the compound
+        const fieldCell = Math.sin(isoX * 0.032) * Math.cos(isoY * 0.032);
+        const isMustard = fieldCell > 0.35;
+        const patch = 0.03 * Math.sin(isoX * 0.045 + isoY * 0.025);
+        tCol[o] = (isMustard ? 0.42 : 0.25) + patch;
+        tCol[o + 1] = (isMustard ? 0.48 : 0.41) + patch;
+        tCol[o + 2] = isMustard ? 0.17 : 0.19;
+      }
+    }
+    let ip = 0;
+    for (let ix = 0; ix < gx; ix++) {
+      for (let iy = 0; iy < gy; iy++) {
+        const a = ix * tRow + iy, b = (ix + 1) * tRow + iy, c = (ix + 1) * tRow + iy + 1, d = ix * tRow + iy + 1;
+        tIdx[ip++] = a; tIdx[ip++] = b; tIdx[ip++] = d;
+        tIdx[ip++] = b; tIdx[ip++] = c; tIdx[ip++] = d;
+      }
+    }
+    const hubTerrainGeo = new THREE.BufferGeometry();
+    hubTerrainGeo.setAttribute("position", new THREE.BufferAttribute(tPos, 3));
+    hubTerrainGeo.setAttribute("color", new THREE.BufferAttribute(tCol, 3));
+    hubTerrainGeo.setAttribute("normal", new THREE.BufferAttribute(tNorm, 3));
+    hubTerrainGeo.setIndex(new THREE.BufferAttribute(tIdx, 1));
+    hubTerrainGeo.computeVertexNormals();
+    const hubTerrainMesh = new THREE.Mesh(hubTerrainGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0.0 }));
+    hubTerrainMesh.receiveShadow = true;
+    scene.add(hubTerrainMesh);
+
+    // Moving far countryside horizon ground skirt & hills silhouette following camera along all 55 km
+    // Kept safely below deepest road valley (-3.31m) & drainage toe (-3.70m) so horizon plane never cuts road
+    const farGround = new THREE.Mesh(
+      new THREE.PlaneGeometry(7800, 7800),
+      new THREE.MeshStandardMaterial({ color: 0x3b5830, roughness: 0.98 })
+    );
+    farGround.rotation.x = -Math.PI / 2;
+    farGround.position.y = -6.5;
+    farGround.receiveShadow = true;
+    scene.add(farGround);
+
+    const ridgeN = 72;
+    const rPos = [], rIdx = [];
+    for (let i = 0; i <= ridgeN; i++) {
+      const a = (i / ridgeN) * Math.PI * 2;
+      const rad = 2900;
+      const h = 42 + 24 * Math.sin(a * 5) + 12 * Math.cos(a * 11);
+      rPos.push(Math.cos(a) * rad, -14, Math.sin(a) * rad);
+      rPos.push(Math.cos(a) * rad, h, Math.sin(a) * rad);
+    }
+    for (let i = 0; i < ridgeN; i++) {
+      const b0 = i * 2, t0 = b0 + 1, b1 = b0 + 2, t1 = b0 + 3;
+      rIdx.push(b0, t0, b1, t0, t1, b1);
+    }
+    const ridgeGeo = new THREE.BufferGeometry();
+    ridgeGeo.setAttribute("position", new THREE.Float32BufferAttribute(rPos, 3));
+    ridgeGeo.setIndex(rIdx);
+    ridgeGeo.computeVertexNormals();
+    const horizonRidge = new THREE.Mesh(ridgeGeo, new THREE.MeshStandardMaterial({ color: 0x5c758a, roughness: 1.0, side: THREE.DoubleSide }));
+    scene.add(horizonRidge);
+
+    // 2. Build Starting House Compound & Private Access Driveway -> Km 0 Taper
+    buildHouseCompound(scene, plasterTex, darkAsphaltTex, {
+      vegInstancedMeshes,
+      shadowCasterGroups,
+      reflectiveMaterials,
+      distanceZones,
+      detailGroups,
+    });
+
+    // 3. Build Km 25 Flyover Underpass/Ramps & Km 50 Service Road Interchange
+    buildInterchangeRoads(scene, darkAsphaltTex, { distanceZones });
+
+    // 4. Build Streaming 55.04 km 8-Lane Divided Expressway with Separated Carriageways & Physical Median
+    const expStreamer = createExpresswayStreamer(scene, darkAsphaltTex, asphaltTex, plasterTex, {
+      vegInstancedMeshes,
+      reflectiveMaterials,
+      shadowCasterGroups,
+    });
+
+    let lastCullTick = 999;
+    let currentVegMult = 1.0;
+    let currentDetailLevel = "high";
+
+    function setVegetationDensity(level) {
+      currentVegMult = level === "low" ? 0.35 : level === "medium" ? 0.65 : 1.0;
+      for (let i = 0; i < vegInstancedMeshes.length; i++) {
+        const entry = vegInstancedMeshes[i];
+        if (!entry.mesh) continue;
+        entry.mesh.count = Math.max(0, Math.round(entry.baseCount * currentVegMult));
+      }
+      if (expStreamer) expStreamer.setVegMult(currentVegMult);
+    }
+
+    function applySettings(gs, envTex) {
+      if (!gs) return;
+      setVegetationDensity(gs.vegetationDensity || "high");
+      currentDetailLevel = gs.envDetail || "high";
+      const allowCast = gs.shadowQuality !== "off" && gs.shadows !== false;
+      for (let i = 0; i < shadowCasterGroups.length; i++) {
+        shadowCasterGroups[i].castShadow = allowCast;
+      }
+      const useEnv = gs.preset !== "low" && envTex;
+      for (let i = 0; i < reflectiveMaterials.length; i++) {
+        const rm = reflectiveMaterials[i];
+        if (rm.envMap !== (useEnv ? envTex : null)) {
+          rm.envMap = useEnv ? envTex : null;
+          rm.needsUpdate = true;
+        }
+      }
+      lastCullTick = 999;
+    }
+
+    function update(camPos3, gs, force = false, sim = null, camFrustum = null) {
+      if (!camPos3) return;
+      farGround.position.x = camPos3.x;
+      farGround.position.z = camPos3.z;
+      horizonRidge.position.x = camPos3.x;
+      horizonRidge.position.z = camPos3.z;
+
+      if (expStreamer) {
+        expStreamer.update(camPos3, gs, currentDetailLevel, sim, camFrustum);
+      }
+
+      lastCullTick++;
+      if (!force && lastCullTick < 5) return;
+      lastCullTick = 0;
+
+      const drawDist = (gs && gs.drawDistance) || 1200;
+      const detailMult = currentDetailLevel === "low" ? 0.55 : currentDetailLevel === "medium" ? 0.85 : 1.3;
+
+      for (let i = 0; i < distanceZones.length; i++) {
+        const z = distanceZones[i];
+        const dx = camPos3.x - z.center3.x;
+        const dz = camPos3.z - z.center3.z;
+        const r = drawDist + z.radius;
+        z.group.visible = (dx * dx + dz * dz) <= r * r;
+      }
+
+      for (let i = 0; i < detailGroups.length; i++) {
+        const d = detailGroups[i];
+        if (currentDetailLevel === "low") {
+          d.group.visible = false;
+        } else {
+          const dx = camPos3.x - d.center3.x;
+          const dz = camPos3.z - d.center3.z;
+          const maxD = d.baseDist * detailMult;
+          d.group.visible = (dx * dx + dz * dz) <= maxD * maxD;
+        }
+      }
+    }
+
+    return {
+      update,
+      applySettings,
+      setVegetationDensity,
+    };
+  }
+
+  // ==================== 1. MODERN INDIAN HOUSE COMPOUND & DRIVEWAY LINK ====================
+  function buildHouseCompound(scene, plasterTex, darkAsphaltTex, reg) {
+    const T = ApexSim.Track;
+    const hc = T.HOUSE_COMPOUND;
+    const grp = new THREE.Group();
+    const detailGrp = new THREE.Group();
+    grp.add(detailGrp);
+    scene.add(grp);
+
+    const center3 = M.isoVecToThree({ x: hc.centerX, y: hc.centerY, z: 0 });
+    reg.distanceZones.push({ group: grp, center3, radius: 380 });
+    reg.detailGroups.push({ group: detailGrp, center3, baseDist: 320 });
+
+    const unitBox = getSharedUnitBox();
+    const dummy = new THREE.Object3D();
+    const plasterBuckets = [];
+    const terracottaBuckets = [];
+    const slateBuckets = [];
+    const glassBuckets = [];
+    const woodBuckets = [];
+    const ironBuckets = [];
+    const glowBuckets = [];
+
+    const pushBox = (list, isoX, isoY, isoZ, sxIso, syIso, hZ, rotZ = 0, col = null) => {
+      const p3 = M.isoVecToThree({ x: isoX, y: isoY, z: isoZ });
+      dummy.position.set(p3.x, p3.y, p3.z);
+      dummy.rotation.set(0, rotZ, 0);
+      dummy.scale.set(syIso, hZ, sxIso);
+      dummy.updateMatrix();
+      list.push({ geo: unitBox, matrix: dummy.matrix.clone(), color: col });
+    };
+
+    // 1. Paved Courtyard Apron & Carport Slab
+    const yb = hc.yardBounds;
+    const yardW = yb.maxY - yb.minY;
+    const yardD = yb.maxX - yb.minX;
+    const yardPos = M.isoVecToThree({ x: (yb.minX + yb.maxX) * 0.5, y: (yb.minY + yb.maxY) * 0.5, z: 0.015 });
+    const yardMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(yardW, yardD),
+      new THREE.MeshStandardMaterial({ color: 0x8b867d, roughness: 0.88, metalness: 0.02 })
+    );
+    yardMesh.rotation.x = -Math.PI / 2;
+    yardMesh.position.set(yardPos.x, yardPos.y, yardPos.z);
+    yardMesh.receiveShadow = true;
+    grp.add(yardMesh);
+
+    // Sculpted Private Access Road flaring cleanly from Gate (-32, 0) into Km 0 Expressway (0, 0)
+    const nTap = 12;
+    const drPos = [], drCol = [], drUv = [], drIdx = [];
+    for (let i = 0; i <= nTap; i++) {
+      const t = i / nTap;
+      const ix = M.lerp(-34, 4, t);
+      const halfW = M.lerp(4.9, 15.55, M.smoothstep(-32, 2, ix));
+      const stops = [-halfW - 1.5, -halfW, 0, halfW, halfW + 1.5];
+      for (let j = 0; j < stops.length; j++) {
+        const iy = stops[j];
+        const p3 = M.isoVecToThree({ x: ix, y: iy, z: (j === 0 || j === 4) ? 0.01 : 0.022 });
+        drPos.push(p3.x, p3.y, p3.z);
+        drUv.push(ix * 0.14, iy * 0.14);
+        if (j === 0 || j === 4) drCol.push(0.52, 0.48, 0.41);
+        else drCol.push(0.41, 0.43, 0.47);
+      }
+    }
+    for (let i = 0; i < nTap; i++) {
+      for (let j = 0; j < 4; j++) {
+        const a = i * 5 + j, b = (i + 1) * 5 + j, c = (i + 1) * 5 + j + 1, d = i * 5 + j + 1;
+        drIdx.push(a, b, d, b, c, d);
+      }
+    }
+    const drGeo = new THREE.BufferGeometry();
+    drGeo.setAttribute("position", new THREE.Float32BufferAttribute(drPos, 3));
+    drGeo.setAttribute("color", new THREE.Float32BufferAttribute(drCol, 3));
+    drGeo.setAttribute("uv", new THREE.Float32BufferAttribute(drUv, 2));
+    drGeo.setIndex(drIdx);
+    drGeo.computeVertexNormals();
+    const drMesh = new THREE.Mesh(drGeo, new THREE.MeshStandardMaterial({ map: darkAsphaltTex, vertexColors: true, roughness: 0.86, metalness: 0.02 }));
+    drMesh.receiveShadow = true;
+    grp.add(drMesh);
+
+    // Driveway white edge markings
+    const edgeMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+    for (const ey of [-4.6, 4.6]) {
+      const ep = M.isoVecToThree({ x: -18, y: ey, z: 0.032 });
+      const em = new THREE.Mesh(unitBox, edgeMat);
+      em.scale.set(0.16, 0.02, 26);
+      em.position.set(ep.x, ep.y, ep.z);
+      grp.add(em);
+    }
+
+    // 2. Landscaped Lawn Beds inside Compound (north & south of courtyard)
+    const lawnMat = new THREE.MeshStandardMaterial({ color: 0x3b7a2c, roughness: 0.94 });
+    for (const [lx, ly, lw, ld] of [
+      [-68, -19.2, 7.2, 62],
+      [-55, 19.2, 13.0, 42],
+    ]) {
+      const lp = M.isoVecToThree({ x: lx, y: ly, z: 0.04 });
+      const lm = new THREE.Mesh(unitBox, lawnMat);
+      lm.scale.set(lw, 0.06, ld);
+      lm.position.set(lp.x, lp.y, lp.z);
+      lm.receiveShadow = true;
+      grp.add(lm);
+    }
+
+    // 3. Detailed 2-Storey Modern Indian Residence at (-86, +14)
+    const hb = hc.houseBox;
+    const cream = new THREE.Color("#f5efe2");
+    const warmSand = new THREE.Color("#e6d8c3");
+
+    // Main Ground Floor & Upper Storey Blocks + Terraces
+    pushBox(plasterBuckets, hb.cx, hb.cy, 2.0, hb.d, hb.w, 4.0, 0, cream);
+    pushBox(plasterBuckets, hb.cx - 1.2, hb.cy + 1.0, 5.4, hb.d - 2.6, hb.w - 3.0, 3.0, 0, warmSand);
+    // Floating Roof Slabs & Parapet Framing
+    pushBox(slateBuckets, hb.cx, hb.cy, 4.05, hb.d + 1.2, hb.w + 1.2, 0.28);
+    pushBox(slateBuckets, hb.cx - 1.2, hb.cy + 1.0, 6.95, hb.d - 1.6, hb.w - 2.0, 0.30);
+    // Rooftop parapet trim
+    for (const sx of [-1, 1]) pushBox(plasterBuckets, hb.cx - 1.2 + sx * ((hb.d - 2.4) * 0.5), hb.cy + 1.0, 7.38, 0.22, hb.w - 2.4, 0.55, 0, cream);
+    for (const sy of [-1, 1]) pushBox(plasterBuckets, hb.cx - 1.2, hb.cy + 1.0 + sy * ((hb.w - 2.8) * 0.5), 7.38, hb.d - 2.4, 0.22, 0.55, 0, cream);
+
+    // Terracotta Architectural Feature Fin + Entrance Columns + Pergola Porch
+    pushBox(terracottaBuckets, hb.cx + 4.0, hb.cy - hb.w * 0.5 - 0.15, 3.6, 2.8, 0.35, 7.0);
+    // Double-height Covered Veranda Porch overlooking the courtyard driveway (south face: cy - hb.w*0.5)
+    const porchY = hb.cy - hb.w * 0.5 - 2.2;
+    pushBox(slateBuckets, hb.cx + 1.5, porchY, 3.6, 8.6, 4.4, 0.26);
+    for (const px of [hb.cx - 2.2, hb.cx + 5.2]) {
+      pushBox(slateBuckets, px, porchY - 1.8, 1.8, 0.42, 0.42, 3.6);
+    }
+    // Warm Recessed Front Doorway & Glass Windows + Upper Balcony Glass Balustrade
+    pushBox(woodBuckets, hb.cx + 1.2, hb.cy - hb.w * 0.5 - 0.04, 1.45, 2.2, 0.12, 2.9);
+    pushBox(glowBuckets, hb.cx + 1.2, porchY - 0.5, 3.35, 1.2, 1.2, 0.08);
+    for (const wx of [hb.cx - 4.2, hb.cx + 5.4]) {
+      pushBox(glassBuckets, wx, hb.cy - hb.w * 0.5 - 0.05, 2.0, 2.6, 0.10, 1.6);
+      pushBox(glassBuckets, wx, hb.cy - hb.w * 0.5 + 1.42, 5.4, 2.6, 0.10, 1.5);
+    }
+    // Upper Balcony Glass Railings overlooking driveway
+    pushBox(glassBuckets, hb.cx + 1.0, hb.cy - hb.w * 0.5 + 0.1, 4.55, 10.5, 0.08, 0.85);
+    // Side Carport Pergola next to villa porch (clear of camera chase path at y=-1.8)
+    pushBox(slateBuckets, -68.0, 5.2, 3.6, 7.6, 5.0, 0.18);
+    for (const cx of [-71.2, -64.8]) {
+      pushBox(slateBuckets, cx, 7.2, 1.8, 0.30, 0.30, 3.6);
+    }
+    for (let bi = -3; bi <= 3; bi++) {
+      pushBox(woodBuckets, -68.0 + bi * 1.0, 5.2, 3.74, 0.14, 4.6, 0.12);
+    }
+    // Courtyard Driveway Guide Curbs leading straight to open main gate (-32, 0)
+    for (const cy of [-5.4, 5.4]) {
+      pushBox(terracottaBuckets, -62.0, cy, 0.09, 58.0, 0.28, 0.18);
+    }
+
+    // 4. Perimeter Boundary Walls & Grand Open Main Gate (x = -32, y in [-5.5, +5.5] OPEN)
+    const wb = hc.wallBounds;
+    const wCol = new THREE.Color("#ede8dc");
+    // West back wall
+    pushBox(plasterBuckets, wb.minX, (wb.minY + wb.maxY) * 0.5, 1.0, 0.35, wb.maxY - wb.minY, 2.0, 0, wCol);
+    // North & South side walls
+    pushBox(plasterBuckets, (wb.minX + wb.maxX) * 0.5, wb.maxY, 1.0, wb.maxX - wb.minX, 0.35, 2.0, 0, wCol);
+    pushBox(plasterBuckets, (wb.minX + wb.maxX) * 0.5, wb.minY, 1.0, wb.maxX - wb.minX, 0.35, 2.0, 0, wCol);
+    // Front East walls split cleanly around wide 11m open entrance gate
+    const gh = hc.gateHalfWidth;
+    pushBox(plasterBuckets, wb.maxX, (gh + wb.maxY) * 0.5, 1.0, 0.38, wb.maxY - gh, 2.0, 0, wCol);
+    pushBox(plasterBuckets, wb.maxX, (wb.minY - gh) * 0.5, 1.0, 0.38, wb.maxY - gh, 2.0, 0, wCol);
+    // Stone Coping Caps & Grand Gate Pillars + Warm Coach Lamps + Open Decorative Iron Gate Leaves
+    for (const gy of [-gh, gh]) {
+      pushBox(terracottaBuckets, wb.maxX, gy, 1.35, 0.95, 0.95, 2.7);
+      pushBox(glowBuckets, wb.maxX, gy, 2.85, 0.45, 0.45, 0.35);
+      // Gate leaves swung cleanly inward open along driveway edges
+      const signG = gy >= 0 ? 1 : -1;
+      pushBox(ironBuckets, wb.maxX - 2.3, gy - signG * 0.35, 1.05, 4.2, 0.12, 1.85);
+    }
+
+    // House Solar Panels + Water Tank in Detail Layer
+    const solarMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, metalness: 0.72, roughness: 0.18 });
+    const tankMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.35 });
+    const plasterMat = new THREE.MeshStandardMaterial({ map: plasterTex, vertexColors: true, roughness: 0.86 });
+    const terraMat = new THREE.MeshStandardMaterial({ color: 0x9a4a33, roughness: 0.82 });
+    const slateMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.58, metalness: 0.25 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.14, metalness: 0.72 });
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x784421, roughness: 0.80 });
+    const ironMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, metalness: 0.65, roughness: 0.40 });
+    const glowMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    reg.reflectiveMaterials.push(glassMat, solarMat);
+
+    const addBatched = (parent, entries, mat, withCol, castShadow) => {
+      if (!entries.length) return;
+      const geo = mergeEntries(entries, withCol);
+      const m = new THREE.Mesh(geo, mat);
+      m.receiveShadow = true;
+      if (castShadow) {
+        m.castShadow = true;
+        reg.shadowCasterGroups.push(m);
+      }
+      parent.add(m);
+    };
+    addBatched(grp, plasterBuckets, plasterMat, true, true);
+    addBatched(grp, terracottaBuckets, terraMat, false, true);
+    addBatched(grp, slateBuckets, slateMat, false, true);
+    addBatched(grp, glassBuckets, glassMat, false, false);
+    addBatched(grp, woodBuckets, woodMat, false, false);
+    addBatched(grp, ironBuckets, ironMat, false, false);
+    addBatched(grp, glowBuckets, glowMat, false, false);
+
+    // Rooftop tank & solar array
+    const tankMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 1.3, 10), tankMat);
+    const tp3 = M.isoVecToThree({ x: hb.cx - 3.5, y: hb.cy + 3.2, z: 7.7 });
+    tankMesh.position.set(tp3.x, tp3.y, tp3.z);
+    const solarMesh = new THREE.Mesh(unitBox, solarMat);
+    const sp3 = M.isoVecToThree({ x: hb.cx + 1.0, y: hb.cy + 1.5, z: 7.25 });
+    solarMesh.scale.set(2.4, 0.08, 3.0);
+    solarMesh.position.set(sp3.x, sp3.y, sp3.z);
+    solarMesh.rotation.z = 0.25;
+    detailGrp.add(tankMesh, solarMesh);
+
+    // Residence Nameplate & Km 0 Gate Directional Sign
+    const homeSign = createSignboard("HOME RESIDENCE", "PRIVATE DRIVEWAY -> BHARAT EXPRESSWAY", "#1e293b", "#fde047", 5.2, 1.45);
+    const hs3 = M.isoVecToThree({ x: wb.maxX + 1.5, y: 8.6, z: 0 });
+    homeSign.position.set(hs3.x, 0, hs3.z);
+    homeSign.rotation.y = Math.PI * 0.5;
+    detailGrp.add(homeSign);
+
+    // Courtyard & Perimeter Garden Trees (InstancedMesh)
+    const gardenTrees = [
+      [-95, -18, 1.25], [-76, -20, 1.15], [-46, -18, 1.3],
+      [-50, 21, 1.2], [-96, 22, 1.35], [-20, -14, 1.1], [-20, 14, 1.15],
+    ];
+    const tTrunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.24, 0.38, 3.2, 6), new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.94 }), gardenTrees.length);
+    const tCrown = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(2.5, 1), new THREE.MeshStandardMaterial({ color: 0x2f6d2f, roughness: 0.86 }), gardenTrees.length);
+    for (let i = 0; i < gardenTrees.length; i++) {
+      const [tx, ty, sc] = gardenTrees[i];
+      const p3 = M.isoVecToThree({ x: tx, y: ty, z: 0 });
+      dummy.position.set(p3.x, 1.6 * sc, p3.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(sc, sc, sc); dummy.updateMatrix();
+      tTrunk.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(p3.x, 4.1 * sc, p3.z); dummy.scale.set(sc * 1.1, sc * 0.95, sc * 1.1); dummy.updateMatrix();
+      tCrown.setMatrixAt(i, dummy.matrix);
+    }
+    grp.add(tTrunk, tCrown);
+    reg.vegInstancedMeshes.push({ mesh: tTrunk, baseCount: gardenTrees.length });
+    reg.vegInstancedMeshes.push({ mesh: tCrown, baseCount: gardenTrees.length });
+  }
+
+  // ==================== 2. KM 25 UNDERPASS/RAMPS & KM 50 SERVICE INTERCHANGE ====================
+  function buildInterchangeRoads(scene, darkAsphaltTex, reg) {
+    const segs = ApexSim.Track.ROAD_SEGMENTS.filter((s) => s.id !== "house_driveway");
+    const identityMat = new THREE.Matrix4();
+    const km25List = [];
+    const km50List = [];
+
+    for (const seg of segs) {
+      const dx = seg.bx - seg.ax;
+      const dy = seg.by - seg.ay;
+      const len = Math.hypot(dx, dy);
+      const steps = Math.max(4, Math.ceil(len / 8));
+      const latStops = [-seg.halfW - seg.shoulderW, -seg.halfW, 0, seg.halfW, seg.halfW + seg.shoulderW];
+      const rowW = latStops.length;
+      const pos = [], col = [], uvs = [], idx = [];
+      const nx = -dy / len, ny = dx / len;
+
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const cx = M.lerp(seg.ax, seg.bx, t);
+        const cy = M.lerp(seg.ay, seg.by, t);
+        for (let j = 0; j < rowW; j++) {
+          const lat = latStops[j];
+          const ix = cx + nx * lat;
+          const iy = cy + ny * lat;
+          const p3 = M.isoVecToThree({ x: ix, y: iy, z: 0.02 });
+          pos.push(p3.x, p3.y, p3.z);
+          uvs.push((t * len) * 0.18, lat * 0.18);
+          const isShoulder = j === 0 || j === rowW - 1;
+          if (isShoulder) col.push(0.52, 0.48, 0.41);
+          else col.push(0.41, 0.43, 0.47);
+        }
+      }
+      for (let i = 0; i < steps; i++) {
+        for (let j = 0; j < rowW - 1; j++) {
+          const a = i * rowW + j, b = (i + 1) * rowW + j, c = (i + 1) * rowW + j + 1, d = i * rowW + j + 1;
+          idx.push(a, b, d, b, c, d);
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+      geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(idx);
+      geo.computeVertexNormals();
+      (seg.id.startsWith("exp_km25") ? km25List : km50List).push({ geo, matrix: identityMat });
+    }
+
+    const matDark = new THREE.MeshStandardMaterial({ map: darkAsphaltTex, vertexColors: true, roughness: 0.86, metalness: 0.02 });
+    for (const [list, sRef] of [[km25List, 25000], [km50List, 50000]]) {
+      if (!list.length) continue;
+      const g = new THREE.Group();
+      const mesh = new THREE.Mesh(mergeEntries(list, true), matDark);
+      mesh.receiveShadow = true;
+      g.add(mesh);
+      scene.add(g);
+      reg.distanceZones.push({ group: g, center3: M.isoVecToThree(ApexSim.Track.getPointAtS(sRef)), radius: 520 });
+    }
+  }
+
+  // ==================== 3. STREAMING 55.04 KM 8-LANE EXPRESSWAY BUILDER ====================
+  function createExpresswayStreamer(scene, darkAsphaltTex, asphaltTex, plasterTex, reg) {
+    const T = ApexSim.Track;
+    const totalLen = T.EXPRESSWAY_LENGTH_M;
+    const CHUNK_LEN = 500;
+    const numChunks = Math.ceil(totalLen / CHUNK_LEN);
+
+    const rootGrp = new THREE.Group();
+    scene.add(rootGrp);
+
+    // Shared GPU Materials & Unit Geometries (zero per-chunk shader churn!)
+    const expMat = new THREE.MeshStandardMaterial({ map: darkAsphaltTex, vertexColors: true, roughness: 0.86, metalness: 0.02 });
+    const shoulderMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0.0 });
+    const turnMat = new THREE.MeshStandardMaterial({ map: darkAsphaltTex, color: 0x6e737c, roughness: 0.86, metalness: 0.02 });
+    const skirtMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0.0 });
+
+    const dashGeo = new THREE.BoxGeometry(0.18, 0.025, 3.2);
+    const dashMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+    const lineWhiteGeo = new THREE.BoxGeometry(0.18, 0.022, 1.03);
+    const lineYellowGeo = new THREE.BoxGeometry(0.16, 0.022, 1.03);
+    const lineYellowMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    const studGeo = new THREE.BoxGeometry(0.14, 0.03, 0.14);
+    const studMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 1.25 });
+
+    const medianCurbGeo = new THREE.BoxGeometry(1.9, 0.24, 1.03);
+    const medianCurbMat = new THREE.MeshStandardMaterial({ color: 0x4b5c43, roughness: 0.92 });
+    const medianWallGeo = new THREE.BoxGeometry(0.42, 0.78, 1.03);
+    const medianWallMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.78 });
+
+    const barrierGeo = new THREE.BoxGeometry(0.18, 0.38, 1.03);
+    const barrierMat = new THREE.MeshStandardMaterial({ color: 0xd1d7e0, metalness: 0.44, roughness: 0.38 });
+    const barrierPostGeo = new THREE.BoxGeometry(0.12, 0.88, 0.14);
+    const barrierPostMat = new THREE.MeshStandardMaterial({ color: 0x7c8591, metalness: 0.55, roughness: 0.42 });
+    const barrierRefGeo = new THREE.BoxGeometry(0.22, 0.09, 0.16);
+    const barrierRefMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.48, roughness: 0.35 });
+
+    const shrubGeo = new THREE.DodecahedronGeometry(0.62, 0);
+    const shrubMat = new THREE.MeshStandardMaterial({ color: 0x2f7a32, roughness: 0.85 });
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.68, roughness: 0.32 });
+    const poleGeo = new THREE.CylinderGeometry(0.11, 0.16, 8.5, 6);
+    const armGeo = new THREE.BoxGeometry(4.6, 0.14, 0.16);
+    const fencePostGeo = new THREE.BoxGeometry(0.12, 1.45, 0.12);
+    const fenceRailGeo = new THREE.BoxGeometry(0.06, 0.08, 12.0);
+    const fenceMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.7 });
+    const treeTrunkGeo = new THREE.CylinderGeometry(0.24, 0.38, 3.1, 6);
+    const treeTrunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.95 });
+    const treeCrownGeo = new THREE.DodecahedronGeometry(2.6, 0);
+    const treeCrownMat = new THREE.MeshStandardMaterial({ color: 0x2f682b, roughness: 0.88 });
+    const pylonBodyGeo = new THREE.CylinderGeometry(0.35, 1.6, 26, 4);
+    const pylonArmGeo = new THREE.BoxGeometry(10.5, 0.45, 0.6);
+    const pylonMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.65, roughness: 0.42 });
+
+    const islandMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.75 });
+    const boothGlassMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.18, metalness: 0.65 });
+    const boothWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.55 });
+    const boothDarkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.50, metalness: 0.45 });
+    const canopyGreenMat = new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.48 });
+    const canopyOrangeMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.45, metalness: 0.25 });
+    const canopyRedMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.42 });
+    const bollardYellowMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.45 });
+    const armBarMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x7f1d1d, emissiveIntensity: 0.4, roughness: 0.4 });
+    const fastagMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+    const manualMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
+    const cableMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.8, roughness: 0.25 });
+    const concreteDeckMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.8 });
+
+    const arrCan = document.createElement("canvas");
+    arrCan.width = 64; arrCan.height = 128;
+    const actx = arrCan.getContext("2d");
+    actx.fillStyle = "#f8fafc";
+    actx.beginPath();
+    actx.moveTo(32, 6); actx.lineTo(58, 52); actx.lineTo(42, 52);
+    actx.lineTo(42, 122); actx.lineTo(22, 122); actx.lineTo(22, 52); actx.lineTo(6, 52);
+    actx.closePath(); actx.fill();
+    const arrowGeo = new THREE.PlaneGeometry(1.05, 2.6);
+    const arrowMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(arrCan), transparent: true, depthWrite: false });
+
+    const signCache = new Map();
+    function getCachedSignMat(title, sub, bg, fg) {
+      const k = `${title}|${sub}|${bg}|${fg}`;
+      let m = signCache.get(k);
+      if (!m) {
+        m = new THREE.MeshStandardMaterial({ map: makeSignTexture(title, sub, bg, fg), roughness: 0.5 });
+        signCache.set(k, m);
+      }
+      return m;
+    }
+
+    function makeSignMesh(title, sub, bg, fg, w = 5.2, h = 1.65) {
+      const g = new THREE.Group();
+      if (!_sharedSignPoleGeo) {
+        _sharedSignPoleGeo = new THREE.CylinderGeometry(0.08, 0.08, 4.2, 6);
+        _sharedSignPoleMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.65, roughness: 0.4 });
+      }
+      const p1 = new THREE.Mesh(_sharedSignPoleGeo, _sharedSignPoleMat);
+      p1.position.set(-w * 0.36, 2.1, 0);
+      const p2 = new THREE.Mesh(_sharedSignPoleGeo, _sharedSignPoleMat);
+      p2.position.set(w * 0.36, 2.1, 0);
+      const board = new THREE.Mesh(getSharedUnitBox(), getCachedSignMat(title, sub, bg, fg));
+      board.scale.set(w, h, 0.14);
+      board.position.set(0, 3.6, 0);
+      g.add(p1, p2, board);
+      return g;
+    }
+
+    function makeGantryMesh(s, title, sub, bg, widthSpan = 34.8) {
+      const pt = T.getPointAtS(s);
+      const p3 = M.isoVecToThree(pt);
+      const gg = new THREE.Group();
+      gg.position.set(p3.x, p3.y, p3.z);
+      gg.rotation.y = pt.yaw;
+      const half = widthSpan * 0.5;
+      for (const lx of [-half, half]) {
+        const leg = new THREE.Mesh(getSharedUnitBox(), poleMat);
+        leg.scale.set(0.45, 7.6, 0.45);
+        leg.position.set(lx, 3.8, 0);
+        gg.add(leg);
+      }
+      const truss = new THREE.Mesh(getSharedUnitBox(), poleMat);
+      truss.scale.set(widthSpan + 0.8, 0.5, 0.5);
+      truss.position.set(0, 7.2, 0);
+      const board = new THREE.Mesh(getSharedUnitBox(), getCachedSignMat(title, sub, bg, "#ffffff"));
+      board.scale.set(17.5, 2.3, 0.20);
+      board.position.set(0, 6.2, 0);
+      gg.add(truss, board);
+      return gg;
+    }
+
+    const activeBarrierGroups = Object.create(null);
+
+    function buildPlazaGeometry(plaza, disposables) {
+      const grp = new THREE.Group();
+      const p3 = M.isoVecToThree(plaza.pt);
+      grp.position.set(p3.x, p3.y, p3.z);
+      grp.rotation.y = plaza.pt.yaw;
+
+      const unitBox = getSharedUnitBox();
+      const islandEntries = [], cabinWhiteEntries = [], cabinDarkEntries = [], glassEntries = [], bollardEntries = [];
+      const dummy = new THREE.Object3D();
+      const pushBox = (list, px, py, pz, sx, sy, sz, rx = 0, ry = 0, rz = 0) => {
+        dummy.position.set(px, py, pz);
+        dummy.rotation.set(rx, ry, rz);
+        dummy.scale.set(sx, sy, sz);
+        dummy.updateMatrix();
+        list.push({ geo: unitBox, matrix: dummy.matrix.clone() });
+      };
+
+      const isArch = plaza.style === "modern_cable_arch";
+      const totalSpan = 72;
+
+      if (!isArch) {
+        pushBox(cabinWhiteEntries, 0, 6.3, 0, totalSpan, 1.0, 14.5);
+        const greenTrim = new THREE.Mesh(unitBox, canopyGreenMat);
+        greenTrim.scale.set(totalSpan + 0.5, 0.55, 15.0);
+        greenTrim.position.set(0, 6.95, 0);
+        grp.add(greenTrim);
+        for (const px of [-32, -20, -8, 0, 8, 20, 32]) {
+          pushBox(islandEntries, px, 3.0, -4.0, 0.6, 5.8, 0.7, 0.14, 0, 0);
+          pushBox(islandEntries, px, 3.0, 4.0, 0.6, 5.8, 0.7, -0.14, 0, 0);
+        }
+        pushBox(cabinWhiteEntries, 42, 2.6, 0, 9.0, 5.2, 16.0);
+        pushBox(glassEntries, 37.4, 2.8, 0, 0.15, 2.2, 10.5);
+        const adminRoof = new THREE.Mesh(unitBox, canopyGreenMat);
+        adminRoof.scale.set(10.2, 0.5, 17.2);
+        adminRoof.position.set(42, 5.4, 0);
+        grp.add(adminRoof);
+      } else {
+        pushBox(cabinDarkEntries, 0, 6.1, 0, totalSpan, 0.85, 13.0);
+        const orangeFascia = new THREE.Mesh(unitBox, canopyOrangeMat);
+        orangeFascia.scale.set(totalSpan + 0.6, 0.5, 13.5);
+        orangeFascia.position.set(0, 6.65, 0);
+        grp.add(orangeFascia);
+        const archPts = 14;
+        for (const az of [-3.8, 3.8]) {
+          for (let ai = 0; ai < archPts; ai++) {
+            const u0 = -1 + (2 * ai) / archPts;
+            const u1 = -1 + (2 * (ai + 1)) / archPts;
+            const x0 = u0 * 35, x1 = u1 * 35;
+            const y0 = 1.0 + 13.0 * (1 - u0 * u0);
+            const y1 = 1.0 + 13.0 * (1 - u1 * u1);
+            const dx = x1 - x0, dy = y1 - y0;
+            pushBox(cabinDarkEntries, (x0 + x1) * 0.5, (y0 + y1) * 0.5, az, Math.hypot(dx, dy) + 0.15, 0.65, 0.65, 0, 0, Math.atan2(dy, dx));
+          }
+        }
+        for (const cx of [-26, -16, -6, 6, 16, 26]) {
+          const u = cx / 35;
+          const archY = 1.0 + 13.0 * (1 - u * u);
+          for (const az of [-3.8, 3.8]) {
+            const cLen = Math.max(0.5, archY - 6.4);
+            const cable = new THREE.Mesh(unitBox, cableMat);
+            cable.scale.set(0.08, cLen, 0.08);
+            cable.position.set(cx, 6.4 + cLen * 0.5, az);
+            grp.add(cable);
+          }
+        }
+        pushBox(cabinDarkEntries, 0, 8.2, 0, 14.0, 3.0, 5.2);
+        pushBox(glassEntries, 0, 8.3, 0, 11.5, 1.4, 5.35);
+      }
+
+      const headerMat = getCachedSignMat(
+        plaza.id === "plaza_1" ? "KM 18 TOLL PLAZA · GANGA GATE" : "KM 38 TOLL PLAZA · YAMUNA ARCH",
+        "FASTag AUTOMATIC LANES  |  MANUAL CASH OUTER LANES",
+        plaza.id === "plaza_1" ? "#065f46" : "#9a3412",
+        "#ffffff"
+      );
+      for (const fz of [-7.35, 7.35]) {
+        const hb = new THREE.Mesh(unitBox, headerMat);
+        hb.scale.set(34, 1.45, 0.18);
+        hb.position.set(0, 7.8, fz);
+        if (fz > 0) hb.rotation.y = Math.PI;
+        grp.add(hb);
+      }
+
+      for (let k = 0; k < plaza.islands.length; k++) {
+        const isl = plaza.islands[k];
+        const ix = -isl.latCenter;
+        pushBox(islandEntries, ix, 0.14, 0, isl.halfLat * 2, 0.28, isl.halfS * 2);
+        pushBox(isArch ? cabinDarkEntries : cabinWhiteEntries, ix, 1.65, 0, isl.halfLat * 1.45, 2.75, 4.4);
+        pushBox(glassEntries, ix, 1.95, 0, isl.halfLat * 1.52, 1.05, 2.6);
+        for (const bz of [-isl.halfS + 0.35, isl.halfS - 0.35]) {
+          pushBox(bollardEntries, ix, 0.62, bz, 0.35, 0.95, 0.35);
+        }
+      }
+
+      const fastagLedE = [], manualLedE = [], fastagBoardE = [], manualBoardE = [], pedestalE = [];
+      const barriers = new Array(plaza.lanes.length);
+      for (let li = 0; li < plaza.lanes.length; li++) {
+        const lane = plaza.lanes[li];
+        const lx = -lane.latCenter;
+        const isFastag = lane.kind === "fastag";
+        const bZ = lane.dir === "east" ? -2.5 : 2.5;
+        const signFaceZ = lane.dir === "east" ? 6.6 : -6.6;
+        const faceRotY = lane.dir === "east" ? 0 : Math.PI;
+
+        pushBox(isFastag ? fastagLedE : manualLedE, lx, 5.25, signFaceZ, 3.6, 0.62, 0.18);
+        pushBox(isFastag ? fastagBoardE : manualBoardE, lx, 4.35, signFaceZ, 3.4, 0.95, 0.16, 0, faceRotY, 0);
+        // Overhead RFID scanner & CCTV mast box
+        pushBox(cabinDarkEntries, lx, 5.45, lane.dir === "east" ? 3.2 : -3.2, 0.55, 0.32, 0.75);
+        pushBox(pedestalE, lx + 1.95, 0.60, bZ, 0.36, 1.05, 0.42);
+
+        const pivot = new THREE.Group();
+        pivot.position.set(lx + 1.95, 1.05, bZ);
+        const arm = new THREE.Mesh(unitBox, armBarMat);
+        arm.scale.set(3.9, 0.11, 0.10);
+        arm.position.set(-1.95, 0, 0);
+        pivot.add(arm);
+        grp.add(pivot);
+        barriers[li] = pivot;
+      }
+
+      const fastagSignMat = getCachedSignMat("FASTag", "AUTO RFID", "#15803d", "#ffffff");
+      const manualSignMat = getCachedSignMat("CASH / MANUAL", "STOP TO PAY", "#b45309", "#ffffff");
+
+      const mergeAndAdd = (entries, mat) => {
+        if (!entries.length) return;
+        const geo = mergeEntries(entries, false);
+        disposables.push(geo);
+        const m = new THREE.Mesh(geo, mat);
+        m.receiveShadow = true;
+        grp.add(m);
+      };
+      mergeAndAdd(islandEntries, islandMat);
+      mergeAndAdd(cabinWhiteEntries, boothWhiteMat);
+      mergeAndAdd(cabinDarkEntries, boothDarkMat);
+      mergeAndAdd(glassEntries, boothGlassMat);
+      mergeAndAdd(bollardEntries, bollardYellowMat);
+      mergeAndAdd(fastagLedE, fastagMat);
+      mergeAndAdd(manualLedE, manualMat);
+      mergeAndAdd(fastagBoardE, fastagSignMat);
+      mergeAndAdd(manualBoardE, manualSignMat);
+      mergeAndAdd(pedestalE, isArch ? canopyOrangeMat : canopyGreenMat);
+
+      activeBarrierGroups[plaza.id] = barriers;
+      return grp;
+    }
+
+    function buildRestAreaMesh(disposables) {
+      const ra = T.REST_AREA;
+      const grp = new THREE.Group();
+      const p3 = M.isoVecToThree(ra.pt);
+      grp.position.set(p3.x, p3.y, p3.z);
+      grp.rotation.y = ra.pt.yaw;
+
+      const unitBox = getSharedUnitBox();
+      const dummy = new THREE.Object3D();
+      const whiteBld = [], darkBld = [], pumpRed = [], stripeWhite = [], wallCream = [];
+      const push = (list, px, py, pz, sx, sy, sz) => {
+        dummy.position.set(px, py, pz);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(sx, sy, sz);
+        dummy.updateMatrix();
+        list.push({ geo: unitBox, matrix: dummy.matrix.clone() });
+      };
+
+      push(whiteBld, 43.5, 5.4, 18.0, 14.0, 0.65, 28.0);
+      const canopyTrim = new THREE.Mesh(unitBox, canopyRedMat);
+      canopyTrim.scale.set(14.5, 0.45, 28.5);
+      canopyTrim.position.set(43.5, 5.85, 18.0);
+      grp.add(canopyTrim);
+      for (const cz of [8, 28]) {
+        for (const cx of [38, 49]) push(whiteBld, cx, 2.7, cz, 0.45, 5.4, 0.45);
+      }
+      for (const pz of [30, 6]) {
+        push(whiteBld, 43.5, 0.16, pz, 5.0, 0.32, 3.6);
+        for (const px of [42.0, 45.0]) push(pumpRed, px, 1.15, pz, 0.72, 1.75, 0.55);
+      }
+
+      const totem = makeSignMesh("HIGHWAY FUEL", "DIESEL ₹92 / L · STOP TO REFUEL", "#b91c1c", "#ffffff", 4.6, 2.0);
+      totem.position.set(27.0, 0, 26.0);
+      grp.add(totem);
+
+      push(wallCream, 51.0, 2.4, -50.0, 14.0, 4.8, 36.0);
+      push(darkBld, 51.0, 4.95, -50.0, 15.2, 0.45, 37.2);
+      push(whiteBld, 43.9, 2.2, -50.0, 0.15, 2.4, 24.0);
+      const dhabaSign = new THREE.Mesh(unitBox, getCachedSignMat("HIGHWAY OASIS DHABA", "HOT FOOD · TEA · COFFEE · 24x7", "#78350f", "#fde047"));
+      dhabaSign.scale.set(0.25, 1.8, 18.0);
+      dhabaSign.position.set(43.4, 4.6, -50.0);
+      grp.add(dhabaSign);
+
+      push(whiteBld, 52.5, 1.9, 63.5, 11.0, 3.8, 23.0);
+      const wcSign = new THREE.Mesh(unitBox, getCachedSignMat("TOILETS / WASHROOMS", "REST AREA UTILITIES", "#0369a1", "#ffffff"));
+      wcSign.scale.set(0.22, 1.4, 12.0);
+      wcSign.position.set(46.8, 3.4, 63.5);
+      grp.add(wcSign);
+
+      for (let z = -36; z <= 36; z += 4.5) {
+        push(stripeWhite, 27.5, 0.04, z, 5.4, 0.02, 0.16);
+      }
+
+      push(whiteBld, -36.5, 4.9, 0, 8.0, 0.55, 12.0);
+      for (const pz of [-5, 5]) {
+        push(whiteBld, -39.5, 2.45, pz, 0.4, 4.9, 0.4);
+        push(whiteBld, -33.5, 2.45, pz, 0.4, 4.9, 0.4);
+      }
+      push(whiteBld, -36.5, 0.16, 0, 4.8, 0.32, 6.0);
+      push(pumpRed, -36.5, 1.15, -1.6, 0.72, 1.75, 0.55);
+      push(pumpRed, -36.5, 1.15, 1.6, 0.72, 1.75, 0.55);
+
+      const mAdd = (entries, mat) => {
+        if (!entries.length) return;
+        const geo = mergeEntries(entries, false);
+        disposables.push(geo);
+        grp.add(new THREE.Mesh(geo, mat));
+      };
+      mAdd(whiteBld, boothWhiteMat);
+      mAdd(darkBld, boothDarkMat);
+      mAdd(pumpRed, canopyRedMat);
+      mAdd(stripeWhite, dashMat);
+      mAdd(wallCream, new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.85 }));
+
+      const entSign = makeSignMesh("REST AREA & FUEL", "KM 30 OASIS · PARKING · FOOD · TOILETS", "#1e3a8a", "#ffffff", 6.2, 1.9);
+      entSign.position.set(22.0, 0, 115);
+      grp.add(entSign);
+      return grp;
+    }
+
+    function buildChunk(chunkIdx) {
+      const s0 = chunkIdx * CHUNK_LEN;
+      const s1 = Math.min(totalLen, (chunkIdx + 1) * CHUNK_LEN);
+      const grp = new THREE.Group();
+      const disposables = [];
+      const localVeg = [];
+
+      const hasComplexGeom =
+        (s1 > 11850 && s0 < 12150) ||
+        (s1 > 17750 && s0 < 18250) ||
+        (s1 > 24600 && s0 < 25400) ||
+        (s1 > 29700 && s0 < 30300) ||
+        (s1 > 37750 && s0 < 38250) ||
+        s1 > totalLen - 220;
+      const step = hasComplexGeom ? 7.5 : 15.0;
+      const nSteps = Math.max(4, Math.ceil((s1 - s0) / step));
+
+      const ringPts = [];
+      for (let i = 0; i <= nSteps; i++) {
+        const s = M.lerp(s0, s1, i / nSteps);
+        ringPts.push({ s, pt: T.getPointAtS(s), prof: T.getExpresswayProfileAtS(s) });
+      }
+
+      // Helper to build an independent, crisp carriageway mesh strip cleanly (zero shared sloped vertices with median!)
+      const buildCarriagewayStrip = (isLeft) => {
+        const cCols = 7;
+        const pos = new Float32Array((nSteps + 1) * cCols * 3);
+        const col = new Float32Array((nSteps + 1) * cCols * 3);
+        const uv = new Float32Array((nSteps + 1) * cCols * 2);
+        const norm = new Float32Array((nSteps + 1) * cCols * 3);
+        const idx = new Uint16Array(nSteps * (cCols - 1) * 6);
+
+        for (let i = 0; i <= nSteps; i++) {
+          const { s, pt, prof } = ringPts[i];
+          const edge = isLeft ? prof.leftRoad : prof.rightRoad;
+          const innerEdge = Math.max(14.5, edge * 0.94);
+          const lats = isLeft
+            ? [1.75, 3.45, 6.90, 10.35, 13.80, innerEdge, edge]
+            : [-edge, -innerEdge, -13.80, -10.35, -6.90, -3.45, -1.75];
+          for (let j = 0; j < cCols; j++) {
+            const lat = lats[j];
+            const p3 = M.isoVecToThree({ x: pt.x + pt.nx * lat, y: pt.y + pt.ny * lat, z: pt.z + 0.025 });
+            const vo = (i * cCols + j) * 3;
+            pos[vo] = p3.x; pos[vo + 1] = p3.y; pos[vo + 2] = p3.z;
+            norm[vo + 1] = 1;
+            uv[(i * cCols + j) * 2] = s * 0.14;
+            uv[(i * cCols + j) * 2 + 1] = lat * 0.2;
+            // Subtle darker wheel-path tone along primary cruising lanes
+            const inLanes = isLeft ? (j >= 1 && j <= 4) : (j >= 2 && j <= 5);
+            const wear = inLanes ? -0.025 : 0;
+            col[vo] = 0.42 + wear;
+            col[vo + 1] = 0.44 + wear;
+            col[vo + 2] = 0.48 + wear;
+          }
+        }
+        let pi = 0;
+        for (let i = 0; i < nSteps; i++) {
+          for (let j = 0; j < cCols - 1; j++) {
+            const a = i * cCols + j, b = (i + 1) * cCols + j, c = (i + 1) * cCols + j + 1, d = i * cCols + j + 1;
+            idx[pi++] = a; idx[pi++] = b; idx[pi++] = d;
+            idx[pi++] = b; idx[pi++] = c; idx[pi++] = d;
+          }
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+        geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+        geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+        geo.setAttribute("normal", new THREE.BufferAttribute(norm, 3));
+        geo.setIndex(new THREE.BufferAttribute(idx, 1));
+        geo.computeVertexNormals();
+        disposables.push(geo);
+        const mesh = new THREE.Mesh(geo, expMat);
+        mesh.receiveShadow = true;
+        return mesh;
+      };
+      grp.add(buildCarriagewayStrip(false), buildCarriagewayStrip(true));
+
+      // Separated Paved Gravel Shoulders + Engineered Sloped Roadside Drainage Embankment
+      const shRowW = 6; // Right 3 stops + Left 3 stops (2 disjoint strips)
+      const shPos = new Float32Array((nSteps + 1) * shRowW * 3);
+      const shCol = new Float32Array((nSteps + 1) * shRowW * 3);
+      const shNorm = new Float32Array((nSteps + 1) * shRowW * 3);
+      const shIdx = new Uint16Array(nSteps * 4 * 6);
+
+      // Extended Undulating Agricultural Countryside Skirts (+-620m tapering smoothly below horizon plane)
+      const skRowW = 6; // Right 3 stops [-620, -160, -drainToe] + Left 3 stops [+drainToe, +160, +620]
+      const skPos = new Float32Array((nSteps + 1) * skRowW * 3);
+      const skCol = new Float32Array((nSteps + 1) * skRowW * 3);
+      const skNorm = new Float32Array((nSteps + 1) * skRowW * 3);
+      const skIdx = new Uint16Array(nSteps * 4 * 6);
+
+      const computeSkirtZ = (s, pt, prof, lat) => {
+        const absLat = Math.abs(lat);
+        const shEdge = (lat < 0 ? prof.rightShoulder : prof.leftShoulder) + 2.5;
+        const zDrain = Math.min(pt.z * 0.4, pt.z) - 0.38;
+        if (absLat <= shEdge + 0.25) {
+          return s < 265 ? zDrain - 0.35 * (1 - M.smoothstep(230, 265, s)) : zDrain;
+        }
+        const undulate = 1.9 * Math.sin(s * 0.0014 + lat * 0.016) + 0.9 * Math.cos(s * 0.0031);
+        let midZ = Math.min(pt.z * 0.35, -0.35) + undulate;
+        // Keep ground skirts safely beneath Km 25 & Km 50 interchange/service roads (at z = 0.02)
+        if (Math.abs(s - 25000) < 340 || Math.abs(s - 50000) < 260) {
+          midZ = Math.min(midZ, -0.28);
+        }
+        let zVal;
+        if (absLat <= 160) {
+          zVal = M.lerp(zDrain, midZ, M.smoothstep(shEdge, 160, absLat));
+        } else {
+          zVal = M.lerp(midZ, -6.75, M.smoothstep(160, 620, absLat));
+        }
+        if (s < 265) zVal -= 0.45 * (1 - M.smoothstep(230, 265, s));
+        return zVal;
+      };
+
+      for (let i = 0; i <= nSteps; i++) {
+        const { s, pt, prof } = ringPts[i];
+        const shStops = [
+          -prof.rightShoulder - 2.6, -prof.rightShoulder, -prof.rightRoad,
+          prof.leftRoad, prof.leftShoulder, prof.leftShoulder + 2.6,
+        ];
+        const shZOff = [-0.38, 0.012, 0.018, 0.018, 0.012, -0.38];
+        for (let k = 0; k < shRowW; k++) {
+          const lat = shStops[k];
+          const isDrain = k === 0 || k === 5;
+          const zVal = isDrain ? Math.min(pt.z * 0.4, pt.z) - 0.38 : pt.z + shZOff[k];
+          const p3 = M.isoVecToThree({ x: pt.x + pt.nx * lat, y: pt.y + pt.ny * lat, z: zVal });
+          const vo = (i * shRowW + k) * 3;
+          shPos[vo] = p3.x; shPos[vo + 1] = p3.y; shPos[vo + 2] = p3.z;
+          shNorm[vo + 1] = 1;
+          if (isDrain) { shCol[vo] = 0.28; shCol[vo + 1] = 0.37; shCol[vo + 2] = 0.21; }
+          else { shCol[vo] = 0.52; shCol[vo + 1] = 0.48; shCol[vo + 2] = 0.41; }
+        }
+
+        const skStops = [
+          -620, -160, -prof.rightShoulder - 2.5,
+          prof.leftShoulder + 2.5, 160, 620,
+        ];
+        const cropBand = Math.sin(s * 0.0022);
+        for (let k = 0; k < skRowW; k++) {
+          const lat = skStops[k];
+          const zSkirt = computeSkirtZ(s, pt, prof, lat);
+          const p3 = M.isoVecToThree({ x: pt.x + pt.nx * lat, y: pt.y + pt.ny * lat, z: zSkirt });
+          const vo = (i * skRowW + k) * 3;
+          skPos[vo] = p3.x; skPos[vo + 1] = p3.y; skPos[vo + 2] = p3.z;
+          skNorm[vo + 1] = 1;
+          // Alternating green paddy & warm mustard/wheat field coloration
+          const altField = (k < 3 ? cropBand : -cropBand) > 0.25;
+          skCol[vo] = altField ? 0.42 : 0.26;
+          skCol[vo + 1] = altField ? 0.49 : 0.43;
+          skCol[vo + 2] = altField ? 0.17 : 0.19;
+        }
+      }
+
+      let spIdx = 0;
+      for (let i = 0; i < nSteps; i++) {
+        for (const [c0, c1] of [[0, 1], [1, 2], [3, 4], [4, 5]]) {
+          const a = i * shRowW + c0, b = (i + 1) * shRowW + c0, c = (i + 1) * shRowW + c1, d = i * shRowW + c1;
+          shIdx[spIdx++] = a; shIdx[spIdx++] = b; shIdx[spIdx++] = d;
+          shIdx[spIdx++] = b; shIdx[spIdx++] = c; shIdx[spIdx++] = d;
+        }
+      }
+      const shGeo = new THREE.BufferGeometry();
+      shGeo.setAttribute("position", new THREE.BufferAttribute(shPos, 3));
+      shGeo.setAttribute("color", new THREE.BufferAttribute(shCol, 3));
+      shGeo.setAttribute("normal", new THREE.BufferAttribute(shNorm, 3));
+      shGeo.setIndex(new THREE.BufferAttribute(shIdx, 1));
+      shGeo.computeVertexNormals();
+      disposables.push(shGeo);
+      const shMesh = new THREE.Mesh(shGeo, shoulderMat);
+      shMesh.receiveShadow = true;
+      grp.add(shMesh);
+
+      if (s1 > 240) {
+        let kpIdx = 0;
+        for (let i = 0; i < nSteps; i++) {
+          for (const [c0, c1] of [[0, 1], [1, 2], [3, 4], [4, 5]]) {
+            const a = i * skRowW + c0, b = (i + 1) * skRowW + c0, c = (i + 1) * skRowW + c1, d = i * skRowW + c1;
+            skIdx[kpIdx++] = a; skIdx[kpIdx++] = b; skIdx[kpIdx++] = d;
+            skIdx[kpIdx++] = b; skIdx[kpIdx++] = c; skIdx[kpIdx++] = d;
+          }
+        }
+        const skGeo = new THREE.BufferGeometry();
+        skGeo.setAttribute("position", new THREE.BufferAttribute(skPos, 3));
+        skGeo.setAttribute("color", new THREE.BufferAttribute(skCol, 3));
+        skGeo.setAttribute("normal", new THREE.BufferAttribute(skNorm, 3));
+        skGeo.setIndex(new THREE.BufferAttribute(skIdx, 1));
+        skGeo.computeVertexNormals();
+        disposables.push(skGeo);
+        const skMesh = new THREE.Mesh(skGeo, skirtMat);
+        skMesh.receiveShadow = true;
+        grp.add(skMesh);
+      }
+
+      const dummy = new THREE.Object3D();
+      const dashM = [], whiteLineM = [], yellowLineM = [], studM = [];
+      const medCurbM = [], medWallM = [], barM = [], barPostM = [], barRefM = [];
+      const shrubM = [], poleM = [], armM = [], arrM = [], fencePM = [], fenceRM = [];
+      const trunkM = [], crownM = [], pylonBM = [], pylonAM = [];
+
+      const pushStretchedChord = (list, pA3, pB3, yOffset) => {
+        const dx3 = pB3.x - pA3.x, dy3 = pB3.y - pA3.y, dz3 = pB3.z - pA3.z;
+        const chordLen = Math.hypot(dx3, dy3, dz3);
+        if (chordLen < 0.35) return;
+        dummy.position.set((pA3.x + pB3.x) * 0.5, (pA3.y + pB3.y) * 0.5 + yOffset, (pA3.z + pB3.z) * 0.5);
+        dummy.lookAt(pB3.x, pB3.y + yOffset, pB3.z);
+        dummy.scale.set(1, 1, chordLen);
+        dummy.updateMatrix();
+        list.push(dummy.matrix.clone());
+      };
+
+      const pushRailSegment = (pA3, pB3, withEndPost, withRef) => {
+        const dx3 = pB3.x - pA3.x, dy3 = pB3.y - pA3.y, dz3 = pB3.z - pA3.z;
+        const chordLen = Math.hypot(dx3, dy3, dz3);
+        if (chordLen < 0.4) return;
+        dummy.position.set((pA3.x + pB3.x) * 0.5, (pA3.y + pB3.y) * 0.5 + 0.58, (pA3.z + pB3.z) * 0.5);
+        dummy.lookAt(pB3.x, pB3.y + 0.58, pB3.z);
+        dummy.scale.set(1, 1, chordLen);
+        dummy.updateMatrix();
+        barM.push(dummy.matrix.clone());
+
+        dummy.rotation.set(0, dummy.rotation.y, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.position.set(pA3.x, pA3.y + 0.44, pA3.z);
+        dummy.updateMatrix();
+        barPostM.push(dummy.matrix.clone());
+        if (chordLen > 8.5) {
+          dummy.position.set((pA3.x + pB3.x) * 0.5, (pA3.y + pB3.y) * 0.5 + 0.44, (pA3.z + pB3.z) * 0.5);
+          dummy.updateMatrix();
+          barPostM.push(dummy.matrix.clone());
+        }
+        if (withEndPost) {
+          dummy.position.set(pB3.x, pB3.y + 0.44, pB3.z);
+          dummy.updateMatrix();
+          barPostM.push(dummy.matrix.clone());
+        }
+        if (withRef) {
+          dummy.position.set(pA3.x, pA3.y + 0.80, pA3.z);
+          dummy.updateMatrix();
+          barRefM.push(dummy.matrix.clone());
+        }
+      };
+
+      for (let i = 0; i < ringPts.length - 1; i++) {
+        const rA = ringPts[i], rB = ringPts[i + 1];
+        const s = rA.s, pt = rA.pt, prof = rA.prof;
+        const sSegMid = (s + rB.s) * 0.5;
+        const inFlare = prof.extraTag !== null;
+        const medOpen = T.isMedianOpenAtS(sSegMid);
+        const nearRamp = Math.abs(s - 25000) < 310 || Math.abs(s - 50000) < 190;
+
+        // 1. 4 Lanes Per Direction: 3 Dashed Dividers Each Side + Road Studs
+        if (!inFlare) {
+          for (const lat of [-12.10, -8.65, -5.20, 5.20, 8.65, 12.10]) {
+            const pA3 = M.isoVecToThree({ x: pt.x + pt.nx * lat, y: pt.y + pt.ny * lat, z: pt.z + 0.048 });
+            const pB3 = M.isoVecToThree({ x: rB.pt.x + rB.pt.nx * lat, y: rB.pt.y + rB.pt.ny * lat, z: rB.pt.z + 0.048 });
+            dummy.position.set(pA3.x, pA3.y, pA3.z);
+            dummy.lookAt(pB3.x, pB3.y, pB3.z);
+            dummy.scale.set(1, 1, 1);
+            dummy.updateMatrix();
+            dashM.push(dummy.matrix.clone());
+          }
+        }
+        if (!inFlare && i % 2 === 0) {
+          for (const lat of [-15.35, -5.20, 5.20, 15.35]) {
+            const p3 = M.isoVecToThree({ x: pt.x + pt.nx * lat, y: pt.y + pt.ny * lat, z: pt.z + 0.046 });
+            dummy.position.set(p3.x, p3.y, p3.z);
+            dummy.rotation.set(0, pt.yaw, 0);
+            dummy.scale.set(1, 1, 1);
+            dummy.updateMatrix();
+            studM.push(dummy.matrix.clone());
+          }
+        }
+
+        // 2. Crisp Continuous Solid White Shoulder Edge Stripes & Yellow Median Stripes
+        for (const sideSign of [-1, 1]) {
+          if (!inFlare && !T.isExpresswayRailOpen(sSegMid, sideSign)) {
+            const wLatA = sideSign * ((sideSign > 0 ? prof.leftRoad : prof.rightRoad) - 0.14);
+            const wLatB = sideSign * ((sideSign > 0 ? rB.prof.leftRoad : rB.prof.rightRoad) - 0.14);
+            pushStretchedChord(
+              whiteLineM,
+              M.isoVecToThree({ x: pt.x + pt.nx * wLatA, y: pt.y + pt.ny * wLatA, z: pt.z }),
+              M.isoVecToThree({ x: rB.pt.x + rB.pt.nx * wLatB, y: rB.pt.y + rB.pt.ny * wLatB, z: rB.pt.z }),
+              0.038
+            );
+          }
+          if (!medOpen) {
+            const yLat = sideSign * 1.92;
+            pushStretchedChord(
+              yellowLineM,
+              M.isoVecToThree({ x: pt.x + pt.nx * yLat, y: pt.y + pt.ny * yLat, z: pt.z }),
+              M.isoVecToThree({ x: rB.pt.x + rB.pt.nx * yLat, y: rB.pt.y + rB.pt.ny * yLat, z: rB.pt.z }),
+              0.038
+            );
+          }
+        }
+
+        // 3. True 3D Physical Central Median Curb + Concrete New-Jersey Divider Wall + Shrubs
+        if (!medOpen) {
+          const mcA = M.isoVecToThree({ x: pt.x, y: pt.y, z: pt.z });
+          const mcB = M.isoVecToThree({ x: rB.pt.x, y: rB.pt.ny * 0 + rB.pt.y, z: rB.pt.z });
+          pushStretchedChord(medCurbM, mcA, mcB, 0.12);
+          pushStretchedChord(medWallM, mcA, mcB, 0.42);
+          if (i % 2 === 0 && Math.abs(s - 18000) > 35 && Math.abs(s - 38000) > 35) {
+            for (const sOffSide of [-0.55, 0.55]) {
+              const pm = M.isoVecToThree({ x: pt.x + pt.nx * sOffSide, y: pt.y + pt.ny * sOffSide, z: pt.z + 0.50 });
+              dummy.position.set(pm.x, pm.y, pm.z);
+              dummy.rotation.set(0, (i * 1.3) % 6.28, 0);
+              dummy.scale.set(0.62, 0.72 + (i % 3) * 0.1, 0.62);
+              dummy.updateMatrix();
+              shrubM.push(dummy.matrix.clone());
+            }
+          }
+        }
+
+        // 4. Continuous Steel W-Beam Outer Guardrails + Posts + Amber Reflectors
+        const taRef = T.TURNAROUND;
+        for (const sideSign of [-1, 1]) {
+          if (T.isExpresswayRailOpen(sSegMid, sideSign)) continue;
+          const latA = sideSign * ((sideSign > 0 ? prof.leftRoad : prof.rightRoad) + 0.9);
+          const latB = sideSign * ((sideSign > 0 ? rB.prof.leftRoad : rB.prof.rightRoad) + 0.9);
+          const wxA = pt.x + pt.nx * latA, wyA = pt.y + pt.ny * latA;
+          const wxB = rB.pt.x + rB.pt.nx * latB, wyB = rB.pt.y + rB.pt.ny * latB;
+          if (sSegMid > totalLen - 60 && Math.hypot((wxA + wxB) * 0.5 - taRef.cx, (wyA + wyB) * 0.5 - taRef.cy) < taRef.radius + 0.2) continue;
+          pushRailSegment(
+            M.isoVecToThree({ x: wxA, y: wyA, z: pt.z }),
+            M.isoVecToThree({ x: wxB, y: wyB, z: rB.pt.z }),
+            i === ringPts.length - 2,
+            i % 2 === 0
+          );
+        }
+
+        // 5. Light Poles along Central Median (~60m spacing, outside plaza canopies)
+        if (!medOpen && Math.abs(s - 18000) > 45 && Math.abs(s - 38000) > 45 && i % 4 === 2) {
+          const p3 = M.isoVecToThree({ x: pt.x, y: pt.y, z: pt.z });
+          dummy.position.set(p3.x, p3.y + 4.25, p3.z);
+          dummy.rotation.set(0, pt.yaw, 0);
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          poleM.push(dummy.matrix.clone());
+          dummy.position.set(p3.x, p3.y + 8.3, p3.z);
+          dummy.updateMatrix();
+          armM.push(dummy.matrix.clone());
+        }
+
+        // 6. Directional Lane Arrows every ~180m
+        if (!inFlare && i % 12 === 5) {
+          for (const [lat, dirOff] of [[-10.35, 0], [-6.9, 0], [6.9, Math.PI], [10.35, Math.PI]]) {
+            const p3 = M.isoVecToThree({ x: pt.x + pt.nx * lat, y: pt.y + pt.ny * lat, z: pt.z + 0.045 });
+            dummy.position.set(p3.x, p3.y, p3.z);
+            dummy.rotation.set(-Math.PI / 2, 0, pt.yaw + Math.PI * 0.5 + dirOff);
+            dummy.scale.set(1, 1, 1);
+            dummy.updateMatrix();
+            arrM.push(dummy.matrix.clone());
+          }
+        }
+
+        // 7. Km 5-8 Agricultural Stretch Perimeter Fencing + Roadside Treelines + High-Voltage Pylons
+        if (s >= 5000 && s <= 8000 && i % 2 === 0) {
+          const zFA = computeSkirtZ(s, pt, prof, 23.5);
+          const zFB = computeSkirtZ(rB.s, rB.pt, rB.prof, 23.5);
+          for (const lat of [-23.5, 23.5]) {
+            const pfA = M.isoVecToThree({ x: pt.x + pt.nx * lat, y: pt.y + pt.ny * lat, z: zFA + 0.72 });
+            const nIdx = Math.min(ringPts.length - 1, i + 2);
+            const rNext = ringPts[nIdx];
+            const zFN = computeSkirtZ(rNext.s, rNext.pt, rNext.prof, 23.5);
+            const pfNext = M.isoVecToThree({ x: rNext.pt.x + rNext.pt.nx * lat, y: rNext.pt.y + rNext.pt.ny * lat, z: zFN + 0.72 });
+            dummy.position.set(pfA.x, pfA.y, pfA.z);
+            dummy.rotation.set(0, pt.yaw, 0);
+            dummy.scale.set(1, 1, 1);
+            dummy.updateMatrix();
+            fencePM.push(dummy.matrix.clone());
+
+            const span = Math.hypot(pfNext.x - pfA.x, pfNext.y - pfA.y, pfNext.z - pfA.z);
+            if (span > 0.5) {
+              dummy.position.set((pfA.x + pfNext.x) * 0.5, (pfA.y + pfNext.y) * 0.5 + 0.28, (pfA.z + pfNext.z) * 0.5);
+              dummy.lookAt(pfNext.x, pfNext.y + 0.28, pfNext.z);
+              dummy.scale.set(1, 1, span / 12.0);
+              dummy.updateMatrix();
+              fenceRM.push(dummy.matrix.clone());
+            }
+          }
+        }
+        if (s > 300 && !inFlare && !nearRamp && i % 3 === 1) {
+          for (const side of [-1, 1]) {
+            const latT = side * (32 + ((chunkIdx * 17 + i * 13) % 68));
+            const treeZ = computeSkirtZ(s, pt, prof, latT);
+            const tp = M.isoVecToThree({ x: pt.x + pt.nx * latT, y: pt.y + pt.ny * latT, z: treeZ });
+            const sc = 0.88 + ((i + chunkIdx) % 5) * 0.14;
+            dummy.position.set(tp.x, tp.y + 1.55 * sc, tp.z);
+            dummy.rotation.set(0, (i * 0.9) % 6.28, 0);
+            dummy.scale.set(sc, sc, sc);
+            dummy.updateMatrix();
+            trunkM.push(dummy.matrix.clone());
+
+            dummy.position.set(tp.x, tp.y + 4.1 * sc, tp.z);
+            dummy.scale.set(sc * 1.15, sc * 0.9, sc * 1.15);
+            dummy.updateMatrix();
+            crownM.push(dummy.matrix.clone());
+          }
+        }
+        // Distant Electrical Transmission Pylons (~1 per chunk at alternating sides)
+        if (i === Math.floor(nSteps * 0.5) && s > 600) {
+          const pSide = chunkIdx % 2 === 0 ? -1 : 1;
+          const pylonLat = pSide * 135;
+          const pylonZ = computeSkirtZ(s, pt, prof, pylonLat);
+          const pp = M.isoVecToThree({ x: pt.x + pt.nx * pylonLat, y: pt.y + pt.ny * pylonLat, z: pylonZ });
+          dummy.position.set(pp.x, pp.y + 13.0, pp.z);
+          dummy.rotation.set(0, pt.yaw, 0);
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          pylonBM.push(dummy.matrix.clone());
+          dummy.position.set(pp.x, pp.y + 21.5, pp.z);
+          dummy.updateMatrix();
+          pylonAM.push(dummy.matrix.clone());
+        }
+      }
+
+      // Km 0 Entrance, Km 1..55 KM Markers, Km 10 Destination, Km 45 Cruise & Advance Signage
+      const kmStart = Math.ceil(s0 / 1000);
+      const kmEnd = Math.floor((s1 - 1) / 1000);
+      for (let km = kmStart; km <= kmEnd; km++) {
+        const sMark = km * 1000 + 25;
+        if (sMark > totalLen - 20) continue;
+        const sp = T.getPointAtS(sMark);
+        const prof = T.getExpresswayProfileAtS(sMark);
+        const p3 = M.isoVecToThree({ x: sp.x + sp.nx * (-(prof.rightShoulder + 1.2)), y: sp.y + sp.ny * (-(prof.rightShoulder + 1.2)), z: sp.z });
+        const kmBoard = makeSignMesh(`KM ${km}`, `BHARAT EXPRESSWAY`, "#065f46", "#ffffff", 2.8, 1.2);
+        kmBoard.position.set(p3.x, p3.y, p3.z);
+        kmBoard.rotation.y = sp.yaw;
+        grp.add(kmBoard);
+
+        if (km === 0) {
+          grp.add(makeGantryMesh(65, "BHARAT EXPRESSWAY · 55 KM", "4+4 LANES · MAX 120 KM/H · FASTag MANDATORY", "#15803d", 35.0));
+        } else if (km === 5) {
+          const sa = T.getPointAtS(5050);
+          const pa = M.isoVecToThree({ x: sa.x + sa.nx * (-20.0), y: sa.y + sa.ny * (-20.0), z: sa.z });
+          const sb = makeSignMesh("AGRICULTURAL CORRIDOR", "FENCED GREENFIELD EXPRESSWAY", "#1e3a8a", "#ffffff", 5.2, 1.6);
+          sb.position.set(pa.x, pa.y, pa.z); sb.rotation.y = sa.yaw; grp.add(sb);
+        } else if (km === 10) {
+          grp.add(makeGantryMesh(10020, "KM 10 · JAIPUR 240 KM · AGRA 110 KM", "BHARAT EXPRESSWAY · CRUISE AT 120 KM/H", "#15803d", 35.0));
+        } else if (km === 16 || km === 17 || km === 36 || km === 37) {
+          const targetPlaza = km < 25 ? "TOLL PLAZA 1 (KM 18)" : "TOLL PLAZA 2 (KM 38)";
+          const remKm = km < 25 ? (18 - km) : (38 - km);
+          const sa = T.getPointAtS(km * 1000 + 80);
+          const pa = M.isoVecToThree({ x: sa.x + sa.nx * (-20.0), y: sa.y + sa.ny * (-20.0), z: sa.z });
+          const sb = makeSignMesh(`${targetPlaza}`, `AHEAD IN ${remKm} KM · REDUCE SPEED · FASTag / CASH`, "#1e3a8a", "#ffffff", 6.2, 1.8);
+          sb.position.set(pa.x, pa.y, pa.z); sb.rotation.y = sa.yaw; grp.add(sb);
+        } else if (km === 24) {
+          const sa = T.getPointAtS(24450);
+          const pa = M.isoVecToThree({ x: sa.x + sa.nx * (-20.0), y: sa.y + sa.ny * (-20.0), z: sa.z });
+          const sb = makeSignMesh("KM 25 OVERPASS AHEAD", "GRADE-SEPARATED FLYOVER & INTERCHANGE", "#15803d", "#ffffff", 6.0, 1.75);
+          sb.position.set(pa.x, pa.y, pa.z); sb.rotation.y = sa.yaw; grp.add(sb);
+        } else if (km === 28 || km === 29) {
+          const sa = T.getPointAtS(km * 1000 + 80);
+          const pa = M.isoVecToThree({ x: sa.x + sa.nx * (-20.0), y: sa.y + sa.ny * (-20.0), z: sa.z });
+          const sb = makeSignMesh(`REST AREA & FUEL ${30 - km} KM`, `HIGHWAY OASIS · FOOD · TOILETS · DIESEL`, "#0369a1", "#ffffff", 6.0, 1.75);
+          sb.position.set(pa.x, pa.y, pa.z); sb.rotation.y = sa.yaw; grp.add(sb);
+        } else if (km === 45) {
+          grp.add(makeGantryMesh(45000, "KM 45 · HIGH-SPEED CRUISE CORRIDOR", "STRAIGHT SECTION · MAX 120 KM/H · KEEP IN LANE", "#1e3a8a", 35.0));
+        } else if (km === 49) {
+          grp.add(makeGantryMesh(49550, "EXIT KM 50 AHEAD · 450 M", "SERVICE ROAD & LINK ROAD KEEP LEFT", "#15803d", 35.0));
+        } else if (km % 4 === 2) {
+          const sa = T.getPointAtS(km * 1000 + 180);
+          const pa = M.isoVecToThree({ x: sa.x + sa.nx * (-19.6), y: sa.y + sa.ny * (-19.6), z: sa.z });
+          const sb = makeSignMesh("MAX 120 KM/H", "CAR/SUV 120 · TRUCK 80 · HELPLINE 1033", "#1e293b", "#fde047", 4.8, 1.5);
+          sb.position.set(pa.x, pa.y, pa.z); sb.rotation.y = sa.yaw; grp.add(sb);
+        }
+      }
+
+      // Km 12 Emergency Bay Props & SOS Box
+      if (s0 <= 12000 && s1 >= 12000) {
+        const sp12 = T.getPointAtS(12000);
+        const p3e = M.isoVecToThree({ x: sp12.x + sp12.nx * (-23.2), y: sp12.y + sp12.ny * (-23.2), z: sp12.z });
+        const ebSign = makeSignMesh("EMERGENCY BAY · KM 12", "BREAKDOWN STOP ONLY · SOS 1033", "#1d4ed8", "#ffffff", 5.2, 1.65);
+        ebSign.position.set(p3e.x, p3e.y, p3e.z); ebSign.rotation.y = sp12.yaw;
+        grp.add(ebSign);
+        const sosPillar = new THREE.Mesh(getSharedUnitBox(), canopyOrangeMat);
+        sosPillar.scale.set(0.45, 2.1, 0.45);
+        sosPillar.position.set(p3e.x, p3e.y + 1.05, p3e.z - 5);
+        grp.add(sosPillar);
+        for (let hz = -45; hz <= 45; hz += 12) {
+          const hp = M.isoVecToThree({ x: sp12.x + sp12.tx * hz + sp12.nx * (-19.2), y: sp12.y + sp12.ty * hz + sp12.ny * (-19.2), z: sp12.z + 0.04 });
+          const hm = new THREE.Mesh(getSharedUnitBox(), bollardYellowMat);
+          hm.scale.set(0.25, 0.03, 5.5);
+          hm.position.set(hp.x, hp.y, hp.z);
+          hm.rotation.y = sp12.yaw + 0.55;
+          grp.add(hm);
+        }
+      }
+
+      // Km 18 Toll Plaza 1 & Km 38 Toll Plaza 2
+      for (const pl of T.TOLL_PLAZAS) {
+        if (s0 <= pl.sCenter && s1 >= pl.sCenter) {
+          grp.add(buildPlazaGeometry(pl, disposables));
+        }
+      }
+
+      // Km 25 Flyover Piers, Bridge Deck Beams & Side Concrete Parapets
+      if (s0 <= 25080 && s1 >= 24920) {
+        const sp25 = T.getPointAtS(25000);
+        const flGrp = new THREE.Group();
+        const p3 = M.isoVecToThree({ x: sp25.x, y: sp25.y, z: 0 });
+        flGrp.position.set(p3.x, 0, p3.z);
+        flGrp.rotation.y = sp25.yaw;
+        for (const pz of [-28, -10, 10, 28]) {
+          for (const px of [-13.8, 0, 13.8]) {
+            const pier = new THREE.Mesh(getSharedUnitBox(), concreteDeckMat);
+            pier.scale.set(1.45, 8.0, 1.45);
+            pier.position.set(px, 4.0, pz);
+            flGrp.add(pier);
+          }
+        }
+        for (const px of [-16.0, 16.0]) {
+          const par = new THREE.Mesh(getSharedUnitBox(), concreteDeckMat);
+          par.scale.set(0.48, 1.0, 130);
+          par.position.set(px, 8.65, 0);
+          flGrp.add(par);
+        }
+        grp.add(flGrp);
+      }
+
+      // Km 30 Rest Area & Functional Fuel Station
+      if (s0 <= 30000 && s1 >= 30000) {
+        grp.add(buildRestAreaMesh(disposables));
+      }
+
+      // Km 50 Exit Interchange Gantry
+      if (s0 <= 50020 && s1 >= 49900) {
+        grp.add(makeGantryMesh(49980, "EXIT KM 50 · SERVICE ROAD / TOWN", "EXIT RIGHT LANE · CONTINUE STRAIGHT FOR KM 55 U-TURN", "#15803d", 35.0));
+      }
+
+      // Km 55 Turnaround Loop Apron & Outer Guardrail Ring
+      if (chunkIdx === numChunks - 1) {
+        const ta = T.TURNAROUND;
+        const pt55End = T.getPointAtS(totalLen);
+        const p3t = M.isoVecToThree({ x: ta.cx, y: ta.cy, z: ta.z });
+        const turnDiskGeo = new THREE.CylinderGeometry(ta.radius, ta.radius, 0.08, 36);
+        disposables.push(turnDiskGeo);
+        const turnDisk = new THREE.Mesh(turnDiskGeo, turnMat);
+        turnDisk.position.set(p3t.x, p3t.y + 0.01, p3t.z);
+        turnDisk.receiveShadow = true;
+        const centerIslGeo = new THREE.CylinderGeometry(ta.islandRadius, ta.islandRadius + 0.3, 0.45, 24);
+        disposables.push(centerIslGeo);
+        const centerIsl = new THREE.Mesh(centerIslGeo, islandMat);
+        centerIsl.position.set(p3t.x, p3t.y + 0.24, p3t.z);
+        grp.add(turnDisk, centerIsl);
+        grp.add(makeGantryMesh(totalLen - 85, "KM 55 · EXPRESSWAY END · U-TURN LOOP", "TURN AROUND FOR RETURN WESTBOUND EXPRESSWAY", "#1e3a8a", 38.0));
+
+        const nArc = 36;
+        const railR = ta.radius + 0.45;
+        for (let ai = 0; ai < nArc; ai++) {
+          const a0 = (ai / nArc) * Math.PI * 2;
+          const a1 = ((ai + 1) / nArc) * Math.PI * 2;
+          const am = (a0 + a1) * 0.5;
+          const mx = ta.cx + Math.cos(am) * railR;
+          const my = ta.cy + Math.sin(am) * railR;
+          const fwdEnd = (mx - pt55End.x) * pt55End.tx + (my - pt55End.y) * pt55End.ty;
+          const absLatEnd = Math.abs((mx - pt55End.x) * pt55End.nx + (my - pt55End.y) * pt55End.ny);
+          if (fwdEnd < -9.5 && absLatEnd < 29.2) continue;
+          pushRailSegment(
+            M.isoVecToThree({ x: ta.cx + Math.cos(a0) * railR, y: ta.cy + Math.sin(a0) * railR, z: ta.z }),
+            M.isoVecToThree({ x: ta.cx + Math.cos(a1) * railR, y: ta.cy + Math.sin(a1) * railR, z: ta.z }),
+            false,
+            ai % 2 === 0
+          );
+        }
+      }
+
+      // Note: keep im.frustumCulled = false so child InstancedMesh never culls against (0,0,0) geometry origin;
+      // the parent chunk group itself is frustum-culled by exact chunk sphere in update().
+      const addInst = (g, m, list, isVeg = false) => {
+        if (!list.length) return;
+        const im = new THREE.InstancedMesh(g, m, list.length);
+        for (let k = 0; k < list.length; k++) im.setMatrixAt(k, list[k]);
+        im.frustumCulled = false;
+        grp.add(im);
+        if (isVeg) localVeg.push({ mesh: im, baseCount: list.length });
+      };
+      addInst(dashGeo, dashMat, dashM);
+      addInst(lineWhiteGeo, dashMat, whiteLineM);
+      addInst(lineYellowGeo, lineYellowMat, yellowLineM);
+      addInst(studGeo, studMat, studM);
+      addInst(medianCurbGeo, medianCurbMat, medCurbM);
+      addInst(medianWallGeo, medianWallMat, medWallM);
+      addInst(barrierGeo, barrierMat, barM);
+      addInst(barrierPostGeo, barrierPostMat, barPostM);
+      addInst(barrierRefGeo, barrierRefMat, barRefM);
+      addInst(shrubGeo, shrubMat, shrubM, true);
+      addInst(poleGeo, poleMat, poleM);
+      addInst(armGeo, poleMat, armM);
+      addInst(arrowGeo, arrowMat, arrM);
+      addInst(fencePostGeo, fenceMat, fencePM);
+      addInst(fenceRailGeo, fenceMat, fenceRM);
+      addInst(treeTrunkGeo, treeTrunkMat, trunkM, true);
+      addInst(treeCrownGeo, treeCrownMat, crownM, true);
+      addInst(pylonBodyGeo, pylonMat, pylonBM);
+      addInst(pylonArmGeo, pylonMat, pylonAM);
+
+      rootGrp.add(grp);
+      return { chunkIdx, group: grp, center3: M.isoVecToThree(T.getPointAtS((s0 + s1) * 0.5)), disposables, localVeg, lastUsed: 0 };
+    }
+
+    const chunkMeta = [];
+    for (let ci = 0; ci < numChunks; ci++) {
+      const midPt = T.getPointAtS(Math.min(totalLen, (ci + 0.5) * CHUNK_LEN));
+      const c3 = M.isoVecToThree(midPt);
+      chunkMeta.push({ chunkIdx: ci, center3: c3, sphere: new THREE.Sphere(c3, 680) });
+    }
+    const loadedChunks = new Map();
+    const MAX_CACHED_CHUNKS = 18;
+    let frameSeq = 0;
+    let curVegMult = 1.0;
+
+    function disposeChunk(chunkObj) {
+      rootGrp.remove(chunkObj.group);
+      for (const g of chunkObj.disposables) g.dispose();
+      for (const pl of T.TOLL_PLAZAS) {
+        if (Math.floor(pl.sCenter / CHUNK_LEN) === chunkObj.chunkIdx) {
+          delete activeBarrierGroups[pl.id];
+        }
+      }
+      loadedChunks.delete(chunkObj.chunkIdx);
+    }
+
+    function applyChunkVeg(chunkObj) {
+      for (const v of chunkObj.localVeg) {
+        v.mesh.count = Math.max(0, Math.round(v.baseCount * curVegMult));
+      }
+    }
+
+    function setVegMult(mult) {
+      curVegMult = mult;
+      for (const c of loadedChunks.values()) applyChunkVeg(c);
+    }
+
+    const initChunk = buildChunk(0);
+    loadedChunks.set(0, initChunk);
+
+    let cullStep = 0;
+    let lastStreamX = 1e9;
+    let lastStreamZ = 1e9;
+    function update(camPos3, gs, detailLevel, sim, camFrustum) {
+      frameSeq++;
+      // Animate toll boom barriers every frame smoothly
+      if (sim && sim.toll && sim.toll.plazas) {
+        for (const pl of T.TOLL_PLAZAS) {
+          const pivots = activeBarrierGroups[pl.id];
+          const pState = sim.toll.plazas[pl.id];
+          if (!pivots || !pState) continue;
+          for (let li = 0; li < pivots.length; li++) {
+            const frac = pState.laneOpenFrac[li] || 0;
+            pivots[li].rotation.z = -frac * 1.32;
+          }
+        }
+      }
+
+      // Per-frame exact camera frustum culling on already-loaded chunks (0.005ms, eliminates behind-camera draw calls safely)
+      const movedFast = Math.hypot(camPos3.x - lastStreamX, camPos3.z - lastStreamZ) > 160;
+      cullStep = (cullStep + 1) % 4;
+      const doStream = movedFast || cullStep === 1 || frameSeq <= 4;
+
+      if (!doStream) {
+        if (camFrustum) {
+          for (const obj of loadedChunks.values()) {
+            const meta = chunkMeta[obj.chunkIdx];
+            obj.group.visible = obj._inRange && camFrustum.intersectsSphere(meta.sphere);
+          }
+        }
+        return;
+      }
+
+      lastStreamX = camPos3.x;
+      lastStreamZ = camPos3.z;
+      const drawDist = (gs && gs.drawDistance) || 1200;
+      const activeR = Math.max(drawDist + 360, 1400);
+      const activeR2 = activeR * activeR;
+
+      for (let ci = 0; ci < numChunks; ci++) {
+        const meta = chunkMeta[ci];
+        const dx = camPos3.x - meta.center3.x;
+        const dz = camPos3.z - meta.center3.z;
+        const inRange = (dx * dx + dz * dz) <= activeR2;
+        let obj = loadedChunks.get(ci);
+
+        if (inRange) {
+          if (!obj) {
+            obj = buildChunk(ci);
+            applyChunkVeg(obj);
+            loadedChunks.set(ci, obj);
+          }
+          obj.lastUsed = frameSeq;
+          obj._inRange = true;
+          obj.group.visible = !camFrustum || camFrustum.intersectsSphere(meta.sphere);
+        } else if (obj) {
+          obj._inRange = false;
+          obj.group.visible = false;
+        }
+      }
+
+      if (loadedChunks.size > MAX_CACHED_CHUNKS) {
+        const evictList = [];
+        for (const c of loadedChunks.values()) {
+          if (!c._inRange) evictList.push(c);
+        }
+        evictList.sort((a, b) => a.lastUsed - b.lastUsed);
+        while (loadedChunks.size > MAX_CACHED_CHUNKS && evictList.length > 0) {
+          disposeChunk(evictList.shift());
+        }
+      }
+      void detailLevel;
+      void plasterTex;
+      void asphaltTex;
+    }
+
+    return { update, setVegMult };
+  }
+
+  ApexSim.WorldBuilder = {
+    buildWorld,
+  };
+})(window);

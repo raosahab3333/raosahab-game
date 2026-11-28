@@ -1,0 +1,905 @@
+(function (global) {
+  "use strict";
+
+  const ApexSim = (global.ApexSim = global.ApexSim || {});
+  const M = ApexSim.Math;
+
+  const SAMPLE_ASSET_MANIFEST = [
+    { key: "eng_1169", url: "assets/audio/eng_1169.wav", group: "eng", rpm: 1169 },
+    { key: "eng_2080", url: "assets/audio/eng_2080.wav", group: "eng", rpm: 2080 },
+    { key: "eng_3169", url: "assets/audio/eng_3169.wav", group: "eng", rpm: 3169 },
+    { key: "eng_4403", url: "assets/audio/eng_4403.wav", group: "eng", rpm: 4403 },
+    { key: "eng_5768", url: "assets/audio/eng_5768.wav", group: "eng", rpm: 5768 },
+    { key: "exh_1144", url: "assets/audio/exh_1144.wav", group: "exh", rpm: 1144 },
+    { key: "exh_2258", url: "assets/audio/exh_2258.wav", group: "exh", rpm: 2258 },
+    { key: "exh_3848", url: "assets/audio/exh_3848.wav", group: "exh", rpm: 3848 },
+    { key: "exh_5443", url: "assets/audio/exh_5443.wav", group: "exh", rpm: 5443 },
+    { key: "intake_open", url: "assets/audio/intake_open.wav", group: "intake", rpm: 3200 },
+    { key: "exh_burble", url: "assets/audio/exh_burble.ogg", group: "burble", rpm: 2600 },
+    { key: "diesel_idle", url: "assets/audio/diesel_idle.mp3", group: "diesel", rpm: 780 },
+    { key: "diesel_tdi", url: "assets/audio/diesel_tdi.mp3", group: "diesel", rpm: 1850 },
+  ];
+
+  function computeBandWeights(effRpm, bands) {
+    const n = bands.length;
+    const weights = new Float32Array(n);
+    if (effRpm <= bands[0].rpm) {
+      weights[0] = 1;
+      return weights;
+    }
+    if (effRpm >= bands[n - 1].rpm) {
+      weights[n - 1] = 1;
+      return weights;
+    }
+    for (let i = 0; i < n - 1; i++) {
+      const a = bands[i].rpm;
+      const b = bands[i + 1].rpm;
+      if (effRpm >= a && effRpm <= b) {
+        const t = M.clamp((effRpm - a) / Math.max(1, b - a), 0, 1);
+        // Equal-power crossfade preserves acoustic energy across RPM transitions
+        weights[i] = Math.cos(t * Math.PI * 0.5);
+        weights[i + 1] = Math.sin(t * Math.PI * 0.5);
+        break;
+      }
+    }
+    return weights;
+  }
+
+  function createAudioEngine() {
+    const engine = {
+      ctx: null,
+      enabled: false,
+      muted: false,
+      masterGain: null,
+      // Acoustic routing bus: Cabin muffled acoustic glass vs exterior open presence + distance gain
+      worldBus: null,
+      cabinFilter: null,
+      extDistGain: null,
+      // Real sampled engine/exhaust/diesel audio graph
+      samplesLoading: false,
+      samplesReady: false,
+      decodedCount: 0,
+      sampleMasterGain: null,
+      sampleToneFilter: null,
+      sampleSubFilter: null,
+      sampleResEQ: null,
+      sampleV8SubGain: null,
+      sampleV8SubSrc: null,
+      // Dedicated V8 cross-plane pulse & I6 diesel compression voices (independent of Scorpio-N mHawk)
+      v8PulseOscA: null,
+      v8PulseOscB: null,
+      v8PulseFilter: null,
+      v8PulseGain: null,
+      sampleIntakeGain: null,
+      sampleIntakeSrc: null,
+      sampleBurbleGain: null,
+      sampleBurbleSrc: null,
+      sampleEngBands: [],
+      sampleExhBands: [],
+      sampleDieselIdle: null,
+      sampleDieselLoad: null,
+      // Fallback oscillator layers (auto-fades to 0 once real samples decode)
+      idleOsc: null,
+      idleFilter: null,
+      idleGain: null,
+      oscSub: null,
+      oscFund: null,
+      oscDieselHarm: null,
+      dieselClatterFilter: null,
+      dieselClatterGain: null,
+      engWarmEQ: null,
+      engFilter: null,
+      engGain: null,
+      // Starter crank & shutdown
+      starterOsc: null,
+      starterGain: null,
+      // Turbo air induction / supercharger whine
+      turboVgtOsc: null,
+      turboVgtGain: null,
+      turboAirFilter: null,
+      turboAirGain: null,
+      // Road rolling hum, tire screech, offroad gravel & wind
+      roadRumbleFilter: null,
+      roadRumbleGain: null,
+      tireFilter: null,
+      tireGain: null,
+      gravelFilter: null,
+      gravelGain: null,
+      windFilter: null,
+      windGain: null,
+      // Horn
+      hornOsc1: null,
+      hornOsc2: null,
+      hornGain: null,
+      // One-shot & transition state trackers
+      lastGear: 1,
+      lastIndicatorOn: false,
+      lastImpactTime: 0,
+      wasEngineRunning: true,
+      lastBovTime: 0,
+      lastProfileId: "",
+    };
+
+    function loadSampleLoops(ctx) {
+      if (engine.samplesLoading || engine.samplesReady || typeof fetch !== "function") return;
+      engine.samplesLoading = true;
+
+      const sampleMasterGain = ctx.createGain();
+      sampleMasterGain.gain.value = 0;
+
+      const sampleToneFilter = ctx.createBiquadFilter();
+      sampleToneFilter.type = "lowpass";
+      sampleToneFilter.frequency.value = 2600;
+      sampleToneFilter.Q.value = 0.65;
+
+      const sampleResEQ = ctx.createBiquadFilter();
+      sampleResEQ.type = "peaking";
+      sampleResEQ.frequency.value = 180;
+      sampleResEQ.Q.value = 1.0;
+      sampleResEQ.gain.value = 0;
+
+      sampleToneFilter.connect(sampleResEQ).connect(sampleMasterGain).connect(engine.worldBus);
+
+      const sampleSubFilter = ctx.createBiquadFilter();
+      sampleSubFilter.type = "lowpass";
+      sampleSubFilter.frequency.value = 175;
+      sampleSubFilter.Q.value = 1.25;
+      const sampleV8SubGain = ctx.createGain();
+      sampleV8SubGain.gain.value = 0;
+      sampleSubFilter.connect(sampleV8SubGain).connect(sampleMasterGain);
+
+      engine.sampleMasterGain = sampleMasterGain;
+      engine.sampleToneFilter = sampleToneFilter;
+      engine.sampleResEQ = sampleResEQ;
+      engine.sampleSubFilter = sampleSubFilter;
+      engine.sampleV8SubGain = sampleV8SubGain;
+
+      const decoded = {};
+      Promise.all(
+        SAMPLE_ASSET_MANIFEST.map(async (item) => {
+          try {
+            const resp = await fetch(item.url);
+            if (!resp.ok) return;
+            const arr = await resp.arrayBuffer();
+            const buf = await ctx.decodeAudioData(arr);
+            decoded[item.key] = { item, buf };
+          } catch (_) {
+            // Silently tolerate offline/test stub contexts
+          }
+        })
+      ).then(() => {
+        const keys = Object.keys(decoded);
+        engine.decodedCount = keys.length;
+        if (!keys.length || !engine.ctx) return;
+
+        const spawnLoop = (buf, dest) => {
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          src.loop = true;
+          const g = ctx.createGain();
+          g.gain.value = 0;
+          src.connect(g).connect(dest);
+          src.start();
+          return { src, gain: g };
+        };
+
+        const engBands = [];
+        const exhBands = [];
+        for (const entry of SAMPLE_ASSET_MANIFEST) {
+          const d = decoded[entry.key];
+          if (!d) continue;
+          if (entry.group === "eng") {
+            const node = spawnLoop(d.buf, sampleToneFilter);
+            engBands.push({ key: entry.key, rpm: entry.rpm, src: node.src, gain: node.gain });
+          } else if (entry.group === "exh") {
+            const node = spawnLoop(d.buf, sampleToneFilter);
+            exhBands.push({ key: entry.key, rpm: entry.rpm, src: node.src, gain: node.gain });
+          } else if (entry.key === "intake_open") {
+            const node = spawnLoop(d.buf, sampleToneFilter);
+            engine.sampleIntakeSrc = node.src;
+            engine.sampleIntakeGain = node.gain;
+          } else if (entry.key === "exh_burble") {
+            const node = spawnLoop(d.buf, sampleToneFilter);
+            engine.sampleBurbleSrc = node.src;
+            engine.sampleBurbleGain = node.gain;
+          } else if (entry.key === "diesel_idle") {
+            const node = spawnLoop(d.buf, sampleToneFilter);
+            engine.sampleDieselIdle = { rpm: entry.rpm, src: node.src, gain: node.gain };
+          } else if (entry.key === "diesel_tdi") {
+            const node = spawnLoop(d.buf, sampleToneFilter);
+            engine.sampleDieselLoad = { rpm: entry.rpm, src: node.src, gain: node.gain };
+          }
+        }
+
+        // Dedicated octave-lower exhaust chest-rumble loop (adds unmistakable V8 & SUV diesel low-end weight)
+        const subRef = decoded.exh_2258 || decoded.exh_1144 || decoded.eng_2080;
+        if (subRef) {
+          const v8src = ctx.createBufferSource();
+          v8src.buffer = subRef.buf;
+          v8src.loop = true;
+          v8src.connect(sampleSubFilter);
+          v8src.start();
+          engine.sampleV8SubSrc = v8src;
+        }
+
+        engine.sampleEngBands = engBands.sort((a, b) => a.rpm - b.rpm);
+        engine.sampleExhBands = exhBands.sort((a, b) => a.rpm - b.rpm);
+        engine.samplesReady = engine.sampleEngBands.length > 0 || !!engine.sampleDieselIdle;
+      });
+    }
+
+    function init() {
+      if (engine.ctx) {
+        if (engine.ctx.state === "suspended") engine.ctx.resume();
+        engine.enabled = true;
+        loadSampleLoops(engine.ctx);
+        return;
+      }
+      const AudioCtx = global.AudioContext || global.webkitAudioContext;
+      if (!AudioCtx) return;
+
+      const ctx = new AudioCtx();
+      engine.ctx = ctx;
+
+      const master = ctx.createGain();
+      master.gain.value = engine.muted ? 0 : 0.36;
+      master.connect(ctx.destination);
+      engine.masterGain = master;
+
+      // Cabin vs Exterior Acoustic Bus (lowpass acoustic windshield damping in cockpit + distance attenuation outside)
+      const worldBus = ctx.createGain();
+      worldBus.gain.value = 1.0;
+      const cabinFilter = ctx.createBiquadFilter();
+      cabinFilter.type = "lowpass";
+      cabinFilter.frequency.value = 14000;
+      cabinFilter.Q.value = 0.7;
+      const extDistGain = ctx.createGain();
+      extDistGain.gain.value = 1.0;
+      worldBus.connect(cabinFilter).connect(extDistGain).connect(master);
+      engine.worldBus = worldBus;
+      engine.cabinFilter = cabinFilter;
+      engine.extDistGain = extDistGain;
+
+      // Fallback oscillator layers while real WAV/MP3 loops stream & decode (~100ms)
+      const idleFilter = ctx.createBiquadFilter();
+      idleFilter.type = "lowpass";
+      idleFilter.frequency.value = 175;
+      idleFilter.Q.value = 1.2;
+      const idleGain = ctx.createGain();
+      idleGain.gain.value = 0.05;
+      const idleOsc = ctx.createOscillator();
+      idleOsc.type = "sawtooth";
+      idleOsc.frequency.value = 50;
+      idleOsc.connect(idleFilter).connect(idleGain).connect(worldBus);
+      idleOsc.start();
+      engine.idleOsc = idleOsc;
+      engine.idleFilter = idleFilter;
+      engine.idleGain = idleGain;
+
+      // Cross-plane V8 low-frequency growl & burble reinforcement (strictly active ONLY for Defender OCTA V8)
+      const v8Shaper = ctx.createWaveShaper();
+      const v8Curve = new Float32Array(256);
+      for (let i = 0; i < 256; i++) {
+        const x = (i * 2) / 255 - 1;
+        v8Curve[i] = Math.tanh(2.1 * x);
+      }
+      v8Shaper.curve = v8Curve;
+      const v8PulseFilter = ctx.createBiquadFilter();
+      v8PulseFilter.type = "bandpass";
+      v8PulseFilter.frequency.value = 115;
+      v8PulseFilter.Q.value = 0.85;
+      const v8PulseGain = ctx.createGain();
+      v8PulseGain.gain.value = 0;
+      const v8PulseOscA = ctx.createOscillator();
+      v8PulseOscA.type = "sawtooth";
+      v8PulseOscA.frequency.value = 46;
+      const v8PulseOscB = ctx.createOscillator();
+      v8PulseOscB.type = "triangle";
+      v8PulseOscB.frequency.value = 23;
+      const v8MixA = ctx.createGain(); v8MixA.gain.value = 0.65;
+      const v8MixB = ctx.createGain(); v8MixB.gain.value = 0.70;
+      v8PulseOscA.connect(v8MixA).connect(v8Shaper);
+      v8PulseOscB.connect(v8MixB).connect(v8Shaper);
+      v8Shaper.connect(v8PulseFilter).connect(v8PulseGain).connect(worldBus);
+      v8PulseOscA.start();
+      v8PulseOscB.start();
+      engine.v8PulseOscA = v8PulseOscA;
+      engine.v8PulseOscB = v8PulseOscB;
+      engine.v8PulseFilter = v8PulseFilter;
+      engine.v8PulseGain = v8PulseGain;
+
+      const shaper = ctx.createWaveShaper();
+      const curve = new Float32Array(256);
+      for (let i = 0; i < 256; i++) {
+        const x = (i * 2) / 255 - 1;
+        curve[i] = Math.tanh(1.55 * x);
+      }
+      shaper.curve = curve;
+
+      const engWarmEQ = ctx.createBiquadFilter();
+      engWarmEQ.type = "peaking";
+      engWarmEQ.frequency.value = 115;
+      engWarmEQ.Q.value = 1.1;
+      engWarmEQ.gain.value = 4.0;
+
+      const engFilter = ctx.createBiquadFilter();
+      engFilter.type = "lowpass";
+      engFilter.frequency.value = 230;
+      engFilter.Q.value = 1.1;
+
+      const engGain = ctx.createGain();
+      engGain.gain.value = 0.06;
+      shaper.connect(engWarmEQ).connect(engFilter).connect(engGain).connect(worldBus);
+
+      const oscSub = ctx.createOscillator();
+      oscSub.type = "sine";
+      const oscFund = ctx.createOscillator();
+      oscFund.type = "sawtooth";
+      const oscDieselHarm = ctx.createOscillator();
+      oscDieselHarm.type = "triangle";
+
+      const gSub = ctx.createGain(); gSub.gain.value = 0.64;
+      const gFund = ctx.createGain(); gFund.gain.value = 0.30;
+      const gHarm = ctx.createGain(); gHarm.gain.value = 0.22;
+
+      oscSub.connect(gSub).connect(shaper);
+      oscFund.connect(gFund).connect(shaper);
+      oscDieselHarm.connect(gHarm).connect(shaper);
+      oscSub.start();
+      oscFund.start();
+      oscDieselHarm.start();
+
+      engine.oscSub = oscSub;
+      engine.oscFund = oscFund;
+      engine.oscDieselHarm = oscDieselHarm;
+      engine.engWarmEQ = engWarmEQ;
+      engine.engFilter = engFilter;
+      engine.engGain = engGain;
+
+      // Starter cranking pulse
+      const starterOsc = ctx.createOscillator();
+      starterOsc.type = "sawtooth";
+      starterOsc.frequency.value = 96;
+      const starterFilter = ctx.createBiquadFilter();
+      starterFilter.type = "lowpass";
+      starterFilter.frequency.value = 320;
+      const starterGain = ctx.createGain();
+      starterGain.gain.value = 0;
+      starterOsc.connect(starterFilter).connect(starterGain).connect(worldBus);
+      starterOsc.start();
+      engine.starterOsc = starterOsc;
+      engine.starterGain = starterGain;
+
+      // Noise buffer for fallback combustion texture, turbo air rush, road rumble, tire screech, gravel & wind
+      const bufSize = ctx.sampleRate * 2;
+      const noiseBuf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+      const data = noiseBuf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+
+      const dieselNoise = ctx.createBufferSource();
+      dieselNoise.buffer = noiseBuf;
+      dieselNoise.loop = true;
+      const dieselClatterFilter = ctx.createBiquadFilter();
+      dieselClatterFilter.type = "bandpass";
+      dieselClatterFilter.frequency.value = 300;
+      dieselClatterFilter.Q.value = 1.4;
+      const dieselClatterGain = ctx.createGain();
+      dieselClatterGain.gain.value = 0;
+      dieselNoise.connect(dieselClatterFilter).connect(dieselClatterGain).connect(worldBus);
+      dieselNoise.start();
+      engine.dieselClatterFilter = dieselClatterFilter;
+      engine.dieselClatterGain = dieselClatterGain;
+
+      // Supercharger / subtle boost induction (kept gentle to eliminate synthetic whistle)
+      const turboVgtOsc = ctx.createOscillator();
+      turboVgtOsc.type = "sine";
+      const turboVgtFilter = ctx.createBiquadFilter();
+      turboVgtFilter.type = "bandpass";
+      turboVgtFilter.frequency.value = 1500;
+      turboVgtFilter.Q.value = 1.4;
+      const turboVgtGain = ctx.createGain();
+      turboVgtGain.gain.value = 0;
+      turboVgtOsc.connect(turboVgtFilter).connect(turboVgtGain).connect(worldBus);
+      turboVgtOsc.start();
+      engine.turboVgtOsc = turboVgtOsc;
+      engine.turboVgtGain = turboVgtGain;
+
+      const turboAirNoise = ctx.createBufferSource();
+      turboAirNoise.buffer = noiseBuf;
+      turboAirNoise.loop = true;
+      const turboAirFilter = ctx.createBiquadFilter();
+      turboAirFilter.type = "bandpass";
+      turboAirFilter.frequency.value = 640;
+      turboAirFilter.Q.value = 0.85;
+      const turboAirGain = ctx.createGain();
+      turboAirGain.gain.value = 0;
+      turboAirNoise.connect(turboAirFilter).connect(turboAirGain).connect(worldBus);
+      turboAirNoise.start();
+      engine.turboAirFilter = turboAirFilter;
+      engine.turboAirGain = turboAirGain;
+
+      // Road rolling rumble
+      const roadNoise = ctx.createBufferSource();
+      roadNoise.buffer = noiseBuf;
+      roadNoise.loop = true;
+      const roadRumbleFilter = ctx.createBiquadFilter();
+      roadRumbleFilter.type = "lowpass";
+      roadRumbleFilter.frequency.value = 140;
+      const roadRumbleGain = ctx.createGain();
+      roadRumbleGain.gain.value = 0;
+      roadNoise.connect(roadRumbleFilter).connect(roadRumbleGain).connect(master);
+      roadNoise.start();
+      engine.roadRumbleFilter = roadRumbleFilter;
+      engine.roadRumbleGain = roadRumbleGain;
+
+      const tireNoise = ctx.createBufferSource();
+      tireNoise.buffer = noiseBuf;
+      tireNoise.loop = true;
+      const tireFilter = ctx.createBiquadFilter();
+      tireFilter.type = "bandpass";
+      tireFilter.frequency.value = 1050;
+      tireFilter.Q.value = 4.5;
+      const tireGain = ctx.createGain();
+      tireGain.gain.value = 0;
+      tireNoise.connect(tireFilter).connect(tireGain).connect(worldBus);
+      tireNoise.start();
+      engine.tireFilter = tireFilter;
+      engine.tireGain = tireGain;
+
+      const gravelNoise = ctx.createBufferSource();
+      gravelNoise.buffer = noiseBuf;
+      gravelNoise.loop = true;
+      const gravelFilter = ctx.createBiquadFilter();
+      gravelFilter.type = "bandpass";
+      gravelFilter.frequency.value = 420;
+      gravelFilter.Q.value = 1.6;
+      const gravelGain = ctx.createGain();
+      gravelGain.gain.value = 0;
+      gravelNoise.connect(gravelFilter).connect(gravelGain).connect(worldBus);
+      gravelNoise.start();
+      engine.gravelFilter = gravelFilter;
+      engine.gravelGain = gravelGain;
+
+      const windNoise = ctx.createBufferSource();
+      windNoise.buffer = noiseBuf;
+      windNoise.loop = true;
+      const windFilter = ctx.createBiquadFilter();
+      windFilter.type = "lowpass";
+      windFilter.frequency.value = 320;
+      const windGain = ctx.createGain();
+      windGain.gain.value = 0;
+      windNoise.connect(windFilter).connect(windGain).connect(worldBus);
+      windNoise.start();
+      engine.windFilter = windFilter;
+      engine.windGain = windGain;
+
+      // Dual-tone SUV Horn (F#4 + A#4)
+      const hornOsc1 = ctx.createOscillator();
+      hornOsc1.type = "sawtooth";
+      hornOsc1.frequency.value = 370;
+      const hornOsc2 = ctx.createOscillator();
+      hornOsc2.type = "sawtooth";
+      hornOsc2.frequency.value = 466;
+      const hornFilter = ctx.createBiquadFilter();
+      hornFilter.type = "lowpass";
+      hornFilter.frequency.value = 1400;
+      const hornGain = ctx.createGain();
+      hornGain.gain.value = 0;
+      hornOsc1.connect(hornFilter);
+      hornOsc2.connect(hornFilter);
+      hornFilter.connect(hornGain).connect(master);
+      hornOsc1.start();
+      hornOsc2.start();
+      engine.hornOsc1 = hornOsc1;
+      engine.hornOsc2 = hornOsc2;
+      engine.hornGain = hornGain;
+
+      engine.enabled = true;
+      loadSampleLoops(ctx);
+    }
+
+    function playClick(freq = 1200, dur = 0.018, vol = 0.08) {
+      if (!engine.enabled || !engine.ctx || engine.muted) return;
+      const now = engine.ctx.currentTime;
+      const osc = engine.ctx.createOscillator();
+      const g = engine.ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, now);
+      g.gain.setValueAtTime(vol, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(g).connect(engine.masterGain);
+      osc.start(now);
+      osc.stop(now + dur + 0.005);
+    }
+
+    function playThud(strength = 0.5) {
+      if (!engine.enabled || !engine.ctx || engine.muted) return;
+      const now = engine.ctx.currentTime;
+      const osc = engine.ctx.createOscillator();
+      const g = engine.ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(95 + strength * 45, now);
+      osc.frequency.exponentialRampToValueAtTime(34, now + 0.14);
+      g.gain.setValueAtTime(M.clamp(strength * 0.25, 0.02, 0.35), now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      osc.connect(g).connect(engine.masterGain);
+      osc.start(now);
+      osc.stop(now + 0.17);
+    }
+
+    // Distinct acoustic startup, shutdown, and gear-change transients per Defender powertrain
+    function playDefenderEvent(profileId, kind, isUp = true, inCabin = false) {
+      if (!engine.enabled || !engine.ctx || engine.muted) return;
+      const now = engine.ctx.currentTime;
+      const osc = engine.ctx.createOscillator();
+      const flt = engine.ctx.createBiquadFilter();
+      const g = engine.ctx.createGain();
+      const cabScale = inCabin ? 0.62 : 1.0;
+
+      if (profileId === "defender_octa_tt_v8") {
+        if (kind === "start") {
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(52, now);
+          osc.frequency.exponentialRampToValueAtTime(98, now + 0.14);
+          osc.frequency.exponentialRampToValueAtTime(58, now + 0.42);
+          flt.type = "lowpass";
+          flt.frequency.setValueAtTime(420, now);
+          g.gain.setValueAtTime(0.24 * cabScale, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
+          osc.connect(flt).connect(g).connect(engine.worldBus);
+          osc.start(now);
+          osc.stop(now + 0.46);
+        } else if (kind === "stop") {
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(64, now);
+          osc.frequency.exponentialRampToValueAtTime(28, now + 0.28);
+          flt.type = "lowpass";
+          flt.frequency.setValueAtTime(220, now);
+          g.gain.setValueAtTime(0.16 * cabScale, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.30);
+          osc.connect(flt).connect(g).connect(engine.worldBus);
+          osc.start(now);
+          osc.stop(now + 0.32);
+        } else if (kind === "shift") {
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(isUp ? 112 : 148, now);
+          osc.frequency.exponentialRampToValueAtTime(isUp ? 58 : 92, now + 0.11);
+          flt.type = "lowpass";
+          flt.frequency.setValueAtTime(isUp ? 360 : 520, now);
+          g.gain.setValueAtTime(0.14 * cabScale, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+          osc.connect(flt).connect(g).connect(engine.worldBus);
+          osc.start(now);
+          osc.stop(now + 0.14);
+        }
+      } else if (profileId === "defender_i6_diesel") {
+        if (kind === "start") {
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(68, now);
+          osc.frequency.exponentialRampToValueAtTime(118, now + 0.12);
+          osc.frequency.exponentialRampToValueAtTime(62, now + 0.36);
+          flt.type = "bandpass";
+          flt.frequency.setValueAtTime(240, now);
+          g.gain.setValueAtTime(0.20 * cabScale, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+          osc.connect(flt).connect(g).connect(engine.worldBus);
+          osc.start(now);
+          osc.stop(now + 0.40);
+        } else if (kind === "stop") {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(76, now);
+          osc.frequency.exponentialRampToValueAtTime(30, now + 0.24);
+          flt.type = "lowpass";
+          flt.frequency.setValueAtTime(180, now);
+          g.gain.setValueAtTime(0.18 * cabScale, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+          osc.connect(flt).connect(g).connect(engine.worldBus);
+          osc.start(now);
+          osc.stop(now + 0.27);
+        } else if (kind === "shift") {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(86, now);
+          osc.frequency.exponentialRampToValueAtTime(38, now + 0.09);
+          flt.type = "lowpass";
+          flt.frequency.setValueAtTime(240, now);
+          g.gain.setValueAtTime(0.13 * cabScale, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.10);
+          osc.connect(flt).connect(g).connect(engine.worldBus);
+          osc.start(now);
+          osc.stop(now + 0.12);
+        }
+      }
+    }
+
+    function setMuted(muted) {
+      engine.muted = !!muted;
+      if (engine.masterGain && engine.ctx) {
+        engine.masterGain.gain.setTargetAtTime(engine.muted ? 0 : 0.36, engine.ctx.currentTime, 0.04);
+      }
+    }
+
+    function update(sim, camModeId = "chase", camDist = 6.4) {
+      if (!engine.enabled || !engine.ctx || engine.muted) return;
+      const now = engine.ctx.currentTime;
+      const drv = sim.drivetrain;
+      const spec = sim.spec;
+      const cyl = spec.engine.cylinders || 4;
+      const rpm = Math.max(90, drv.rpm);
+      const isDiesel = spec.engine.fuelType === "diesel";
+      const isV8 = cyl === 8;
+      const isI6 = cyl === 6;
+
+      // Profile classification (used for real sample voicing + debug reporting)
+      const profileId = isV8
+        ? "defender_octa_tt_v8"
+        : isDiesel
+          ? (isI6 ? "defender_i6_diesel" : "scorpio_mhawk_diesel")
+          : "petrol_generic";
+      const isOcta = profileId === "defender_octa_tt_v8";
+      const isDefDiesel = profileId === "defender_i6_diesel";
+      engine.lastProfileId = profileId;
+
+      // Camera Acoustic Space: realistic laminated cabin acoustic damping vs exterior open exhaust + orbit distance attenuation
+      const inCabin = camModeId === "cockpit";
+      const cabCut = isOcta ? 880 : isDefDiesel ? 680 : 760;
+      engine.cabinFilter.frequency.setTargetAtTime(inCabin ? cabCut : 14500, now, 0.06);
+      const distAtten = camModeId === "orbit" ? 1 / (1 + 0.04 * Math.max(0, camDist - 5)) : inCabin ? 0.78 : 1.0;
+      engine.extDistGain.gain.setTargetAtTime(distAtten, now, 0.06);
+
+      // Startup combustion catch / shutdown detection (independent Defender transients; Scorpio-N untouched)
+      const running = drv.engineRunning && !drv.stalled && drv.fuelLiters > 0;
+      if (running && !engine.wasEngineRunning) {
+        if (isOcta || isDefDiesel) playDefenderEvent(profileId, "start", true, inCabin);
+        else playThud(0.45);
+      } else if (!running && engine.wasEngineRunning) {
+        if (isOcta || isDefDiesel) playDefenderEvent(profileId, "stop", false, inCabin);
+        else playThud(0.24);
+      }
+      engine.wasEngineRunning = running;
+
+      const spinAudible = running || rpm > 180;
+      const isDecel = running && drv.throttleEffective < 0.06 && rpm > 1350;
+      const load = running ? (isDecel ? 0.22 : 0.26 + 0.74 * drv.throttleEffective) : 0.14;
+      const rpmNorm = M.clamp(rpm / (spec.engine.redlineRpm || 4500), 0, 1);
+      const speedNorm = M.clamp(sim.speedKmh / 180, 0, 1);
+      const idleBlend = 1 - M.smoothstep(900, 1750, rpm);
+      const limiterMod = drv.limiterActive ? 0.42 : 1.0;
+      // Cruise refinement factor: calm steady highway resonance at low throttle (< 0.30)
+      const cruiseFactor = running && !isDecel && drv.throttleEffective < 0.32 && rpm > 1500 ? 0.78 : 1.0;
+
+      // Real Sampled Multi-RPM Engine + Exhaust + Diesel Playback
+      if (engine.samplesReady && engine.sampleMasterGain) {
+        const pitchMult = isOcta
+          ? 0.76
+          : isDefDiesel
+            ? 0.85
+            : isDiesel
+              ? 0.76
+              : 0.98;
+        const sampleRpm = rpm * pitchMult;
+
+        // Equal-power crossfade across recorded engine block RPM bands
+        if (engine.sampleEngBands.length > 0) {
+          const wEng = computeBandWeights(sampleRpm, engine.sampleEngBands);
+          const engMix = isOcta
+            ? (0.64 + 0.50 * load) * cruiseFactor
+            : isDefDiesel
+              ? (isDecel ? 0.46 : 0.40 + 0.42 * load) * (1 - 0.30 * idleBlend)
+              : isDiesel
+                ? (0.34 + 0.44 * load) * (1 - 0.35 * idleBlend)
+                : (0.58 + 0.48 * load);
+          for (let i = 0; i < engine.sampleEngBands.length; i++) {
+            const band = engine.sampleEngBands[i];
+            const rate = M.clamp(sampleRpm / band.rpm, 0.42, 2.20);
+            band.src.playbackRate.setTargetAtTime(rate, now, 0.03);
+            band.gain.gain.setTargetAtTime(spinAudible ? wEng[i] * engMix : 0, now, 0.035);
+          }
+        }
+
+        // Equal-power crossfade across recorded exhaust RPM bands
+        if (engine.sampleExhBands.length > 0) {
+          const exhEffRpm = sampleRpm * (isOcta ? 0.74 : isDefDiesel ? 0.88 : 1.04);
+          const wExh = computeBandWeights(exhEffRpm, engine.sampleExhBands);
+          const exhWeight = isOcta ? 1.05 : isDefDiesel ? (isDecel ? 0.62 : 0.48) : isDiesel ? 0.42 : 0.68;
+          const exhMix = exhWeight * (0.40 + 0.80 * load) * cruiseFactor * (inCabin ? 0.68 : 1.0);
+          for (let i = 0; i < engine.sampleExhBands.length; i++) {
+            const band = engine.sampleExhBands[i];
+            const rate = M.clamp(exhEffRpm / band.rpm, 0.40, 2.15);
+            band.src.playbackRate.setTargetAtTime(rate, now, 0.03);
+            band.gain.gain.setTargetAtTime(spinAudible ? wExh[i] * exhMix : 0, now, 0.035);
+          }
+        }
+
+        // Real Diesel Idle & Load TDI Combustion Clatter (Scorpio-N untouched; Defender I6 gets deeper cadence & zero-fuel overrun drop!)
+        if (engine.sampleDieselIdle && engine.sampleDieselLoad) {
+          const idleRate = M.clamp((rpm / engine.sampleDieselIdle.rpm) * (isDefDiesel ? 0.84 : 0.98), 0.52, 2.1);
+          const loadRate = M.clamp((rpm / engine.sampleDieselLoad.rpm) * (isDefDiesel ? 0.86 : 0.96), 0.45, 2.2);
+          engine.sampleDieselIdle.src.playbackRate.setTargetAtTime(idleRate, now, 0.03);
+          engine.sampleDieselLoad.src.playbackRate.setTargetAtTime(loadRate, now, 0.03);
+
+          const dieselScale = isDefDiesel ? 0.86 : isDiesel ? 1.05 : 0;
+          const clatterCut = isDefDiesel && isDecel ? 0.25 : 1.0; // Real diesel injector knock fades on overrun compression braking
+          const idleLayerG = spinAudible ? dieselScale * idleBlend * (inCabin ? 0.58 : 1.0) : 0;
+          const loadLayerG = spinAudible ? dieselScale * clatterCut * (1 - idleBlend * 0.60) * (0.34 + 0.66 * load) * (inCabin ? 0.65 : 1.0) : 0;
+          engine.sampleDieselIdle.gain.gain.setTargetAtTime(idleLayerG, now, 0.04);
+          engine.sampleDieselLoad.gain.gain.setTargetAtTime(loadLayerG, now, 0.04);
+        }
+
+        // Induction roar under throttle load (`intake_open.wav`)
+        if (engine.sampleIntakeSrc && engine.sampleIntakeGain) {
+          const intakeRate = M.clamp((rpm / 3200) * pitchMult, 0.42, 1.95);
+          const intakeAmt = running ? M.smoothstep(0.30, 0.95, drv.throttleEffective) * (isOcta ? 0.48 : isDefDiesel ? 0.22 : isDiesel ? 0.16 : 0.34) : 0;
+          engine.sampleIntakeSrc.playbackRate.setTargetAtTime(intakeRate, now, 0.035);
+          engine.sampleIntakeGain.gain.setTargetAtTime(intakeAmt, now, 0.04);
+        }
+
+        // Subtle overrun exhaust warmth on high-RPM throttle lift (avoid harsh looping crackle buzz on coast-down)
+        if (engine.sampleBurbleSrc && engine.sampleBurbleGain) {
+          const burbleScale = isOcta ? 0.07 : isDefDiesel ? 0 : isDiesel ? 0.06 : 0.24;
+          const burbleOn = running && isDecel && rpm > 2500 ? burbleScale * (inCabin ? 0.30 : 1.0) : 0;
+          engine.sampleBurbleSrc.playbackRate.setTargetAtTime(M.clamp(rpm / 2900, 0.58, 1.25), now, 0.05);
+          engine.sampleBurbleGain.gain.setTargetAtTime(burbleOn, now, 0.06);
+        }
+
+        // Deep V8 Chest Sub-Bass Rumble vs I6 Diesel Torque Thrum
+        if (engine.sampleV8SubSrc && engine.sampleV8SubGain) {
+          const subRate = M.clamp((rpm / 2258) * (isOcta ? 0.43 : isDefDiesel ? 0.50 : 0.56), 0.32, 1.35);
+          const subAmt = spinAudible ? (isOcta ? (0.64 + 0.44 * load) * cruiseFactor : isDefDiesel ? 0.36 + 0.30 * load : isDiesel ? 0.34 + 0.26 * load : 0.18 + 0.20 * load) : 0;
+          engine.sampleSubFilter.frequency.setTargetAtTime(isOcta ? 145 : isDefDiesel ? 165 : 175, now, 0.04);
+          engine.sampleV8SubSrc.playbackRate.setTargetAtTime(subRate, now, 0.035);
+          engine.sampleV8SubGain.gain.setTargetAtTime(subAmt, now, 0.04);
+        }
+
+        if (engine.sampleResEQ) {
+          engine.sampleResEQ.frequency.setTargetAtTime(isOcta ? 165 : isDefDiesel ? 290 : 180, now, 0.04);
+          engine.sampleResEQ.gain.setTargetAtTime(isOcta ? 4.2 : isDefDiesel ? (isDecel ? 3.5 : 2.2) : 0, now, 0.04);
+        }
+
+        const toneMax = isOcta ? 3900 : isDefDiesel ? 1950 : isDiesel ? 1850 : 3400;
+        const toneBase = isOcta ? 420 : isDefDiesel ? 460 : 520;
+        const decelWarm = isOcta && isDecel ? 0.65 : 1.0;
+        engine.sampleToneFilter.frequency.setTargetAtTime((toneBase + rpmNorm * toneMax * (0.42 + 0.58 * load) * cruiseFactor) * decelWarm, now, 0.045);
+        engine.sampleMasterGain.gain.setTargetAtTime(spinAudible ? (isOcta ? 0.68 : 0.62) * limiterMod : 0, now, 0.04);
+      }
+
+      // Cross-Plane 4.4L Twin-Turbo V8 Pulsation Layer (adds unmistakable V8 burble & growl to OCTA!)
+      if (engine.v8PulseOscA && engine.v8PulseOscB && engine.v8PulseGain) {
+        const v8FundHz = (rpm / 60) * 4; // 8-cyl 4-stroke primary firing frequency
+        engine.v8PulseOscA.frequency.setTargetAtTime(v8FundHz * 0.5, now, 0.025);
+        engine.v8PulseOscB.frequency.setTargetAtTime(v8FundHz * 0.25, now, 0.025);
+        engine.v8PulseFilter.frequency.setTargetAtTime(95 + rpmNorm * 280 * (0.5 + 0.5 * load), now, 0.03);
+        const v8PulseAmt = isOcta && spinAudible ? (0.042 + 0.068 * load) * (inCabin ? 0.65 : 1.0) * cruiseFactor * limiterMod : 0;
+        engine.v8PulseGain.gain.setTargetAtTime(v8PulseAmt, now, 0.035);
+      }
+
+      // Legacy synth fallback (muted cleanly to 0 once sample loops finish decoding)
+      const synthGate = engine.samplesReady ? 0 : 1;
+      const fireHz = (rpm / 60) * (cyl * 0.5);
+      engine.idleOsc.frequency.setTargetAtTime(isV8 ? fireHz * 0.75 : fireHz * 2.0, now, 0.025);
+      engine.oscSub.frequency.setTargetAtTime(isV8 ? fireHz * 0.5 : fireHz, now, 0.025);
+      engine.oscFund.frequency.setTargetAtTime(fireHz * (isV8 ? 1.5 : 2.0), now, 0.025);
+      engine.oscDieselHarm.frequency.setTargetAtTime(fireHz * (isV8 ? 1.0 : 1.5), now, 0.025);
+
+      const maxFilter = isDiesel ? (isI6 ? 720 : 640) : isV8 ? 1550 : 1280;
+      engine.idleFilter.frequency.setTargetAtTime(isDiesel ? 145 + rpmNorm * 110 : 175 + rpmNorm * 140, now, 0.03);
+      engine.idleGain.gain.setTargetAtTime(synthGate * (spinAudible ? (isV8 ? 0.08 : 0.065) * idleBlend : 0), now, 0.06);
+      engine.engFilter.frequency.setTargetAtTime(175 + rpmNorm * maxFilter * (0.40 + 0.60 * load), now, 0.03);
+      engine.engGain.gain.setTargetAtTime(synthGate * (spinAudible ? (0.06 + 0.16 * load) * limiterMod : 0), now, 0.06);
+      engine.dieselClatterGain.gain.setTargetAtTime(0, now, 0.04);
+
+      // Starter cranking pulse (rhythmic compression cadence)
+      if (drv.cranking) {
+        const crankMod = 0.45 + 0.55 * Math.sin(now * 34);
+        engine.starterGain.gain.setTargetAtTime(0.11 * crankMod, now, 0.015);
+      } else {
+        engine.starterGain.gain.setTargetAtTime(0, now, 0.02);
+      }
+
+      // Forced induction: twin-turbo spool rush + natural Defender Diesel VGT whistle (zero Scorpio-N whistle change!)
+      if (running && spec.engine.turbo && spec.engine.turbo.enabled && drv.boostBar > 0.18) {
+        const boostNorm = M.clamp((drv.boostBar - 0.18) / Math.max(0.4, spec.engine.turbo.maxBoostBar - 0.18), 0, 1.0);
+        const spoolAud = boostNorm * M.smoothstep(0.15, 0.55, drv.throttleEffective);
+        const pitchBase = isDefDiesel ? (1250 + boostNorm * 950) : isOcta ? (920 + boostNorm * 680) : (1100 + boostNorm * 650);
+        const maxWhineGain = isDefDiesel ? 0.0032 : isOcta ? 0.0014 : 0.0018;
+        engine.turboVgtOsc.frequency.setTargetAtTime(pitchBase, now, 0.04);
+        engine.turboVgtGain.gain.setTargetAtTime(spoolAud * (inCabin ? maxWhineGain * 0.42 : maxWhineGain), now, 0.04);
+        engine.turboAirFilter.frequency.setTargetAtTime((isOcta ? 580 : 500) + boostNorm * 520, now, 0.04);
+        engine.turboAirGain.gain.setTargetAtTime(boostNorm * (isOcta ? 0.018 : isDefDiesel ? 0.015 : 0.014) * (inCabin ? 0.48 : 1.0), now, 0.04);
+      } else {
+        engine.turboVgtGain.gain.setTargetAtTime(0, now, 0.05);
+        engine.turboAirGain.gain.setTargetAtTime(0, now, 0.05);
+      }
+
+      // Subtle wastegate/BOV flutter when lifting off under boost (suppressed on OCTA so throttle lift stays clean)
+      if (!isOcta && drv.bovTrigger > 0.35 && now - engine.lastBovTime > 0.45) {
+        playClick(640, 0.042, inCabin ? 0.016 : 0.032);
+        engine.lastBovTime = now;
+      }
+
+      // Gear shift acoustic transition
+      if (drv.gear !== engine.lastGear) {
+        const isUp = drv.gear > engine.lastGear;
+        if (isOcta || isDefDiesel) playDefenderEvent(profileId, "shift", isUp, inCabin);
+        else playThud(0.28);
+        engine.lastGear = drv.gear;
+      }
+
+      // Suspension bump / pothole / speed-breaker impact thud
+      let maxPulse = 0;
+      let totalSlipW = 0;
+      let offroadAmt = 0;
+      let wetAmt = 0;
+      for (let i = 0; i < 4; i++) {
+        const w = sim.wheels[i];
+        maxPulse = Math.max(maxPulse, w.impactPulse || 0);
+        totalSlipW += w.tire.slipPowerW;
+        if (w.surfaceType === "dirt" || w.surfaceType === "gravel" || w.surfaceType === "mud" || w.surfaceType === "grass") {
+          offroadAmt += 0.25;
+        } else if (w.surfaceType === "wet_asphalt") {
+          wetAmt += 0.25;
+        }
+      }
+      if (maxPulse > 0.22 && now - engine.lastImpactTime > 0.12) {
+        playThud(M.clamp(maxPulse * 0.85, 0.15, 0.9));
+        engine.lastImpactTime = now;
+      }
+      if (sim.lastImpactImpulse > 2.8 && now - engine.lastImpactTime > 0.12) {
+        playThud(0.95);
+        engine.lastImpactTime = now;
+      }
+
+      // Cabin & Exterior Road/Tyre Rolling Hum + Wet spray
+      engine.roadRumbleFilter.frequency.setTargetAtTime(95 + speedNorm * (wetAmt > 0 ? 220 : 120), now, 0.05);
+      engine.roadRumbleGain.gain.setTargetAtTime((inCabin ? 0.062 : 0.030) * M.clamp(sim.speedKmh / 90, 0, 1) * (1 + wetAmt * 0.65), now, 0.05);
+
+      // Tire screech on asphalt/concrete + gravel/dirt rumble off-road
+      const slipInt = M.clamp(Math.sqrt(totalSlipW / 28000), 0, 1);
+      const brakeSqueal = sim.controls.brake > 0.35 && sim.speedMps > 2.5 ? 0.035 : 0;
+      engine.tireFilter.frequency.setTargetAtTime(M.lerp(880, 1360, slipInt), now, 0.03);
+      engine.tireGain.gain.setTargetAtTime(slipInt * (1 - 0.7 * offroadAmt) * (1 - 0.35 * wetAmt) * 0.15 + brakeSqueal, now, 0.03);
+
+      engine.gravelFilter.frequency.setTargetAtTime(320 + speedNorm * 580, now, 0.04);
+      engine.gravelGain.gain.setTargetAtTime((offroadAmt + wetAmt * 0.45) * M.clamp(sim.speedKmh / 65, 0, 1) * 0.18, now, 0.04);
+
+      // Wind
+      engine.windFilter.frequency.setTargetAtTime((inCabin ? 180 : 220) + speedNorm * (inCabin ? 520 : 1100), now, 0.05);
+      engine.windGain.gain.setTargetAtTime(speedNorm * speedNorm * (inCabin ? 0.085 : 0.145), now, 0.05);
+
+      // Horn
+      engine.hornGain.gain.setTargetAtTime(sim.controls.horn ? 0.18 : 0, now, 0.015);
+
+      // Indicator / Hazard relay click
+      const indActive = sim.lighting.leftIndicator || sim.lighting.rightIndicator || sim.lighting.hazards;
+      const indOn = indActive && sim.lighting.indicatorPhase < 0.5;
+      if (indOn !== engine.lastIndicatorOn) {
+        if (indActive) playClick(indOn ? 1400 : 950, 0.015, 0.06);
+        engine.lastIndicatorOn = indOn;
+      }
+    }
+
+    return {
+      init,
+      setMuted,
+      update,
+      isMuted: () => engine.muted,
+      isEnabled: () => engine.enabled,
+      getDebugState: () => ({
+        samplesReady: engine.samplesReady,
+        decodedCount: engine.decodedCount,
+        sampleFilesCount: SAMPLE_ASSET_MANIFEST.length,
+        activeProfile: engine.lastProfileId,
+        cabinCutoffHz: engine.cabinFilter ? Math.round(engine.cabinFilter.frequency.value) : 0,
+        v8PulseGain: engine.v8PulseGain ? Number(engine.v8PulseGain.gain.value.toFixed(4)) : 0,
+        v8SubGain: engine.sampleV8SubGain ? Number(engine.sampleV8SubGain.gain.value.toFixed(4)) : 0,
+        dieselIdleGain: engine.sampleDieselIdle ? Number(engine.sampleDieselIdle.gain.gain.value.toFixed(4)) : 0,
+        dieselLoadGain: engine.sampleDieselLoad ? Number(engine.sampleDieselLoad.gain.gain.value.toFixed(4)) : 0,
+        burbleGain: engine.sampleBurbleGain ? Number(engine.sampleBurbleGain.gain.value.toFixed(4)) : 0,
+        turboWhineGain: engine.turboVgtGain ? Number(engine.turboVgtGain.gain.value.toFixed(5)) : 0,
+      }),
+    };
+  }
+
+  ApexSim.Audio = {
+    createAudioEngine,
+  };
+})(window);

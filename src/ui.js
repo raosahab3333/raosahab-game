@@ -1,0 +1,1749 @@
+(function (global) {
+  "use strict";
+
+  const ApexSim = (global.ApexSim = global.ApexSim || {});
+  const M = ApexSim.Math;
+
+  function tempColor(c, optC = 55) {
+    if (c < optC - 30) return "#38bdf8";
+    if (c < optC - 10) return "#60a5fa";
+    if (c <= optC + 20) return "#22c55e";
+    if (c <= optC + 40) return "#facc15";
+    return "#ef4444";
+  }
+
+  function formatKeyLabel(code) {
+    if (!code) return "---";
+    if (code.startsWith("Key")) return code.slice(3);
+    if (code.startsWith("Digit")) return code.slice(5);
+    if (code === "Space") return "SPACE";
+    if (code === "ArrowUp") return "↑";
+    if (code === "ArrowDown") return "↓";
+    if (code === "ArrowLeft") return "←";
+    if (code === "ArrowRight") return "→";
+    return code.toUpperCase();
+  }
+
+  function createUI(callbacks) {
+    const els = {
+      fpsCounter: document.getElementById("fps-counter"),
+      perfMonitor: document.getElementById("perf-monitor"),
+      pmFps: document.getElementById("pm-fps"),
+      pmMs: document.getElementById("pm-ms"),
+      pmCalls: document.getElementById("pm-calls"),
+      pmTris: document.getElementById("pm-tris"),
+      zoneBadge: document.getElementById("zone-badge"),
+      vehCamPill: document.getElementById("veh-cam-pill"),
+      zoneSelect: document.getElementById("zone-select"),
+      vehStatusCard: document.getElementById("vehicle-status-card"),
+      vehFuelRange: document.getElementById("veh-fuel-range"),
+      vehTireSummary: document.getElementById("veh-tire-summary"),
+      btnMenu: document.getElementById("btn-menu"),
+      btnMap: document.getElementById("btn-map"),
+      btnDriveMode: document.getElementById("btn-drive-mode"),
+      lblDriveMode: document.getElementById("lbl-drive-mode"),
+      btnCruise: document.getElementById("btn-cruise"),
+      lblCruise: document.getElementById("lbl-cruise"),
+      btnDriverZone: document.getElementById("btn-driver-zone"),
+      btnCamera: document.getElementById("btn-camera"),
+      btnXray: document.getElementById("btn-xray"),
+      btnTelemetry: document.getElementById("btn-telemetry"),
+      btnSetup: document.getElementById("btn-setup"),
+      btnDashSettings: document.getElementById("btn-dash-settings"),
+      dashSettingsPanel: document.getElementById("dash-settings-panel"),
+      btnCloseDash: document.getElementById("btn-close-dash"),
+      btnInfoScreen: document.getElementById("btn-info-screen"),
+      btnAbsTile: document.getElementById("btn-abs-tile"),
+      btnTcsTile: document.getElementById("btn-tcs-tile"),
+      btnEscTile: document.getElementById("btn-esc-tile"),
+      btnSteerTile: document.getElementById("btn-steer-tile"),
+      dashAbsNote: document.getElementById("dash-abs-note"),
+      dashTcsNote: document.getElementById("dash-tcs-note"),
+      dashEscNote: document.getElementById("dash-esc-note"),
+      dashSteerNote: document.getElementById("dash-steer-note"),
+      btnTxAuto: document.getElementById("btn-tx-auto"),
+      btnTxManual: document.getElementById("btn-tx-manual"),
+      btnDiffFront: document.getElementById("btn-diff-front"),
+      btnDiffRear: document.getElementById("btn-diff-rear"),
+      btnDiffCenter: document.getElementById("btn-diff-center"),
+      lblDiffFront: document.getElementById("lbl-diff-front"),
+      lblDiffRear: document.getElementById("lbl-diff-rear"),
+      lblDiffCenter: document.getElementById("lbl-diff-center"),
+      btnEngineStart: document.getElementById("btn-engine-start"),
+      lblEngineStart: document.getElementById("lbl-engine-start"),
+      btnEcoSportMode: document.getElementById("btn-eco-sport-mode"),
+      lblEcoSportMode: document.getElementById("lbl-eco-sport-mode"),
+      btnLightsCycle: document.getElementById("btn-lights-cycle"),
+      lblHeadlights: document.getElementById("lbl-headlights"),
+      btnDrl: document.getElementById("btn-drl"),
+      lblDrl: document.getElementById("lbl-drl"),
+      btnFog: document.getElementById("btn-fog"),
+      lblFog: document.getElementById("lbl-fog"),
+      btnIndL: document.getElementById("btn-ind-l"),
+      btnIndR: document.getElementById("btn-ind-r"),
+      btnHazard: document.getElementById("btn-hazard"),
+      psiWarn: document.getElementById("psi-warn"),
+      btnAllLockers: document.getElementById("btn-all-lockers"),
+      btnWinch: document.getElementById("btn-winch"),
+      btnWinchIn: document.getElementById("btn-winch-in"),
+      btnWinchOut: document.getElementById("btn-winch-out"),
+      btnRecover: document.getElementById("btn-recover"),
+      btnBoards: document.getElementById("btn-boards"),
+      btnHorn: document.getElementById("btn-horn"),
+      btnRoadWet: document.getElementById("btn-road-wet"),
+      offroadStatus: document.getElementById("offroad-status"),
+      seatForeAft: document.getElementById("seat-fore-aft"),
+      seatHeight: document.getElementById("seat-height"),
+      seatEye: document.getElementById("seat-eye"),
+      seatTilt: document.getElementById("seat-tilt"),
+      seatFov: document.getElementById("seat-fov"),
+      seatShake: document.getElementById("seat-shake"),
+      btnSeatShake: document.getElementById("btn-seat-shake"),
+      btnSeatReset: document.getElementById("btn-seat-reset"),
+      btnSeatSave: document.getElementById("btn-seat-save"),
+      seatValFore: document.getElementById("seat-val-fore"),
+      seatValHeight: document.getElementById("seat-val-height"),
+      seatValEye: document.getElementById("seat-val-eye"),
+      seatValTilt: document.getElementById("seat-val-tilt"),
+      seatValFov: document.getElementById("seat-val-fov"),
+      seatValShake: document.getElementById("seat-val-shake"),
+      seatStatus: document.getElementById("seat-status"),
+      btnPause: document.getElementById("btn-pause"),
+      btnReset: document.getElementById("btn-reset"),
+      btnResetTiming: document.getElementById("btn-reset-timing"),
+      setupDrawer: document.getElementById("setup-drawer"),
+      telemetryPanel: document.getElementById("telemetry-panel"),
+      // Menu & Map Modals
+      mainMenu: document.getElementById("main-menu"),
+      menuActiveVehName: document.getElementById("menu-active-veh-name"),
+      menuActiveVehSub: document.getElementById("menu-active-veh-sub"),
+      btnStartDriving: document.getElementById("btn-start-driving"),
+      btnMenuSwitchVeh: document.getElementById("btn-menu-switch-veh"),
+      btnMenuOpenMap: document.getElementById("btn-menu-open-map"),
+      mapOverlay: document.getElementById("map-overlay"),
+      btnCloseMap: document.getElementById("btn-close-map"),
+      fullMapCanvas: document.getElementById("fullmap-canvas"),
+      mapZoneButtons: document.getElementById("map-zone-buttons"),
+      vehicleCatalog: document.getElementById("vehicle-catalog"),
+      pauseBanner: document.getElementById("pause-banner"),
+      // Settings & Keybinds
+      gfxPreset: document.getElementById("gfx-preset"),
+      gfxScale: document.getElementById("gfx-scale"),
+      gfxScaleVal: document.getElementById("gfx-scale-val"),
+      gfxShadows: document.getElementById("gfx-shadows"),
+      gfxDist: document.getElementById("gfx-dist"),
+      gfxDistVal: document.getElementById("gfx-dist-val"),
+      gfxVeg: document.getElementById("gfx-veg"),
+      gfxDetail: document.getElementById("gfx-detail"),
+      gfxAA: document.getElementById("gfx-aa"),
+      setPerfMon: document.getElementById("set-perf-mon"),
+      setAudio: document.getElementById("set-audio"),
+      setKbFilter: document.getElementById("set-kb-filter"),
+      setMobileOverlay: document.getElementById("set-mobile-overlay"),
+      mobileOverlay: document.getElementById("mobile-overlay"),
+      keybindGrid: document.getElementById("keybind-grid"),
+      btnResetKeys: document.getElementById("btn-reset-keys"),
+      // Canvases & Perf
+      minimapCanvas: document.getElementById("minimap-canvas"),
+      tachCanvas: document.getElementById("tach-canvas"),
+      torqueCanvas: document.getElementById("torque-canvas"),
+      ggCanvas: document.getElementById("gg-canvas"),
+      traceCanvas: document.getElementById("trace-canvas"),
+      perf060: document.getElementById("perf-060"),
+      perf0100: document.getElementById("perf-0100"),
+      perf100m: document.getElementById("perf-100m"),
+      perf200m: document.getElementById("perf-200m"),
+      perf400m: document.getElementById("perf-400m"),
+      perfTrap: document.getElementById("perf-trap"),
+      perfBrake: document.getElementById("perf-brake"),
+      perfVmax: document.getElementById("perf-vmax"),
+      perfRoll: document.getElementById("perf-roll"),
+      // Cluster
+      speedVal: document.getElementById("speed-val"),
+      gearVal: document.getElementById("gear-val"),
+      txModePill: document.getElementById("tx-mode-pill"),
+      awdPill: document.getElementById("awd-pill"),
+      shiftHint: document.getElementById("shift-hint"),
+      torqueVal: document.getElementById("torque-val"),
+      rpmVal: document.getElementById("rpm-val"),
+      boostVal: document.getElementById("boost-val"),
+      odoVal: document.getElementById("odo-val"),
+      engineInfo: document.getElementById("engine-info"),
+      barBrake: document.getElementById("bar-brake"),
+      barThrottle: document.getElementById("bar-throttle"),
+      barHandbrake: document.getElementById("bar-handbrake"),
+      barSteer: document.getElementById("bar-steer"),
+      badgeEng: document.getElementById("badge-eng"),
+      badgeLights: document.getElementById("badge-lights"),
+      badgeIndL: document.getElementById("badge-ind-l"),
+      badgeIndR: document.getElementById("badge-ind-r"),
+      badgeAbs: document.getElementById("badge-abs"),
+      badgeTcs: document.getElementById("badge-tcs"),
+      badgeEsc: document.getElementById("badge-esc"),
+      btnGearDown: document.getElementById("btn-gear-down"),
+      btnGearN: document.getElementById("btn-gear-n"),
+      btnGearUp: document.getElementById("btn-gear-up"),
+      btnHPattern: document.getElementById("btn-hpattern"),
+      hpatternGate: document.getElementById("hpattern-gate"),
+      gearWarning: document.getElementById("gear-warning"),
+      cornersGrid: document.getElementById("corners-grid"),
+      // Workshop
+      wsVehicleName: document.getElementById("ws-vehicle-name"),
+      wsEngineBar: document.getElementById("ws-engine-bar"),
+      wsPresets: document.getElementById("ws-presets"),
+      wsTabs: document.getElementById("ws-tabs"),
+      wsTabDesc: document.getElementById("ws-tab-desc"),
+      setupForm: document.getElementById("setup-form"),
+      wsEstRows: document.getElementById("ws-est-rows"),
+      wsMeasuredRow: document.getElementById("ws-measured-row"),
+      wsSavedSelect: document.getElementById("ws-saved-select"),
+      btnWsSave: document.getElementById("btn-ws-save"),
+      btnWsDelete: document.getElementById("btn-ws-delete"),
+      btnWsResetTab: document.getElementById("btn-ws-reset-tab"),
+      btnWsApply: document.getElementById("btn-ws-apply"),
+      btnSetupReset: document.getElementById("btn-setup-reset"),
+      btnSetupClose: document.getElementById("btn-setup-close"),
+      wsPreviewCanvas: document.getElementById("workshop-preview-canvas"),
+      // Radio Widget
+      radioWidget: document.getElementById("radio-widget"),
+      radioStationName: document.getElementById("radio-station-name"),
+      radioLiveBadge: document.getElementById("radio-live-badge"),
+      radioStatusText: document.getElementById("radio-status-text"),
+      radioPrev: document.getElementById("radio-prev"),
+      radioPlay: document.getElementById("radio-play"),
+      radioPlayIco: document.getElementById("radio-play-ico"),
+      radioNext: document.getElementById("radio-next"),
+      radioSelect: document.getElementById("radio-station-select"),
+      radioMute: document.getElementById("radio-mute"),
+      radioVolIco: document.getElementById("radio-vol-ico"),
+      radioVolume: document.getElementById("radio-volume"),
+      // Journey HUD & Toll Modal
+      journeyHud: document.getElementById("journey-hud"),
+      jhTotalKm: document.getElementById("jh-total-km"),
+      jhWallet: document.getElementById("jh-wallet"),
+      btnTollMode: document.getElementById("btn-toll-mode"),
+      btnTollModal: document.getElementById("btn-toll-modal"),
+      jhProgBar: document.getElementById("jh-prog-bar"),
+      jhDist: document.getElementById("jh-dist"),
+      jhRem: document.getElementById("jh-rem"),
+      jhSpd: document.getElementById("jh-spd"),
+      jhNextToll: document.getElementById("jh-next-toll"),
+      jhLastToll: document.getElementById("jh-last-toll"),
+      jhAlert: document.getElementById("jh-alert"),
+      jhAlertTitle: document.getElementById("jh-alert-title"),
+      jhAlertSub: document.getElementById("jh-alert-sub"),
+      btnPayCash: document.getElementById("btn-pay-cash"),
+      btnTopupQuick: document.getElementById("btn-topup-quick"),
+      btnRefuelQuick: document.getElementById("btn-refuel-quick"),
+      tollModal: document.getElementById("toll-modal"),
+      btnCloseToll: document.getElementById("btn-close-toll"),
+      tmVehCat: document.getElementById("tm-veh-cat"),
+      tmWalletVal: document.getElementById("tm-wallet-val"),
+      btnTmTopup500: document.getElementById("btn-tm-topup-500"),
+      btnTmTopup1000: document.getElementById("btn-tm-topup-1000"),
+      tmRatesTable: document.getElementById("tm-rates-table"),
+      tmReceiptsList: document.getElementById("tm-receipts-list"),
+    };
+
+    let activeWorkshopTab = "engine";
+    let activeSimRef = null;
+    let uiFrameTick = 2;
+    const wsPreview = ApexSim.VehicleModels && els.wsPreviewCanvas
+      ? ApexSim.VehicleModels.createWorkshopPreview(els.wsPreviewCanvas)
+      : null;
+
+    // Populate Zone Dropdown & Map Teleport Buttons
+    for (const key of Object.keys(ApexSim.Track.SPAWN_ZONES)) {
+      const z = ApexSim.Track.SPAWN_ZONES[key];
+      const opt = document.createElement("option");
+      opt.value = z.id;
+      opt.textContent = z.name;
+      els.zoneSelect.appendChild(opt);
+
+      const mBtn = document.createElement("button");
+      mBtn.textContent = z.name;
+      mBtn.title = z.description;
+      mBtn.addEventListener("click", () => {
+        callbacks.onZoneChange(z.id);
+        toggleMap(false);
+        toggleMenu(false);
+      });
+      els.mapZoneButtons.appendChild(mBtn);
+    }
+
+    // Populate Vehicle Catalog dynamically (grouped by model family so Defender shows all 7 factory engines cleanly)
+    let currentCatalogVehicleId = "scorpio_n_z8l_4wd";
+    function renderVehicleCatalog(activeVehicleId) {
+      if (activeVehicleId) currentCatalogVehicleId = activeVehicleId;
+      const activeSpec = ApexSim.VEHICLES[currentCatalogVehicleId] || ApexSim.VEHICLES.scorpio_n_z8l_4wd;
+      if (els.menuActiveVehName && activeSpec) els.menuActiveVehName.textContent = `Active Vehicle: ${activeSpec.name}`;
+      if (els.menuActiveVehSub && activeSpec) els.menuActiveVehSub.textContent = activeSpec.subtitle;
+      if (!els.vehicleCatalog) return;
+
+      els.vehicleCatalog.innerHTML = "";
+      const allIds = ApexSim.getVehicleIds();
+      const scorpio = ApexSim.VEHICLES.scorpio_n_z8l_4wd;
+      const defenderIds = allIds.filter((id) => id.startsWith("defender_110_"));
+
+      // 1. Scorpio-N Card
+      if (scorpio) {
+        const isActive = currentCatalogVehicleId === scorpio.id;
+        const card = document.createElement("div");
+        card.className = `veh-card ${isActive ? "active" : ""}`;
+        card.innerHTML = `
+          <div class="veh-card-head">
+            <strong>${scorpio.name}</strong>
+            <button class="veh-eng-btn ${isActive ? "active" : ""}" data-vid="${scorpio.id}">${isActive ? "ACTIVE" : "SELECT & DRIVE"}</button>
+          </div>
+          <div class="veh-card-sub">${scorpio.subtitle}</div>
+          <div class="veh-card-meta">Length ${scorpio.dimensions.lengthMm} mm · Wheelbase ${scorpio.dimensions.wheelbaseMm} mm · Mass ~${scorpio.chassis.massKg} kg · 6-Spd AT · RHD Cockpit</div>
+        `;
+        card.querySelector("button").addEventListener("click", () => {
+          if (callbacks.onSelectVehicle) callbacks.onSelectVehicle(scorpio.id);
+        });
+        els.vehicleCatalog.appendChild(card);
+      }
+
+      // 2. Land Rover Defender 110 Card (OCTA 4.4L TT V8 + 3.0L I6 Diesel)
+      if (defenderIds.length > 0) {
+        const isDefActive = currentCatalogVehicleId.startsWith("defender_110_");
+        const shownDef = isDefActive ? ApexSim.VEHICLES[currentCatalogVehicleId] : (ApexSim.VEHICLES.defender_110_octa || ApexSim.VEHICLES[defenderIds[0]]);
+        const card = document.createElement("div");
+        card.className = `veh-card ${isDefActive ? "active" : ""}`;
+        card.innerHTML = `
+          <div class="veh-card-head">
+            <strong>Land Rover Defender 110 (L663) — ${shownDef.engineOptionLabel || "OCTA"}</strong>
+            <button class="veh-eng-btn ${isDefActive ? "active" : ""}" id="btn-drive-defender">${isDefActive ? "ACTIVE" : "SELECT & DRIVE"}</button>
+          </div>
+          <div class="veh-card-sub">${shownDef.subtitle}</div>
+          <div class="veh-card-meta">Length ${shownDef.dimensions.lengthMm} mm · Wheelbase ${shownDef.dimensions.wheelbaseMm} mm · Mass ${shownDef.chassis.massKg} kg · 8-Spd ZF AT · RHD Working Cockpit</div>
+          <div class="veh-eng-grid"></div>
+        `;
+        const grid = card.querySelector(".veh-eng-grid");
+        for (const did of defenderIds) {
+          const dSpec = ApexSim.VEHICLES[did];
+          const b = document.createElement("button");
+          b.className = `veh-eng-btn ${currentCatalogVehicleId === did ? "active" : ""}`;
+          b.dataset.vid = did;
+          b.textContent = dSpec.engineOptionLabel || dSpec.shortName;
+          b.title = dSpec.subtitle;
+          b.addEventListener("click", () => {
+            if (callbacks.onSelectVehicle) callbacks.onSelectVehicle(did);
+          });
+          grid.appendChild(b);
+        }
+        card.querySelector("#btn-drive-defender").addEventListener("click", () => {
+          if (callbacks.onSelectVehicle) callbacks.onSelectVehicle(shownDef.id);
+        });
+        els.vehicleCatalog.appendChild(card);
+      }
+    }
+    renderVehicleCatalog(currentCatalogVehicleId);
+
+    // Menu Tabs
+    document.querySelectorAll(".menu-tab").forEach((tabBtn) => {
+      tabBtn.addEventListener("click", () => {
+        document.querySelectorAll(".menu-tab").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".menu-body").forEach((b) => b.classList.add("hidden"));
+        tabBtn.classList.add("active");
+        const target = document.getElementById(`tab-${tabBtn.dataset.tab}`);
+        if (target) target.classList.remove("hidden");
+      });
+    });
+
+    // Deck panel sub-filter tabs & individual secondary panel launchers (hidden by default!)
+    let activeSecondaryTab = null;
+
+    function openSecondaryPanel(panelId, forceOpen) {
+      const wantOpen = forceOpen !== undefined ? forceOpen : (els.dashSettingsPanel.classList.contains("hidden") || activeSecondaryTab !== panelId);
+      activeSecondaryTab = wantOpen ? panelId : null;
+
+      els.dashSettingsPanel.classList.toggle("hidden", !wantOpen);
+      els.dashSettingsPanel.classList.toggle("single-mode", wantOpen && panelId !== "all");
+      els.btnDashSettings.classList.toggle("active", wantOpen && panelId === "all");
+
+      document.querySelectorAll(".panel-chip").forEach((chip) => {
+        chip.classList.toggle("active", wantOpen && chip.dataset.openPanel === panelId);
+      });
+      document.querySelectorAll(".deck-tab").forEach((tb) => {
+        tb.classList.toggle("active", wantOpen && tb.dataset.dtab === panelId);
+      });
+      document.querySelectorAll("#dash-settings-panel .ctrl-group").forEach((panel) => {
+        panel.classList.toggle("hidden", !wantOpen || (panelId !== "all" && panel.dataset.panel !== panelId));
+      });
+      if (wantOpen && panelId === "seat") {
+        if (callbacks.onEnsureCockpitView) callbacks.onEnsureCockpitView();
+        syncSeatControls();
+      }
+    }
+
+    function syncSeatControls(customMsg) {
+      if (!callbacks.onGetSeatPrefs || !els.seatForeAft) return;
+      const p = callbacks.onGetSeatPrefs();
+      els.seatForeAft.value = p.foreAftCm;
+      els.seatHeight.value = p.heightCm;
+      els.seatEye.value = p.eyeHeightCm;
+      if (els.seatTilt) els.seatTilt.value = p.tiltDeg || 0;
+      els.seatFov.value = p.fovDeg;
+      els.seatShake.value = p.shakePct;
+      if (els.seatValFore) els.seatValFore.textContent = `${Number(p.foreAftCm).toFixed(1)} cm`;
+      if (els.seatValHeight) els.seatValHeight.textContent = `${Number(p.heightCm).toFixed(1)} cm`;
+      if (els.seatValEye) els.seatValEye.textContent = `${Number(p.eyeHeightCm).toFixed(1)} cm`;
+      if (els.seatValTilt) els.seatValTilt.textContent = `${Number(p.tiltDeg || 0).toFixed(1)}°`;
+      if (els.seatValFov) els.seatValFov.textContent = `${Math.round(p.fovDeg)}°`;
+      if (els.seatValShake) els.seatValShake.textContent = p.shakeEnabled ? `${Math.round(p.shakePct)}%` : "OFF";
+      if (els.btnSeatShake) {
+        els.btnSeatShake.classList.toggle("active", !!p.shakeEnabled);
+        els.btnSeatShake.textContent = p.shakeEnabled ? "ON" : "OFF";
+      }
+      if (els.seatStatus && customMsg) els.seatStatus.textContent = customMsg;
+    }
+
+    document.querySelectorAll(".panel-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        openSecondaryPanel(chip.dataset.openPanel);
+      });
+    });
+
+    document.querySelectorAll(".deck-tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        openSecondaryPanel(btn.dataset.dtab, true);
+      });
+    });
+
+    // 4-Corner Telemetry Cards
+    const cornerEls = [];
+    for (let i = 0; i < 4; i++) {
+      const card = document.createElement("div");
+      card.className = "corner-card";
+      card.innerHTML = `
+        <div class="corner-head">
+          <span class="c-name">${ApexSim.Physics.WHEEL_NAMES[i]}</span>
+          <span class="c-surf">ASPHALT</span>
+        </div>
+        <div class="c-row"><span>Whl</span><span class="c-wspd">0 km/h</span></div>
+        <div class="c-row"><span>Fz</span><span class="c-fz">0 N</span></div>
+        <div class="c-row"><span>Susp</span><span class="c-susp">0 mm</span></div>
+        <div class="c-susp-bar-bg"><div class="c-susp-bar"></div></div>
+        <div class="c-row"><span>Slip</span><span class="c-slip">0%/0°</span></div>
+        <div class="c-temps"><span class="t-i">30</span><span class="t-m">30</span><span class="t-o">30</span></div>
+      `;
+      els.cornersGrid.appendChild(card);
+      cornerEls.push({
+        surf: card.querySelector(".c-surf"),
+        wspd: card.querySelector(".c-wspd"),
+        fz: card.querySelector(".c-fz"),
+        susp: card.querySelector(".c-susp"),
+        suspBar: card.querySelector(".c-susp-bar"),
+        slip: card.querySelector(".c-slip"),
+        tI: card.querySelector(".t-i"),
+        tM: card.querySelector(".t-m"),
+        tO: card.querySelector(".t-o"),
+      });
+    }
+
+    // Wire Primary HUD Buttons
+    els.zoneSelect.addEventListener("change", (e) => callbacks.onZoneChange(e.target.value));
+    els.btnMenu.addEventListener("click", () => toggleMenu());
+    els.btnStartDriving.addEventListener("click", () => {
+      callbacks.onStartDriving();
+      toggleMenu(false);
+    });
+    if (els.btnMenuSwitchVeh) {
+      els.btnMenuSwitchVeh.addEventListener("click", () => {
+        const vehTab = document.querySelector(".menu-tab[data-tab='vehicle']");
+        if (vehTab) vehTab.click();
+      });
+    }
+    els.btnMenuOpenMap.addEventListener("click", () => {
+      toggleMenu(false);
+      toggleMap(true);
+    });
+    document.querySelector(".radar-wrap").addEventListener("click", () => toggleMap());
+    els.vehStatusCard.addEventListener("click", () => toggleTelemetry());
+    els.btnMap.addEventListener("click", () => toggleMap());
+    els.btnCloseMap.addEventListener("click", () => toggleMap(false));
+    els.btnDriverZone.addEventListener("click", () => toggleMap(true));
+    els.btnDriveMode.addEventListener("click", () => callbacks.onCycleTerrainMode());
+    els.btnCruise.addEventListener("click", () => callbacks.onToggleCruise());
+    els.btnCamera.addEventListener("click", () => callbacks.onCycleCamera());
+    els.btnXray.addEventListener("click", () => callbacks.onToggleXRay());
+    els.btnTelemetry.addEventListener("click", () => toggleTelemetry());
+    els.btnSetup.addEventListener("click", () => toggleSetupDrawer());
+    els.btnDashSettings.addEventListener("click", () => toggleDashSettings());
+    els.btnCloseDash.addEventListener("click", () => toggleDashSettings(false));
+    els.btnInfoScreen.addEventListener("click", () => callbacks.onToggleInfoScreen());
+    els.btnPause.addEventListener("click", () => callbacks.onTogglePause());
+    els.btnReset.addEventListener("click", () => callbacks.onReset());
+    els.btnResetTiming.addEventListener("click", () => callbacks.onResetTiming());
+
+    // Stability Single-Click Tiles
+    els.btnAbsTile.addEventListener("click", () => callbacks.onToggleAbs());
+    els.btnTcsTile.addEventListener("click", () => callbacks.onToggleTcs());
+    els.btnEscTile.addEventListener("click", () => callbacks.onToggleEsc());
+    els.btnSteerTile.addEventListener("click", () => callbacks.onToggleSteerAssist());
+    els.badgeAbs.addEventListener("click", () => callbacks.onToggleAbs());
+    els.badgeTcs.addEventListener("click", () => callbacks.onToggleTcs());
+    els.badgeEsc.addEventListener("click", () => callbacks.onToggleEsc());
+    els.badgeEng.addEventListener("click", () => callbacks.onToggleEngine());
+    els.badgeLights.addEventListener("click", () => callbacks.onCycleLights());
+
+    // Drivetrain & Diff Locks
+    document.querySelectorAll(".mode-btn").forEach((btn) => {
+      btn.addEventListener("click", () => callbacks.onTransferMode(btn.dataset["4wd"]));
+    });
+    els.btnTxAuto.addEventListener("click", () => callbacks.onGearboxMode("auto"));
+    els.btnTxManual.addEventListener("click", () => callbacks.onGearboxMode("manual"));
+    els.btnDiffFront.addEventListener("click", () => callbacks.onToggleDiff("front"));
+    els.btnDiffRear.addEventListener("click", () => callbacks.onToggleDiff("rear"));
+    els.btnDiffCenter.addEventListener("click", () => callbacks.onToggleDiff("center"));
+    if (els.btnEngineStart) {
+      els.btnEngineStart.addEventListener("click", () => {
+        els.btnEngineStart.blur();
+        callbacks.onToggleEngine();
+      });
+    }
+    if (els.btnEcoSportMode) {
+      els.btnEcoSportMode.addEventListener("click", () => {
+        els.btnEcoSportMode.blur();
+        if (callbacks.onCycleEcoSportMode) callbacks.onCycleEcoSportMode();
+      });
+    }
+
+    // Lighting & Ride
+    els.btnLightsCycle.addEventListener("click", () => callbacks.onCycleLights());
+    els.btnDrl.addEventListener("click", () => callbacks.onToggleDrl());
+    els.btnFog.addEventListener("click", () => callbacks.onToggleFog());
+    els.btnIndL.addEventListener("click", () => callbacks.onToggleInd("left"));
+    els.btnIndR.addEventListener("click", () => callbacks.onToggleInd("right"));
+    els.btnHazard.addEventListener("click", () => callbacks.onToggleHazard());
+    document.querySelectorAll(".rh-btn").forEach((btn) => {
+      btn.addEventListener("click", () => callbacks.onSetRideHeight(Number(btn.dataset.rh)));
+    });
+    document.querySelectorAll(".sm-btn").forEach((btn) => {
+      btn.addEventListener("click", () => callbacks.onSetSuspMode(btn.dataset.sm));
+    });
+
+    // 4-Corner Tyre Pressure buttons
+    document.querySelectorAll(".psi-box").forEach((box) => {
+      const idx = Number(box.dataset.w);
+      box.querySelectorAll("button").forEach((btn) => {
+        btn.addEventListener("click", () => callbacks.onAdjustCornerPsi(idx, Number(btn.dataset.dp)));
+      });
+    });
+
+    // Off-road Controls
+    els.btnAllLockers.addEventListener("click", () => callbacks.onToggleAllLockers());
+    els.btnWinch.addEventListener("click", () => callbacks.onToggleWinch());
+    els.btnWinchIn.addEventListener("mousedown", () => callbacks.onWinchReel(1));
+    els.btnWinchIn.addEventListener("mouseup", () => callbacks.onWinchReel(0));
+    els.btnWinchIn.addEventListener("mouseleave", () => callbacks.onWinchReel(0));
+    els.btnWinchOut.addEventListener("mousedown", () => callbacks.onWinchReel(-1));
+    els.btnWinchOut.addEventListener("mouseup", () => callbacks.onWinchReel(0));
+    els.btnWinchOut.addEventListener("mouseleave", () => callbacks.onWinchReel(0));
+    els.btnRecover.addEventListener("click", () => callbacks.onRecover());
+    els.btnBoards.addEventListener("click", () => callbacks.onDeployBoards());
+    els.btnHorn.addEventListener("mousedown", () => callbacks.onHornHold(true));
+    els.btnHorn.addEventListener("mouseup", () => callbacks.onHornHold(false));
+    els.btnHorn.addEventListener("mouseleave", () => callbacks.onHornHold(false));
+    if (els.btnRoadWet) {
+      els.btnRoadWet.addEventListener("click", () => callbacks.onToggleRoadWet && callbacks.onToggleRoadWet());
+    }
+
+    // Seat & Cockpit Camera Adjustment Controls
+    const bindSeatRange = (el, key) => {
+      if (!el) return;
+      el.addEventListener("input", (e) => {
+        if (callbacks.onSetSeatPrefs) callbacks.onSetSeatPrefs({ [key]: Number(e.target.value) });
+        syncSeatControls("Live adjustment");
+      });
+    };
+    bindSeatRange(els.seatForeAft, "foreAftCm");
+    bindSeatRange(els.seatHeight, "heightCm");
+    bindSeatRange(els.seatEye, "eyeHeightCm");
+    bindSeatRange(els.seatTilt, "tiltDeg");
+    bindSeatRange(els.seatFov, "fovDeg");
+    bindSeatRange(els.seatShake, "shakePct");
+    document.querySelectorAll(".seat-step").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (!callbacks.onGetSeatPrefs || !callbacks.onSetSeatPrefs) return;
+        const cur = callbacks.onGetSeatPrefs();
+        const k = btn.dataset.skey;
+        const step = Number(btn.dataset.sstep);
+        callbacks.onSetSeatPrefs({ [k]: (cur[k] || 0) + step });
+        syncSeatControls("Live adjustment");
+      });
+    });
+    if (els.btnSeatShake) {
+      els.btnSeatShake.addEventListener("click", () => {
+        if (!callbacks.onGetSeatPrefs || !callbacks.onSetSeatPrefs) return;
+        const cur = callbacks.onGetSeatPrefs();
+        callbacks.onSetSeatPrefs({ shakeEnabled: !cur.shakeEnabled });
+        syncSeatControls();
+      });
+    }
+    if (els.btnSeatReset) {
+      els.btnSeatReset.addEventListener("click", () => {
+        if (callbacks.onResetSeatPrefs) callbacks.onResetSeatPrefs();
+        syncSeatControls("Reset to factory position");
+      });
+    }
+    if (els.btnSeatSave) {
+      els.btnSeatSave.addEventListener("click", () => {
+        if (callbacks.onSaveSeatPrefs) callbacks.onSaveSeatPrefs();
+        const veh = activeSimRef ? activeSimRef.spec.shortName : "Vehicle";
+        syncSeatControls(`Saved for ${veh}`);
+      });
+    }
+
+    // Manual Shifter & H-Pattern Gate
+    els.btnGearUp.addEventListener("click", () => callbacks.onShiftUp());
+    els.btnGearDown.addEventListener("click", () => callbacks.onShiftDown());
+    els.btnGearN.addEventListener("click", () => callbacks.onShiftNeutral());
+    els.btnHPattern.addEventListener("click", () => els.hpatternGate.classList.toggle("hidden"));
+    els.hpatternGate.querySelectorAll("button").forEach((btn) => {
+      btn.addEventListener("click", () => callbacks.onSelectGear(Number(btn.dataset.g)));
+    });
+
+    // Optional Compact Touch Overlay
+    const bindHold = (id, keyName) => {
+      const b = document.getElementById(id);
+      if (!b) return;
+      const down = (e) => { e.preventDefault(); callbacks.onTouchInput(keyName, true); };
+      const up = (e) => { e.preventDefault(); callbacks.onTouchInput(keyName, false); };
+      b.addEventListener("mousedown", down);
+      b.addEventListener("mouseup", up);
+      b.addEventListener("mouseleave", up);
+      b.addEventListener("touchstart", down, { passive: false });
+      b.addEventListener("touchend", up);
+    };
+    bindHold("mob-left", "left");
+    bindHold("mob-right", "right");
+    bindHold("mob-throttle", "throttle");
+    bindHold("mob-brake", "brake");
+    document.getElementById("mob-gear-up").addEventListener("click", () => callbacks.onShiftUp());
+    document.getElementById("mob-gear-down").addEventListener("click", () => callbacks.onShiftDown());
+    els.setMobileOverlay.addEventListener("change", (e) => {
+      els.mobileOverlay.classList.toggle("hidden", !e.target.checked);
+    });
+
+    // Graphics & Audio Settings
+    els.gfxPreset.addEventListener("change", (e) => {
+      const p = e.target.value;
+      const preset = ApexSim.Renderer.GRAPHICS_PRESETS[p];
+      if (preset) {
+        els.gfxScale.value = preset.pixelRatioScale;
+        els.gfxScaleVal.textContent = `${preset.pixelRatioScale.toFixed(2)}x`;
+        els.gfxDist.value = preset.drawDist;
+        els.gfxDistVal.textContent = `${preset.drawDist} m`;
+        if (els.gfxShadows) els.gfxShadows.value = preset.shadowQuality;
+        if (els.gfxVeg) els.gfxVeg.value = preset.vegetationDensity;
+        if (els.gfxDetail) els.gfxDetail.value = preset.envDetail;
+        if (els.gfxAA) els.gfxAA.checked = preset.antialias !== false;
+      }
+      callbacks.onGraphicsChange({
+        preset: p,
+        renderScale: Number(els.gfxScale.value),
+        shadowQuality: els.gfxShadows ? els.gfxShadows.value : undefined,
+        drawDistance: Number(els.gfxDist.value),
+        vegetationDensity: els.gfxVeg ? els.gfxVeg.value : undefined,
+        envDetail: els.gfxDetail ? els.gfxDetail.value : undefined,
+        antialias: els.gfxAA ? els.gfxAA.checked : undefined,
+      });
+    });
+    els.gfxScale.addEventListener("input", (e) => {
+      const v = Number(e.target.value);
+      els.gfxScaleVal.textContent = `${v.toFixed(2)}x`;
+      callbacks.onGraphicsChange({ renderScale: v });
+    });
+    if (els.gfxShadows) {
+      els.gfxShadows.addEventListener("change", (e) => callbacks.onGraphicsChange({ shadowQuality: e.target.value }));
+    }
+    els.gfxDist.addEventListener("input", (e) => {
+      const v = Number(e.target.value);
+      els.gfxDistVal.textContent = `${v} m`;
+      callbacks.onGraphicsChange({ drawDistance: v });
+    });
+    if (els.gfxVeg) {
+      els.gfxVeg.addEventListener("change", (e) => callbacks.onGraphicsChange({ vegetationDensity: e.target.value }));
+    }
+    if (els.gfxDetail) {
+      els.gfxDetail.addEventListener("change", (e) => callbacks.onGraphicsChange({ envDetail: e.target.value }));
+    }
+    if (els.gfxAA) {
+      els.gfxAA.addEventListener("change", (e) => callbacks.onGraphicsChange({ antialias: e.target.checked }));
+    }
+    if (els.setPerfMon && els.perfMonitor) {
+      els.setPerfMon.addEventListener("change", (e) => {
+        const show = e.target.checked;
+        els.perfMonitor.classList.toggle("hidden", !show);
+        if (callbacks.onTogglePerfMonitor) callbacks.onTogglePerfMonitor(show);
+      });
+    }
+    els.setAudio.addEventListener("change", (e) => callbacks.onSetAudio(e.target.checked));
+    els.setKbFilter.addEventListener("change", (e) => callbacks.onSetKbFilter(e.target.checked));
+    els.btnResetKeys.addEventListener("click", () => callbacks.onResetKeys());
+
+    // Radio Widget controls
+    if (els.radioPrev) {
+      els.radioPrev.addEventListener("click", () => {
+        els.radioPrev.blur();
+        if (callbacks.onRadioPrev) callbacks.onRadioPrev();
+      });
+    }
+    if (els.radioPlay) {
+      els.radioPlay.addEventListener("click", () => {
+        els.radioPlay.blur();
+        if (callbacks.onRadioToggle) callbacks.onRadioToggle();
+      });
+    }
+    if (els.radioNext) {
+      els.radioNext.addEventListener("click", () => {
+        els.radioNext.blur();
+        if (callbacks.onRadioNext) callbacks.onRadioNext();
+      });
+    }
+    if (els.radioSelect) {
+      els.radioSelect.addEventListener("change", (e) => {
+        const val = e.target.value;
+        els.radioSelect.blur();
+        if (callbacks.onRadioSelect) callbacks.onRadioSelect(val);
+      });
+    }
+    if (els.radioMute) {
+      els.radioMute.addEventListener("click", () => {
+        els.radioMute.blur();
+        if (callbacks.onRadioMute) callbacks.onRadioMute();
+      });
+    }
+    if (els.radioVolume) {
+      els.radioVolume.addEventListener("input", (e) => {
+        const vol = Number(e.target.value) / 100;
+        if (callbacks.onRadioVolume) callbacks.onRadioVolume(vol);
+      });
+    }
+
+    function updateRadio(state) {
+      if (!state || !els.radioWidget) return;
+      if (els.radioSelect && els.radioSelect.options.length !== state.stations.length) {
+        els.radioSelect.innerHTML = "";
+        for (const st of state.stations) {
+          const opt = document.createElement("option");
+          opt.value = st.id;
+          opt.textContent = `${st.name} (${st.genre})`;
+          els.radioSelect.appendChild(opt);
+        }
+      }
+      if (els.radioSelect && els.radioSelect.value !== state.station.id) {
+        els.radioSelect.value = state.station.id;
+      }
+      if (els.radioStationName) {
+        els.radioStationName.textContent = state.station.name;
+        els.radioStationName.title = state.errorMessage
+          ? `${state.station.name} (${state.station.genre}) — ${state.errorMessage}`
+          : `${state.station.name} — ${state.station.genre}`;
+      }
+      if (els.radioLiveBadge) {
+        els.radioLiveBadge.className = `radio-status ${state.status}`;
+        els.radioLiveBadge.title = state.errorMessage || state.statusText;
+      }
+      if (els.radioStatusText) {
+        els.radioStatusText.textContent = state.statusText;
+      }
+      const active = state.wantPlaying || state.status === "live" || state.status === "buffering";
+      if (els.radioPlay) {
+        els.radioPlay.classList.toggle("active", active);
+        els.radioPlay.title = active ? "Pause radio" : "Play radio";
+      }
+      if (els.radioPlayIco) {
+        els.radioPlayIco.innerHTML = active
+          ? '<rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/>'
+          : '<polygon points="6 4 20 12 6 20 6 4"/>';
+      }
+      if (els.radioVolume && document.activeElement !== els.radioVolume) {
+        els.radioVolume.value = String(Math.round(state.volume * 100));
+      }
+      if (els.radioMute) {
+        const isMuted = state.muted || state.volume === 0;
+        els.radioMute.classList.toggle("muted", isMuted);
+        els.radioMute.title = isMuted ? "Unmute radio" : "Mute radio";
+        if (els.radioVolIco) {
+          els.radioVolIco.innerHTML = isMuted
+            ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/>'
+            : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/>';
+        }
+      }
+    }
+
+    // Journey HUD & Toll Modal controls
+    function renderTollModal(sim) {
+      if (!sim || !sim.toll || !els.tollModal) return;
+      const t = sim.toll;
+      const catInfo = t.rates[t.vehicleCategory] || t.rates.car_suv;
+      if (els.tmVehCat) els.tmVehCat.textContent = `${catInfo.label} (${sim.spec.shortName})`;
+      if (els.tmWalletVal) els.tmWalletVal.textContent = `₹${t.walletInr}`;
+
+      if (els.tmRatesTable) {
+        els.tmRatesTable.innerHTML = `<div class="tm-hdr">VEHICLE CATEGORY</div><div class="tm-hdr">PLAZA 1 (KM 18)</div><div class="tm-hdr">PLAZA 2 (KM 38)</div>`;
+        for (const [catKey, r] of Object.entries(t.rates)) {
+          const nmEl = document.createElement("div");
+          nmEl.textContent = r.label + (catKey === t.vehicleCategory ? " ★" : "");
+          if (catKey === t.vehicleCategory) nmEl.style.color = "#4ade80";
+          const in1 = document.createElement("input");
+          in1.type = "number"; in1.min = "0"; in1.max = "2000"; in1.step = "5"; in1.value = r.plaza_1;
+          in1.addEventListener("change", () => callbacks.onSetTollRate(catKey, "plaza_1", in1.value));
+          const in2 = document.createElement("input");
+          in2.type = "number"; in2.min = "0"; in2.max = "2000"; in2.step = "5"; in2.value = r.plaza_2;
+          in2.addEventListener("change", () => callbacks.onSetTollRate(catKey, "plaza_2", in2.value));
+          els.tmRatesTable.appendChild(nmEl);
+          els.tmRatesTable.appendChild(in1);
+          els.tmRatesTable.appendChild(in2);
+        }
+      }
+
+      if (els.tmReceiptsList) {
+        if (!t.receipts.length) {
+          els.tmReceiptsList.innerHTML = `<div class="tm-empty">No toll crossings recorded yet. Drive through Km 18 or Km 38 Plaza.</div>`;
+        } else {
+          els.tmReceiptsList.innerHTML = t.receipts.slice(0, 10).map((rc) =>
+            `<div class="tm-rec-item"><strong>${rc.id}</strong> · ${rc.plazaName} [${rc.laneLabel}] · ${rc.mode} <strong>-₹${rc.feeInr}</strong> · Bal ₹${rc.balanceAfter} (ODO ${rc.odometerKm} km)</div>`
+          ).join("");
+        }
+      }
+    }
+
+    function toggleTollModal(force) {
+      if (!els.tollModal) return;
+      const open = force !== undefined ? force : els.tollModal.classList.contains("hidden");
+      els.tollModal.classList.toggle("hidden", !open);
+      if (open && activeSimRef) renderTollModal(activeSimRef);
+    }
+
+    if (els.btnTollMode) els.btnTollMode.addEventListener("click", () => callbacks.onToggleTollMode());
+    if (els.btnTollModal) els.btnTollModal.addEventListener("click", () => toggleTollModal());
+    if (els.btnCloseToll) els.btnCloseToll.addEventListener("click", () => toggleTollModal(false));
+    if (els.btnPayCash) els.btnPayCash.addEventListener("click", () => callbacks.onPayManualToll());
+    if (els.btnTopupQuick) els.btnTopupQuick.addEventListener("click", () => callbacks.onTopUpWallet(500));
+    if (els.btnRefuelQuick) els.btnRefuelQuick.addEventListener("click", () => callbacks.onRefuel());
+    if (els.btnTmTopup500) els.btnTmTopup500.addEventListener("click", () => { callbacks.onTopUpWallet(500); renderTollModal(activeSimRef); });
+    if (els.btnTmTopup1000) els.btnTmTopup1000.addEventListener("click", () => { callbacks.onTopUpWallet(1000); renderTollModal(activeSimRef); });
+
+    // Workshop Actions
+    els.btnSetupClose.addEventListener("click", () => toggleSetupDrawer(false));
+    els.btnSetupReset.addEventListener("click", () => callbacks.onResetSetup());
+    els.btnWsApply.addEventListener("click", () => {
+      if (activeSimRef) callbacks.onSetupChange(activeSimRef.setup);
+    });
+    els.btnWsResetTab.addEventListener("click", () => {
+      if (!activeSimRef) return;
+      const tab = ApexSim.Workshop.WORKSHOP_TABS.find((t) => t.id === activeWorkshopTab);
+      const stock = ApexSim.Physics.extractSetupFromSpec(activeSimRef.baseSpec || activeSimRef.spec);
+      const patch = { presetId: "custom" };
+      if (tab) {
+        for (const f of tab.fields) patch[f.key] = stock[f.key];
+      }
+      callbacks.onSetupChange(patch);
+      buildSetupControls(activeSimRef);
+    });
+    els.btnWsSave.addEventListener("click", () => {
+      if (!activeSimRef) return;
+      const count = Object.keys(ApexSim.Workshop.loadSavedConfigs()).length + 1;
+      const defaultName = `Build ${count} (${activeSimRef.setup.presetId || "custom"})`;
+      let name = defaultName;
+      if (typeof global.prompt === "function" && !global.navigator.webdriver) {
+        const entered = global.prompt("Save configuration name:", defaultName);
+        if (!entered) return;
+        name = entered;
+      }
+      ApexSim.Workshop.saveConfig(name, activeSimRef.setup);
+      refreshSavedSelect(name);
+    });
+    els.btnWsDelete.addEventListener("click", () => {
+      const sel = els.wsSavedSelect.value;
+      if (!sel) return;
+      ApexSim.Workshop.deleteConfig(sel);
+      refreshSavedSelect();
+    });
+    els.wsSavedSelect.addEventListener("change", (e) => {
+      const name = e.target.value;
+      if (!name || !activeSimRef) return;
+      const all = ApexSim.Workshop.loadSavedConfigs();
+      if (all[name]) {
+        callbacks.onSetupChange({ ...all[name], presetId: "custom" });
+        buildSetupControls(activeSimRef);
+      }
+    });
+
+    function refreshSavedSelect(selectedName) {
+      const all = ApexSim.Workshop.loadSavedConfigs();
+      const names = Object.keys(all);
+      els.wsSavedSelect.innerHTML = `<option value="">Saved Builds (${names.length})</option>`;
+      for (const n of names) {
+        const o = document.createElement("option");
+        o.value = n;
+        o.textContent = n;
+        if (n === selectedName) o.selected = true;
+        els.wsSavedSelect.appendChild(o);
+      }
+    }
+
+    // Full Map click-to-teleport
+    els.fullMapCanvas.addEventListener("click", (e) => {
+      const rect = els.fullMapCanvas.getBoundingClientRect();
+      const nx = (e.clientX - rect.left) / rect.width;
+      const ny = (e.clientY - rect.top) / rect.height;
+      const B = ApexSim.Track.WORLD_BOUNDS;
+      const isoX = M.lerp(B.minX, B.maxX, nx);
+      const isoY = M.lerp(B.maxY, B.minY, ny);
+      let bestZone = null;
+      let bestD = 120;
+      for (const z of Object.values(ApexSim.Track.SPAWN_ZONES)) {
+        const d = Math.hypot(isoX - z.x, isoY - z.y);
+        if (d < bestD) { bestD = d; bestZone = z.id; }
+      }
+      if (bestZone) callbacks.onZoneChange(bestZone);
+      else callbacks.onTeleportPoint(isoX, isoY);
+      toggleMap(false);
+    });
+
+    function toggleMenu(force) {
+      const open = force !== undefined ? force : els.mainMenu.classList.contains("hidden");
+      els.mainMenu.classList.toggle("hidden", !open);
+    }
+
+    function toggleMap(force) {
+      const open = force !== undefined ? force : els.mapOverlay.classList.contains("hidden");
+      els.mapOverlay.classList.toggle("hidden", !open);
+    }
+
+    function toggleSetupDrawer(force) {
+      const open = force !== undefined ? force : els.setupDrawer.classList.contains("hidden");
+      els.setupDrawer.classList.toggle("hidden", !open);
+      els.btnSetup.classList.toggle("active", open);
+      if (open && activeSimRef) {
+        buildSetupControls(activeSimRef);
+      }
+      if (wsPreview) {
+        if (open) {
+          wsPreview.start();
+          if (activeSimRef) wsPreview.syncSetup(activeSimRef.setup);
+        } else {
+          wsPreview.stop();
+        }
+      }
+    }
+
+    function toggleDashSettings(force) {
+      const currentlyHidden = els.dashSettingsPanel.classList.contains("hidden");
+      const open = force !== undefined ? force : currentlyHidden;
+      if (open) {
+        openSecondaryPanel(activeSecondaryTab || "all", true);
+      } else {
+        openSecondaryPanel(null, false);
+      }
+    }
+
+    function toggleTelemetry(force) {
+      const show = force !== undefined ? force : els.telemetryPanel.classList.contains("hidden");
+      els.telemetryPanel.classList.toggle("hidden", !show);
+      els.btnTelemetry.classList.toggle("active", show);
+    }
+
+    function updateWorkshopEstimates(sim) {
+      if (!sim || !ApexSim.Workshop) return;
+      const stockSpec = sim.baseSpec || ApexSim.cloneVehicleSpec(sim.spec.id);
+      const stockSetup = ApexSim.Physics.extractSetupFromSpec(stockSpec);
+      const stockEst = ApexSim.Workshop.computeEstimates(stockSpec, stockSetup);
+      const nowEst = ApexSim.Workshop.computeEstimates(sim.spec, sim.setup);
+
+      const metrics = [
+        ["0–60 km/h", `${stockEst.t0to60} s`, `${nowEst.t0to60} s`, nowEst.t0to60 < stockEst.t0to60, nowEst.t0to60 > stockEst.t0to60],
+        ["0–100 km/h", `${stockEst.t0to100} s`, `${nowEst.t0to100} s`, nowEst.t0to100 < stockEst.t0to100, nowEst.t0to100 > stockEst.t0to100],
+        ["Top speed", `${stockEst.topSpeedKmh}`, `${nowEst.topSpeedKmh} km/h`, nowEst.topSpeedKmh > stockEst.topSpeedKmh, nowEst.topSpeedKmh < stockEst.topSpeedKmh],
+        ["Max climb", `${stockEst.maxClimbPct}%`, `${nowEst.maxClimbPct}%`, nowEst.maxClimbPct > stockEst.maxClimbPct, nowEst.maxClimbPct < stockEst.maxClimbPct],
+        ["Wading", `${stockEst.wadingM}`, `${nowEst.wadingM} m`, nowEst.wadingM > stockEst.wadingM, nowEst.wadingM < stockEst.wadingM],
+        ["Clearance", `${stockEst.clearanceCm}`, `${nowEst.clearanceCm} cm`, nowEst.clearanceCm > stockEst.clearanceCm, nowEst.clearanceCm < stockEst.clearanceCm],
+        ["Power", `${stockEst.horsepowerPs}`, `${nowEst.horsepowerPs} PS`, nowEst.horsepowerPs > stockEst.horsepowerPs, nowEst.horsepowerPs < stockEst.horsepowerPs],
+        ["Torque", `${stockEst.torqueNm}`, `${nowEst.torqueNm} Nm`, nowEst.torqueNm > stockEst.torqueNm, nowEst.torqueNm < stockEst.torqueNm],
+        ["Weight", `${stockEst.weightKg}`, `${nowEst.weightKg} kg`, nowEst.weightKg < stockEst.weightKg, nowEst.weightKg > stockEst.weightKg],
+        ["Tyre pressure", `${stockEst.avgPsi}`, `${nowEst.avgPsi} PSI`, false, false],
+        ["Susp. travel", `${stockEst.travelMm}`, `${nowEst.travelMm} mm`, nowEst.travelMm > stockEst.travelMm, nowEst.travelMm < stockEst.travelMm],
+      ];
+
+      els.wsEstRows.innerHTML = metrics.map(([lbl, sVal, nVal, better, worse]) => {
+        const cls = better ? "est-better" : worse ? "est-worse" : "";
+        return `<div class="ws-est-row"><span>${lbl}</span><span>${sVal}</span><span class="${cls}">${nVal}</span></div>`;
+      }).join("");
+
+      const t = sim.timing;
+      const m60 = t.time0to60Kmh ? `${t.time0to60Kmh.toFixed(2)}s` : "--";
+      const m100 = t.time0to100Kmh ? `${t.time0to100Kmh.toFixed(2)}s` : "--";
+      const mvmax = t.peakSpeedKmh > 1 ? `${t.peakSpeedKmh.toFixed(0)} km/h` : "--";
+      els.wsMeasuredRow.textContent = `MEASURED BEST RUN: 0–60 ${m60} · 0–100 ${m100} · PEAK ${mvmax}`;
+      if (wsPreview) wsPreview.syncSetup(sim.setup);
+    }
+
+    function buildSetupControls(sim) {
+      activeSimRef = sim;
+      if (els.setupDrawer.classList.contains("hidden") && els.wsTabs.childElementCount > 0) {
+        return;
+      }
+      if (els.wsVehicleName) els.wsVehicleName.textContent = sim.spec.name.toUpperCase();
+      if (els.wsEngineBar) {
+        const isDef = sim.spec.familyId === "defender_110";
+        els.wsEngineBar.classList.toggle("hidden", !isDef);
+        if (isDef) {
+          els.wsEngineBar.innerHTML = `<span class="ws-engine-lbl">FACTORY ENGINE:</span>`;
+          for (const vid of ApexSim.getVehicleIds()) {
+            if (!vid.startsWith("defender_110_")) continue;
+            const vs = ApexSim.VEHICLES[vid];
+            const eb = document.createElement("button");
+            eb.className = `veh-eng-btn ${sim.spec.id === vid ? "active" : ""}`;
+            eb.textContent = vs.engineOptionLabel || vs.shortName;
+            eb.addEventListener("click", () => {
+              if (callbacks.onSelectVehicle) callbacks.onSelectVehicle(vid);
+            });
+            els.wsEngineBar.appendChild(eb);
+          }
+        }
+      }
+      refreshSavedSelect();
+
+      // Render 10 Presets
+      els.wsPresets.innerHTML = "";
+      for (const preset of ApexSim.Workshop.WORKSHOP_PRESETS) {
+        const b = document.createElement("button");
+        b.className = `ws-preset-btn ${sim.setup.presetId === preset.id ? "active" : ""}`;
+        b.dataset.preset = preset.id;
+        b.textContent = preset.label;
+        b.addEventListener("click", () => {
+          if (preset.id === "stock") {
+            callbacks.onResetSetup();
+          } else if (preset.patch) {
+            const stock = ApexSim.Physics.extractSetupFromSpec(sim.baseSpec || sim.spec);
+            callbacks.onSetupChange({ ...stock, ...preset.patch, presetId: preset.id });
+            buildSetupControls(sim);
+          }
+        });
+        els.wsPresets.appendChild(b);
+      }
+
+      // Render 12 Category Tabs
+      els.wsTabs.innerHTML = "";
+      for (const tab of ApexSim.Workshop.WORKSHOP_TABS) {
+        const b = document.createElement("button");
+        b.className = `ws-tab-btn ${activeWorkshopTab === tab.id ? "active" : ""}`;
+        b.dataset.wtab = tab.id;
+        b.textContent = tab.label;
+        b.addEventListener("click", () => {
+          activeWorkshopTab = tab.id;
+          buildSetupControls(sim);
+        });
+        els.wsTabs.appendChild(b);
+      }
+
+      // Render Active Tab Fields
+      const tabDef = ApexSim.Workshop.WORKSHOP_TABS.find((t) => t.id === activeWorkshopTab) || ApexSim.Workshop.WORKSHOP_TABS[0];
+      els.wsTabDesc.textContent = tabDef.desc;
+      els.setupForm.innerHTML = "";
+      const st = sim.setup;
+      const forwardGearCount = sim.spec.drivetrain.gearRatios.length - 1;
+
+      for (const f of tabDef.fields) {
+        // Hide unused gear ratio sliders if a future vehicle has fewer gears
+        const gMatch = /^gear(\d+)Ratio$/.exec(f.key);
+        if (gMatch && Number(gMatch[1]) > forwardGearCount) continue;
+
+        const row = document.createElement("div");
+        row.className = "setup-row";
+        const emitChange = (val) => {
+          callbacks.onSetupChange({ [f.key]: val, presetId: "custom" });
+          els.wsPresets.querySelectorAll("button").forEach((pb) => {
+            pb.classList.toggle("active", pb.dataset.preset === "custom");
+          });
+          updateWorkshopEstimates(sim);
+        };
+
+        if (f.type === "select") {
+          const opts = f.options.map((o) =>
+            `<option value="${o.value}" ${String(st[f.key]) === String(o.value) ? "selected" : ""}>${o.label}</option>`
+          ).join("");
+          row.innerHTML = `<label>${f.label}</label><select data-ws-key="${f.key}">${opts}</select>`;
+          row.querySelector("select").addEventListener("change", (e) => {
+            const val = f.key === "tcsLevel" ? Number(e.target.value) : e.target.value;
+            emitChange(val);
+          });
+        } else if (f.type === "check") {
+          row.innerHTML = `<label class="setup-check"><span>${f.label}</span><input type="checkbox" data-ws-key="${f.key}" ${st[f.key] ? "checked" : ""}></label>`;
+          row.querySelector("input").addEventListener("change", (e) => emitChange(e.target.checked));
+        } else if (f.type === "color") {
+          const swHtml = (f.swatches || []).map((hex) =>
+            `<button type="button" class="swatch-btn ${String(st[f.key]).toLowerCase() === hex.toLowerCase() ? "active" : ""}" style="background:${hex}" data-hex="${hex}"></button>`
+          ).join("");
+          row.innerHTML = `
+            <div class="setup-row-head"><label>${f.label}</label><input type="color" data-ws-key="${f.key}" value="${st[f.key] || "#121419"}"></div>
+            <div class="swatch-row">${swHtml}</div>
+          `;
+          const picker = row.querySelector("input[type='color']");
+          picker.addEventListener("input", (e) => {
+            row.querySelectorAll(".swatch-btn").forEach((s) => s.classList.remove("active"));
+            emitChange(e.target.value);
+          });
+          row.querySelectorAll(".swatch-btn").forEach((sb) => {
+            sb.addEventListener("click", () => {
+              picker.value = sb.dataset.hex;
+              row.querySelectorAll(".swatch-btn").forEach((s) => s.classList.toggle("active", s === sb));
+              emitChange(sb.dataset.hex);
+            });
+          });
+        } else {
+          const curVal = st[f.key] !== undefined ? st[f.key] : f.min;
+          row.innerHTML = `
+            <div class="setup-row-head"><label>${f.label}</label><span class="setup-val">${curVal} ${f.unit}</span></div>
+            <input type="range" data-ws-key="${f.key}" min="${f.min}" max="${f.max}" step="${f.step}" value="${curVal}">
+          `;
+          const valSpan = row.querySelector(".setup-val");
+          row.querySelector("input").addEventListener("input", (e) => {
+            const num = Number(e.target.value);
+            valSpan.textContent = `${num} ${f.unit}`;
+            emitChange(num);
+          });
+        }
+        els.setupForm.appendChild(row);
+      }
+
+      updateWorkshopEstimates(sim);
+    }
+
+    function renderKeybinds(bindings, listeningAction, onStartRebind) {
+      const labels = {
+        throttle: "Accelerate",
+        brake: "Brake / Reverse",
+        steerLeft: "Steer Left",
+        steerRight: "Steer Right",
+        handbrake: "Handbrake",
+        shiftUp: "Manual Shift Up",
+        shiftDown: "Manual Shift Down",
+        neutral: "Neutral Gear",
+        reverse: "Engage Reverse",
+        camera: "Cycle Camera",
+        lights: "Cycle Headlights",
+        indLeft: "Left Indicator",
+        indRight: "Right Indicator",
+        hazard: "Hazard Lights",
+        horn: "Horn",
+        engine: "Engine Start / Stop",
+        xray: "X-Ray Chassis",
+        controlsPanel: "Vehicle Controls",
+        workshop: "Open Workshop",
+        map: "Navigation Map",
+        pause: "Pause",
+        reset: "Reset Vehicle",
+      };
+      els.keybindGrid.innerHTML = "";
+      for (const [action, label] of Object.entries(labels)) {
+        const div = document.createElement("div");
+        div.className = "kb-row";
+        const isListening = listeningAction === action;
+        div.innerHTML = `<span>${label}</span><button type="button" class="kb-btn ${isListening ? "listening" : ""}">${isListening ? "PRESS..." : formatKeyLabel(bindings[action])}</button>`;
+        div.querySelector("button").addEventListener("click", () => onStartRebind(action));
+        els.keybindGrid.appendChild(div);
+      }
+    }
+
+    function drawWorldMap(canvas, sim, isMini) {
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width, h = canvas.height;
+      ctx.fillStyle = "#0e1014";
+      ctx.fillRect(0, 0, w, h);
+
+      let minX, maxX, minY, maxY;
+      if (isMini) {
+        const halfSpanX = 360;
+        const halfSpanY = halfSpanX * (h / w);
+        minX = sim.pos.x - halfSpanX;
+        maxX = sim.pos.x + halfSpanX;
+        minY = sim.pos.y - halfSpanY;
+        maxY = sim.pos.y + halfSpanY;
+      } else {
+        const B = ApexSim.Track.WORLD_BOUNDS;
+        minX = B.minX; maxX = B.maxX; minY = B.minY; maxY = B.maxY;
+      }
+      const mapX = (ix) => ((ix - minX) / (maxX - minX)) * w;
+      const mapY = (iy) => ((maxY - iy) / (maxY - minY)) * h;
+
+      ctx.strokeStyle = isMini ? "#525866" : "#64748b";
+      ctx.lineWidth = isMini ? 2.6 : 4.2;
+      for (const seg of ApexSim.Track.ROAD_SEGMENTS) {
+        ctx.beginPath();
+        ctx.moveTo(mapX(seg.ax), mapY(seg.ay));
+        ctx.lineTo(mapX(seg.bx), mapY(seg.by));
+        ctx.stroke();
+      }
+
+      ctx.strokeStyle = isMini ? "#9ca3af" : "#f97316";
+      ctx.lineWidth = isMini ? 3.2 : 5.6;
+      ctx.beginPath();
+      const expPts = ApexSim.Track.EXPRESSWAY_PTS;
+      const step = isMini ? 1 : 8;
+      for (let i = 0; i < expPts.length; i += step) {
+        const pt = expPts[i];
+        if (i === 0) ctx.moveTo(mapX(pt.x), mapY(pt.y));
+        else ctx.lineTo(mapX(pt.x), mapY(pt.y));
+      }
+      if (expPts.length) {
+        const lastPt = expPts[expPts.length - 1];
+        ctx.lineTo(mapX(lastPt.x), mapY(lastPt.y));
+      }
+      ctx.stroke();
+
+      ctx.fillStyle = isMini ? "#475569" : "#cbd5e1";
+      const hb = ApexSim.Track.HOUSE_COMPOUND && ApexSim.Track.HOUSE_COMPOUND.houseBox;
+      if (hb) {
+        const bx = mapX(hb.cx - hb.d * 0.5);
+        const by = mapY(hb.cy + hb.w * 0.5);
+        const bw = Math.max(3, mapX(hb.cx + hb.d * 0.5) - bx);
+        const bh = Math.max(3, mapY(hb.cy - hb.w * 0.5) - by);
+        ctx.fillRect(bx, by, bw, bh);
+      }
+
+      if (!isMini) {
+        ctx.font = "bold 12px sans-serif";
+        ctx.fillStyle = "#fde047";
+        for (const z of Object.values(ApexSim.Track.SPAWN_ZONES)) {
+          const zx = mapX(z.x), zy = mapY(z.y);
+          ctx.beginPath();
+          ctx.arc(zx, zy, 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillText(z.name, zx + 8, zy + 4);
+        }
+      }
+
+      const px = mapX(sim.pos.x);
+      const py = mapY(sim.pos.y);
+      const fwd = M.quatRotateVec(sim.quat, { x: 1, y: 0, z: 0 });
+      const ang = Math.atan2(-fwd.y, fwd.x);
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(ang);
+      ctx.fillStyle = "#f97316";
+      ctx.beginPath();
+      ctx.moveTo(isMini ? 7 : 10, 0);
+      ctx.lineTo(isMini ? -5 : -7, isMini ? -4.5 : -6);
+      ctx.lineTo(isMini ? -5 : -7, isMini ? 4.5 : 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    let tachBgCanvas = null;
+    let tachBgMaxRpm = 0;
+    let lastTachRpmDrawn = -999;
+    let lastTachRedDrawn = null;
+
+    function getTachBackground(w, h, redline, maxRpm) {
+      if (tachBgCanvas && tachBgMaxRpm === maxRpm && tachBgCanvas.width === w && tachBgCanvas.height === h) {
+        return tachBgCanvas;
+      }
+      tachBgCanvas = document.createElement("canvas");
+      tachBgCanvas.width = w;
+      tachBgCanvas.height = h;
+      tachBgMaxRpm = maxRpm;
+      const bctx = tachBgCanvas.getContext("2d");
+      const cx = w * 0.5, cy = h * 0.5, r = w * 0.43;
+      const startA = Math.PI * 0.75, endA = Math.PI * 2.25;
+      const redNorm = M.clamp(redline / maxRpm, 0, 1);
+
+      bctx.lineWidth = 6;
+      bctx.strokeStyle = "rgba(255,255,255,0.08)";
+      bctx.beginPath();
+      bctx.arc(cx, cy, r, startA, endA);
+      bctx.stroke();
+
+      const steps = maxRpm / 250;
+      bctx.font = "9px monospace";
+      bctx.textAlign = "center";
+      bctx.textBaseline = "middle";
+      for (let s = 0; s <= steps; s++) {
+        const frac = s / steps;
+        const a = M.lerp(startA, endA, frac);
+        const major = s % 4 === 0;
+        const isRed = frac >= redNorm;
+        bctx.strokeStyle = isRed ? "#ef4444" : major ? "#e5e7eb" : "rgba(255,255,255,0.28)";
+        bctx.lineWidth = major ? 1.8 : 1;
+        const rIn = major ? r - 12 : r - 7;
+        bctx.beginPath();
+        bctx.moveTo(cx + Math.cos(a) * rIn, cy + Math.sin(a) * rIn);
+        bctx.lineTo(cx + Math.cos(a) * (r - 2), cy + Math.sin(a) * (r - 2));
+        bctx.stroke();
+        if (major) {
+          bctx.fillStyle = isRed ? "#ef4444" : "#9ca3af";
+          bctx.fillText(String(Math.round(s / 4)), cx + Math.cos(a) * (r - 18), cy + Math.sin(a) * (r - 18));
+        }
+      }
+      return tachBgCanvas;
+    }
+
+    function drawTachometer(sim) {
+      const c = els.tachCanvas;
+      const w = c.width, h = c.height;
+      const redline = sim.spec.engine.redlineRpm;
+      const maxRpm = Math.ceil((redline + 600) / 1000) * 1000;
+      const isRedZone = sim.drivetrain.rpm >= redline * 0.92;
+      if (Math.abs(sim.drivetrain.rpm - lastTachRpmDrawn) < 6 && lastTachRedDrawn === isRedZone && tachBgMaxRpm === maxRpm) {
+        return;
+      }
+      lastTachRpmDrawn = sim.drivetrain.rpm;
+      lastTachRedDrawn = isRedZone;
+
+      const ctx = c.getContext("2d");
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(getTachBackground(w, h, redline, maxRpm), 0, 0);
+
+      const cx = w * 0.5, cy = h * 0.5, r = w * 0.43;
+      const startA = Math.PI * 0.75, endA = Math.PI * 2.25;
+      const rpmNorm = M.clamp(sim.drivetrain.rpm / maxRpm, 0, 1);
+      const na = M.lerp(startA, endA, rpmNorm);
+
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = isRedZone ? "#ef4444" : "#f97316";
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, startA, na);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#f97316";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(na) * (r * 0.48), cy + Math.sin(na) * (r * 0.48));
+      ctx.lineTo(cx + Math.cos(na) * (r - 4), cy + Math.sin(na) * (r - 4));
+      ctx.stroke();
+    }
+
+    let lastTqDrawn = -9999;
+    function drawTorqueDial(sim) {
+      const c = els.torqueCanvas;
+      if (!c) return;
+      const tq = Math.round(sim.drivetrain.engineTorqueNm);
+      if (Math.abs(tq - lastTqDrawn) < 2) return;
+      lastTqDrawn = tq;
+
+      const ctx = c.getContext("2d");
+      const w = c.width, h = c.height;
+      ctx.clearRect(0, 0, w, h);
+      const cx = w * 0.5, cy = h * 0.5, r = w * 0.41;
+      const startA = Math.PI * 0.78, endA = Math.PI * 2.22;
+      const tNorm = M.clamp(Math.abs(tq) / 480, 0, 1);
+
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "rgba(255,255,255,0.09)";
+      ctx.beginPath(); ctx.arc(cx, cy, r, startA, endA); ctx.stroke();
+
+      ctx.strokeStyle = tq < 0 ? "#60a5fa" : "#f3f1ea";
+      ctx.beginPath(); ctx.arc(cx, cy, r, startA, M.lerp(startA, endA, tNorm)); ctx.stroke();
+    }
+
+    function drawGGDiagram(sim) {
+      const c = els.ggCanvas;
+      const ctx = c.getContext("2d");
+      const w = c.width, h = c.height;
+      ctx.clearRect(0, 0, w, h);
+      const cx = w * 0.5, cy = h * 0.5, rMax = w * 0.42, gScale = rMax / 1.5;
+
+      ctx.strokeStyle = "#262b35";
+      ctx.lineWidth = 1;
+      for (const gRing of [0.5, 1.0, 1.5]) {
+        ctx.beginPath(); ctx.arc(cx, cy, gRing * gScale, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.moveTo(cx - rMax, cy); ctx.lineTo(cx + rMax, cy);
+      ctx.moveTo(cx, cy - rMax); ctx.lineTo(cx, cy + rMax);
+      ctx.stroke();
+
+      const gx = cx - M.clamp(sim.gForceLat, -1.6, 1.6) * gScale;
+      const gy = cy - M.clamp(sim.gForceLong, -1.6, 1.6) * gScale;
+      ctx.fillStyle = "#f97316";
+      ctx.beginPath(); ctx.arc(gx, gy, 4, 0, Math.PI * 2); ctx.fill();
+    }
+
+    function drawTelemetryTrace(sim) {
+      const c = els.traceCanvas;
+      const ctx = c.getContext("2d");
+      const w = c.width, h = c.height;
+      ctx.clearRect(0, 0, w, h);
+      ctx.strokeStyle = "#262b35";
+      ctx.beginPath(); ctx.moveTo(0, h * 0.5); ctx.lineTo(w, h * 0.5); ctx.stroke();
+
+      const buf = sim.traceBuffer;
+      if (buf.length < 2) return;
+      const plot = (getter, color) => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        for (let i = 0; i < buf.length; i++) {
+          const x = (i / 179) * w;
+          const norm = M.clamp((getter(buf[i]) + 90) / 180, 0, 1);
+          const y = h - norm * (h - 6) - 3;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      };
+      plot((d) => d.suspFL, "#38bdf8");
+      plot((d) => d.suspFR, "#22c55e");
+      plot((d) => d.suspRL, "#facc15");
+      plot((d) => d.suspRR, "#f97316");
+    }
+
+    const setText = (el, txt) => {
+      if (el && el._pText !== txt) { el._pText = txt; el.textContent = txt; }
+    };
+    const setClass = (el, cls) => {
+      if (el && el._pCls !== cls) { el._pCls = cls; el.className = cls; }
+    };
+    const setWidth = (el, w) => {
+      if (el && el._pW !== w) { el._pW = w; el.style.width = w; }
+    };
+    const modeBtns = Array.from(document.querySelectorAll(".mode-btn"));
+    const rhBtns = Array.from(document.querySelectorAll(".rh-btn"));
+    const smBtns = Array.from(document.querySelectorAll(".sm-btn"));
+    const hpatBtns = Array.from(els.hpatternGate.querySelectorAll("button"));
+    const psiBoxes = [0, 1, 2, 3].map((i) => document.getElementById(`psi-${i}`));
+
+    let lastFpsShown = -1;
+    let pmTick = 0;
+    function updateHUD(sim, camMode, fpsVal, perfData) {
+      activeSimRef = sim;
+      const drv = sim.drivetrain;
+      const t = sim.timing;
+      const caps = ApexSim.Physics.getElectronicsCapabilities(sim);
+
+      if (els.fpsCounter && fpsVal !== undefined) {
+        const roundedFps = Math.max(1, Math.round(fpsVal));
+        if (roundedFps !== lastFpsShown) {
+          lastFpsShown = roundedFps;
+          setText(els.fpsCounter, `${roundedFps} FPS`);
+          setClass(els.fpsCounter, roundedFps >= 45 ? "" : roundedFps >= 25 ? "mid" : "low");
+        }
+      }
+
+      if (els.perfMonitor && !els.perfMonitor.classList.contains("hidden") && perfData) {
+        pmTick = (pmTick + 1) % 6;
+        if (pmTick === 1) {
+          const rf = Math.max(1, Math.round(fpsVal || 0));
+          setText(els.pmFps, `${rf} FPS`);
+          setText(els.pmMs, `${perfData.frameMs.toFixed(1)} ms`);
+          setText(els.pmCalls, `${perfData.calls} calls`);
+          setText(els.pmTris, `${(perfData.triangles / 1000).toFixed(0)}k tris`);
+        }
+      }
+
+      // Primary fast-changing driving telemetry (dirty-checked DOM writes)
+      setText(els.speedVal, String(Math.round(sim.speedKmh)));
+      const isMan = sim.controls.gearboxMode === "manual";
+      const gPrefix = isMan ? "M" : "D";
+      setText(els.gearVal, drv.shiftTimer > 0 ? "-" : drv.gear === -1 ? "R" : drv.gear === 0 ? "N" : `${gPrefix}${drv.gear}`);
+      els.gearVal.classList.toggle("flash", drv.shiftFlashTimer > 0);
+      setText(els.txModePill, isMan ? "MAN" : "AUTO");
+      els.txModePill.classList.toggle("orange", isMan);
+      setText(els.awdPill, drv.transferMode === "4H" ? "AWD" : drv.transferMode);
+      els.shiftHint.classList.toggle("hidden", drv.shiftAdvice !== "UP");
+      if (drv.gearWarning) {
+        setText(els.gearWarning, drv.gearWarning);
+        els.gearWarning.classList.remove("hidden");
+      } else {
+        els.gearWarning.classList.add("hidden");
+      }
+
+      setText(els.torqueVal, String(Math.round(drv.engineTorqueNm)));
+      setText(els.rpmVal, `${Math.round(drv.rpm)} RPM`);
+      setText(els.boostVal, `${drv.boostBar >= 0 ? "+" : ""}${drv.boostBar.toFixed(2)} bar`);
+      setWidth(els.barThrottle, `${Math.round(drv.throttleEffective * 100)}%`);
+      setWidth(els.barBrake, `${Math.round(sim.controls.brake * 100)}%`);
+      setWidth(els.barHandbrake, `${Math.round(sim.controls.handbrake * 100)}%`);
+      const steerPct = M.clamp(sim.bodySteerRad * 50, -50, 50);
+      const sLeft = steerPct >= 0 ? "50%" : `${(50 + steerPct).toFixed(1)}%`;
+      const sW = `${Math.abs(steerPct).toFixed(1)}%`;
+      if (els.barSteer._pL !== sLeft) { els.barSteer._pL = sLeft; els.barSteer.style.left = sLeft; }
+      setWidth(els.barSteer, sW);
+
+      // Indicators & Stability Lamps
+      const hl = sim.lighting.headlights;
+      const blink = sim.lighting.indicatorPhase < 0.5;
+      const lOn = sim.lighting.leftIndicator || sim.lighting.hazards;
+      const rOn = sim.lighting.rightIndicator || sim.lighting.hazards;
+      setClass(els.badgeIndL, `aid-badge ${lOn && blink ? "ind-on" : "off"}`);
+      setClass(els.badgeIndR, `aid-badge ${rOn && blink ? "ind-on" : "off"}`);
+      setClass(els.badgeEng, `aid-badge ${drv.engineRunning ? "ind-on" : "stall"}`);
+      setText(els.badgeEng, drv.cranking ? "CRK" : drv.engineRunning ? "ENG" : "OFF");
+      setClass(els.badgeLights, `aid-badge ${hl === 2 ? "active" : hl === 1 ? "armed" : "off"}`);
+      setText(els.badgeLights, hl === 2 ? "HIGH" : hl === 1 ? "LOW" : "OFF");
+
+      setClass(els.badgeAbs, `aid-badge clickable ${!caps.absEnabled ? "warn" : sim.absActive ? "active" : "armed"}`);
+      setText(els.badgeAbs, caps.absEnabled ? (sim.absActive ? "ABS!" : "ABS ON") : "ABS OFF");
+      if (!caps.tcsSupported) {
+        setClass(els.badgeTcs, "aid-badge clickable na");
+        setText(els.badgeTcs, "TCS N/A");
+      } else {
+        setClass(els.badgeTcs, `aid-badge clickable ${!caps.tcsEnabled ? "warn" : sim.tcsActive ? "active" : "armed"}`);
+        setText(els.badgeTcs, caps.tcsEnabled ? (sim.tcsActive ? "TCS!" : "TCS ON") : "TCS OFF");
+      }
+      setClass(els.badgeEsc, `aid-badge clickable ${!caps.escEnabled ? "warn" : sim.escActive ? "active" : "armed"}`);
+      setText(els.badgeEsc, caps.escEnabled ? (sim.escActive ? "ESC!" : "ESC ON") : "ESC OFF");
+
+      // Always-Visible Stability & Drivetrain Bar
+      els.btnAbsTile.disabled = !caps.absSupported;
+      setClass(els.btnAbsTile, `th-toggle-tile ${caps.absEnabled ? "active" : "warn-on"}`);
+      setText(els.dashAbsNote, caps.absEnabled ? "ON" : "OFF");
+
+      els.btnTcsTile.disabled = !caps.tcsSupported;
+      if (!caps.tcsSupported) {
+        setClass(els.btnTcsTile, "th-toggle-tile");
+        setText(els.dashTcsNote, caps.tcsReason);
+      } else {
+        setClass(els.btnTcsTile, `th-toggle-tile ${caps.tcsEnabled ? "active" : "warn-on"}`);
+        setText(els.dashTcsNote, caps.tcsEnabled ? "ON" : "OFF");
+      }
+      setClass(els.btnEscTile, `th-toggle-tile ${caps.escEnabled ? "active" : "warn-on"}`);
+      setText(els.dashEscNote, caps.escEnabled ? "ON" : "OFF");
+      setClass(els.btnSteerTile, `th-toggle-tile ${caps.steerAssist ? "active" : "warn-on"}`);
+      setText(els.dashSteerNote, caps.steerAssist ? "ON" : "OFF");
+
+      for (let i = 0; i < modeBtns.length; i++) {
+        modeBtns[i].classList.toggle("active", modeBtns[i].dataset["4wd"] === drv.transferMode);
+      }
+      els.btnTxAuto.classList.toggle("active", !isMan);
+      els.btnTxManual.classList.toggle("active", isMan);
+
+      els.btnDiffFront.disabled = !caps.frontDiffSupported;
+      els.btnDiffFront.classList.toggle("locked", drv.diffLockFront);
+      setText(els.lblDiffFront, !caps.frontDiffSupported ? "2H N/A" : drv.diffLockFront ? "LOCKED" : "OPEN");
+
+      els.btnDiffRear.classList.toggle("locked", drv.diffLockRear);
+      setText(els.lblDiffRear, drv.diffLockRear ? "LOCKED" : "MLD LSD");
+
+      els.btnDiffCenter.disabled = !caps.centerDiffSupported;
+      els.btnDiffCenter.classList.toggle("locked", drv.diffLockCenter);
+      setText(els.lblDiffCenter, !caps.centerDiffSupported ? "2H RWD" : drv.diffLockCenter ? "LOCKED" : "AUTO");
+
+      if (els.btnEngineStart) {
+        setClass(els.btnEngineStart, `drv-key-btn ${drv.engineRunning ? "running" : "stopped"}`);
+        setText(els.lblEngineStart, drv.cranking ? "CRANK" : drv.engineRunning ? "ON" : "START");
+      }
+      if (els.btnEcoSportMode) {
+        const dm = drv.driveMode || "normal";
+        setClass(els.btnEcoSportMode, `drv-mode-btn mode-${dm}`);
+        setText(els.lblEcoSportMode, dm.toUpperCase());
+      }
+
+      els.btnPause.classList.toggle("active", sim.paused);
+      els.pauseBanner.classList.toggle("hidden", !sim.paused);
+
+      // Slow-changing / Secondary panel updates (throttled every 3 ticks + dirty-checked)
+      uiFrameTick = (uiFrameTick + 1) % 3;
+      if (uiFrameTick === 0 || !els.hpatternGate.classList.contains("hidden")) {
+        const fuelPct = Math.round((drv.fuelLiters / sim.spec.engine.fuelTankLiters) * 100);
+        const estRangeKm = Math.round((drv.fuelLiters / sim.spec.engine.fuelTankLiters) * 680);
+        setText(els.zoneBadge, sim.currentZoneName.toUpperCase());
+        setText(els.vehCamPill, `${sim.spec.shortName.toUpperCase()} · ${camMode.label.toUpperCase()}`);
+        setText(els.vehFuelRange, `${drv.fuelLiters.toFixed(0)} L · ~${estRangeKm} km`);
+        const avgPsi = Math.round((sim.wheels[0].coldPsi + sim.wheels[1].coldPsi + sim.wheels[2].coldPsi + sim.wheels[3].coldPsi) * 0.25);
+        setText(els.vehTireSummary, `${avgPsi} PSI · ${Math.round(drv.coolantTempC)}°C · ${Math.round(sim.damagePct)}% DMG`);
+        setText(els.odoVal, `ODO ${drv.odometerKm.toFixed(1)} km`);
+        setText(els.engineInfo, `Fuel ${fuelPct}% · ${Math.round(drv.coolantTempC)}°C · ${sim.rollDeg.toFixed(1)}°`);
+
+        setText(els.lblDriveMode, drv.terrainMode.toUpperCase());
+        els.btnDriveMode.classList.toggle("active", drv.terrainMode !== "normal");
+        els.btnCruise.classList.toggle("active", sim.cruiseControl.enabled);
+        setText(els.lblCruise, sim.cruiseControl.enabled ? `${sim.cruiseControl.targetKmh}` : "CRUISE");
+
+        const maxF = sim.spec.drivetrain.gearRatios.length - 1;
+        for (let i = 0; i < hpatBtns.length; i++) {
+          const gNum = Number(hpatBtns[i].dataset.g);
+          hpatBtns[i].classList.toggle("hidden", gNum > maxF);
+          hpatBtns[i].classList.toggle("active", drv.gear === gNum);
+        }
+
+        if (!els.dashSettingsPanel.classList.contains("hidden")) {
+          setText(els.lblHeadlights, hl === 2 ? "HIGH" : hl === 1 ? "LOW" : "OFF");
+          els.btnLightsCycle.classList.toggle("active", hl > 0);
+          setText(els.lblDrl, sim.lighting.drl !== false ? "ON" : "OFF");
+          els.btnDrl.classList.toggle("active", sim.lighting.drl !== false);
+          setText(els.lblFog, sim.lighting.fog ? "ON" : "OFF");
+          els.btnFog.classList.toggle("active", !!sim.lighting.fog);
+          els.btnIndL.classList.toggle("active", !!sim.lighting.leftIndicator);
+          els.btnIndR.classList.toggle("active", !!sim.lighting.rightIndicator);
+          els.btnHazard.classList.toggle("active", !!sim.lighting.hazards);
+
+          const curRh = Math.round(sim.setup.rideHeightOffsetMm || 0);
+          for (let i = 0; i < rhBtns.length; i++) {
+            const val = Number(rhBtns[i].dataset.rh);
+            rhBtns[i].classList.toggle("active", (val < 0 && curRh < -8) || (val > 0 && curRh > 15) || (val === 0 && curRh >= -8 && curRh <= 15));
+          }
+          for (let i = 0; i < smBtns.length; i++) {
+            smBtns[i].classList.toggle("active", smBtns[i].dataset.sm === (sim.setup.suspMode || "normal"));
+          }
+
+          let lowHighPsi = false;
+          for (let i = 0; i < 4; i++) {
+            const p = Math.round(sim.wheels[i].coldPsi || 33);
+            const pel = psiBoxes[i];
+            if (pel) {
+              setText(pel, String(p));
+              const warn = p < 24 || p > 40;
+              if (warn) lowHighPsi = true;
+              pel.parentElement.classList.toggle("warn", warn);
+            }
+          }
+          setText(els.psiWarn, lowHighPsi ? "ALERT: Check off-nominal PSI" : "All pressures nominal (33 PSI rec)");
+          els.btnAllLockers.classList.toggle("active", drv.diffLockRear && (drv.diffLockFront || drv.transferMode === "2H"));
+          els.btnWinch.classList.toggle("active", sim.winch.active);
+          els.btnBoards.classList.toggle("active", sim.tractionBoards.active);
+          if (els.btnRoadWet) {
+            const isWet = sim.roadCondition === "wet";
+            els.btnRoadWet.classList.toggle("active", isWet);
+            setText(els.btnRoadWet, isWet ? "WET ROAD" : "DRY ROAD");
+          }
+          setText(els.offroadStatus, sim.winch.active
+            ? `Winch anchored · Cable ${sim.winch.cableLengthM.toFixed(1)} m · ${Math.round(sim.winch.tensionN)} N`
+            : sim.tractionBoards.active
+            ? `Traction boards active (${sim.tractionBoards.timerSec.toFixed(1)}s)`
+            : sim.cruiseControl.enabled
+            ? `Cruise Control set @ ${sim.cruiseControl.targetKmh} km/h`
+            : "Ready · All hardware functional");
+          setText(els.btnInfoScreen, sim.infotainmentPage === "settings" ? "SCREEN: SETTINGS" : "SCREEN: MAP");
+        }
+      }
+
+      if (!els.telemetryPanel.classList.contains("hidden")) {
+        setText(els.perf060, t.time0to60Kmh !== null ? `${t.time0to60Kmh.toFixed(2)}s` : "--");
+        setText(els.perf0100, t.time0to100Kmh !== null ? `${t.time0to100Kmh.toFixed(2)}s` : "--");
+        setText(els.perf100m, t.time100m !== null ? `${t.time100m.toFixed(2)}s` : "--");
+        setText(els.perf200m, t.time200m !== null ? `${t.time200m.toFixed(2)}s` : "--");
+        setText(els.perf400m, t.time400m !== null ? `${t.time400m.toFixed(2)}s` : "--");
+        setText(els.perfTrap, t.trapSpeedKmh !== null ? `${t.trapSpeedKmh.toFixed(1)} km/h` : "--");
+        setText(els.perfBrake, t.brakeDist100to0M !== null ? `${t.brakeDist100to0M.toFixed(1)} m` : "--");
+        setText(els.perfVmax, `${t.peakSpeedKmh.toFixed(0)} km/h`);
+        setText(els.perfRoll, `${sim.rollDeg.toFixed(1)}°${sim.rollover ? " !" : ""}`);
+
+        const comp = ApexSim.TIRE_COMPOUNDS[sim.spec.tires.compound];
+        for (let i = 0; i < 4; i++) {
+          const w = sim.wheels[i];
+          const ce = cornerEls[i];
+          const wKmh = w.omega * w.loadedRadius * 3.6;
+          const travelDeltaMm = (w.u - w.staticSpringDefl) * 1000;
+          const travelFrac = M.clamp(w.u / Math.max(0.02, w.uMax), 0, 1);
+          setText(ce.surf, w.surfaceType.toUpperCase().replace("_", " "));
+          setText(ce.wspd, `${Math.round(wKmh)} km/h`);
+          setText(ce.fz, `${Math.round(w.tire.fz)} N`);
+          setText(ce.susp, `${travelDeltaMm >= 0 ? "+" : ""}${travelDeltaMm.toFixed(0)} mm`);
+          setWidth(ce.suspBar, `${Math.round(travelFrac * 100)}%`);
+          setText(ce.tI, String(Math.round(w.tire.tempI)));
+          setText(ce.tM, String(Math.round(w.tire.tempM)));
+          setText(ce.tO, String(Math.round(w.tire.tempO)));
+          ce.tI.style.background = tempColor(w.tire.tempI, comp.optTempC);
+          ce.tM.style.background = tempColor(w.tire.tempM, comp.optTempC);
+          ce.tO.style.background = tempColor(w.tire.tempO, comp.optTempC);
+          setText(ce.slip, `${(w.tire.kappa * 100).toFixed(0)}%/${(w.tire.alpha * M.RAD2DEG).toFixed(0)}°`);
+        }
+        drawGGDiagram(sim);
+        drawTelemetryTrace(sim);
+      }
+
+      // Compact Bottom-Left Journey & Toll HUD
+      if (els.journeyHud && sim.toll && sim.toll.journey) {
+        const tl = sim.toll;
+        const jr = tl.journey;
+        const shownDist = jr.onExpressway ? jr.corridorKm : drv.odometerKm;
+        const remDist = jr.onExpressway ? jr.remainingKm : Math.max(0, jr.totalKm - drv.odometerKm);
+        const pct = M.clamp((shownDist / Math.max(1, jr.totalKm)) * 100, 0, 100);
+        setText(els.jhTotalKm, `${jr.totalKm.toFixed(1)} KM`);
+        setText(els.jhWallet, `₹${tl.walletInr}`);
+        if (els.jhWallet) {
+          els.jhWallet.style.color = tl.walletInr < 120 ? "#f87171" : "#4ade80";
+        }
+        setText(els.btnTollMode, tl.paymentMethod === "fastag" ? "FASTag" : "CASH");
+        if (els.btnTollMode) els.btnTollMode.classList.toggle("active", tl.paymentMethod === "fastag");
+        setWidth(els.jhProgBar, `${pct.toFixed(1)}%`);
+        setText(els.jhDist, `${shownDist.toFixed(2)} km`);
+        setText(els.jhRem, `${remDist.toFixed(2)} km`);
+        setText(els.jhSpd, `${Math.round(sim.speedKmh)} km/h`);
+        setText(els.jhNextToll, `${jr.nextTollName} (${jr.nextTollDistKm.toFixed(1)} km)`);
+        setText(els.jhLastToll, tl.lastReceipt
+          ? `${tl.lastReceipt.plazaId === "plaza_1" ? "Plaza 1" : "Plaza 2"} · ₹${tl.lastReceipt.feeInr} ${tl.lastReceipt.mode}`
+          : "None");
+
+        const pend = tl.pendingManual;
+        const ntc = tl.notice;
+        const atFuel = tl.atFuelStation;
+        const showBanner = Boolean(pend || ntc || atFuel);
+        els.jhAlert.classList.toggle("hidden", !showBanner);
+        if (showBanner) {
+          if (ntc) {
+            setClass(els.jhAlert, `jh-alert ${ntc.type || ""}`);
+            setText(els.jhAlertTitle, ntc.title);
+            setText(els.jhAlertSub, ntc.detail);
+          } else if (pend) {
+            setClass(els.jhAlert, "jh-alert");
+            setText(els.jhAlertTitle, `${pend.plazaName} · ${pend.laneLabel}`);
+            setText(els.jhAlertSub, `${pend.reason} · Toll Fee ₹${pend.fee} (Press Enter or Pay Cash)`);
+          } else if (atFuel) {
+            setClass(els.jhAlert, "jh-alert ok");
+            setText(els.jhAlertTitle, "KM 30 FUEL STATION");
+            setText(els.jhAlertSub, `Tank ${drv.fuelLiters.toFixed(1)}/${sim.spec.engine.fuelTankLiters} L · Click REFUEL or Enter`);
+          }
+          els.btnPayCash.classList.toggle("hidden", !pend);
+          if (pend) setText(els.btnPayCash, `PAY ₹${pend.fee} CASH`);
+          const needLowTopUp = Boolean((ntc && ntc.type === "warn") || (pend && tl.walletInr < pend.fee) || tl.walletInr < 120);
+          els.btnTopupQuick.classList.toggle("hidden", !needLowTopUp);
+          els.btnRefuelQuick.classList.toggle("hidden", !atFuel);
+        }
+      }
+
+      drawTachometer(sim);
+      drawTorqueDial(sim);
+      if (uiFrameTick === 0) {
+        drawWorldMap(els.minimapCanvas, sim, true);
+        if (!els.mapOverlay.classList.contains("hidden")) {
+          drawWorldMap(els.fullMapCanvas, sim, false);
+        }
+        if (!els.setupDrawer.classList.contains("hidden")) {
+          const mt = sim.timing;
+          const m60 = mt.time0to60Kmh ? `${mt.time0to60Kmh.toFixed(2)}s` : "--";
+          const m100 = mt.time0to100Kmh ? `${mt.time0to100Kmh.toFixed(2)}s` : "--";
+          const mvmax = mt.peakSpeedKmh > 1 ? `${mt.peakSpeedKmh.toFixed(0)} km/h` : "--";
+          setText(els.wsMeasuredRow, `MEASURED BEST RUN: 0–60 ${m60} · 0–100 ${m100} · PEAK ${mvmax}`);
+        }
+      }
+    }
+
+    return {
+      els,
+      buildSetupControls,
+      renderVehicleCatalog,
+      syncSeatControls,
+      updateWorkshopEstimates,
+      renderKeybinds,
+      updateHUD,
+      openSecondaryPanel,
+      isPerfMonitorOpen: () => Boolean(els.perfMonitor && !els.perfMonitor.classList.contains("hidden")),
+      togglePerfMonitor: (show) => {
+        if (!els.perfMonitor) return;
+        const next = show !== undefined ? !!show : els.perfMonitor.classList.contains("hidden");
+        els.perfMonitor.classList.toggle("hidden", !next);
+        if (els.setPerfMon) els.setPerfMon.checked = next;
+      },
+      toggleMenu,
+      toggleMap,
+      toggleTollModal,
+      renderTollModal,
+      toggleSetupDrawer,
+      toggleDashSettings,
+      toggleTelemetry,
+      updateRadio,
+    };
+  }
+
+  ApexSim.UI = {
+    createUI,
+  };
+})(window);

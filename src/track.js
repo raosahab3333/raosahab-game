@@ -1,0 +1,986 @@
+(function (global) {
+  "use strict";
+
+  const ApexSim = (global.ApexSim = global.ApexSim || {});
+  const M = ApexSim.Math;
+
+  // Surface friction & rolling drag database (affects actual Pacejka tire physics!)
+  const SURFACES = {
+    asphalt: { mu: 1.00, rollingMult: 1.0, roughnessAmp: 0.001 },
+    wet_asphalt: { mu: 0.72, rollingMult: 1.25, roughnessAmp: 0.0012 },
+    concrete: { mu: 0.96, rollingMult: 1.05, roughnessAmp: 0.0015 },
+    broken_asphalt: { mu: 0.86, rollingMult: 1.45, roughnessAmp: 0.008 },
+    dirt: { mu: 0.72, rollingMult: 2.35, roughnessAmp: 0.012 },
+    gravel: { mu: 0.65, rollingMult: 2.75, roughnessAmp: 0.016 },
+    grass: { mu: 0.60, rollingMult: 3.10, roughnessAmp: 0.014 },
+    mud: { mu: 0.44, rollingMult: 4.40, roughnessAmp: 0.020 },
+  };
+
+  function segProj(x, y, ax, ay, bx, by) {
+    const abx = bx - ax;
+    const aby = by - ay;
+    const len2 = abx * abx + aby * aby || 1e-9;
+    const t = M.clamp(((x - ax) * abx + (y - ay) * aby) / len2, 0, 1);
+    const px = ax + abx * t;
+    const py = ay + aby * t;
+    const dx = x - px;
+    const dy = y - py;
+    const len = Math.sqrt(len2);
+    const nx = -aby / len;
+    const ny = abx / len;
+    return {
+      dist: Math.hypot(dx, dy),
+      signedLat: dx * nx + dy * ny,
+      t,
+      px,
+      py,
+    };
+  }
+
+  // ==================== GENUINELY DRIVABLE ~55.04 KM 8-LANE DIVIDED EXPRESSWAY ====================
+  // Starting House (-68, 0) -> Private Access Road -> Km 0 Entrance (0, 0)
+  // Milestones along arc distance s (metres):
+  //   Km 0.0  (0 m)     : Expressway Entrance connected directly from Home Driveway
+  //   Km 5-8  (5k-8k m) : Fenced agricultural fields & countryside corridor
+  //   Km 10   (10000 m) : Large green destination signboard gantry
+  //   Km 12   (12000 m) : Emergency stopping bay + SOS pillar
+  //   Km 18   (18000 m) : Toll Plaza 1 (12 toll lanes across both 4-lane carriageways)
+  //   Km 25   (25000 m) : Impressive Grade-Separated Flyover Overpass (+8.2m) & Cross-Road Underpass
+  //   Km 30   (30000 m) : Highway Oasis Rest Area, Parking, Food Plaza, Toilets & Fuel Station
+  //   Km 38   (38000 m) : Toll Plaza 2 (Distinct modern cable-arch design, 12 toll lanes)
+  //   Km 45   (45000 m) : Long open high-speed cruising straight (Km 43-49)
+  //   Km 50   (50000 m) : Highway exit interchange & service road loop
+  //   Km 55   (55040 m) : Expressway endpoint & safe turnaround U-turn loop
+
+  const TARGET_EXP_KM = 55.04;
+  const STEP_M = 40;
+  const NUM_STEPS = Math.round((TARGET_EXP_KM * 1000) / STEP_M); // 1376 steps -> 55,040 m
+
+  function computeCurvatureAtS(s) {
+    // Keep house entrance, landmarks, toll plazas, flyover, rest area, Km 45 high-speed straight & turnaround level/straight
+    if (s < 1600) return 0;
+    if (s > 9400 && s < 10600) return 0;   // Km 10 destination corridor
+    if (s > 11600 && s < 12400) return 0;  // Km 12 emergency bay
+    if (s > 17400 && s < 18600) return 0;  // Km 18 Toll Plaza 1
+    if (s > 24200 && s < 25800) return 0;  // Km 25 Flyover
+    if (s > 29400 && s < 30600) return 0;  // Km 30 Rest Area
+    if (s > 37400 && s < 38600) return 0;  // Km 38 Toll Plaza 2
+    if (s > 42800 && s < 49200) return 0;  // Km 45 high-speed cruising corridor
+    if (s > 49200 && s < 50600) return 0;  // Km 50 Exit
+    if (s > 53800) return 0;               // Km 55 Approach & Turnaround
+
+    // Gentle high-speed expressway curves (R >= 2,200 m -> ~0.07g lateral at 150 km/h)
+    let k = 0;
+    if (s >= 1800 && s < 4600) k = 0.00020 * Math.sin(((s - 1800) / 2800) * Math.PI);
+    else if (s >= 6000 && s < 9000) k = -0.00022 * Math.sin(((s - 6000) / 3000) * Math.PI);
+    else if (s >= 13000 && s < 16800) k = 0.00018 * Math.sin(((s - 13000) / 3800) * Math.PI);
+    else if (s >= 19800 && s < 23600) k = -0.00020 * Math.sin(((s - 19800) / 3800) * Math.PI);
+    else if (s >= 26400 && s < 28800) k = 0.00022 * Math.sin(((s - 26400) / 2400) * Math.PI);
+    else if (s >= 32000 && s < 36400) k = -0.00018 * Math.sin(((s - 32000) / 4400) * Math.PI);
+    else if (s >= 39400 && s < 42400) k = 0.00016 * Math.sin(((s - 39400) / 3000) * Math.PI);
+    else if (s >= 51000 && s < 53400) k = -0.00012 * Math.sin(((s - 51000) / 2400) * Math.PI);
+    return k;
+  }
+
+  function computeElevationAtS(s) {
+    if (s < 400) return 0; // Perfectly level house -> Km 0 entrance transition
+    if (s >= 17400 && s <= 18600) return 0; // Level Toll Plaza 1
+    if (s >= 24720 && s <= 25280) {
+      // Km 25 Flyover Overpass (+8.2m deck clearance over cross-highway)
+      if (s < 24940) return 8.2 * M.smoothstep(24720, 24940, s);
+      if (s <= 25060) return 8.2;
+      return 8.2 * (1 - M.smoothstep(25060, 25280, s));
+    }
+    if (s >= 29450 && s <= 30550) return 0; // Level Rest Area
+    if (s >= 37400 && s <= 38600) return 0; // Level Toll Plaza 2
+    if (s >= 54600) return 0;               // Level Km 55 Turnaround
+
+    // Gentle rolling highway terrain that flattens smoothly at every landmark & Km 45 straight
+    const flatFade = Math.min(
+      1,
+      s < 900 ? M.smoothstep(400, 900, s) : 1,
+      Math.abs(s - 18000) < 950 ? M.smoothstep(550, 950, Math.abs(s - 18000)) : 1,
+      Math.abs(s - 25000) < 680 ? M.smoothstep(280, 680, Math.abs(s - 25000)) : 1,
+      Math.abs(s - 30000) < 950 ? M.smoothstep(550, 950, Math.abs(s - 30000)) : 1,
+      Math.abs(s - 38000) < 950 ? M.smoothstep(550, 950, Math.abs(s - 38000)) : 1,
+      (s > 43200 && s < 48800) ? 0.25 : 1,
+      s > 54000 ? 1 - M.smoothstep(54000, 54600, s) : 1
+    );
+    return flatFade * (2.4 * Math.sin(s * 0.00068) + 1.0 * Math.sin(s * 0.0017));
+  }
+
+  const EXPRESSWAY_PTS = [];
+  let curX = 0;
+  let curY = 0;
+  let curYaw = 0;
+
+  EXPRESSWAY_PTS.push({ x: curX, y: curY, z: 0, yaw: 0, s: 0 });
+  for (let i = 1; i <= NUM_STEPS; i++) {
+    const sMid = (i - 0.5) * STEP_M;
+    const sEnd = i * STEP_M;
+    curYaw += computeCurvatureAtS(sMid) * STEP_M;
+    const zNext = computeElevationAtS(sEnd);
+    const zPrev = EXPRESSWAY_PTS[i - 1].z;
+    const dz = zNext - zPrev;
+    const horizStep = Math.sqrt(Math.max(1, STEP_M * STEP_M - dz * dz));
+    curX += Math.cos(curYaw) * horizStep;
+    curY += Math.sin(curYaw) * horizStep;
+    EXPRESSWAY_PTS.push({ x: curX, y: curY, z: zNext, yaw: curYaw, s: sEnd });
+  }
+
+  const EXPRESSWAY_SEGS = [];
+  let _expTotalLen = 0;
+  for (let i = 0; i < EXPRESSWAY_PTS.length - 1; i++) {
+    const a = EXPRESSWAY_PTS[i];
+    const b = EXPRESSWAY_PTS[i + 1];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const dz = b.z - a.z;
+    const segLen = Math.hypot(dx, dy, dz);
+    const horizLen = Math.hypot(dx, dy) || 1;
+    const nx = -dy / horizLen;
+    const ny = dx / horizLen;
+    EXPRESSWAY_SEGS.push({
+      idx: i,
+      a,
+      b,
+      nx,
+      ny,
+      yaw: Math.atan2(dy, dx),
+      sStart: _expTotalLen,
+      sEnd: _expTotalLen + segLen,
+      minX: Math.min(a.x, b.x) - 115,
+      maxX: Math.max(a.x, b.x) + 115,
+      minY: Math.min(a.y, b.y) - 115,
+      maxY: Math.max(a.y, b.y) + 115,
+    });
+    _expTotalLen += segLen;
+  }
+  const EXPRESSWAY_LENGTH_M = _expTotalLen; // 55,040 m (55.04 km)
+
+  function getPointAtS(targetS) {
+    const sClamped = M.clamp(targetS, 0, EXPRESSWAY_LENGTH_M);
+    const i = M.clamp(Math.floor(sClamped / STEP_M), 0, EXPRESSWAY_SEGS.length - 1);
+    const seg = EXPRESSWAY_SEGS[i];
+    const f = M.clamp((sClamped - seg.sStart) / Math.max(1e-6, seg.sEnd - seg.sStart), 0, 1);
+    return {
+      x: M.lerp(seg.a.x, seg.b.x, f),
+      y: M.lerp(seg.a.y, seg.b.y, f),
+      z: M.lerp(seg.a.z, seg.b.z, f),
+      nx: seg.nx,
+      ny: seg.ny,
+      tx: seg.ny,
+      ty: -seg.nx,
+      yaw: seg.yaw,
+      s: sClamped,
+    };
+  }
+
+  // O(1) Spatial Hash Grid for fast 55 km road lookup
+  const EXP_CELL = 250;
+  const EXP_GRID = new Map();
+  function expCellKey(cx, cy) {
+    return (cx + 4096) * 8192 + (cy + 4096);
+  }
+  for (let i = 0; i < EXPRESSWAY_SEGS.length; i++) {
+    const seg = EXPRESSWAY_SEGS[i];
+    const cx0 = Math.floor(seg.minX / EXP_CELL);
+    const cx1 = Math.floor(seg.maxX / EXP_CELL);
+    const cy0 = Math.floor(seg.minY / EXP_CELL);
+    const cy1 = Math.floor(seg.maxY / EXP_CELL);
+    for (let cx = cx0; cx <= cx1; cx++) {
+      for (let cy = cy0; cy <= cy1; cy++) {
+        const key = expCellKey(cx, cy);
+        let arr = EXP_GRID.get(key);
+        if (!arr) {
+          arr = [];
+          EXP_GRID.set(key, arr);
+        }
+        arr.push(i);
+      }
+    }
+  }
+
+  // Expressway Dynamic Carriageway & Shoulder Half-Widths along s
+  // Each carriageway is 4 x 3.45m lanes = 13.8m width starting outside 1.75m median -> road edge +/-15.55m, shoulder +/-19.05m
+  function getExpresswayProfileAtS(s) {
+    let leftRoad = 15.55;
+    let rightRoad = 15.55;
+    let leftShoulder = 19.05;
+    let rightShoulder = 19.05;
+    let extraTag = null;
+
+    // Km 12 Emergency Stopping Bay
+    const d12 = Math.abs(s - 12000);
+    if (d12 < 95) {
+      const f = 1 - M.smoothstep(55, 95, d12);
+      leftRoad += 4.8 * f;
+      rightRoad += 4.8 * f;
+      leftShoulder += 5.5 * f;
+      rightShoulder += 5.5 * f;
+      extraTag = "emergency_bay";
+    }
+
+    // Km 18 Toll Plaza 1 & Km 38 Toll Plaza 2 (clean flare to 34.75m for 6 lanes each side)
+    const d18 = Math.abs(s - 18000);
+    const d38 = Math.abs(s - 38000);
+    const dPlaza = Math.min(d18, d38);
+    if (dPlaza < 155) {
+      const f = 1 - M.smoothstep(48, 155, dPlaza);
+      leftRoad += 19.2 * f;
+      rightRoad += 19.2 * f;
+      leftShoulder += 21.0 * f;
+      rightShoulder += 21.0 * f;
+      extraTag = d18 < d38 ? "toll_1" : "toll_2";
+    }
+
+    // Km 30 Rest Area & Functional Fuel Station
+    const d30 = Math.abs(s - 30000);
+    if (d30 < 210) {
+      const f = 1 - M.smoothstep(95, 210, d30);
+      rightRoad += 46.0 * f;
+      rightShoulder += 49.0 * f;
+      leftRoad += 26.0 * f;
+      leftShoulder += 29.0 * f;
+      extraTag = "rest_area";
+    }
+
+    // Km 55 Turnaround End Plaza
+    if (s > EXPRESSWAY_LENGTH_M - 160) {
+      const f = M.smoothstep(EXPRESSWAY_LENGTH_M - 160, EXPRESSWAY_LENGTH_M - 30, s);
+      leftRoad += 14.0 * f;
+      rightRoad += 14.0 * f;
+      leftShoulder += 16.0 * f;
+      rightShoulder += 16.0 * f;
+      extraTag = "turnaround";
+    }
+
+    return { leftRoad, rightRoad, leftShoulder, rightShoulder, extraTag };
+  }
+
+  // Median divider openings (House entrance merge at Km 0, Km 30 U-turns, Km 55 Turnaround mouth)
+  function isMedianOpenAtS(s) {
+    return (
+      s < 32 ||
+      Math.abs(s - 29830) < 16 ||
+      Math.abs(s - 30170) < 16 ||
+      s > EXPRESSWAY_LENGTH_M - 34
+    );
+  }
+
+  // Outer shoulder guardrail openings (House driveway junction, Km 25 Flyover ramps, Km 50 Exit/Entry ramps)
+  function isExpresswayRailOpen(s, sideSign) {
+    if (s < 28) return true; // Connects house driveway apron cleanly into Km 0
+    if (sideSign < 0 && ((s >= 24690 && s <= 24770) || (s >= 25230 && s <= 25310))) return true; // Km 25 Flyover ramps
+    if (sideSign < 0 && ((s >= 49810 && s <= 49870) || (s >= 50130 && s <= 50190))) return true; // Km 50 Exit/Entry ramps
+    return false;
+  }
+
+  // ==================== TWO DISTINCT TOLL PLAZAS (KM 18 & KM 38) ====================
+  function buildTollLaneSpecs() {
+    const lanes = [];
+    const pitch = 5.4;
+    const startOffset = 4.7;
+    for (const dir of ["east", "west"]) {
+      const sign = dir === "east" ? -1 : 1;
+      for (let i = 0; i < 6; i++) {
+        lanes.push({
+          laneIdx: lanes.length,
+          dir,
+          sign,
+          localIdx: i,
+          latCenter: sign * (startOffset + i * pitch),
+          halfWidth: 2.1,
+          kind: i < 4 ? "fastag" : "manual",
+          label: i < 4 ? `FASTag ${i + 1}` : `CASH ${i - 3}`,
+        });
+      }
+    }
+    const islands = [];
+    for (const sign of [-1, 1]) {
+      for (let k = 0; k <= 6; k++) {
+        islands.push({
+          latCenter: sign * (2.0 + k * pitch),
+          halfLat: 0.58,
+          halfS: 6.0,
+        });
+      }
+    }
+    return { lanes, islands };
+  }
+  const SHARED_TOLL_GEOM = buildTollLaneSpecs();
+
+  const TOLL_PLAZAS = [
+    (() => {
+      const s = 18000;
+      const pt = getPointAtS(s);
+      return {
+        id: "plaza_1",
+        name: "Km 18 Toll Plaza (Ganga Gate)",
+        shortName: "Toll Plaza 1",
+        sCenter: s,
+        kmLabel: "18.0 km",
+        style: "nhai_cantilever",
+        pt,
+        lanes: SHARED_TOLL_GEOM.lanes,
+        islands: SHARED_TOLL_GEOM.islands,
+      };
+    })(),
+    (() => {
+      const s = 38000;
+      const pt = getPointAtS(s);
+      return {
+        id: "plaza_2",
+        name: "Km 38 Toll Plaza (Yamuna Arch)",
+        shortName: "Toll Plaza 2",
+        sCenter: s,
+        kmLabel: "38.0 km",
+        style: "modern_cable_arch",
+        pt,
+        lanes: SHARED_TOLL_GEOM.lanes,
+        islands: SHARED_TOLL_GEOM.islands,
+      };
+    })(),
+  ];
+
+  // ==================== HOUSE COMPOUND + REST AREA + FLYOVER + TURNAROUND ====================
+  const HOUSE_COMPOUND = {
+    centerX: -68,
+    centerY: 0,
+    yardBounds: { minX: -94, maxX: -32, minY: -15, maxY: 11 },
+    houseBox: { cx: -86, cy: 14, w: 18, d: 16, h: 7.4 },
+    wallBounds: { minX: -102, maxX: -32, minY: -24, maxY: 28 },
+    gateX: -32,
+    gateHalfWidth: 5.5, // Wide 11m open gate straight onto private access road
+  };
+
+  const pt25 = getPointAtS(25000);
+  const pt30 = getPointAtS(30000);
+  const pt50 = getPointAtS(50000);
+  const pt55 = getPointAtS(EXPRESSWAY_LENGTH_M);
+
+  const REST_AREA = {
+    id: "km30_oasis",
+    name: "Highway Oasis & Fuel Plaza (Km 30)",
+    sCenter: 30000,
+    pt: pt30,
+    fuelZones: [
+      { id: "fuel_main", latMin: -54, latMax: -34, sMin: 29940, sMax: 30025 },
+      { id: "fuel_west", latMin: 24, latMax: 42, sMin: 29960, sMax: 30040 },
+    ],
+    structures: [
+      { id: "pump_island_1", sMin: 29968, sMax: 29972, latMin: -46, latMax: -41, maxZ: 5 },
+      { id: "pump_island_2", sMin: 29992, sMax: 29996, latMin: -46, latMax: -41, maxZ: 5 },
+      { id: "dhaba_building", sMin: 30032, sMax: 30068, latMin: -58, latMax: -44, maxZ: 6 },
+      { id: "toilet_block", sMin: 29925, sMax: 29948, latMin: -58, latMax: -47, maxZ: 4.5 },
+      { id: "fuel_west_island", sMin: 29996, sMax: 30004, latMin: 34, latMax: 39, maxZ: 5 },
+    ],
+  };
+
+  const TURNAROUND = {
+    sCenter: EXPRESSWAY_LENGTH_M,
+    cx: pt55.x + pt55.tx * 22,
+    cy: pt55.y + pt55.ty * 22,
+    z: pt55.z,
+    radius: 44,
+    islandRadius: 9,
+  };
+
+  // Focused Spawn & Fast-Travel Zones: ONLY Our House + Expressway Milestones
+  const SPAWN_ZONES = {
+    house: {
+      id: "house",
+      name: "Home (Residence Driveway)",
+      x: -58,
+      y: -1.8,
+      yawDeg: 0,
+      description: "Starting Indian residence compound with private driveway straight onto Km 0 Expressway",
+    },
+    expressway: {
+      id: "expressway",
+      name: "Km 0 · Expressway Entrance",
+      x: 35,
+      y: -8.5,
+      yawDeg: 0,
+      description: "55.0 km divided 8-lane Bharat Expressway starting gate (Km 0 -> Km 55)",
+    },
+    km10: (() => {
+      const p = getPointAtS(9860);
+      return {
+        id: "km10",
+        name: "Km 10 · Destination Corridor",
+        x: p.x + p.nx * (-8.5),
+        y: p.y + p.ny * (-8.5),
+        yawDeg: p.yaw * M.RAD2DEG,
+        description: "Km 10 high-speed corridor & destination gantry",
+      };
+    })(),
+    toll1: (() => {
+      const p = getPointAtS(17780);
+      return {
+        id: "toll1",
+        name: "Km 18 · Toll Plaza 1",
+        x: p.x + p.nx * (-8.5),
+        y: p.y + p.ny * (-8.5),
+        yawDeg: p.yaw * M.RAD2DEG,
+        description: "Approaching Toll Plaza 1 (12 FASTag & Cash lanes)",
+      };
+    })(),
+    flyover: (() => {
+      const p = getPointAtS(24620);
+      return {
+        id: "flyover",
+        name: "Km 25 · Highway Flyover",
+        x: p.x + p.nx * (-8.5),
+        y: p.y + p.ny * (-8.5),
+        yawDeg: p.yaw * M.RAD2DEG,
+        description: "Approaching the Km 25 grade-separated overpass & cross-road interchange",
+      };
+    })(),
+    restarea: (() => {
+      const p = getPointAtS(29810);
+      return {
+        id: "restarea",
+        name: "Km 30 · Rest Area & Fuel",
+        x: p.x + p.nx * (-12.5),
+        y: p.y + p.ny * (-12.5),
+        yawDeg: p.yaw * M.RAD2DEG,
+        description: "Km 30 Highway Oasis with functional Fuel Pumps, Parking, Food & Toilets",
+      };
+    })(),
+    toll2: (() => {
+      const p = getPointAtS(37780);
+      return {
+        id: "toll2",
+        name: "Km 38 · Toll Plaza 2",
+        x: p.x + p.nx * (-8.5),
+        y: p.y + p.ny * (-8.5),
+        yawDeg: p.yaw * M.RAD2DEG,
+        description: "Approaching Toll Plaza 2 (Modern Cable-Arch Plaza)",
+      };
+    })(),
+    km45: (() => {
+      const p = getPointAtS(44800);
+      return {
+        id: "km45",
+        name: "Km 45 · High-Speed Stretch",
+        x: p.x + p.nx * (-8.5),
+        y: p.y + p.ny * (-8.5),
+        yawDeg: p.yaw * M.RAD2DEG,
+        description: "Dead-straight high-speed cruising & top-speed test corridor",
+      };
+    })(),
+    km50: (() => {
+      const p = getPointAtS(49700);
+      return {
+        id: "km50",
+        name: "Km 50 · Highway Exit",
+        x: p.x + p.nx * (-12.0),
+        y: p.y + p.ny * (-12.0),
+        yawDeg: p.yaw * M.RAD2DEG,
+        description: "Km 50 Exit interchange & parallel service road",
+      };
+    })(),
+    exp_end: (() => {
+      const p = getPointAtS(54720);
+      return {
+        id: "exp_end",
+        name: "Km 55 · Expressway Turnaround",
+        x: p.x + p.nx * (-9.5),
+        y: p.y + p.ny * (-9.5),
+        yawDeg: p.yaw * M.RAD2DEG,
+        description: "Expressway terminal U-turn loop leading back Westbound",
+      };
+    })(),
+  };
+
+  // Dynamic World Bounds tightly framed around House Compound -> 55 km Expressway
+  let _wMinX = -260, _wMaxX = 3600, _wMinY = -620, _wMaxY = 900;
+  for (let i = 0; i < EXPRESSWAY_PTS.length; i += 8) {
+    const p = EXPRESSWAY_PTS[i];
+    if (p.x - 450 < _wMinX) _wMinX = p.x - 450;
+    if (p.x + 450 > _wMaxX) _wMaxX = p.x + 450;
+    if (p.y - 450 < _wMinY) _wMinY = p.y - 450;
+    if (p.y + 450 > _wMaxY) _wMaxY = p.y + 450;
+  }
+  const WORLD_BOUNDS = {
+    minX: _wMinX,
+    maxX: _wMaxX,
+    minY: _wMinY,
+    maxY: _wMaxY,
+  };
+
+  // Connector Roads: ONLY Private House Driveway -> Km 0 + Km 25 Flyover Ramps + Km 50 Exit Ramps
+  const ROAD_SEGMENTS = [
+    { id: "house_driveway", ax: -82, ay: 0, bx: 18, by: 0, halfW: 4.8, shoulderW: 1.5, surface: "asphalt" },
+    // Km 25 Flyover Underpass Cross-Road & Diamond Ramps
+    {
+      id: "exp_km25_underpass",
+      ax: pt25.x - pt25.nx * 240,
+      ay: pt25.y - pt25.ny * 240,
+      bx: pt25.x + pt25.nx * 240,
+      by: pt25.y + pt25.ny * 240,
+      halfW: 4.8,
+      shoulderW: 1.4,
+      surface: "asphalt",
+    },
+    {
+      id: "exp_km25_ramp_sw",
+      ax: pt25.x - pt25.tx * 280 - pt25.nx * 14,
+      ay: pt25.y - pt25.ty * 280 - pt25.ny * 14,
+      bx: pt25.x - pt25.nx * 65,
+      by: pt25.y - pt25.ny * 65,
+      halfW: 3.6,
+      shoulderW: 1.0,
+      surface: "asphalt",
+    },
+    {
+      id: "exp_km25_ramp_se",
+      ax: pt25.x + pt25.tx * 280 - pt25.nx * 14,
+      ay: pt25.y + pt25.ty * 280 - pt25.ny * 14,
+      bx: pt25.x - pt25.nx * 65,
+      by: pt25.y - pt25.ny * 65,
+      halfW: 3.6,
+      shoulderW: 1.0,
+      surface: "asphalt",
+    },
+    // Km 50 Exit Interchange & Parallel Service Road Loop
+    {
+      id: "exp_km50_exit_ramp",
+      ax: pt50.x - pt50.tx * 160 - pt50.nx * 14,
+      ay: pt50.y - pt50.ty * 160 - pt50.ny * 14,
+      bx: pt50.x - pt50.nx * 58,
+      by: pt50.y - pt50.ny * 58,
+      halfW: 3.8,
+      shoulderW: 1.2,
+      surface: "asphalt",
+    },
+    {
+      id: "exp_km50_entry_ramp",
+      ax: pt50.x + pt50.tx * 160 - pt50.nx * 14,
+      ay: pt50.y + pt50.ty * 160 - pt50.ny * 14,
+      bx: pt50.x + pt50.tx * 40 - pt50.nx * 58,
+      by: pt50.y + pt50.ty * 40 - pt50.ny * 58,
+      halfW: 3.8,
+      shoulderW: 1.2,
+      surface: "asphalt",
+    },
+    {
+      id: "exp_km50_service_rd",
+      ax: pt50.x - pt50.tx * 190 - pt50.nx * 58,
+      ay: pt50.y - pt50.ty * 190 - pt50.ny * 58,
+      bx: pt50.x + pt50.tx * 210 - pt50.nx * 58,
+      by: pt50.y + pt50.ty * 210 - pt50.ny * 58,
+      halfW: 4.0,
+      shoulderW: 1.2,
+      surface: "asphalt",
+    },
+    {
+      id: "exp_km50_town_spur",
+      ax: pt50.x - pt50.nx * 58,
+      ay: pt50.y - pt50.ny * 58,
+      bx: pt50.x - pt50.nx * 240,
+      by: pt50.y - pt50.ny * 240,
+      halfW: 4.2,
+      shoulderW: 1.4,
+      surface: "asphalt",
+    },
+  ];
+
+  // Solid AABB Colliders ONLY for Our House & Compound Boundary Walls (with wide open gate at x=-32, y in [-5.5..+5.5])
+  const hb = HOUSE_COMPOUND.houseBox;
+  const wb = HOUSE_COMPOUND.wallBounds;
+  const COLLIDERS = [
+    // Main 2-Storey Residence Building
+    { minX: hb.cx - hb.d * 0.5, maxX: hb.cx + hb.d * 0.5, minY: hb.cy - hb.w * 0.5, maxY: hb.cy + hb.w * 0.5, maxZ: hb.h + 1.5 },
+    // Compound West Back Wall, North Wall & South Wall
+    { minX: wb.minX - 0.6, maxX: wb.minX + 0.6, minY: wb.minY, maxY: wb.maxY, maxZ: 2.6 },
+    { minX: wb.minX, maxX: wb.maxX, minY: wb.maxY - 0.6, maxY: wb.maxY + 0.6, maxZ: 2.6 },
+    { minX: wb.minX, maxX: wb.maxX, minY: wb.minY - 0.6, maxY: wb.minY + 0.6, maxZ: 2.6 },
+    // Front East Gate Walls (split cleanly around open gate y in [-5.5, +5.5])
+    { minX: wb.maxX - 0.6, maxX: wb.maxX + 0.6, minY: HOUSE_COMPOUND.gateHalfWidth, maxY: wb.maxY, maxZ: 2.6 },
+    { minX: wb.maxX - 0.6, maxX: wb.maxX + 0.6, minY: wb.minY, maxY: -HOUSE_COMPOUND.gateHalfWidth, maxZ: 2.6 },
+  ];
+
+  // Fast O(1) spatial query returning exact highway coordinates (sDist, signedLat, z, zoneName)
+  function sampleExpressway(x, y) {
+    const dTurn = Math.hypot(x - TURNAROUND.cx, y - TURNAROUND.cy);
+    if (dTurn <= TURNAROUND.radius) {
+      if (dTurn <= TURNAROUND.islandRadius) {
+        const medH = 0.22 * Math.cos((dTurn / TURNAROUND.islandRadius) * Math.PI * 0.5);
+        return { z: TURNAROUND.z + medH, surfaceType: "concrete", roadType: "median", zoneName: "Expressway Turnaround (Km 55)", sDist: EXPRESSWAY_LENGTH_M, signedLat: 0 };
+      }
+      return { z: TURNAROUND.z, surfaceType: "asphalt", roadType: "expressway", zoneName: "Expressway Turnaround (Km 55)", sDist: EXPRESSWAY_LENGTH_M, signedLat: dTurn };
+    }
+
+    const cx = Math.floor(x / EXP_CELL);
+    const cy = Math.floor(y / EXP_CELL);
+    const candidates = EXP_GRID.get(expCellKey(cx, cy));
+    if (!candidates || candidates.length === 0) return null;
+
+    let best = null;
+    for (let i = 0; i < candidates.length; i++) {
+      const seg = EXPRESSWAY_SEGS[candidates[i]];
+      if (x < seg.minX || x > seg.maxX || y < seg.minY || y > seg.maxY) continue;
+      const a = seg.a;
+      const b = seg.b;
+      const pr = segProj(x, y, a.x, a.y, b.x, b.y);
+      if (!best || pr.dist < best.dist) {
+        best = {
+          dist: pr.dist,
+          signedLat: pr.signedLat,
+          z: M.lerp(a.z, b.z, pr.t),
+          sDist: M.lerp(seg.sStart, seg.sEnd, pr.t),
+        };
+      }
+    }
+    if (!best) return null;
+
+    // Outside s = 0 Westward: only cover points >= -12m so house driveway takes cleanly West of x=0
+    if (best.sDist <= 0.1 && x < -10) return null;
+
+    const s = best.sDist;
+    const lat = best.signedLat;
+    const absLat = Math.abs(lat);
+    const prof = getExpresswayProfileAtS(s);
+    const roadLim = lat >= 0 ? prof.leftRoad : prof.rightRoad;
+    const shLim = lat >= 0 ? prof.leftShoulder : prof.rightShoulder;
+    const medOpen = isMedianOpenAtS(s);
+
+    if (absLat <= 1.60 && !medOpen) {
+      const medianH = 0.22 * M.smoothstep(1.65, 1.25, absLat);
+      return { z: best.z + medianH, surfaceType: "concrete", roadType: "median", zoneName: "Modern Expressway", sDist: s, signedLat: lat };
+    }
+    if (absLat <= roadLim) {
+      const zName =
+        prof.extraTag === "toll_1" ? "Km 18 · Toll Plaza 1" :
+        prof.extraTag === "toll_2" ? "Km 38 · Toll Plaza 2" :
+        prof.extraTag === "rest_area" && absLat > 17 ? "Km 30 · Rest Area & Fuel" :
+        prof.extraTag === "emergency_bay" && absLat > 15.5 ? "Km 12 · Emergency Bay" :
+        (s >= 24720 && s <= 25280) ? "Km 25 · Expressway Flyover" :
+        "Modern Expressway";
+      return { z: best.z, surfaceType: "asphalt", roadType: "expressway", zoneName: zName, sDist: s, signedLat: lat };
+    }
+    if (absLat <= shLim) {
+      return {
+        z: best.z,
+        surfaceType: "gravel",
+        roadType: "shoulder",
+        zoneName: "Modern Expressway",
+        sDist: s,
+        signedLat: lat,
+      };
+    }
+    if (absLat <= shLim + 26) {
+      const zDrain = Math.min(best.z * 0.4, best.z) - 0.38;
+      let zOut;
+      if (absLat <= shLim + 2.6) {
+        const dT = M.clamp((absLat - shLim) / 2.6, 0, 1);
+        zOut = M.lerp(best.z, zDrain, dT);
+      } else {
+        const fT = M.smoothstep(shLim + 2.6, shLim + 26, absLat);
+        const targetFieldZ = Math.min(best.z * 0.3, 0) - 0.4;
+        zOut = M.lerp(zDrain, targetFieldZ, fT);
+      }
+      return {
+        z: zOut,
+        surfaceType: "grass",
+        roadType: "field",
+        zoneName: "Expressway Countryside",
+        sDist: s,
+        signedLat: lat,
+      };
+    }
+    return null;
+  }
+
+  function sampleHeightAndSurface(x, y, zHint) {
+    // 1. House Compound Courtyard & Paved Carport Apron
+    const yb = HOUSE_COMPOUND.yardBounds;
+    if (x >= yb.minX && x <= yb.maxX && y >= yb.minY && y <= yb.maxY) {
+      return { z: 0, surfaceType: "concrete", ...SURFACES.concrete, roadType: "house_yard", zoneName: "Home Residence" };
+    }
+
+    // 2. Smooth Km 0 Entry Taper joining Private Driveway (-32, 0) seamlessly to 8-Lane Expressway (0, 0)
+    if (x >= -34 && x <= 28) {
+      const taperT = M.smoothstep(-32, 2, x);
+      const halfSpan = M.lerp(5.2, 16.5, taperT);
+      if (Math.abs(y) <= halfSpan) {
+        return { z: 0, surfaceType: "asphalt", ...SURFACES.asphalt, roadType: x < 0 ? "house_driveway" : "expressway", zoneName: x < 0 ? "Home Driveway" : "Km 0 · Expressway Entrance", sDist: Math.max(0, x), signedLat: y };
+      }
+    }
+
+    // 3. Modern 55 km Divided Expressway (priority except when driving underneath Km 25 Flyover)
+    const underFlyover = zHint !== undefined && zHint < 3.4 && Math.hypot(x - pt25.x, y - pt25.y) < 34;
+    if (!underFlyover) {
+      const exp = sampleExpressway(x, y);
+      if (exp) {
+        return { ...exp, ...SURFACES[exp.surfaceType] };
+      }
+    }
+
+    // 4. House Access Road, Km 25 Flyover Underpass & Km 50 Service Loop segments
+    let bestRoad = null;
+    for (let i = 0; i < ROAD_SEGMENTS.length; i++) {
+      const seg = ROAD_SEGMENTS[i];
+      if (x < Math.min(seg.ax, seg.bx) - 10 || x > Math.max(seg.ax, seg.bx) + 10 ||
+          y < Math.min(seg.ay, seg.by) - 10 || y > Math.max(seg.ay, seg.by) + 10) continue;
+      const pr = segProj(x, y, seg.ax, seg.ay, seg.bx, seg.by);
+      if (pr.dist <= seg.halfW + seg.shoulderW) {
+        if (!bestRoad || pr.dist < bestRoad.dist) bestRoad = { seg, dist: pr.dist };
+      }
+    }
+    if (bestRoad) {
+      const { seg, dist } = bestRoad;
+      const surf = dist <= seg.halfW ? seg.surface : "gravel";
+      const zoneName = seg.id === "house_driveway" ? "Home Driveway" : "Expressway Interchange";
+      return { z: 0, surfaceType: surf, ...SURFACES[surf], roadType: seg.id, zoneName };
+    }
+
+    // 5. Countryside Terrain with subtle undulating relief outside flat House/Corridor zones
+    const nearHouseFlat = x >= -140 && x <= 40 && Math.abs(y) <= 75;
+    let fieldZ = 0;
+    if (!nearHouseFlat) {
+      const clear = M.smoothstep(22, 65, Math.abs(y));
+      fieldZ = clear * (0.9 * Math.sin(x * 0.011) * Math.cos(y * 0.013) + 0.45 * Math.sin(x * 0.021 + y * 0.019));
+    }
+    return { z: fieldZ, surfaceType: "grass", ...SURFACES.grass, roadType: "field", zoneName: "Expressway Countryside" };
+  }
+
+  function getGroundSample(x, y, zHint) {
+    const c = sampleHeightAndSurface(x, y, zHint);
+    const eps = 0.075;
+    const zx1 = sampleHeightAndSurface(x + eps, y, zHint).z;
+    const zx0 = sampleHeightAndSurface(x - eps, y, zHint).z;
+    const zy1 = sampleHeightAndSurface(x, y + eps, zHint).z;
+    const zy0 = sampleHeightAndSurface(x, y - eps, zHint).z;
+    const dzdx = (zx1 - zx0) / (2 * eps);
+    const dzdy = (zy1 - zy0) / (2 * eps);
+    const invLen = 1 / Math.hypot(dzdx, dzdy, 1);
+
+    return {
+      z: c.z,
+      nx: -dzdx * invLen,
+      ny: -dzdy * invLen,
+      nz: invLen,
+      surfaceType: c.surfaceType,
+      mu: c.mu,
+      rollingMult: c.rollingMult,
+      roughnessAmp: c.roughnessAmp,
+      roadType: c.roadType,
+      zoneName: c.zoneName,
+      sDist: c.sDist,
+      signedLat: c.signedLat,
+    };
+  }
+
+  // Oriented Local-(s, lat) Box Collider Resolver for Toll Islands, Closed Boom Barriers & Rest Area Buildings
+  function pushOutLocalBox(sim, originX, originY, tx, ty, nx, ny, sMin, sMax, latMin, latMax, bounce = 0.25) {
+    const hw = sim.spec.chassis.width ? sim.spec.chassis.width * 0.48 : sim.spec.style.width * 0.46;
+    const hl = sim.spec.style.length * 0.46;
+    const rCar = Math.max(hw, 0.96);
+    const fwd = M.quatRotateVec(sim.quat, { x: 1, y: 0, z: 0 });
+    const offs = [-hl * 0.62, 0, hl * 0.62];
+
+    for (let oi = 0; oi < offs.length; oi++) {
+      const wx = sim.pos.x + fwd.x * offs[oi];
+      const wy = sim.pos.y + fwd.y * offs[oi];
+      const dxW = wx - originX;
+      const dyW = wy - originY;
+      const ps = dxW * tx + dyW * ty;
+      const plat = dxW * nx + dyW * ny;
+
+      const cs = M.clamp(ps, sMin, sMax);
+      const clat = M.clamp(plat, latMin, latMax);
+      const ds = ps - cs;
+      const dlat = plat - clat;
+      const d = Math.hypot(ds, dlat);
+      if (d < rCar) {
+        let ns = 0, nlat = 0, pen = rCar - d;
+        if (d > 1e-4) {
+          ns = ds / d;
+          nlat = dlat / d;
+        } else {
+          const d1 = Math.abs(ps - sMin), d2 = Math.abs(sMax - ps), d3 = Math.abs(plat - latMin), d4 = Math.abs(latMax - plat);
+          const m = Math.min(d1, d2, d3, d4);
+          if (m === d1) ns = -1;
+          else if (m === d2) ns = 1;
+          else if (m === d3) nlat = -1;
+          else nlat = 1;
+          pen = rCar + m;
+        }
+        const pushX = tx * ns + nx * nlat;
+        const pushY = ty * ns + ny * nlat;
+        sim.pos.x += pushX * pen;
+        sim.pos.y += pushY * pen;
+        const vn = sim.vel.x * pushX + sim.vel.y * pushY;
+        if (vn < 0) {
+          const impulse = -vn * (1 + bounce);
+          sim.vel.x -= vn * (1 + bounce) * pushX;
+          sim.vel.y -= vn * (1 + bounce) * pushY;
+          sim.vel.x *= 0.92;
+          sim.vel.y *= 0.92;
+          if (impulse > 2.5) {
+            sim.lastImpactImpulse = Math.max(sim.lastImpactImpulse, impulse);
+            sim.damagePct = M.clamp(sim.damagePct + (impulse - 2.5) * 0.7, 0, 100);
+          }
+        }
+      }
+    }
+  }
+
+  function resolveHighwayFacilityCollisions(sim) {
+    // 1. Toll Plazas (concrete booths & dynamic boom barriers)
+    for (let p = 0; p < TOLL_PLAZAS.length; p++) {
+      const pl = TOLL_PLAZAS[p];
+      if (Math.abs(sim.pos.x - pl.pt.x) > 95 || Math.abs(sim.pos.y - pl.pt.y) > 95) continue;
+      const { x: ox, y: oy, tx, ty, nx, ny } = pl.pt;
+
+      for (let k = 0; k < pl.islands.length; k++) {
+        const isl = pl.islands[k];
+        pushOutLocalBox(sim, ox, oy, tx, ty, nx, ny, -isl.halfS, isl.halfS, isl.latCenter - isl.halfLat, isl.latCenter + isl.halfLat, 0.28);
+      }
+
+      const tState = sim.toll && sim.toll.plazas ? sim.toll.plazas[pl.id] : null;
+      for (let li = 0; li < pl.lanes.length; li++) {
+        const lane = pl.lanes[li];
+        const openFrac = tState && tState.laneOpenFrac ? (tState.laneOpenFrac[li] || 0) : 0;
+        if (openFrac >= 0.65) continue;
+        const bS = lane.dir === "east" ? 2.5 : -2.5;
+        pushOutLocalBox(sim, ox, oy, tx, ty, nx, ny, bS - 0.35, bS + 0.35, lane.latCenter - lane.halfWidth, lane.latCenter + lane.halfWidth, 0.18);
+      }
+    }
+
+    // 2. Km 30 Rest Area buildings & fuel pump islands
+    const ra = REST_AREA;
+    if (Math.abs(sim.pos.x - ra.pt.x) <= 115 && Math.abs(sim.pos.y - ra.pt.y) <= 115) {
+      const { x: ox, y: oy, tx, ty, nx, ny } = ra.pt;
+      for (let k = 0; k < ra.structures.length; k++) {
+        const st = ra.structures[k];
+        pushOutLocalBox(sim, ox, oy, tx, ty, nx, ny, st.sMin - ra.sCenter, st.sMax - ra.sCenter, st.latMin, st.latMax, 0.25);
+      }
+    }
+
+    // 3. Km 55 Turnaround central planter island & outer perimeter guardrail
+    const dt = Math.hypot(sim.pos.x - TURNAROUND.cx, sim.pos.y - TURNAROUND.cy);
+    const minTurnDist = TURNAROUND.islandRadius + 1.05;
+    if (dt < minTurnDist && dt > 1e-4) {
+      const nx = (sim.pos.x - TURNAROUND.cx) / dt;
+      const ny = (sim.pos.y - TURNAROUND.cy) / dt;
+      sim.pos.x = TURNAROUND.cx + nx * minTurnDist;
+      sim.pos.y = TURNAROUND.cy + ny * minTurnDist;
+      const vn = sim.vel.x * nx + sim.vel.y * ny;
+      if (vn < 0) {
+        sim.vel.x -= vn * 1.2 * nx;
+        sim.vel.y -= vn * 1.2 * ny;
+      }
+    }
+    const maxTurnDist = TURNAROUND.radius - 1.05;
+    const fwdFromEnd = (sim.pos.x - pt55.x) * pt55.tx + (sim.pos.y - pt55.y) * pt55.ty;
+    if (fwdFromEnd > -9.5 && dt > maxTurnDist && dt < TURNAROUND.radius + 14) {
+      const nx = (sim.pos.x - TURNAROUND.cx) / dt;
+      const ny = (sim.pos.y - TURNAROUND.cy) / dt;
+      sim.pos.x = TURNAROUND.cx + nx * maxTurnDist;
+      sim.pos.y = TURNAROUND.cy + ny * maxTurnDist;
+      const vn = sim.vel.x * nx + sim.vel.y * ny;
+      if (vn > 0) {
+        sim.vel.x -= vn * 1.18 * nx;
+        sim.vel.y -= vn * 1.18 * ny;
+        sim.vel.x *= 0.95;
+        sim.vel.y *= 0.95;
+      }
+    }
+
+    // 4. Expressway outer shoulder guardrails AND physical central median divider barrier
+    const expRef = sampleExpressway(sim.pos.x, sim.pos.y);
+    if (expRef && Math.abs(sim.pos.z - expRef.z) < 2.2) {
+      const hw = sim.spec.chassis.width ? sim.spec.chassis.width * 0.48 : sim.spec.style.width * 0.46;
+      const hl = sim.spec.style.length * 0.46;
+      const rSide = Math.max(hw, 0.96);
+      const fwd = M.quatRotateVec(sim.quat, { x: 1, y: 0, z: 0 });
+      const offs = [-hl * 0.55, 0, hl * 0.55];
+
+      for (let oi = 0; oi < offs.length; oi++) {
+        const sx = sim.pos.x + fwd.x * offs[oi];
+        const sy = sim.pos.y + fwd.y * offs[oi];
+        const ptSample = sampleExpressway(sx, sy);
+        if (!ptSample) continue;
+        const sPos = ptSample.sDist;
+        const lat = ptSample.signedLat;
+        const sideSign = lat >= 0 ? 1 : -1;
+        const absLat = Math.abs(lat);
+        const sp = getPointAtS(sPos);
+
+        // Central concrete divider wall check (pushes outward into car's own carriageway)
+        if (!isMedianOpenAtS(sPos) && absLat < 0.85 + rSide) {
+          const pen = (0.85 + rSide) - absLat;
+          const outX = sideSign * sp.nx;
+          const outY = sideSign * sp.ny;
+          sim.pos.x += outX * pen;
+          sim.pos.y += outY * pen;
+          const vn = sim.vel.x * outX + sim.vel.y * outY;
+          if (vn < 0) {
+            const impulse = -vn * 1.18;
+            sim.vel.x -= vn * 1.18 * outX;
+            sim.vel.y -= vn * 1.18 * outY;
+            sim.vel.x *= 0.95;
+            sim.vel.y *= 0.95;
+            if (impulse > 2.5) {
+              sim.lastImpactImpulse = Math.max(sim.lastImpactImpulse, impulse);
+              sim.damagePct = M.clamp(sim.damagePct + (impulse - 2.5) * 0.55, 0, 100);
+            }
+          }
+          continue;
+        }
+
+        // Outer shoulder W-beam crash guardrail check (pushes inward onto highway)
+        if (sPos >= EXPRESSWAY_LENGTH_M - 10 || isExpresswayRailOpen(sPos, sideSign)) continue;
+        const prof = getExpresswayProfileAtS(sPos);
+        const railLat = (sideSign > 0 ? prof.leftRoad : prof.rightRoad) + 0.9;
+        if (absLat > railLat - rSide && absLat < railLat + 6.5) {
+          const pen = absLat - (railLat - rSide);
+          const inX = -sideSign * sp.nx;
+          const inY = -sideSign * sp.ny;
+          sim.pos.x += inX * pen;
+          sim.pos.y += inY * pen;
+          const vn = sim.vel.x * inX + sim.vel.y * inY;
+          if (vn < 0) {
+            const impulse = -vn * 1.18;
+            sim.vel.x -= vn * 1.18 * inX;
+            sim.vel.y -= vn * 1.18 * inY;
+            sim.vel.x *= 0.95;
+            sim.vel.y *= 0.95;
+            if (impulse > 2.5) {
+              sim.lastImpactImpulse = Math.max(sim.lastImpactImpulse, impulse);
+              sim.damagePct = M.clamp(sim.damagePct + (impulse - 2.5) * 0.55, 0, 100);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  ApexSim.Track = {
+    WORLD_BOUNDS,
+    SURFACES,
+    SPAWN_ZONES,
+    EXPRESSWAY_PTS,
+    EXPRESSWAY_SEGS,
+    EXPRESSWAY_LENGTH_M,
+    STEP_M,
+    TOLL_PLAZAS,
+    HOUSE_COMPOUND,
+    REST_AREA,
+    TURNAROUND,
+    ROAD_SEGMENTS,
+    COLLIDERS,
+    getPointAtS,
+    getExpresswayProfileAtS,
+    isMedianOpenAtS,
+    isExpresswayRailOpen,
+    sampleExpressway,
+    sampleHeightAndSurface,
+    getGroundSample,
+    resolveHighwayFacilityCollisions,
+  };
+})(window);

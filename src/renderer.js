@@ -1,0 +1,1110 @@
+(function (global) {
+  "use strict";
+
+  const ApexSim = (global.ApexSim = global.ApexSim || {});
+  const M = ApexSim.Math;
+
+  const CAMERA_MODES = [
+    { id: "chase", label: "Third-Person Chase" },
+    { id: "tight", label: "Close Chase" },
+    { id: "hood", label: "Bonnet Cam" },
+    { id: "cockpit", label: "Cockpit (RHD)" },
+    { id: "orbit", label: "Free Camera" },
+  ];
+
+  const GRAPHICS_PRESETS = {
+    low: {
+      pixelRatioScale: 0.75,
+      shadowQuality: "off",
+      shadows: false,
+      shadowRes: 512,
+      drawDist: 850,
+      vegetationDensity: "low",
+      envDetail: "low",
+      envMap: false,
+      fogDensity: 0.00088,
+      antialias: false,
+    },
+    medium: {
+      pixelRatioScale: 0.9,
+      shadowQuality: "medium",
+      shadows: true,
+      shadowRes: 1024,
+      drawDist: 1200,
+      vegetationDensity: "medium",
+      envDetail: "medium",
+      envMap: true,
+      fogDensity: 0.00058,
+      antialias: true,
+    },
+    high: {
+      pixelRatioScale: 1.0,
+      shadowQuality: "high",
+      shadows: true,
+      shadowRes: 2048,
+      drawDist: 2000,
+      vegetationDensity: "high",
+      envDetail: "high",
+      envMap: true,
+      fogDensity: 0.00042,
+      antialias: true,
+    },
+    ultra: {
+      pixelRatioScale: 1.15,
+      shadowQuality: "high",
+      shadows: true,
+      shadowRes: 2048,
+      drawDist: 2600,
+      vegetationDensity: "high",
+      envDetail: "high",
+      envMap: true,
+      fogDensity: 0.00032,
+      antialias: true,
+    },
+  };
+
+  const _upAxis = new THREE.Vector3(0, 1, 0);
+  const _tmpArmDir = new THREE.Vector3();
+  const _tmpOrbitPos = new THREE.Vector3();
+  const _tmpDesiredPos = new THREE.Vector3();
+  const _tmpDesiredLook = new THREE.Vector3();
+  const _frustum = new THREE.Frustum();
+  const _projScreenMatrix = new THREE.Matrix4();
+  const _tmpHubThree = { x: 0, y: 0, z: 0 };
+  const _tmpUpperF = { x: 0, y: 0, z: 0 };
+  const _tmpUpperR = { x: 0, y: 0, z: 0 };
+  const _tmpCoil = { x: 0, y: 0, z: 0 };
+
+  function makeSkyEnvTexture() {
+    const c = document.createElement("canvas");
+    c.width = 512;
+    c.height = 256;
+    const ctx = c.getContext("2d");
+
+    const grad = ctx.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0.0, "#1e4b8f");
+    grad.addColorStop(0.28, "#4e91cf");
+    grad.addColorStop(0.47, "#d2e7f7");
+    grad.addColorStop(0.50, "#faf2e3");
+    grad.addColorStop(0.54, "#586b4f");
+    grad.addColorStop(1.0, "#354236");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 512, 256);
+
+    ctx.fillStyle = "rgba(255,255,255,0.22)";
+    for (let i = 0; i < 20; i++) {
+      ctx.beginPath();
+      ctx.ellipse((i * 57) % 512, 54 + ((i * 29) % 48), 44, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const sunGrad = ctx.createRadialGradient(340, 96, 2, 340, 96, 56);
+    sunGrad.addColorStop(0, "rgba(255,250,235,1.0)");
+    sunGrad.addColorStop(0.3, "rgba(255,232,185,0.55)");
+    sunGrad.addColorStop(1, "rgba(255,232,185,0.0)");
+    ctx.fillStyle = sunGrad;
+    ctx.fillRect(280, 36, 120, 120);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.mapping = THREE.EquirectangularReflectionMapping;
+    return tex;
+  }
+
+  function makeTireTreadTexture() {
+    const c = document.createElement("canvas");
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#191b1f";
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = "#111216";
+    ctx.fillRect(0, 0, 38, 256);
+    ctx.fillRect(218, 0, 38, 256);
+    ctx.fillStyle = "#0b0c0f";
+    for (let y = 0; y < 256; y += 16) {
+      ctx.fillRect(54, y, 12, 10);
+      ctx.fillRect(190, y + 6, 12, 10);
+      ctx.fillRect(102, y + 2, 10, 11);
+      ctx.fillRect(144, y + 2, 10, 11);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+
+  function makeRotorTexture() {
+    const c = document.createElement("canvas");
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#9ca3af";
+    ctx.fillRect(0, 0, 256, 256);
+    for (let r = 40; r < 126; r += 4) {
+      ctx.strokeStyle = r % 8 === 0 ? "rgba(60,65,75,0.35)" : "rgba(220,225,235,0.22)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(128, 128, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#1f2937";
+    for (let a = 0; a < 16; a++) {
+      const ang = (a / 16) * Math.PI * 2;
+      for (let k = 0; k < 3; k++) {
+        const rad = 64 + k * 20;
+        ctx.beginPath();
+        ctx.arc(128 + Math.cos(ang + k * 0.14) * rad, 128 + Math.sin(ang + k * 0.14) * rad, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    return new THREE.CanvasTexture(c);
+  }
+
+  function makeShadowBlobTexture() {
+    const c = document.createElement("canvas");
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext("2d");
+    const g = ctx.createRadialGradient(64, 64, 14, 64, 64, 62);
+    g.addColorStop(0, "rgba(0,0,0,0.72)");
+    g.addColorStop(0.55, "rgba(0,0,0,0.40)");
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(c);
+  }
+
+  function readInitialAA() {
+    try {
+      const raw = global.localStorage.getItem("bharatdrive_gfx_v2") || global.localStorage.getItem("bharatdrive_gfx");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (typeof parsed.antialias === "boolean") return parsed.antialias;
+        if (parsed.preset === "low") return false;
+      }
+    } catch (_) {}
+    return true;
+  }
+
+  function createRenderer(canvas) {
+    const initialAA = readInitialAA();
+    const renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: initialAA,
+      powerPreference: "high-performance",
+    });
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.14;
+
+    const scene = new THREE.Scene();
+    const skyTex = makeSkyEnvTexture();
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    pmrem.compileEquirectangularShader();
+    const envRT = pmrem.fromEquirectangular(skyTex);
+    pmrem.dispose();
+    // Global scene.environment disabled so matte terrain/roads/buildings avoid PMREM sampling cost;
+    // reflective materials receive envRT.texture selectively.
+    scene.environment = null;
+    scene.background = skyTex;
+    scene.fog = new THREE.FogExp2(0xb6d4ee, 0.00054);
+
+    const camera = new THREE.PerspectiveCamera(56, (canvas.clientWidth || 1280) / (canvas.clientHeight || 720), 0.15, 1200);
+
+    const hemi = new THREE.HemisphereLight(0xeef6ff, 0x5c6e50, 0.84);
+    scene.add(hemi);
+
+    const sun = new THREE.DirectionalLight(0xfff7e8, 1.56);
+    sun.position.set(48, 44, 32);
+    sun.castShadow = true;
+    sun.shadow.mapSize.width = 1024;
+    sun.shadow.mapSize.height = 1024;
+    sun.shadow.camera.near = 4;
+    sun.shadow.camera.far = 160;
+    const dShadow = 22;
+    sun.shadow.camera.left = -dShadow;
+    sun.shadow.camera.right = dShadow;
+    sun.shadow.camera.top = dShadow;
+    sun.shadow.camera.bottom = -dShadow;
+    sun.shadow.bias = -0.0005;
+    scene.add(sun);
+    scene.add(sun.target);
+
+    // Build complete Indian Open-World Map with spatial chunking & LOD controller
+    const worldCtrl = ApexSim.WorldBuilder.buildWorld(scene);
+
+    const assets = {
+      treadTex: makeTireTreadTexture(),
+      rotorTex: makeRotorTexture(),
+      aoBlobTex: makeShadowBlobTexture(),
+      envTex: envRT.texture,
+    };
+
+    const carRoot = new THREE.Group();
+    scene.add(carRoot);
+
+    // Single combined forward Headlight SpotLight (halves light-shader cost vs 2 SpotLights; left/right lenses stay emissive)
+    const headSpot = new THREE.SpotLight(0xfff6e8, 0, 80, 0.56, 0.50, 1.35);
+    headSpot.visible = false;
+    const headTarget = new THREE.Object3D();
+    headTarget.position.set(0, -0.4, -32);
+    carRoot.add(headTarget);
+    headSpot.position.set(0, 0.34, -2.25);
+    headSpot.target = headTarget;
+    carRoot.add(headSpot);
+
+    const DEFAULT_SEAT = {
+      foreAftCm: 0,
+      heightCm: 0,
+      eyeHeightCm: 0,
+      tiltDeg: 0,
+      fovDeg: 68,
+      shakePct: 35,
+      shakeEnabled: true,
+    };
+    const SEAT_STORAGE = "bharatdrive_seat_v1";
+    function loadAllSeatPrefs() {
+      try {
+        const raw = global.localStorage.getItem(SEAT_STORAGE);
+        return raw ? JSON.parse(raw) : {};
+      } catch (_) {
+        return {};
+      }
+    }
+    const seatPrefsMap = loadAllSeatPrefs();
+    let activeSeatVehicleId = "scorpio_n_z8l_4wd";
+    const seatState = { ...DEFAULT_SEAT, ...(seatPrefsMap[activeSeatVehicleId] || {}) };
+
+    const state = {
+      renderer,
+      scene,
+      camera,
+      sun,
+      worldCtrl,
+      envTexture: envRT.texture,
+      carRoot,
+      carParts: null,
+      assets,
+      headSpot,
+      headTarget,
+      hemiLight: hemi,
+      seatState,
+      seatMotion: {
+        heave: 0,
+        heaveVel: 0,
+        surge: 0,
+        lat: 0,
+        roll: 0,
+        shakePhase: 0,
+      },
+      lastCamMode: null,
+      lastCockpitVisibility: null,
+      graphicsSettings: {
+        preset: "medium",
+        renderScale: 0.9,
+        shadowQuality: "medium",
+        drawDistance: 1200,
+        vegetationDensity: "medium",
+        envDetail: "medium",
+        antialias: initialAA,
+      },
+      xRayMode: false,
+      showForceVectors: false,
+      camIdx: 0,
+      camPosSmooth: new THREE.Vector3(0, 3, 8),
+      camLookSmooth: new THREE.Vector3(0, 1, 0),
+      orbitYaw: 0.72,
+      orbitPitch: 0.24,
+      orbitDist: 6.4,
+      skidPool: createSkidPool(scene),
+      smokePool: createSmokePool(scene),
+      lastSkidPos: [null, null, null, null],
+      forceLines: createForceVectorVisuals(scene),
+      winchLine: (() => {
+        const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+        const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xf97316, linewidth: 2 }));
+        line.visible = false;
+        line.frustumCulled = false;
+        scene.add(line);
+        return line;
+      })(),
+      screenFrameCounter: 0,
+      lastSetupSnap: null,
+      lastInteriorShown: null,
+    };
+
+    function applyGraphicsSettings(patch) {
+      Object.assign(state.graphicsSettings, patch);
+      const gs = state.graphicsSettings;
+      const preset = GRAPHICS_PRESETS[gs.preset] || GRAPHICS_PRESETS.medium;
+      const scale = gs.renderScale || preset.pixelRatioScale;
+      const dist = gs.drawDistance || preset.drawDist;
+      const shQual = gs.shadowQuality || preset.shadowQuality;
+      const shEnabled = shQual !== "off";
+      const shRes = shQual === "low" ? 512 : shQual === "high" ? 2048 : 1024;
+      const useEnv = gs.preset !== "low" && (gs.envDetail || preset.envDetail) !== "low";
+
+      renderer.setPixelRatio(Math.min((global.devicePixelRatio || 1) * scale, 2.0));
+      renderer.shadowMap.enabled = shEnabled;
+      sun.castShadow = shEnabled;
+      if (shEnabled && sun.shadow.mapSize.width !== shRes) {
+        sun.shadow.mapSize.width = shRes;
+        sun.shadow.mapSize.height = shRes;
+        if (sun.shadow.map) {
+          sun.shadow.map.dispose();
+          sun.shadow.map = null;
+        }
+      }
+
+      if (state.carParts && state.carParts.custom && state.carParts.custom.envReflectiveMats) {
+        const targetEnv = useEnv ? state.envTexture : null;
+        for (const rm of state.carParts.custom.envReflectiveMats) {
+          if (rm.envMap !== targetEnv) {
+            rm.envMap = targetEnv;
+            rm.needsUpdate = true;
+          }
+        }
+      }
+      if (state.worldCtrl) {
+        state.worldCtrl.applySettings(gs, state.envTexture);
+        state.worldCtrl.update(camera.position, gs, true);
+      }
+
+      scene.fog.density = preset.fogDensity;
+      camera.far = dist;
+      camera.updateProjectionMatrix();
+      resize();
+    }
+
+    function rebuildCar(spec, sim) {
+      // Preserve attached headlight/target on carRoot
+      const keep = [headSpot, headTarget];
+      for (let i = carRoot.children.length - 1; i >= 0; i--) {
+        const ch = carRoot.children[i];
+        if (!keep.includes(ch)) carRoot.remove(ch);
+      }
+      if (spec && spec.id) {
+        activeSeatVehicleId = spec.id;
+        Object.assign(seatState, DEFAULT_SEAT, seatPrefsMap[activeSeatVehicleId] || {});
+      }
+      state.lastInteriorShown = null;
+      state.carParts = ApexSim.VehicleModels.buildVehicleModel(carRoot, spec, assets, () => {
+        state.lastInteriorShown = null;
+        applyXRayState();
+        applyGraphicsSettings({});
+        if (state.lastSetupSnap) {
+          ApexSim.VehicleModels.applyCustomizationToParts(state.carParts, state.lastSetupSnap, sim);
+        }
+      });
+      applyXRayState();
+    }
+
+    function applyCustomization(setup, sim) {
+      state.lastSetupSnap = setup;
+      if (state.carParts) {
+        ApexSim.VehicleModels.applyCustomizationToParts(state.carParts, setup, sim);
+      }
+    }
+
+    function applyXRayState() {
+      if (!state.carParts) return;
+      const xray = state.xRayMode;
+      const seenShellMats = new Set();
+      for (const m of state.carParts.shellMeshes) {
+        if (!m.material) continue;
+        if (m.userData.baseCastShadow !== undefined) {
+          m.castShadow = !xray && !!m.userData.baseCastShadow;
+        }
+        if (seenShellMats.has(m.material)) continue;
+        seenShellMats.add(m.material);
+        if (m.material.userData.baseOpacity === undefined) {
+          m.material.userData.baseTransparent = !!m.material.transparent;
+          m.material.userData.baseOpacity = m.material.opacity !== undefined ? m.material.opacity : 1.0;
+          m.material.userData.baseDepthWrite = m.material.depthWrite !== undefined ? m.material.depthWrite : true;
+        }
+        m.material.transparent = xray ? true : m.material.userData.baseTransparent;
+        m.material.opacity = xray ? 0.16 : m.material.userData.baseOpacity;
+        m.material.depthWrite = xray ? false : m.material.userData.baseDepthWrite;
+        m.material.needsUpdate = true;
+      }
+      const seenGlassMats = new Set();
+      for (const m of state.carParts.glassMeshes) {
+        if (!m.material || seenGlassMats.has(m.material)) continue;
+        seenGlassMats.add(m.material);
+        const baseOp = m.userData.baseGlassOpacity !== undefined ? m.userData.baseGlassOpacity : 0.34;
+        m.material.opacity = xray ? 0.08 : baseOp;
+      }
+      if (state.carParts.wireOverlay) state.carParts.wireOverlay.visible = xray;
+      state.carParts.mechFrameGroup.visible = xray;
+      state.forceLines.group.visible = xray || state.showForceVectors;
+    }
+
+    function setXRay(enabled) {
+      state.xRayMode = !!enabled;
+      applyXRayState();
+    }
+
+    function setForceVectors(enabled) {
+      state.showForceVectors = !!enabled;
+      applyXRayState();
+    }
+
+    function cycleCamera() {
+      state.camIdx = (state.camIdx + 1) % CAMERA_MODES.length;
+      return CAMERA_MODES[state.camIdx];
+    }
+
+    function setCameraIndex(idx) {
+      state.camIdx = ((idx % CAMERA_MODES.length) + CAMERA_MODES.length) % CAMERA_MODES.length;
+      return CAMERA_MODES[state.camIdx];
+    }
+
+    function updateOrbit(dx, dy, wheelDelta) {
+      if (dx || dy) {
+        state.orbitYaw -= dx * 0.0065;
+        state.orbitPitch = M.clamp(state.orbitPitch + dy * 0.0055, 0.04, 1.35);
+      }
+      if (wheelDelta) {
+        state.orbitDist = M.clamp(state.orbitDist * (1 + wheelDelta * 0.001), 2.3, 24);
+      }
+    }
+
+    function setOrbit(yaw, pitch, dist) {
+      if (yaw !== undefined) state.orbitYaw = yaw;
+      if (pitch !== undefined) state.orbitPitch = M.clamp(pitch, 0.04, 1.35);
+      if (dist !== undefined) state.orbitDist = M.clamp(dist, 2.3, 24);
+    }
+
+    function resize() {
+      const w = canvas.clientWidth || global.innerWidth;
+      const h = canvas.clientHeight || global.innerHeight;
+      if (w <= 0 || h <= 0) return;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    }
+
+    function update(sim, frameDt) {
+      if (!state.carParts) rebuildCar(sim.spec);
+
+      // Use visually interpolated pose between 120 Hz physics steps
+      const posePos = sim.renderPos || sim.pos;
+      const poseQuat = sim.renderQuat || sim.quat;
+      const p3 = M.isoVecToThree(posePos);
+      const q3 = M.isoQuatToThree(poseQuat);
+      carRoot.position.set(p3.x, p3.y, p3.z);
+      carRoot.quaternion.set(q3.x, q3.y, q3.z, q3.w);
+
+      sun.position.set(p3.x + 48, p3.y + 44, p3.z + 32);
+      sun.target.position.set(p3.x, p3.y, p3.z);
+
+      const setEmissive = (matOrList, val) => {
+        if (!matOrList) return;
+        if (Array.isArray(matOrList)) {
+          for (let k = 0; k < matOrList.length; k++) matOrList[k].emissiveIntensity = val;
+        } else {
+          matOrList.emissiveIntensity = val;
+        }
+      };
+
+      const parts = state.carParts;
+      const braking = sim.controls.brake > 0.05 || sim.controls.handbrake > 0.1 || sim.escActive;
+      setEmissive(parts.brakeLightMat, braking ? 3.8 : 0.6);
+      setEmissive(parts.tailLightMat, 0.75);
+      setEmissive(parts.reverseLightMat, sim.drivetrain.gear === -1 ? 2.8 : 0.04);
+
+      // Headlights (0 = off, 1 = low beam, 2 = high beam), DRL & Fog Lamps
+      const hlMode = sim.lighting.headlights;
+      const drlOn = sim.lighting.drl !== false;
+      const fogOn = !!sim.lighting.fog;
+      const auxBar = !!sim.lighting.auxLightBar;
+      const hlHex = sim.setup && sim.setup.headlightStyle === "ice_led" ? 0xdbeafe : sim.setup && sim.setup.headlightStyle === "warm_rally" ? 0xfef3c7 : 0xfff6e8;
+      setEmissive(parts.headMat, hlMode === 2 ? 3.8 : hlMode === 1 ? 2.1 : 0.12);
+      setEmissive(parts.drlMat, fogOn ? 3.2 : (drlOn ? (hlMode > 0 ? 2.2 : 1.5) : 0.05));
+      const spotInt = (hlMode === 2 ? 5.2 : hlMode === 1 ? 2.6 : 0) + (fogOn ? 1.2 : 0) + (auxBar && sim.setup && sim.setup.roofLightBar ? 2.8 : 0);
+      headSpot.visible = spotInt > 0;
+      if (headSpot.visible) {
+        headSpot.color.setHex(hlHex);
+        headSpot.intensity = spotInt;
+        headSpot.distance = hlMode === 2 || auxBar ? 130 : 80;
+      }
+      if (parts.attachments && parts.attachments.ledEmit) {
+        parts.attachments.ledEmit.emissiveIntensity = (auxBar || hlMode === 2) ? 3.2 : 0.25;
+      }
+
+      // Blinking Left / Right Turn Indicators & Hazards
+      const blinkOn = sim.lighting.indicatorPhase < 0.5;
+      const leftOn = sim.lighting.leftIndicator || sim.lighting.hazards;
+      const rightOn = sim.lighting.rightIndicator || sim.lighting.hazards;
+      setEmissive(parts.indLeftMat, (leftOn && blinkOn) ? 3.4 : 0.0);
+      setEmissive(parts.indRightMat, (rightOn && blinkOn) ? 3.4 : 0.0);
+
+      // 3D Winch Cable Visualization
+      if (sim.winch && sim.winch.active && sim.winch.anchorWorld) {
+        const bIso = M.vec3Add(posePos, M.quatRotateVec(poseQuat, { x: sim.spec.style.length * 0.48, y: 0, z: -0.15 }));
+        const b3 = M.isoVecToThree(bIso);
+        const a3 = M.isoVecToThree(sim.winch.anchorWorld);
+        setLineSeg(state.winchLine, b3.x, b3.y, b3.z, a3.x, a3.y, a3.z);
+        state.winchLine.visible = true;
+      } else {
+        state.winchLine.visible = false;
+      }
+
+      // Toggle high-poly interior + cockpit screens ONLY when camera is inside/close; show 2-draw-call sculpted cabin in 3rd-person
+      const camModeId = CAMERA_MODES[state.camIdx].id;
+      const isCockpit = camModeId === "cockpit";
+      const showInt = state.xRayMode || isCockpit || camModeId === "hood" || (camModeId === "orbit" && state.orbitDist < 5.2);
+      if (parts.chaseInteriorGroup) {
+        parts.chaseInteriorGroup.visible = !showInt && !state.xRayMode;
+      }
+      // Zero-cost cockpit brightness lift (replaces PointLight so Intel UHD keeps clean single-light shader path)
+      state.hemiLight.intensity = isCockpit ? 1.12 : 0.84;
+
+      const targetNear = isCockpit ? 0.07 : 0.15;
+      if (Math.abs(camera.near - targetNear) > 0.01) {
+        camera.near = targetNear;
+        camera.updateProjectionMatrix();
+      }
+
+      if (parts.interiorMeshes && (state.lastInteriorShown !== showInt || state.lastCockpitVisibility !== isCockpit)) {
+        state.lastInteriorShown = showInt;
+        state.lastCockpitVisibility = isCockpit;
+        const im = parts.interiorMeshes;
+        const cockpitHideSeatRegex = /(seats|seat_reck|stich)/i;
+        for (let k = 0; k < im.length; k++) {
+          const m = im[k];
+          // Prevent seat cushion/headrest from blocking/clipping camera when sliding driver seat back in first-person
+          m.visible = showInt && !(isCockpit && cockpitHideSeatRegex.test(m.name || ""));
+        }
+        if (parts.custom && parts.custom.interiorMats) {
+          const imats = parts.custom.interiorMats;
+          for (let k = 0; k < imats.length; k++) {
+            const mat = imats[k];
+            if (isCockpit) {
+              mat.emissive = mat.emissive || new THREE.Color(0x1e222a);
+              mat.emissive.setHex(0x1a1f28);
+              mat.emissiveIntensity = 0.28;
+            } else {
+              mat.emissiveIntensity = 0;
+            }
+          }
+        }
+        if (parts.clusterPlane) parts.clusterPlane.visible = showInt;
+        if (parts.infoPlane) parts.infoPlane.visible = showInt;
+        if (parts.custom && parts.custom.clearGlassMat && !state.xRayMode) {
+          const gm = parts.custom.clearGlassMat;
+          const baseGlass = parts.glassMeshes && parts.glassMeshes[0] && parts.glassMeshes[0].userData.baseGlassOpacity !== undefined
+            ? parts.glassMeshes[0].userData.baseGlassOpacity
+            : 0.34;
+          if (isCockpit) {
+            // Crystal-clear windscreen inside cockpit: remove muddy blue-black tint & glare washout
+            gm.opacity = 0.06;
+            gm.color.setHex(0xe8f3fc);
+            gm.clearcoat = 0.08;
+            gm.envMapIntensity = 0.18;
+          } else {
+            gm.opacity = showInt ? baseGlass : Math.max(baseGlass, 0.42);
+            gm.color.setHex(0x101c26);
+            gm.clearcoat = 1.0;
+            gm.envMapIntensity = 1.35;
+          }
+        }
+      }
+      if (parts.shadowProxyGrp) {
+        parts.shadowProxyGrp.visible = sun.castShadow && !state.xRayMode && !isCockpit;
+      }
+
+      // Steering wheel & screens update only when interior visible
+      if (showInt) {
+        if (parts.steeringWheel) {
+          const axis = parts.steeringAxis || "z";
+          parts.steeringWheel.rotation[axis] = (parts.steeringDir || 1) * sim.rackAngleRad;
+        }
+        if (parts.gearStickGroup) {
+          parts.gearStickGroup.rotation.x = sim.drivetrain.gear === -1 ? -0.22 : sim.drivetrain.gear === 0 ? 0.0 : 0.22;
+        }
+        state.screenFrameCounter++;
+        if (parts.custom && parts.custom.isScorpioDisplay && ApexSim.ScorpioDisplays) {
+          // Smooth night-time backlight tuning when headlights are active
+          const hlOn = sim.lighting && sim.lighting.headlights > 0;
+          if (parts.custom.clusterMat) parts.custom.clusterMat.emissiveIntensity = hlOn ? 1.05 : 0.92;
+          if (parts.custom.infoMat) parts.custom.infoMat.emissiveIntensity = hlOn ? 1.02 : 0.92;
+          if (state.screenFrameCounter % 2 === 0) {
+            ApexSim.ScorpioDisplays.renderCluster(parts, sim);
+          }
+          if (state.screenFrameCounter % 8 === 1) {
+            ApexSim.ScorpioDisplays.renderInfotainment(parts, sim);
+          }
+        } else if (state.screenFrameCounter % 3 === 0) {
+          ApexSim.VehicleModels.updateInteriorScreens(parts, sim);
+        }
+      }
+
+      const targetFov = isCockpit
+        ? M.clamp(seatState.fovDeg || 68, 50, 88)
+        : M.lerp(54, 65, M.clamp(sim.speedKmh / 180, 0, 1));
+      if (Math.abs(camera.fov - targetFov) > 0.08) {
+        camera.fov = M.lerp(camera.fov, targetFov, Math.min(1, frameDt * 8));
+        camera.updateProjectionMatrix();
+      }
+
+      const showArms = parts.mechFrameGroup.visible;
+      for (let i = 0; i < 4; i++) {
+        const w = sim.wheels[i];
+        const cp = parts.corners[i];
+        const uVis = w.renderU !== undefined ? w.renderU : w.u;
+        const hubIsoZ = w.zFreeBody + uVis;
+        _tmpHubThree.x = -w.mountY;
+        _tmpHubThree.y = hubIsoZ;
+        _tmpHubThree.z = -w.mountX;
+
+        cp.hubGroup.position.set(_tmpHubThree.x, _tmpHubThree.y, _tmpHubThree.z);
+        cp.knuckleYaw.rotation.y = w.steerAngle;
+        cp.knuckleCamber.rotation.z = w.camberBodyRad;
+        cp.spinGroup.rotation.x = -w.spinAngle;
+
+        if (w.rotorTempC > 280) {
+          const heatNorm = M.clamp((w.rotorTempC - 280) / 560, 0, 1);
+          cp.rotorMat.emissive.setRGB(1.0 * heatNorm, 0.28 * heatNorm * heatNorm, 0.02 * heatNorm);
+          cp.rotorMat.emissiveIntensity = heatNorm * 3.8;
+        } else if (cp.rotorMat.emissiveIntensity !== 0) {
+          cp.rotorMat.emissiveIntensity = 0;
+        }
+
+        if (showArms) {
+          _tmpUpperF.x = _tmpHubThree.x; _tmpUpperF.y = _tmpHubThree.y + 0.13; _tmpUpperF.z = _tmpHubThree.z;
+          _tmpUpperR.x = _tmpHubThree.x; _tmpUpperR.y = _tmpHubThree.y + 0.13; _tmpUpperR.z = _tmpHubThree.z;
+          _tmpCoil.x = _tmpHubThree.x + w.side * 0.06; _tmpCoil.y = _tmpHubThree.y + 0.02; _tmpCoil.z = _tmpHubThree.z;
+          updateArmMesh(cp.lowerArmF, cp.inboardLowerF, _tmpHubThree);
+          updateArmMesh(cp.lowerArmR, cp.inboardLowerR, _tmpHubThree);
+          updateArmMesh(cp.upperArmF, cp.inboardUpperF, _tmpUpperF);
+          updateArmMesh(cp.upperArmR, cp.inboardUpperR, _tmpUpperR);
+          updateArmMesh(cp.coilover, cp.shockTower, _tmpCoil);
+        }
+      }
+
+      if (state.forceLines.group.visible) {
+        updateForceVectorVisuals(state.forceLines, sim);
+      }
+
+      updateSkidAndSmoke(state, sim, frameDt);
+      updateCamera(state, sim, frameDt);
+      if (state.worldCtrl) {
+        camera.updateMatrixWorld();
+        _projScreenMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+        _frustum.setFromProjectionMatrix(_projScreenMatrix);
+        state.worldCtrl.update(camera.position, state.graphicsSettings, false, sim, _frustum);
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    applyGraphicsSettings({ preset: "medium", renderScale: 0.9, shadowQuality: "medium", drawDistance: 1200, vegetationDensity: "medium", envDetail: "medium" });
+
+    function getSeatPrefs() {
+      return { ...seatState, vehicleId: activeSeatVehicleId };
+    }
+
+    function setSeatPrefs(patch) {
+      if (!patch) return getSeatPrefs();
+      if (patch.foreAftCm !== undefined) seatState.foreAftCm = M.clamp(Number(patch.foreAftCm), -18, 18);
+      if (patch.heightCm !== undefined) seatState.heightCm = M.clamp(Number(patch.heightCm), -10, 12);
+      if (patch.eyeHeightCm !== undefined) seatState.eyeHeightCm = M.clamp(Number(patch.eyeHeightCm), -8, 10);
+      if (patch.tiltDeg !== undefined) seatState.tiltDeg = M.clamp(Number(patch.tiltDeg), -15, 15);
+      if (patch.fovDeg !== undefined) seatState.fovDeg = M.clamp(Number(patch.fovDeg), 50, 88);
+      if (patch.shakePct !== undefined) seatState.shakePct = M.clamp(Number(patch.shakePct), 0, 100);
+      if (patch.shakeEnabled !== undefined) seatState.shakeEnabled = !!patch.shakeEnabled;
+      return getSeatPrefs();
+    }
+
+    function saveSeatPrefs() {
+      seatPrefsMap[activeSeatVehicleId] = { ...seatState };
+      try {
+        global.localStorage.setItem(SEAT_STORAGE, JSON.stringify(seatPrefsMap));
+      } catch (_) {}
+      return getSeatPrefs();
+    }
+
+    function resetSeatPrefs() {
+      Object.assign(seatState, DEFAULT_SEAT);
+      delete seatPrefsMap[activeSeatVehicleId];
+      try {
+        global.localStorage.setItem(SEAT_STORAGE, JSON.stringify(seatPrefsMap));
+      } catch (_) {}
+      return getSeatPrefs();
+    }
+
+    const screenRaycaster = new THREE.Raycaster();
+    const screenPointer = new THREE.Vector2();
+    function pickInfotainmentClick(clientX, clientY, sim) {
+      const parts = state.carParts;
+      if (!parts || !parts.infoPlane || !parts.infoPlane.visible) return false;
+      if (!parts.custom || !parts.custom.isScorpioDisplay || !ApexSim.ScorpioDisplays) return false;
+      if (CAMERA_MODES[state.camIdx].id !== "cockpit") return false;
+      const rect = renderer.domElement.getBoundingClientRect();
+      if (!rect.width || !rect.height) return false;
+      screenPointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      screenPointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      screenRaycaster.setFromCamera(screenPointer, state.camera);
+      const hits = screenRaycaster.intersectObject(parts.infoPlane, false);
+      if (!hits.length || !hits[0].uv) return false;
+      const cx = hits[0].uv.x * ApexSim.ScorpioDisplays.INFO_W;
+      const cy = (1 - hits[0].uv.y) * ApexSim.ScorpioDisplays.INFO_H;
+      return ApexSim.ScorpioDisplays.handleTouch(parts, sim, cx, cy);
+    }
+
+    return {
+      rebuildCar,
+      applyCustomization,
+      update,
+      resize,
+      applyGraphicsSettings,
+      getGraphicsSettings: () => ({ ...state.graphicsSettings }),
+      getPerfStats: () => ({
+        calls: renderer.info.render.calls,
+        triangles: renderer.info.render.triangles,
+        geometries: renderer.info.memory.geometries,
+        textures: renderer.info.memory.textures,
+      }),
+      getSeatPrefs,
+      setSeatPrefs,
+      saveSeatPrefs,
+      resetSeatPrefs,
+      setXRay,
+      setForceVectors,
+      cycleCamera,
+      setCameraIndex,
+      updateOrbit,
+      setOrbit,
+      getCameraMode: () => CAMERA_MODES[state.camIdx],
+      getOrbitDist: () => state.orbitDist,
+      getCarRoot: () => state.carRoot,
+      getCarParts: () => state.carParts,
+      getCamera: () => state.camera,
+      pickInfotainmentClick,
+    };
+  }
+
+  function updateArmMesh(mesh, pA, pB) {
+    const dx = pB.x - pA.x;
+    const dy = pB.y - pA.y;
+    const dz = pB.z - pA.z;
+    const len = Math.hypot(dx, dy, dz) || 0.001;
+    mesh.position.set((pA.x + pB.x) * 0.5, (pA.y + pB.y) * 0.5, (pA.z + pB.z) * 0.5);
+    mesh.scale.set(1, len, 1);
+    _tmpArmDir.set(dx / len, dy / len, dz / len);
+    mesh.quaternion.setFromUnitVectors(_upAxis, _tmpArmDir);
+  }
+
+  function createForceVectorVisuals(scene) {
+    const group = new THREE.Group();
+    group.visible = false;
+    scene.add(group);
+    const corners = [];
+    for (let i = 0; i < 4; i++) {
+      const mkLine = (color) => {
+        const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 1, 0)]);
+        const mat = new THREE.LineBasicMaterial({ color, depthTest: false });
+        const line = new THREE.Line(geo, mat);
+        line.renderOrder = 999;
+        group.add(line);
+        return line;
+      };
+      corners.push({
+        fzLine: mkLine(0xfacc15),
+        fxLine: mkLine(0x22c55e),
+        fyLine: mkLine(0x38bdf8),
+      });
+    }
+    return { group, corners };
+  }
+
+  function setLineSeg(line, ax, ay, az, bx, by, bz) {
+    const attr = line.geometry.attributes.position;
+    attr.setXYZ(0, ax, ay, az);
+    attr.setXYZ(1, bx, by, bz);
+    attr.needsUpdate = true;
+  }
+
+  function updateForceVectorVisuals(vis, sim) {
+    const scale = 0.00022;
+    for (let i = 0; i < 4; i++) {
+      const w = sim.wheels[i];
+      const cp = M.isoVecToThree(w.worldContactPos);
+      const vc = vis.corners[i];
+
+      const fzLen = w.tire.fz * scale;
+      setLineSeg(vc.fzLine, cp.x, cp.y + 0.03, cp.z, cp.x, cp.y + 0.03 + fzLen, cp.z);
+
+      const bodyFwd3 = M.isoVecToThree(M.quatRotateVec(sim.quat, { x: Math.cos(w.steerAngle), y: Math.sin(w.steerAngle), z: 0 }));
+      const bodyLeft3 = M.isoVecToThree(M.quatRotateVec(sim.quat, { x: -Math.sin(w.steerAngle), y: Math.cos(w.steerAngle), z: 0 }));
+
+      const fxScale = w.tire.fx * scale;
+      const fyScale = w.tire.fy * scale;
+      setLineSeg(vc.fxLine, cp.x, cp.y + 0.06, cp.z, cp.x + bodyFwd3.x * fxScale, cp.y + 0.06 + bodyFwd3.y * fxScale, cp.z + bodyFwd3.z * fxScale);
+      setLineSeg(vc.fyLine, cp.x, cp.y + 0.06, cp.z, cp.x + bodyLeft3.x * fyScale, cp.y + 0.06 + bodyLeft3.y * fyScale, cp.z + bodyLeft3.z * fyScale);
+    }
+  }
+
+  function createSkidPool(scene) {
+    const maxSegs = 900;
+    const geo = new THREE.BufferGeometry();
+    const positions = new Float32Array(maxSegs * 6 * 3);
+    const colors = new Float32Array(maxSegs * 6 * 3);
+    geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    const mat = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.55,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+    return { maxSegs, cursor: 0, mesh, positions, colors };
+  }
+
+  function emitSkidQuad(pool, p0, p1, rightVec, width, shade) {
+    const idx = pool.cursor * 18;
+    const hw = width * 0.45;
+    const ax = p0.x - rightVec.x * hw, ay = p0.y + 0.032, az = p0.z - rightVec.z * hw;
+    const bx = p0.x + rightVec.x * hw, by = p0.y + 0.032, bz = p0.z + rightVec.z * hw;
+    const cx = p1.x + rightVec.x * hw, cy = p1.y + 0.032, cz = p1.z + rightVec.z * hw;
+    const dx = p1.x - rightVec.x * hw, dy = p1.y + 0.032, dz = p1.z - rightVec.z * hw;
+
+    const verts = [ax, ay, az, bx, by, bz, cx, cy, cz, ax, ay, az, cx, cy, cz, dx, dy, dz];
+    for (let k = 0; k < 18; k++) {
+      pool.positions[idx + k] = verts[k];
+      pool.colors[idx + k] = shade;
+    }
+    pool.cursor = (pool.cursor + 1) % pool.maxSegs;
+    pool.mesh.geometry.attributes.position.needsUpdate = true;
+    pool.mesh.geometry.attributes.color.needsUpdate = true;
+  }
+
+  function createSmokePool(scene) {
+    const maxP = 90;
+    const geo = new THREE.DodecahedronGeometry(0.30, 0);
+    const particles = [];
+    for (let i = 0; i < maxP; i++) {
+      const mat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0, depthWrite: false });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.visible = false;
+      scene.add(mesh);
+      particles.push({ mesh, mat, life: 0, maxLife: 1, vx: 0, vy: 0, vz: 0 });
+    }
+    return { particles, cursor: 0 };
+  }
+
+  function updateSkidAndSmoke(state, sim, dt) {
+    const rightIso = M.quatRotateVec(sim.quat, { x: 0, y: -1, z: 0 });
+    const right3 = M.isoVecToThree(rightIso);
+
+    for (let i = 0; i < 4; i++) {
+      const w = sim.wheels[i];
+      const wheelSpec = w.isFront ? sim.spec.tires.front : sim.spec.tires.rear;
+      const cp3 = M.isoVecToThree(w.worldContactPos);
+      const offroad = w.surfaceType === "dirt" || w.surfaceType === "gravel" || w.surfaceType === "mud" || w.surfaceType === "grass";
+      const slipping = w.tire.fz > 100 && (w.tire.slipPowerW > 3200 || (offroad && sim.speedMps > 4.5));
+
+      if (slipping && state.lastSkidPos[i]) {
+        const prev = state.lastSkidPos[i];
+        const dist = Math.hypot(cp3.x - prev.x, cp3.z - prev.z);
+        if (dist > 0.16 && dist < 4.0) {
+          const shade = offroad ? 0.22 : 0.06;
+          emitSkidQuad(state.skidPool, prev, cp3, right3, wheelSpec.widthM, shade);
+          state.lastSkidPos[i] = cp3;
+
+          if ((w.tire.slipPowerW > 6500 || (offroad && sim.speedMps > 6.5)) && Math.random() < 0.42) {
+            const p = state.smokePool.particles[state.smokePool.cursor];
+            state.smokePool.cursor = (state.smokePool.cursor + 1) % state.smokePool.particles.length;
+            p.life = 0.01;
+            p.maxLife = 0.75 + Math.random() * 0.45;
+            p.mesh.visible = true;
+            p.mesh.position.set(cp3.x, cp3.y + 0.18, cp3.z);
+            p.mesh.scale.setScalar(0.65);
+            p.vx = (Math.random() - 0.5) * 1.2;
+            p.vy = 0.6 + Math.random() * 0.8;
+            p.vz = (Math.random() - 0.5) * 1.2;
+            p.mat.color.setHex(offroad ? 0xb89668 : 0xe2e8f0);
+          }
+        }
+      } else if (slipping) {
+        state.lastSkidPos[i] = cp3;
+      } else {
+        state.lastSkidPos[i] = null;
+      }
+    }
+
+    for (const p of state.smokePool.particles) {
+      if (p.life <= 0) continue;
+      p.life += dt;
+      if (p.life >= p.maxLife) {
+        p.life = 0;
+        p.mesh.visible = false;
+        continue;
+      }
+      const u = p.life / p.maxLife;
+      p.mesh.position.x += p.vx * dt;
+      p.mesh.position.y += p.vy * dt;
+      p.mesh.position.z += p.vz * dt;
+      p.mesh.scale.setScalar(0.65 + u * 2.8);
+      p.mat.opacity = 0.26 * (1 - u);
+    }
+  }
+
+  function avoidCameraCollisions(camPosThree, carPosThree) {
+    // Ground clearance
+    const camIso = M.threeVecToIso(camPosThree);
+    const camG = ApexSim.Track.sampleHeightAndSurface(camIso.x, camIso.y);
+    if (camPosThree.y < camG.z + 0.75) {
+      camPosThree.y = camG.z + 0.75;
+    }
+
+    // Push camera slightly up/inward if inside a village building collider
+    for (const box of ApexSim.Track.COLLIDERS) {
+      if (camIso.x >= box.minX - 0.6 && camIso.x <= box.maxX + 0.6 &&
+          camIso.y >= box.minY - 0.6 && camIso.y <= box.maxY + 0.6 &&
+          camIso.z < box.maxZ + 0.8) {
+        camPosThree.lerp(carPosThree, 0.45);
+        camPosThree.y = Math.max(camPosThree.y, box.maxZ + 0.8);
+      }
+    }
+  }
+
+  function updateCamera(state, sim, dt) {
+    const mode = CAMERA_MODES[state.camIdx].id;
+    const posePos = sim.renderPos || sim.pos;
+    const poseQuat = sim.renderQuat || sim.quat;
+    const camCfg = sim.spec.cameraConfig || {};
+
+    const carPos3 = M.isoVecToThree(posePos);
+    const fwdWorldIso = M.quatRotateVec(poseQuat, { x: 1, y: 0, z: 0 });
+    const upWorldIso = M.quatRotateVec(poseQuat, { x: 0, y: 0, z: 1 });
+    const fwd3 = M.isoVecToThree(fwdWorldIso);
+    const up3 = M.isoVecToThree(upWorldIso);
+
+    if (mode === "hood" || mode === "cockpit") {
+      const baseOff = mode === "hood"
+        ? (camCfg.hoodOffset || { x: 0.68, y: 0, z: 0.56 })
+        : (camCfg.cockpitOffset || { x: -0.22, y: -0.385, z: 0.745 });
+      let localX = baseOff.x;
+      let localY = baseOff.y;
+      let localZ = baseOff.z;
+      let lookZ = -0.4;
+
+      if (mode === "cockpit") {
+        const seat = state.seatState;
+        const m = state.seatMotion;
+        const shakeScale = seat.shakeEnabled ? M.clamp((seat.shakePct || 0) / 100, 0, 1) : 0;
+
+        // Smooth suspension heave, accel/brake surge & lateral cornering head compliance
+        const avgSuspDot = (sim.wheels[0].uDot + sim.wheels[1].uDot + sim.wheels[2].uDot + sim.wheels[3].uDot) * 0.25;
+        const targetHeave = M.clamp(-(sim.gForceVert - 1.0) * 0.018 - avgSuspDot * 0.012, -0.026, 0.026);
+        const springAcc = (targetHeave - m.heave) * 95 - m.heaveVel * 14;
+        m.heaveVel += springAcc * dt;
+        m.heave = M.clamp(m.heave + m.heaveVel * dt, -0.028, 0.028);
+
+        const targetSurge = M.clamp(-sim.gForceLong * 0.024, -0.026, 0.026);
+        const targetLat = M.clamp(-sim.gForceLat * 0.020, -0.022, 0.022);
+        const targetRoll = M.clamp(-sim.rollDeg * 0.0028, -0.022, 0.022);
+        const headLerp = Math.min(1, dt * 9.5);
+        m.surge = M.lerp(m.surge, targetSurge, headLerp);
+        m.lat = M.lerp(m.lat, targetLat, headLerp);
+        m.roll = M.lerp(m.roll, targetRoll, headLerp);
+
+        m.shakePhase += dt * (18 + sim.speedMps * 1.4);
+        const vibAmp = shakeScale * (0.0014 * M.clamp(sim.speedKmh / 100, 0, 1.2));
+        const vibZ = vibAmp * Math.sin(m.shakePhase);
+        const vibY = vibAmp * 0.6 * Math.cos(m.shakePhase * 1.37);
+
+        localX += (seat.foreAftCm || 0) * 0.01 + m.surge * (0.35 + 0.65 * shakeScale);
+        localY += m.lat * (0.35 + 0.65 * shakeScale) + vibY;
+        localZ += ((seat.heightCm || 0) + (seat.eyeHeightCm || 0)) * 0.01 + m.heave * (0.35 + 0.65 * shakeScale) + vibZ;
+        lookZ = -0.95 - (seat.heightCm || 0) * 0.008 + Math.tan((seat.tiltDeg || 0) * M.DEG2RAD) * 26;
+      }
+
+      const eyeIso = M.vec3Add(posePos, M.quatRotateVec(poseQuat, { x: localX, y: localY, z: localZ }));
+      const lookLocal = mode === "cockpit" ? { x: 26, y: 0, z: lookZ } : { x: 18, y: 0, z: -0.4 };
+      const lookIso = M.vec3Add(eyeIso, M.quatRotateVec(poseQuat, lookLocal));
+      const e3 = M.isoVecToThree(eyeIso);
+      const l3 = M.isoVecToThree(lookIso);
+      state.camera.position.set(e3.x, e3.y, e3.z);
+      if (mode === "cockpit") {
+        const upIsoRoll = M.quatRotateVec(poseQuat, { x: 0, y: state.seatMotion.roll * 2.5, z: 1 });
+        const upRoll3 = M.isoVecToThree(M.vec3Normalize(upIsoRoll));
+        state.camera.up.set(upRoll3.x, upRoll3.y, upRoll3.z);
+      } else {
+        state.camera.up.set(up3.x, up3.y, up3.z);
+      }
+      state.camera.lookAt(l3.x, l3.y, l3.z);
+      state.camPosSmooth.set(e3.x, e3.y, e3.z);
+      state.camLookSmooth.set(l3.x, l3.y, l3.z);
+      return;
+    }
+
+    if (mode === "orbit") {
+      const r = state.orbitDist;
+      const cx = carPos3.x + r * Math.cos(state.orbitPitch) * Math.sin(state.orbitYaw);
+      const cy = carPos3.y + r * Math.sin(state.orbitPitch);
+      const cz = carPos3.z + r * Math.cos(state.orbitPitch) * Math.cos(state.orbitYaw);
+      _tmpOrbitPos.set(cx, Math.max(0.4, cy), cz);
+      avoidCameraCollisions(_tmpOrbitPos, carPos3);
+      state.camera.position.copy(_tmpOrbitPos);
+      state.camera.up.set(0, 1, 0);
+      state.camera.lookAt(carPos3.x, carPos3.y + 0.35, carPos3.z);
+      return;
+    }
+
+    const distBack = mode === "tight" ? (camCfg.tightDist || 4.8) : (camCfg.chaseDist || 6.4);
+    const heightUp = mode === "tight" ? (camCfg.tightHeight || 1.78) : (camCfg.chaseHeight || 2.35);
+
+    let chaseDirX = fwd3.x, chaseDirZ = fwd3.z;
+    if (sim.speedMps > 5) {
+      const v3 = M.isoVecToThree(sim.vel);
+      const vLen = Math.hypot(v3.x, v3.z) || 1;
+      const vxN = v3.x / vLen, vzN = v3.z / vLen;
+      const dotFwd = vxN * fwd3.x + vzN * fwd3.z;
+      if (dotFwd > 0.2) {
+        chaseDirX = M.lerp(fwd3.x, vxN, 0.38);
+        chaseDirZ = M.lerp(fwd3.z, vzN, 0.38);
+        const n = Math.hypot(chaseDirX, chaseDirZ) || 1;
+        chaseDirX /= n;
+        chaseDirZ /= n;
+      }
+    }
+
+    _tmpDesiredPos.set(
+      carPos3.x - chaseDirX * distBack,
+      carPos3.y + heightUp,
+      carPos3.z - chaseDirZ * distBack
+    );
+    _tmpDesiredLook.set(
+      carPos3.x + fwd3.x * 2.4,
+      carPos3.y + 0.45,
+      carPos3.z + fwd3.z * 2.4
+    );
+    if (state.camPosSmooth.distanceTo(_tmpDesiredPos) > 25) {
+      state.camPosSmooth.copy(_tmpDesiredPos);
+      state.camLookSmooth.copy(_tmpDesiredLook);
+    } else {
+      const alphaPos = 1 - Math.exp(-9 * dt);
+      const alphaLook = 1 - Math.exp(-13 * dt);
+      state.camPosSmooth.lerp(_tmpDesiredPos, alphaPos);
+      state.camLookSmooth.lerp(_tmpDesiredLook, alphaLook);
+    }
+
+    avoidCameraCollisions(state.camPosSmooth, carPos3);
+    state.camera.position.copy(state.camPosSmooth);
+    state.camera.up.set(0, 1, 0);
+    state.camera.lookAt(state.camLookSmooth);
+  }
+
+  ApexSim.Renderer = {
+    CAMERA_MODES,
+    GRAPHICS_PRESETS,
+    createRenderer,
+  };
+})(window);

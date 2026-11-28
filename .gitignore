@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+*.egg
+
+# Node (if added in future)
+node_modules/
+
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.lnk
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Testing artifacts (screenshots, bench results)
+tests/
+
+# Python server (not needed for GitHub Pages)
+# serve.py is kept for local development convenience
+
+# Backups
+*.bak
+*.orig
+*.tmp
