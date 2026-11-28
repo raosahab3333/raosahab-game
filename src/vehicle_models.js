@@ -12,6 +12,35 @@
   let _defenderGlbLoadPromise = null;
   let _buildGeneration = 0;
 
+  function setModelLoadStatus(text, pct) {
+    if (typeof document === "undefined") return;
+    const el = document.getElementById("model-loading-pill");
+    if (!el) return;
+    if (!text) {
+      el.classList.add("hidden");
+      return;
+    }
+    el.classList.remove("hidden");
+    const txtEl = document.getElementById("model-loading-text");
+    const barEl = document.getElementById("model-loading-bar");
+    if (txtEl) txtEl.textContent = text;
+    if (barEl) barEl.style.width = `${Math.max(0, Math.min(100, pct || 0))}%`;
+  }
+
+  function makeGlbProgressHandler(label) {
+    return (xhr) => {
+      if (xhr && xhr.lengthComputable && xhr.total > 0) {
+        const pct = Math.round((xhr.loaded / xhr.total) * 100);
+        const mbLoaded = (xhr.loaded / (1024 * 1024)).toFixed(1);
+        const mbTotal = (xhr.total / (1024 * 1024)).toFixed(1);
+        setModelLoadStatus(`Loading ${label} 3D model: ${pct}% (${mbLoaded} / ${mbTotal} MB)`, pct);
+      } else if (xhr && xhr.loaded > 0) {
+        const mbLoaded = (xhr.loaded / (1024 * 1024)).toFixed(1);
+        setModelLoadStatus(`Loading ${label} 3D model: ${mbLoaded} MB...`, 50);
+      }
+    };
+  }
+
   /**
    * Builds modular 3D exterior, armour, and auxiliary lighting attachments shared by both
    * the live driving vehicle and the Workshop 3D preview.
@@ -688,10 +717,12 @@
     }
 
     const loader = new THREE.GLTFLoader();
+    setModelLoadStatus("Loading Scorpio-N 3D model: 0%", 2);
     _readyPromise = new Promise((resolve, reject) => {
       loader.load(
         "assets/vehicles/scorpio_n.glb",
         (gltf) => {
+          setModelLoadStatus(null);
           if (buildGen !== _buildGeneration) {
             resolve(parts);
             return;
@@ -1165,8 +1196,9 @@
           if (typeof onReady === "function") onReady(parts);
           resolve(parts);
         },
-        undefined,
+        makeGlbProgressHandler("Scorpio-N"),
         (err) => {
+          setModelLoadStatus(null);
           console.error("Failed to load scorpio_n.glb:", err);
           reject(err);
         }
@@ -1714,9 +1746,11 @@
     if (!_defenderGlbLoadPromise) {
       _defenderGlbLoadPromise = new Promise((resolveLoad, rejectLoad) => {
         const loader = new THREE.GLTFLoader();
+        setModelLoadStatus("Loading Defender 110 3D model: 0%", 2);
         loader.load(
           "assets/vehicles/defender_110.glb",
           (gltf) => {
+            setModelLoadStatus(null);
             const rawScene = gltf.scene;
             rawScene.updateMatrixWorld(true);
             const boxRaw = new THREE.Box3().setFromObject(rawScene);
@@ -1732,8 +1766,9 @@
             pivot.updateMatrixWorld(true);
             resolveLoad({ rawScene, pivot });
           },
-          undefined,
+          makeGlbProgressHandler("Defender 110"),
           (err) => {
+            setModelLoadStatus(null);
             _defenderGlbLoadPromise = null;
             rejectLoad(err);
           }
