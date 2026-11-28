@@ -704,6 +704,60 @@
       }
     }, { passive: false });
 
+    // Touch orbit drag & pinch zoom for Free Camera ("orbit" mode) on mobile
+    let touchOrbitId = null;
+    let touchOrbitX = 0, touchOrbitY = 0;
+    let touchPinchDist = 0;
+    canvas.addEventListener("touchstart", (e) => {
+      unlockAudio();
+      if (renderer.getCameraMode().id !== "orbit") return;
+      if (e.touches.length === 1) {
+        touchOrbitId = e.touches[0].identifier;
+        touchOrbitX = e.touches[0].clientX;
+        touchOrbitY = e.touches[0].clientY;
+        touchPinchDist = 0;
+      } else if (e.touches.length === 2) {
+        touchOrbitId = null;
+        touchPinchDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+      }
+    }, { passive: true });
+    canvas.addEventListener("touchmove", (e) => {
+      if (renderer.getCameraMode().id !== "orbit") return;
+      if (e.touches.length === 1 && touchOrbitId !== null) {
+        const t = Array.from(e.touches).find((pt) => pt.identifier === touchOrbitId) || e.touches[0];
+        const dx = t.clientX - touchOrbitX;
+        const dy = t.clientY - touchOrbitY;
+        touchOrbitX = t.clientX;
+        touchOrbitY = t.clientY;
+        renderer.updateOrbit(dx, dy, 0);
+        e.preventDefault();
+      } else if (e.touches.length === 2) {
+        const dist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        if (touchPinchDist > 0) {
+          renderer.updateOrbit(0, 0, (touchPinchDist - dist) * 2.5);
+        }
+        touchPinchDist = dist;
+        e.preventDefault();
+      }
+    }, { passive: false });
+    canvas.addEventListener("touchend", (e) => {
+      if (e.touches.length === 0) {
+        touchOrbitId = null;
+        touchPinchDist = 0;
+      } else if (e.touches.length === 1) {
+        touchOrbitId = e.touches[0].identifier;
+        touchOrbitX = e.touches[0].clientX;
+        touchOrbitY = e.touches[0].clientY;
+        touchPinchDist = 0;
+      }
+    }, { passive: true });
+
     global.addEventListener("resize", () => renderer.resize());
     renderer.resize();
 

@@ -759,6 +759,13 @@
     bindTap("mob-gear-up", () => callbacks.onShiftUp());
     bindTap("mob-gear-down", () => callbacks.onShiftDown());
     bindTap("mob-camera", () => callbacks.onCycleCamera());
+    bindTap("mob-radio", () => {
+      if (els.radioWidget) {
+        const open = els.radioWidget.classList.toggle("mob-radio-open");
+        const btn = document.getElementById("mob-radio");
+        if (btn) btn.classList.toggle("active", open);
+      }
+    });
     bindTap("mob-engine", () => callbacks.onToggleEngine());
     bindTap("mob-lights", () => callbacks.onCycleLights());
     bindTap("mob-menu", () => {

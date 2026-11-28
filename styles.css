@@ -2230,12 +2230,26 @@ body.mobile-mode .th-pill {
 body.mobile-mode #veh-cam-pill,
 body.mobile-mode .zone-sel-wrap,
 body.mobile-mode #vehicle-status-card,
-body.mobile-mode #radio-widget,
 body.mobile-mode #telemetry-panel,
 body.mobile-mode #journey-hud,
 body.mobile-mode #top-right-toolbar,
 body.mobile-mode #upper-right-stack {
   display: none !important;
+}
+body.mobile-mode #radio-widget {
+  display: none;
+  margin-top: 4px;
+  width: 210px;
+  max-width: calc(100vw - 24px);
+  pointer-events: auto;
+  z-index: 30;
+}
+body.mobile-mode #radio-widget.mob-radio-open {
+  display: block;
+}
+.mob-chip.active {
+  border-color: var(--accent-orange) !important;
+  color: #fb923c !important;
 }
 body.mobile-mode .tl-actions {
   gap: 4px;
