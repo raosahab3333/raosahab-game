@@ -1353,27 +1353,205 @@ button.danger {
   font-family: monospace;
 }
 
-/* ==================== OPTIONAL COMPACT TOUCH OVERLAY ==================== */
+/* ==================== OPTIONAL COMPACT TOUCH OVERLAY (PC) ==================== */
 #mobile-overlay {
   position: fixed;
-  left: 12px;
-  right: 375px;
-  bottom: 12px;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  pointer-events: none;
+  z-index: 26;
+}
+#mobile-overlay .mob-top-strip {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  pointer-events: auto;
+  margin: 0 auto;
+}
+#mobile-overlay .mob-bottom-row {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-end;
+  width: 100%;
   pointer-events: none;
-  z-index: 23;
 }
-#mobile-overlay > div {
+#mobile-overlay .mob-steer,
+#mobile-overlay .mob-pedals {
   display: flex;
-  gap: 6px;
+  align-items: flex-end;
+  gap: 10px;
   pointer-events: auto;
 }
 #mobile-overlay button {
-  padding: 12px 15px;
-  background: var(--bg-panel);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  background: rgba(15, 20, 28, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #f8fafc;
+  border-radius: 12px;
+  font-weight: 800;
+  backdrop-filter: blur(6px);
+  transition: transform 0.06s ease, background 0.08s ease, border-color 0.08s ease;
+}
+#mobile-overlay button.pressed,
+#mobile-overlay button:active {
+  transform: scale(0.95);
+  background: rgba(249, 115, 22, 0.42);
+  border-color: #f97316;
+}
+.mob-chip {
+  padding: 8px 11px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  min-height: 36px;
+}
+.mob-chip-menu {
+  border-color: rgba(249, 115, 22, 0.65) !important;
+  color: #fb923c !important;
+}
+.mob-steer-btn {
+  width: 76px;
+  height: 76px;
+  font-size: 24px;
+  border-radius: 16px !important;
+}
+.mob-hbk-btn {
+  width: 58px;
+  height: 58px;
   font-size: 12px;
+  border-color: rgba(250, 204, 21, 0.5) !important;
+  color: #fde047 !important;
+}
+.mob-brake-btn {
+  width: 68px;
+  height: 82px;
+  font-size: 13px;
+  border-color: rgba(239, 68, 68, 0.65) !important;
+  background: rgba(127, 29, 29, 0.48) !important;
+}
+.mob-gas-btn {
+  width: 74px;
+  height: 108px;
+  font-size: 14px;
+  border-color: rgba(34, 197, 94, 0.7) !important;
+  background: rgba(20, 83, 45, 0.52) !important;
+}
+
+/* ==================== DEVICE MODE SWITCHER & ROTATE BANNER ==================== */
+.device-mode-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  flex-wrap: wrap;
+}
+.dm-title {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+}
+.dm-switch {
+  display: flex;
+  gap: 6px;
+}
+.dm-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #cbd5e1;
+  cursor: pointer;
+}
+.dm-btn.active {
+  background: var(--accent-orange);
+  border-color: var(--accent-orange);
+  color: #0b0d11;
+}
+.mobile-detect-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  background: rgba(249, 115, 22, 0.14);
+  border: 1px solid rgba(249, 115, 22, 0.55);
+  border-radius: 8px;
+  font-size: 12px;
+  color: #f8fafc;
+}
+.mdb-actions {
+  display: flex;
+  gap: 6px;
+}
+.mdb-yes {
+  background: var(--accent-orange);
+  color: #0b0d11;
+  border: none;
+  padding: 6px 10px;
+  border-radius: 5px;
+  font-weight: 800;
+  font-size: 11px;
+  cursor: pointer;
+}
+.mdb-no {
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  padding: 6px 10px;
+  border-radius: 5px;
+  font-weight: 700;
+  font-size: 11px;
+  cursor: pointer;
+}
+.rotate-suggestion {
+  position: fixed;
+  top: max(8px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 960;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  max-width: calc(100vw - 24px);
+  background: rgba(15, 20, 28, 0.92);
+  border: 1px solid rgba(249, 115, 22, 0.7);
+  border-radius: 8px;
+  color: #f8fafc;
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+}
+.rotate-suggestion button {
+  background: transparent;
+  border: none;
+  color: #fb923c;
+  font-weight: 800;
+  font-size: 14px;
+  cursor: pointer;
+  padding: 2px 6px;
 }
 
 /* ==================== COMPLETE WORKSHOP MODAL ==================== */
@@ -2016,4 +2194,231 @@ button.danger {
   height: 100%;
   background: linear-gradient(90deg, #f97316, #fb923c);
   transition: width 0.15s ease-out;
+}
+
+/* ==================== MOBILE MODE HUD & RESPONSIVE MENUS ==================== */
+body.mobile-mode {
+  overflow: hidden;
+  touch-action: manipulation;
+}
+body.mobile-mode #fps-counter {
+  top: max(6px, env(safe-area-inset-top));
+  left: max(8px, env(safe-area-inset-left));
+  font-size: 10px;
+}
+body.mobile-mode #left-hud {
+  top: max(24px, env(safe-area-inset-top));
+  left: max(8px, env(safe-area-inset-left));
+  gap: 4px;
+  max-width: 195px;
+}
+body.mobile-mode .radar-wrap {
+  width: 64px;
+  height: 64px;
+}
+body.mobile-mode #minimap-canvas {
+  width: 64px;
+  height: 64px;
+}
+body.mobile-mode .tl-pills {
+  gap: 2px;
+}
+body.mobile-mode .th-pill {
+  padding: 3px 6px;
+  font-size: 9px;
+}
+body.mobile-mode #veh-cam-pill,
+body.mobile-mode .zone-sel-wrap,
+body.mobile-mode #vehicle-status-card,
+body.mobile-mode #radio-widget,
+body.mobile-mode #telemetry-panel,
+body.mobile-mode #journey-hud,
+body.mobile-mode #top-right-toolbar,
+body.mobile-mode #upper-right-stack {
+  display: none !important;
+}
+body.mobile-mode .tl-actions {
+  gap: 4px;
+}
+body.mobile-mode .th-btn {
+  padding: 4px 8px;
+  font-size: 9px;
+}
+body.mobile-mode #cluster-panel {
+  top: max(8px, env(safe-area-inset-top));
+  right: max(8px, env(safe-area-inset-right));
+  bottom: auto;
+  left: auto;
+  flex-direction: row;
+  align-items: center;
+  gap: 0;
+  pointer-events: none;
+}
+body.mobile-mode .cluster-secondary,
+body.mobile-mode .cluster-footer,
+body.mobile-mode #tach-canvas,
+body.mobile-mode #shift-hint {
+  display: none !important;
+}
+body.mobile-mode .cluster-primary {
+  width: auto;
+  height: auto;
+  padding: 6px 12px;
+  background: rgba(15, 20, 28, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  backdrop-filter: blur(6px);
+}
+body.mobile-mode .tach-center {
+  position: static;
+  transform: none;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+body.mobile-mode #speed-val {
+  font-size: 22px;
+  line-height: 1;
+}
+body.mobile-mode .speed-unit {
+  font-size: 9px;
+}
+body.mobile-mode .gear-row-inline {
+  margin-top: 0;
+  gap: 4px;
+}
+body.mobile-mode .gear-box {
+  padding: 2px 6px;
+  font-size: 11px;
+}
+body.mobile-mode #model-loading-pill {
+  bottom: 135px;
+}
+
+/* Portrait phone adjustments */
+@media (max-width: 600px) and (orientation: portrait) {
+  body.mobile-mode #mobile-overlay .mob-top-strip {
+    margin-top: 46px;
+    gap: 4px;
+  }
+  body.mobile-mode .mob-chip {
+    padding: 6px 8px;
+    font-size: 10px;
+    min-height: 32px;
+  }
+  body.mobile-mode .mob-steer-btn {
+    width: 64px;
+    height: 64px;
+    font-size: 20px;
+  }
+  body.mobile-mode .mob-hbk-btn {
+    width: 50px;
+    height: 50px;
+    font-size: 11px;
+  }
+  body.mobile-mode .mob-brake-btn {
+    width: 58px;
+    height: 70px;
+    font-size: 12px;
+  }
+  body.mobile-mode .mob-gas-btn {
+    width: 64px;
+    height: 92px;
+    font-size: 13px;
+  }
+}
+
+/* Responsive Modals & Menus for Mobile Screens (both Mobile Mode and small viewports) */
+body.mobile-mode .modal-overlay,
+body.mobile-mode .workshop-modal {
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+}
+body.mobile-mode .modal-card,
+body.mobile-mode .menu-modal,
+body.mobile-mode .map-modal,
+body.mobile-mode .toll-modal-card,
+body.mobile-mode .ws-shell {
+  width: 100%;
+  max-width: 100%;
+  max-height: calc(100dvh - 16px);
+  height: auto;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 12px;
+}
+body.mobile-mode .menu-tabs {
+  overflow-x: auto;
+  flex-wrap: nowrap;
+  -webkit-overflow-scrolling: touch;
+  gap: 4px;
+}
+body.mobile-mode .menu-tab {
+  white-space: nowrap;
+  padding: 7px 10px;
+  font-size: 11px;
+}
+body.mobile-mode .settings-grid,
+body.mobile-mode .controls-grid,
+body.mobile-mode .ws-body,
+body.mobile-mode .tm-rates-grid {
+  grid-template-columns: 1fr;
+}
+body.mobile-mode #fullmap-canvas,
+body.mobile-mode #workshop-preview-canvas {
+  width: 100%;
+  height: auto;
+  max-height: 48dvh;
+}
+body.mobile-mode .menu-actions {
+  flex-direction: column;
+}
+body.mobile-mode .menu-actions button {
+  width: 100%;
+}
+
+@media (max-width: 900px) {
+  .modal-overlay,
+  .workshop-modal {
+    padding: 8px;
+  }
+  .modal-card,
+  .menu-modal,
+  .map-modal,
+  .toll-modal-card,
+  .ws-shell {
+    width: 100%;
+    max-width: 100%;
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 12px;
+  }
+  .menu-tabs {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    -webkit-overflow-scrolling: touch;
+  }
+  .menu-tab {
+    white-space: nowrap;
+  }
+  .ws-body {
+    grid-template-columns: 1fr;
+  }
+  #fullmap-canvas {
+    width: 100%;
+    height: auto;
+  }
+}
+@media (max-width: 640px) {
+  .settings-grid,
+  .controls-grid,
+  .tm-rates-grid {
+    grid-template-columns: 1fr;
+  }
+  .menu-actions {
+    flex-direction: column;
+  }
+  .menu-actions button {
+    width: 100%;
+  }
 }

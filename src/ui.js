@@ -605,26 +605,171 @@
       btn.addEventListener("click", () => callbacks.onSelectGear(Number(btn.dataset.g)));
     });
 
-    // Optional Compact Touch Overlay
+    // Mobile Mode, Device Detection & Touch Driving Controls
+    const DEVICE_MODE_STORAGE = "bharatdrive_device_mode_v1";
+    const rotateBanner = document.getElementById("rotate-suggestion");
+    const btnDismissRotate = document.getElementById("btn-dismiss-rotate");
+    const detectBanner = document.getElementById("mobile-detect-banner");
+    const btnAcceptMobile = document.getElementById("btn-accept-mobile");
+    const btnKeepPc = document.getElementById("btn-keep-pc");
+    const modeButtons = Array.from(document.querySelectorAll("[data-devmode]"));
+    let rotateDismissed = false;
+    let currentDeviceMode = "pc";
+
+    function updateRotateSuggestion() {
+      if (!rotateBanner) return;
+      const isPortrait = global.innerHeight > global.innerWidth;
+      const shouldShow = currentDeviceMode === "mobile" && isPortrait && !rotateDismissed;
+      rotateBanner.classList.toggle("hidden", !shouldShow);
+    }
+
+    function setDeviceMode(mode, persist = true) {
+      const next = mode === "mobile" ? "mobile" : "pc";
+      currentDeviceMode = next;
+      const isMob = next === "mobile";
+      document.body.classList.toggle("mobile-mode", isMob);
+      for (const btn of modeButtons) {
+        btn.classList.toggle("active", btn.dataset.devmode === next);
+      }
+      if (els.setMobileOverlay) {
+        els.setMobileOverlay.checked = isMob;
+      }
+      if (els.mobileOverlay) {
+        els.mobileOverlay.classList.toggle("hidden", !isMob);
+      }
+      if (!isMob && callbacks.onClearTouchInputs) {
+        callbacks.onClearTouchInputs();
+      }
+      if (persist) {
+        try { global.localStorage.setItem(DEVICE_MODE_STORAGE, next); } catch (_) {}
+      }
+      updateRotateSuggestion();
+      if (callbacks.onDeviceModeChange) callbacks.onDeviceModeChange(next);
+    }
+
+    for (const btn of modeButtons) {
+      btn.addEventListener("click", () => {
+        if (detectBanner) detectBanner.classList.add("hidden");
+        setDeviceMode(btn.dataset.devmode, true);
+      });
+    }
+
+    if (btnDismissRotate) {
+      btnDismissRotate.addEventListener("click", () => {
+        rotateDismissed = true;
+        updateRotateSuggestion();
+      });
+    }
+    global.addEventListener("resize", updateRotateSuggestion);
+    global.addEventListener("orientationchange", updateRotateSuggestion);
+
+    // First-visit mobile detection (never forces mobile mode if user prefers PC)
+    let savedMode = null;
+    try { savedMode = global.localStorage.getItem(DEVICE_MODE_STORAGE); } catch (_) {}
+    if (savedMode === "mobile" || savedMode === "pc") {
+      setDeviceMode(savedMode, false);
+    } else {
+      const isTouchDevice =
+        (global.matchMedia && global.matchMedia("(pointer: coarse)").matches) ||
+        /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "") ||
+        global.innerWidth <= 900;
+      if (isTouchDevice && detectBanner) {
+        detectBanner.classList.remove("hidden");
+      }
+      setDeviceMode("pc", false);
+    }
+    if (btnAcceptMobile) {
+      btnAcceptMobile.addEventListener("click", () => {
+        if (detectBanner) detectBanner.classList.add("hidden");
+        setDeviceMode("mobile", true);
+      });
+    }
+    if (btnKeepPc) {
+      btnKeepPc.addEventListener("click", () => {
+        if (detectBanner) detectBanner.classList.add("hidden");
+        setDeviceMode("pc", true);
+      });
+    }
+
+    // Multi-touch-safe Pointer Events for Pedals, Steering & Handbrake
+    const activeHoldButtons = new Set();
     const bindHold = (id, keyName) => {
       const b = document.getElementById(id);
       if (!b) return;
-      const down = (e) => { e.preventDefault(); callbacks.onTouchInput(keyName, true); };
-      const up = (e) => { e.preventDefault(); callbacks.onTouchInput(keyName, false); };
-      b.addEventListener("mousedown", down);
-      b.addEventListener("mouseup", up);
-      b.addEventListener("mouseleave", up);
-      b.addEventListener("touchstart", down, { passive: false });
-      b.addEventListener("touchend", up);
+      const activePointers = new Set();
+      const setPressed = (isDown) => {
+        b.classList.toggle("pressed", isDown);
+        callbacks.onTouchInput(keyName, isDown);
+      };
+      activeHoldButtons.add(() => {
+        activePointers.clear();
+        setPressed(false);
+      });
+
+      if (global.PointerEvent) {
+        b.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          activePointers.add(e.pointerId);
+          try { b.setPointerCapture(e.pointerId); } catch (_) {}
+          setPressed(true);
+        });
+        const releasePointer = (e) => {
+          activePointers.delete(e.pointerId);
+          if (activePointers.size === 0) setPressed(false);
+        };
+        b.addEventListener("pointerup", releasePointer);
+        b.addEventListener("pointercancel", releasePointer);
+        b.addEventListener("lostpointercapture", releasePointer);
+      } else {
+        const down = (e) => { e.preventDefault(); setPressed(true); };
+        const up = (e) => { e.preventDefault(); setPressed(false); };
+        b.addEventListener("mousedown", down);
+        b.addEventListener("mouseup", up);
+        b.addEventListener("mouseleave", up);
+        b.addEventListener("touchstart", down, { passive: false });
+        b.addEventListener("touchend", up);
+        b.addEventListener("touchcancel", up);
+      }
     };
+
+    const releaseAllTouchInputs = () => {
+      for (const resetFn of activeHoldButtons) resetFn();
+      if (callbacks.onClearTouchInputs) callbacks.onClearTouchInputs();
+    };
+    global.addEventListener("blur", releaseAllTouchInputs);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) releaseAllTouchInputs();
+    });
+
     bindHold("mob-left", "left");
     bindHold("mob-right", "right");
     bindHold("mob-throttle", "throttle");
     bindHold("mob-brake", "brake");
-    document.getElementById("mob-gear-up").addEventListener("click", () => callbacks.onShiftUp());
-    document.getElementById("mob-gear-down").addEventListener("click", () => callbacks.onShiftDown());
+    bindHold("mob-handbrake", "handbrake");
+
+    const bindTap = (id, fn) => {
+      const b = document.getElementById(id);
+      if (!b) return;
+      b.addEventListener("click", (e) => {
+        e.preventDefault();
+        b.blur();
+        fn();
+      });
+    };
+    bindTap("mob-gear-up", () => callbacks.onShiftUp());
+    bindTap("mob-gear-down", () => callbacks.onShiftDown());
+    bindTap("mob-camera", () => callbacks.onCycleCamera());
+    bindTap("mob-engine", () => callbacks.onToggleEngine());
+    bindTap("mob-lights", () => callbacks.onCycleLights());
+    bindTap("mob-menu", () => {
+      releaseAllTouchInputs();
+      toggleMenu(true);
+    });
+
     els.setMobileOverlay.addEventListener("change", (e) => {
-      els.mobileOverlay.classList.toggle("hidden", !e.target.checked);
+      const show = e.target.checked;
+      els.mobileOverlay.classList.toggle("hidden", !show);
+      if (!show) releaseAllTouchInputs();
     });
 
     // Graphics & Audio Settings

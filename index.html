@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>BharatDrive 3D — Indian Expressway & Residence Driving Simulator</title>
   <link rel="stylesheet" href="styles.css">
   <script defer src="vendor/three.min.js"></script>
@@ -535,21 +535,34 @@
     </div>
   </section>
 
-  <!-- OPTIONAL COMPACT TOUCH / MANUAL OVERLAY (Off by default; enable in Settings) -->
-  <section id="mobile-overlay" class="hidden">
-    <div class="mob-steer">
-      <button id="mob-left">◀</button>
-      <button id="mob-right">▶</button>
+  <!-- MOBILE TOUCH DRIVING CONTROLS (Active in Mobile Mode or when Touch Overlay enabled) -->
+  <section id="mobile-overlay" class="hidden" aria-label="Mobile Touch Controls">
+    <div class="mob-top-strip">
+      <button id="mob-camera" class="mob-chip" title="Cycle Camera">CAM</button>
+      <button id="mob-engine" class="mob-chip" title="Engine Start/Stop">ENG</button>
+      <button id="mob-lights" class="mob-chip" title="Headlights">LIGHTS</button>
+      <button id="mob-gear-down" class="mob-chip" title="Shift Down">G −</button>
+      <button id="mob-gear-up" class="mob-chip" title="Shift Up">G +</button>
+      <button id="mob-menu" class="mob-chip mob-chip-menu" title="Menu & Pause">MENU</button>
     </div>
-    <div class="mob-gears">
-      <button id="mob-gear-down">GEAR −</button>
-      <button id="mob-gear-up">GEAR +</button>
-    </div>
-    <div class="mob-pedals">
-      <button id="mob-brake">BRK</button>
-      <button id="mob-throttle">GAS</button>
+    <div class="mob-bottom-row">
+      <div class="mob-steer">
+        <button id="mob-left" class="mob-steer-btn" aria-label="Steer Left">◀</button>
+        <button id="mob-right" class="mob-steer-btn" aria-label="Steer Right">▶</button>
+      </div>
+      <div class="mob-pedals">
+        <button id="mob-handbrake" class="mob-hbk-btn" aria-label="Handbrake">HBK</button>
+        <button id="mob-brake" class="mob-brake-btn" aria-label="Brake / Reverse">BRK</button>
+        <button id="mob-throttle" class="mob-gas-btn" aria-label="Accelerator">GAS</button>
+      </div>
     </div>
   </section>
+
+  <!-- Friendly Portrait Orientation Suggestion (Dismissible, Mobile Mode only) -->
+  <div id="rotate-suggestion" class="rotate-suggestion hidden" role="status">
+    <span>Rotate your phone to landscape for the best driving view</span>
+    <button id="btn-dismiss-rotate" aria-label="Dismiss">✕</button>
+  </div>
 
   <!-- FULL VEHICLE WORKSHOP MODAL (Opened by CUSTOM button or [T]) -->
   <aside id="setup-drawer" class="workshop-modal hidden">
@@ -690,6 +703,26 @@
       </div>
 
       <div id="tab-start" class="menu-body">
+        <div id="mobile-detect-banner" class="mobile-detect-banner hidden">
+          <span>Mobile device detected — switch to Mobile Mode for touch controls?</span>
+          <div class="mdb-actions">
+            <button id="btn-accept-mobile" class="mdb-yes">USE MOBILE MODE</button>
+            <button id="btn-keep-pc" class="mdb-no">STAY IN PC MODE</button>
+          </div>
+        </div>
+        <div class="device-mode-row" role="group" aria-label="Device Mode">
+          <span class="dm-title">DEVICE MODE</span>
+          <div class="dm-switch">
+            <button id="btn-mode-pc" class="dm-btn active" data-devmode="pc">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="ico-sm"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+              <span>PC MODE</span>
+            </button>
+            <button id="btn-mode-mobile" class="dm-btn" data-devmode="mobile">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="ico-sm"><rect x="6" y="2" width="12" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+              <span>MOBILE MODE</span>
+            </button>
+          </div>
+        </div>
         <div class="vehicle-highlight">
           <strong id="menu-active-veh-name">Active Vehicle: Mahindra Scorpio-N Z8L ADAS Diesel 4WD</strong>
           <span id="menu-active-veh-sub">Stealth Black · 2.2L mHawk (175 PS / 400 Nm) · 6-Spd Auto/Manual · 4XPLOR 2H/4H/4L</span>
@@ -706,6 +739,19 @@
       </div>
 
       <div id="tab-settings" class="menu-body hidden">
+        <div class="device-mode-row settings-dm-row" role="group" aria-label="Device Mode Settings">
+          <span class="dm-title">DEVICE MODE</span>
+          <div class="dm-switch">
+            <button id="btn-set-mode-pc" class="dm-btn active" data-devmode="pc">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="ico-sm"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+              <span>PC MODE</span>
+            </button>
+            <button id="btn-set-mode-mobile" class="dm-btn" data-devmode="mobile">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="ico-sm"><rect x="6" y="2" width="12" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+              <span>MOBILE MODE</span>
+            </button>
+          </div>
+        </div>
         <div class="settings-grid">
           <label>
             <span>Graphics Quality Preset</span>

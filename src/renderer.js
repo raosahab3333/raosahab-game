@@ -344,7 +344,8 @@
       const shRes = shQual === "low" ? 512 : shQual === "high" ? 2048 : 1024;
       const useEnv = gs.preset !== "low" && (gs.envDetail || preset.envDetail) !== "low";
 
-      renderer.setPixelRatio(Math.min((global.devicePixelRatio || 1) * scale, 2.0));
+      const maxDpr = document.body && document.body.classList.contains("mobile-mode") ? 1.35 : 2.0;
+      renderer.setPixelRatio(Math.min((global.devicePixelRatio || 1) * scale, maxDpr));
       renderer.shadowMap.enabled = shEnabled;
       sun.castShadow = shEnabled;
       if (shEnabled && sun.shadow.mapSize.width !== shRes) {

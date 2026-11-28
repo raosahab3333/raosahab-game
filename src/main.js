@@ -71,7 +71,7 @@
 
     const kbFilterRef = { enabled: true };
     const keys = Object.create(null);
-    const touchState = { left: false, right: false, throttle: false, brake: false, horn: false };
+    const touchState = { left: false, right: false, throttle: false, brake: false, handbrake: false, horn: false };
     let gpPrevUp = false;
     let gpPrevDown = false;
     let smoothSteer = 0;
@@ -300,6 +300,49 @@
       onResetSeatPrefs: () => renderer.resetSeatPrefs(),
       onTouchInput(name, down) {
         touchState[name] = !!down;
+      },
+      onClearTouchInputs() {
+        touchState.left = false;
+        touchState.right = false;
+        touchState.throttle = false;
+        touchState.brake = false;
+        touchState.handbrake = false;
+        touchState.horn = false;
+      },
+      onDeviceModeChange(mode) {
+        renderer.resize();
+        if (mode === "mobile") {
+          try {
+            const hasSavedGfx = global.localStorage.getItem("bharatdrive_gfx_v2") || global.localStorage.getItem("bharatdrive_gfx");
+            if (!hasSavedGfx) {
+              renderer.applyGraphicsSettings({
+                preset: "low",
+                renderScale: 0.85,
+                shadowQuality: "low",
+                drawDistance: 900,
+                vegetationDensity: "low",
+                envDetail: "medium",
+              });
+              if (ui.els.gfxPreset) ui.els.gfxPreset.value = "low";
+              if (ui.els.gfxScale) {
+                ui.els.gfxScale.value = 0.85;
+                ui.els.gfxScaleVal.textContent = "0.85x";
+              }
+              if (ui.els.gfxShadows) ui.els.gfxShadows.value = "low";
+              if (ui.els.gfxDist) {
+                ui.els.gfxDist.value = 900;
+                ui.els.gfxDistVal.textContent = "900 m";
+              }
+              if (ui.els.gfxVeg) ui.els.gfxVeg.value = "low";
+            } else {
+              renderer.applyGraphicsSettings({});
+            }
+          } catch (_) {
+            renderer.applyGraphicsSettings({});
+          }
+        } else {
+          renderer.applyGraphicsSettings({});
+        }
       },
       onSetupChange(patch) {
         ApexSim.Physics.applySetupToSpec(sim, patch);
@@ -670,7 +713,7 @@
       let rawSteer =
         (keys[keybinds.steerLeft] || keys["ArrowLeft"] || touchState.left ? 1 : 0) -
         (keys[keybinds.steerRight] || keys["ArrowRight"] || touchState.right ? 1 : 0);
-      const handbrake = keys[keybinds.handbrake] ? 1 : 0;
+      const handbrake = keys[keybinds.handbrake] || touchState.handbrake ? 1 : 0;
       const horn = !!keys[keybinds.horn] || touchState.horn;
 
       let usingGamepad = false;
