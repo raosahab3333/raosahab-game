@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>BharatDrive 3D — Indian Expressway &amp; Residence Driving Simulator</title>
+  <title>Bharat Simulator by Vishal Yadav</title>
   <!-- PWA manifest & icons -->
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0a0d12">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="BharatDrive">
+  <meta name="apple-mobile-web-app-title" content="BharatSim">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="stylesheet" href="styles.css">
@@ -39,22 +39,37 @@
         navigator.serviceWorker.register('/raosahab-game/sw.js').catch(() => {});
       });
     }
-    // Store beforeinstallprompt so we can trigger it from the INSTALL button
+    // Store beforeinstallprompt - fires before DOM ready, so just store it
     let _pwaPrompt = null;
+    function _showInstallBtn() {
+      const btn = document.getElementById('mob-install');
+      if (btn) btn.classList.remove('hidden');
+    }
+    function _hideInstallBtn() {
+      const btn = document.getElementById('mob-install');
+      if (btn) btn.classList.add('hidden');
+    }
     window.addEventListener('beforeinstallprompt', e => {
       e.preventDefault();
       _pwaPrompt = e;
-      const btn = document.getElementById('mob-install');
-      if (btn) btn.classList.remove('hidden');
+      // Show button once DOM is ready
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', _showInstallBtn);
+      } else {
+        _showInstallBtn();
+      }
     });
     window.addEventListener('appinstalled', () => {
       _pwaPrompt = null;
-      const btn = document.getElementById('mob-install');
-      if (btn) btn.classList.add('hidden');
+      _hideInstallBtn();
     });
     window._triggerPwaInstall = () => {
-      if (_pwaPrompt) { _pwaPrompt.prompt(); _pwaPrompt = null; }
-      else { alert('To install: tap the browser menu → "Add to Home Screen"'); }
+      if (_pwaPrompt) {
+        _pwaPrompt.prompt();
+        _pwaPrompt.userChoice.then(() => { _pwaPrompt = null; _hideInstallBtn(); });
+      } else {
+        alert('To install on iPhone: tap Share → "Add to Home Screen"\nOn Android: tap menu → "Add to Home Screen"');
+      }
     };
   </script>
 </head>
@@ -729,7 +744,7 @@
   <!-- Main Menu & Settings Modal [Esc] -->
   <div id="main-menu" class="modal-overlay">
     <div class="modal-card menu-modal">
-      <div class="menu-brand">BHARAT<span>DRIVE 3D</span></div>
+      <div class="menu-brand">BHARAT<span> SIMULATOR</span><div class="menu-brand-sub">by Vishal Yadav</div></div>
       <p class="menu-sub">Realistic Indian Open-World Off-Road & Performance Simulator</p>
 
       <div class="menu-tabs">
