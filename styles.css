@@ -1692,30 +1692,30 @@ button.danger {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  background: rgba(11, 14, 20, 0.72) !important;
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  gap: 6px;
+  background: rgba(11, 14, 20, 0.56) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border-radius: 12px !important;
   color: #f8fafc !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 4px 16px rgba(0, 0, 0, 0.28);
 }
 .mob-ctrl-ico {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   color: #e2e8f0;
 }
 .mob-ctrl-lbl {
-  font-size: 9px;
+  font-size: 9.5px;
   font-weight: 800;
   letter-spacing: 0.08em;
-  color: rgba(226, 232, 240, 0.85);
+  color: rgba(226, 232, 240, 0.88);
   line-height: 1;
 }
 .mob-steer-btn {
-  width: 72px;
-  height: 68px;
+  width: 82px;
+  height: 78px;
 }
 .mob-steer-btn.pressed .mob-ctrl-ico,
 .mob-steer-btn.pressed .mob-ctrl-lbl { color: #fb923c; }
@@ -1824,26 +1824,26 @@ button.danger {
 .mob-pbar-fill.thr { background: #22c55e; }
 .mob-pbar-fill.brk { background: #ef4444; }
 
-/* Bottom-Right Pedals — unified dark glass aesthetic matching 8-button grid */
+/* Bottom-Right Pedals — unified glass aesthetic matching 8-button grid */
 .mob-hbk-btn {
-  width: 56px;
-  height: 56px;
+  width: 62px;
+  height: 62px;
   border-bottom: 2px solid rgba(250, 204, 21, 0.7) !important;
 }
-.mob-hbk-btn .mob-ctrl-ico { width: 18px; height: 18px; color: #fde047; }
+.mob-hbk-btn .mob-ctrl-ico { width: 20px; height: 20px; color: #fde047; }
 .mob-hbk-btn.pressed { background: rgba(250, 204, 21, 0.22) !important; border-color: #fde047 !important; }
 
 .mob-brake-btn {
-  width: 66px;
-  height: 76px;
+  width: 74px;
+  height: 88px;
   border-bottom: 2px solid rgba(239, 68, 68, 0.78) !important;
 }
 .mob-brake-btn .mob-ctrl-ico { color: #f87171; }
 .mob-brake-btn.pressed { background: rgba(239, 68, 68, 0.26) !important; border-color: #ef4444 !important; }
 
 .mob-gas-btn {
-  width: 72px;
-  height: 98px;
+  width: 78px;
+  height: 132px;
   border-bottom: 2px solid rgba(249, 115, 22, 0.85) !important;
 }
 .mob-gas-btn .mob-ctrl-ico { color: #fb923c; }
@@ -2701,20 +2701,20 @@ body.mobile-mode #model-loading-pill {
     padding: 5px 10px;
   }
   body.mobile-mode .mob-steer-btn {
-    width: 62px;
-    height: 60px;
-  }
-  body.mobile-mode .mob-hbk-btn {
-    width: 50px;
-    height: 50px;
-  }
-  body.mobile-mode .mob-brake-btn {
-    width: 58px;
+    width: 70px;
     height: 68px;
   }
-  body.mobile-mode .mob-gas-btn {
+  body.mobile-mode .mob-hbk-btn {
+    width: 54px;
+    height: 54px;
+  }
+  body.mobile-mode .mob-brake-btn {
     width: 64px;
-    height: 86px;
+    height: 76px;
+  }
+  body.mobile-mode .mob-gas-btn {
+    width: 68px;
+    height: 112px;
   }
 }
 
@@ -2722,10 +2722,10 @@ body.mobile-mode #model-loading-pill {
 @media (max-height: 440px) and (orientation: landscape) {
   body.mobile-mode .mob-top-right { width: 238px; gap: 4px; }
   body.mobile-mode .mob-act-btn { min-height: 38px; padding: 4px 2px !important; }
-  body.mobile-mode .mob-steer-btn { width: 66px; height: 62px; }
-  body.mobile-mode .mob-hbk-btn { width: 52px; height: 52px; }
-  body.mobile-mode .mob-brake-btn { width: 62px; height: 70px; }
-  body.mobile-mode .mob-gas-btn { width: 68px; height: 88px; }
+  body.mobile-mode .mob-steer-btn { width: 74px; height: 70px; }
+  body.mobile-mode .mob-hbk-btn { width: 56px; height: 56px; }
+  body.mobile-mode .mob-brake-btn { width: 68px; height: 80px; }
+  body.mobile-mode .mob-gas-btn { width: 74px; height: 118px; }
   body.mobile-mode .mob-cluster { padding: 5px 10px; gap: 8px; }
   body.mobile-mode .mob-gauge-wrap { width: 84px; height: 50px; }
   body.mobile-mode .mob-speed-val { font-size: 21px; }
