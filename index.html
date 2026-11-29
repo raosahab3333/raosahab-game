@@ -1,9 +1,18 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>BharatDrive 3D — Indian Expressway & Residence Driving Simulator</title>
+  <title>BharatDrive 3D — Indian Expressway &amp; Residence Driving Simulator</title>
+  <!-- PWA manifest & icons -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0a0d12">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="BharatDrive">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="stylesheet" href="styles.css">
   <script defer src="vendor/three.min.js"></script>
   <script defer src="vendor/GLTFLoader.js"></script>
@@ -23,6 +32,31 @@
   <script defer src="src/renderer.js"></script>
   <script defer src="src/ui.js"></script>
   <script defer src="src/main.js"></script>
+  <script>
+    // Register Service Worker for PWA install support
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/raosahab-game/sw.js').catch(() => {});
+      });
+    }
+    // Store beforeinstallprompt so we can trigger it from the INSTALL button
+    let _pwaPrompt = null;
+    window.addEventListener('beforeinstallprompt', e => {
+      e.preventDefault();
+      _pwaPrompt = e;
+      const btn = document.getElementById('mob-install');
+      if (btn) btn.classList.remove('hidden');
+    });
+    window.addEventListener('appinstalled', () => {
+      _pwaPrompt = null;
+      const btn = document.getElementById('mob-install');
+      if (btn) btn.classList.add('hidden');
+    });
+    window._triggerPwaInstall = () => {
+      if (_pwaPrompt) { _pwaPrompt.prompt(); _pwaPrompt = null; }
+      else { alert('To install: tap the browser menu → "Add to Home Screen"'); }
+    };
+  </script>
 </head>
 <body>
   <canvas id="sim-canvas"></canvas>
@@ -545,6 +579,8 @@
       <button id="mob-gear-down" class="mob-chip" title="Shift Down">G −</button>
       <button id="mob-gear-up" class="mob-chip" title="Shift Up">G +</button>
       <button id="mob-menu" class="mob-chip mob-chip-menu" title="Menu & Pause">MENU</button>
+      <button id="mob-fullscreen" class="mob-chip" title="Toggle Fullscreen">⛶</button>
+      <button id="mob-install" class="mob-chip hidden" title="Install App" onclick="window._triggerPwaInstall()">⬇APP</button>
     </div>
     <div class="mob-bottom-row">
       <div class="mob-steer">

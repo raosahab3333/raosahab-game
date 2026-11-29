@@ -616,11 +616,44 @@
     let rotateDismissed = false;
     let currentDeviceMode = "pc";
 
+    // ── Fullscreen helpers ──────────────────────────────────────────────
+    function tryRequestFullscreen() {
+      const el = document.documentElement;
+      const req = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen;
+      if (req) req.call(el).catch(() => {});
+    }
+    function tryExitFullscreen() {
+      const ex = document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen;
+      if (ex && (document.fullscreenElement || document.webkitFullscreenElement)) ex.call(document).catch(() => {});
+    }
+    function isFullscreen() {
+      return !!(document.fullscreenElement || document.webkitFullscreenElement);
+    }
+    // Auto-fullscreen in landscape mobile mode
+    function checkAutoFullscreen() {
+      if (currentDeviceMode !== "mobile") return;
+      const isLandscape = global.innerWidth > global.innerHeight;
+      if (isLandscape && !isFullscreen()) tryRequestFullscreen();
+    }
+    // Manual fullscreen toggle button
+    const btnMobFs = document.getElementById("mob-fullscreen");
+    if (btnMobFs) {
+      btnMobFs.addEventListener("click", () => {
+        if (isFullscreen()) tryExitFullscreen();
+        else tryRequestFullscreen();
+      });
+      // Update icon
+      const updateFsIcon = () => { btnMobFs.textContent = isFullscreen() ? "✕FS" : "⛶"; };
+      document.addEventListener("fullscreenchange", updateFsIcon);
+      document.addEventListener("webkitfullscreenchange", updateFsIcon);
+    }
+
     function updateRotateSuggestion() {
       if (!rotateBanner) return;
       const isPortrait = global.innerHeight > global.innerWidth;
       const shouldShow = currentDeviceMode === "mobile" && isPortrait && !rotateDismissed;
       rotateBanner.classList.toggle("hidden", !shouldShow);
+      checkAutoFullscreen();
     }
 
     function setDeviceMode(mode, persist = true) {
@@ -645,6 +678,8 @@
       }
       updateRotateSuggestion();
       if (callbacks.onDeviceModeChange) callbacks.onDeviceModeChange(next);
+      // Auto-enter fullscreen when switching to mobile mode in landscape
+      if (isMob) checkAutoFullscreen();
     }
 
     for (const btn of modeButtons) {

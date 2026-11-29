@@ -1,0 +1,19 @@
+{
+  "name": "BharatDrive 3D",
+  "short_name": "BharatDrive",
+  "description": "Indian Expressway & Residence Driving Simulator",
+  "start_url": "/raosahab-game/",
+  "scope": "/raosahab-game/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0a0d12",
+  "theme_color": "#0a0d12",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ],
+  "screenshots": [
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "form_factor": "wide" }
+  ]
+}
