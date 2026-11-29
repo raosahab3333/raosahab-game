@@ -2238,7 +2238,7 @@
         loader,
         "assets/vehicles/toyota_fortuner_2021.glb",
         "Toyota Fortuner 2021",
-        21050000,
+        18660000,
         (gltf) => {
           setModelLoadStatus(null);
           if (buildGen !== _buildGeneration) {
@@ -2250,8 +2250,10 @@
 
           // Align nose to -Z using WHEEL_LF vs WHEEL_LR
           const wLF = rawScene.getObjectByName("WHEEL_LF");
+          const wRF = rawScene.getObjectByName("WHEEL_RF");
           const wLR = rawScene.getObjectByName("WHEEL_LR");
-          const pLF = new THREE.Vector3(), pLR = new THREE.Vector3();
+          const wRR = rawScene.getObjectByName("WHEEL_RR");
+          const pLF = new THREE.Vector3(), pRF = new THREE.Vector3(), pLR = new THREE.Vector3();
           if (wLF) wLF.getWorldPosition(pLF);
           if (wLR) wLR.getWorldPosition(pLR);
           let rotY = 0;
@@ -2268,51 +2270,77 @@
 
           const boxRaw = new THREE.Box3().setFromObject(rotWrap);
           const sizeRaw = new THREE.Vector3(); boxRaw.getSize(sizeRaw);
-          const centerRaw = new THREE.Vector3(); boxRaw.getCenter(centerRaw);
           const scale = len / Math.max(sizeRaw.x, sizeRaw.z);
+          rotWrap.scale.setScalar(scale);
+          rotWrap.updateMatrixWorld(true);
+
+          const boxScaled = new THREE.Box3().setFromObject(rotWrap);
+          if (wLF) wLF.getWorldPosition(pLF);
+          if (wRF) wRF.getWorldPosition(pRF);
+          const centerX = (wLF && wRF) ? (pLF.x + pRF.x) * 0.5 : (boxScaled.min.x + boxScaled.max.x) * 0.5;
+          const fAxleZ = wLF ? pLF.z : (boxScaled.min.z + 0.9);
+          const dZ = -a - fAxleZ;
 
           const pivot = new THREE.Group();
           pivot.add(rotWrap);
-          rotWrap.scale.setScalar(scale);
-          // Ground at y=0 and align front axle (wLF) to z = -a
-          const fAxleZ = wLF ? (wLF.getWorldPosition(pLF).z * scale) : (centerRaw.z * scale - a);
-          const dZ = -a - fAxleZ;
-          pivot.position.set(-centerRaw.x * scale, -boxRaw.min.y * scale - cgH, dZ);
+          pivot.position.set(-centerX, -boxScaled.min.y - cgH, dZ);
           carRoot.add(pivot);
           carRoot.updateMatrixWorld(true);
 
           const envTex = assets && assets.envTex ? assets.envTex : null;
           const stealthMat = new THREE.MeshPhysicalMaterial({
-            color: new THREE.Color(spec.color || "#e2e8f0"),
-            metalness: 0.45,
-            roughness: 0.20,
-            clearcoat: 0.90,
-            clearcoatRoughness: 0.08,
+            color: new THREE.Color(spec.color || "#141820"),
+            metalness: 0.56,
+            roughness: 0.16,
+            clearcoat: 0.96,
+            clearcoatRoughness: 0.06,
             envMap: envTex,
-            envMapIntensity: 1.2,
+            envMapIntensity: 1.65,
+            side: THREE.DoubleSide,
           });
           const clearGlassMat = new THREE.MeshPhysicalMaterial({
             color: new THREE.Color(0x0f1a24),
             transparent: true,
-            opacity: 0.36,
+            opacity: 0.34,
             metalness: 0.08,
             roughness: 0.06,
             clearcoat: 1.0,
             envMap: envTex,
             envMapIntensity: 1.35,
             depthWrite: false,
+            side: THREE.DoubleSide,
           });
-          parts.custom = { stealthMat, clearGlassMat, envReflectiveMats: [stealthMat, clearGlassMat], interiorMats: [] };
+          const chromeMat = new THREE.MeshStandardMaterial({
+            color: 0xe2e8f0,
+            metalness: 0.78,
+            roughness: 0.18,
+            envMap: envTex,
+            envMapIntensity: 1.55,
+            side: THREE.DoubleSide,
+          });
+          const trimDarkMat = new THREE.MeshStandardMaterial({
+            color: 0x1e242e,
+            metalness: 0.25,
+            roughness: 0.48,
+            envMap: envTex,
+            envMapIntensity: 0.85,
+            side: THREE.DoubleSide,
+          });
+          const interiorMats = [];
+          parts.custom = { stealthMat, clearGlassMat, envReflectiveMats: [stealthMat, clearGlassMat, chromeMat, trimDarkMat], interiorMats };
 
           const makeLightClone = (mat, hex) => {
             const cm = mat.clone();
             cm.emissive = new THREE.Color(hex);
             cm.emissiveIntensity = 0;
+            cm.side = THREE.DoubleSide;
             return cm;
           };
 
-          // Material mapping & classification
+          // Material mapping, exterior/interior classification & draw-call merge buckets
           const interiorRegex = /(int|seat|leather|steer|arrow|panel|console|floor|column)/i;
+          const staticBuckets = new Map();
+
           rawScene.traverse((obj) => {
             if (!obj.isMesh || !obj.material) return;
             const nm = obj.name || "";
@@ -2320,6 +2348,7 @@
             obj.castShadow = false;
             obj.receiveShadow = true;
 
+            let isDynamicLight = false;
             if (mName === "carpaint") {
               obj.material = stealthMat;
             } else if (mName === "windows_glass" || mName === "glass_decal") {
@@ -2327,28 +2356,114 @@
               obj.userData.baseGlassOpacity = clearGlassMat.opacity;
               glassMeshes.push(obj);
               return;
+            } else if (mName === "chrome" || mName === "chrome_only" || mName === "chrome_int") {
+              obj.material = chromeMat;
+            } else if (mName === "black" || mName === "black_matt" || mName === "material_4" || mName === "material_28") {
+              obj.material = trimDarkMat;
             } else if (mName === "r_tailight" || mName === "r_glass") {
+              isDynamicLight = true;
               const lm = makeLightClone(obj.material, 0xff1c1c);
               obj.material = lm;
               tailMats.push(lm);
               brakeMats.push(lm);
             } else if (mName === "ind_tailighjt" || mName === "indicator_signal") {
+              isDynamicLight = true;
               const lm = makeLightClone(obj.material, 0xf59e0b);
               obj.material = lm;
               if (nm.includes("_L_")) indLeftMats.push(lm);
               else if (nm.includes("_R_")) indRightMats.push(lm);
             } else if (nm.toLowerCase().includes("headlight")) {
+              isDynamicLight = true;
               const lm = makeLightClone(obj.material, 0xeef6ff);
               obj.material = lm;
               headMats.push(lm);
+            } else {
+              obj.material.side = THREE.DoubleSide;
+              if (obj.material.color && obj.material.color.r < 0.04 && obj.material.color.g < 0.04 && obj.material.color.b < 0.04) {
+                obj.material.color.setHex(0x232934);
+              }
+              if (envTex && obj.material.metalness > 0.25) {
+                obj.material.envMap = envTex;
+                obj.material.envMapIntensity = 1.0;
+              }
             }
 
-            if (interiorRegex.test(nm) || interiorRegex.test(mName)) {
+            const isInt = interiorRegex.test(nm) || interiorRegex.test(mName);
+            const isWheelChild = nm.startsWith("WHEEL_") || (obj.parent && (obj.parent.name || "").startsWith("WHEEL_"));
+            if (isInt) {
               interiorMeshes.push(obj);
-            } else if (!nm.startsWith("WHEEL_")) {
+              if (!interiorMats.includes(obj.material)) interiorMats.push(obj.material);
+            } else if (!isWheelChild && !isDynamicLight) {
+              let bList = staticBuckets.get(obj.material);
+              if (!bList) { bList = []; staticBuckets.set(obj.material, bList); }
+              bList.push(obj);
+            } else {
               shellMeshes.push(obj);
             }
           });
+
+          // Merge static exterior meshes sharing identical material into minimal draw calls for Intel UHD 60 FPS
+          carRoot.updateMatrixWorld(true);
+          const invCarRoot = new THREE.Matrix4().copy(carRoot.matrixWorld).invert();
+          const relM = new THREE.Matrix4(), nMatM = new THREE.Matrix3(), tv = new THREE.Vector3();
+          for (const [mat, list] of staticBuckets.entries()) {
+            if (list.length < 2) {
+              if (list[0]) shellMeshes.push(list[0]);
+              continue;
+            }
+            let totV = 0, totI = 0, hasUv = true;
+            for (const m of list) {
+              const g = m.geometry;
+              if (!g || !g.attributes || !g.attributes.position) continue;
+              if (!g.attributes.uv) hasUv = false;
+              totV += g.attributes.position.count;
+              totI += g.index ? g.index.count : g.attributes.position.count;
+            }
+            if (totV === 0) continue;
+            const pos = new Float32Array(totV * 3);
+            const norm = new Float32Array(totV * 3);
+            const uv = hasUv ? new Float32Array(totV * 2) : null;
+            const idx = new (totV > 65535 ? Uint32Array : Uint16Array)(totI);
+            let vo = 0, io = 0;
+            for (const m of list) {
+              const g = m.geometry;
+              if (!g || !g.attributes || !g.attributes.position) continue;
+              relM.multiplyMatrices(invCarRoot, m.matrixWorld);
+              nMatM.getNormalMatrix(relM);
+              const flip = relM.determinant() < 0;
+              const pa = g.attributes.position, na = g.attributes.normal, ua = g.attributes.uv, gi = g.index;
+              for (let v = 0; v < pa.count; v++) {
+                tv.fromBufferAttribute(pa, v).applyMatrix4(relM);
+                pos[(vo + v) * 3] = tv.x; pos[(vo + v) * 3 + 1] = tv.y; pos[(vo + v) * 3 + 2] = tv.z;
+                if (na) {
+                  tv.fromBufferAttribute(na, v).applyMatrix3(nMatM).normalize();
+                  norm[(vo + v) * 3] = tv.x; norm[(vo + v) * 3 + 1] = tv.y; norm[(vo + v) * 3 + 2] = tv.z;
+                }
+                if (uv && ua) { uv[(vo + v) * 2] = ua.getX(v); uv[(vo + v) * 2 + 1] = ua.getY(v); }
+              }
+              const cnt = gi ? gi.count : pa.count;
+              for (let k = 0; k < cnt; k += 3) {
+                const a0 = gi ? gi.getX(k) : k;
+                const a1 = gi ? gi.getX(k + 1) : k + 1;
+                const a2 = gi ? gi.getX(k + 2) : k + 2;
+                idx[io++] = vo + a0;
+                idx[io++] = vo + (flip ? a2 : a1);
+                idx[io++] = vo + (flip ? a1 : a2);
+              }
+              vo += pa.count;
+              if (m.parent) m.parent.remove(m);
+            }
+            const mg = new THREE.BufferGeometry();
+            mg.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+            mg.setAttribute("normal", new THREE.BufferAttribute(norm, 3));
+            if (uv) mg.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+            mg.setIndex(new THREE.BufferAttribute(idx, 1));
+            const mm = new THREE.Mesh(mg, mat);
+            mm.castShadow = false;
+            mm.receiveShadow = true;
+            carRoot.add(mm);
+            shellMeshes.push(mm);
+          }
 
           // Detach all 4 named wheels into physics corners so they spin & steer properly
           const wheelDefs = [
