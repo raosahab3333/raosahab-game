@@ -90,6 +90,7 @@
       byCategory: {},      // category -> prototype[]
       pool: [],            // active + inactive pooled traffic vehicles
       lastSpawnCheck: 0,
+      initialized: false,
       nightMode: false,
     };
 
@@ -403,18 +404,20 @@
         const laneIdx = sp.minLane + Math.floor(Math.random() * (sp.maxLane - sp.minLane + 1));
         const dTarget = laneCenterOffset(laneIdx, dir, profile);
 
-        // Spawn ahead of player (never directly in front < 55m) or approaching in oncoming direction
+        // Initial load: pre-populate evenly along expressway ahead; later: spawn at horizon (260-390m)
         let spawnS;
-        if (dir === 1) {
-          spawnS = playerS + 70 + Math.random() * 210;
+        if (!state.initialized) {
+          const slot = activeCount;
+          spawnS = Math.max(85, playerS + 80 + slot * 32 + Math.random() * 18);
+        } else if (dir === 1) {
+          spawnS = playerS + 250 + Math.random() * 130;
         } else {
-          spawnS = playerS + 110 + Math.random() * 230;
+          spawnS = playerS + 270 + Math.random() * 130;
         }
-        if (spawnS < 65 || spawnS > maxLen - 180) continue;
-        // Avoid spawning inside toll plaza booths
-        if (Math.abs(spawnS - 18000) < 90 || Math.abs(spawnS - 38000) < 90) continue;
+        if (spawnS < 75 || spawnS > maxLen - 180) continue;
+        if (Math.abs(spawnS - 18000) < 100 || Math.abs(spawnS - 38000) < 100) continue;
 
-        if (!isLaneClear(spawnS, dTarget, dir, 26, 30, null, playerS, playerD, playerOk)) continue;
+        if (!isLaneClear(spawnS, dTarget, dir, 38, 44, null, playerS, playerD, playerOk)) continue;
 
         v.active = true;
         v._placed = false;
@@ -424,13 +427,14 @@
         v.d = dTarget;
         v.s = spawnS;
         v.desiredSpeedMps = pickDesiredSpeed(v.proto.category, profile);
-        v.speedMps = v.desiredSpeedMps * (0.85 + Math.random() * 0.15);
+        v.speedMps = v.desiredSpeedMps;
         v.braking = false;
         v.steerAngle = 0;
-        v.overtakeCooldown = 1.5;
+        v.overtakeCooldown = 4.5 + Math.random() * 4.0;
         v.group.visible = true;
         activeCount++;
       }
+      if (activeCount > 0) state.initialized = true;
     }
 
     function update(dt, sim, camPos3) {
@@ -501,39 +505,38 @@
 
         // 2. Overtaking on the RIGHT (smaller laneIdx) or returning LEFT after pass
         if (profile.allowOvertake && v.targetLaneIdx === v.laneIdx && v.overtakeCooldown <= 0) {
-          const safeDist = 10 + v.speedMps * 1.1;
-          if (minGap < safeDist + 14 && leaderSpeed < v.desiredSpeedMps - 2.5 &&
+          const safeDist = 14 + v.speedMps * 1.25;
+          if (minGap < safeDist + 14 && leaderSpeed < v.desiredSpeedMps - 4.0 &&
               catSpec.canOvertake && v.laneIdx > 0) {
             const rightLane = v.laneIdx - 1;
             const dRight = laneCenterOffset(rightLane, v.dir, profile);
-            if (isLaneClear(v.s, dRight, v.dir, 22, 34, v, playerS, playerD, playerOk)) {
+            if (isLaneClear(v.s, dRight, v.dir, 30, 42, v, playerS, playerD, playerOk)) {
               v.targetLaneIdx = rightLane;
-              v.overtakeCooldown = 3.0;
+              v.overtakeCooldown = 6.5;
             }
-          } else if (v.laneIdx < catSpec.maxLane && minGap > 35) {
-            // Return to left lane when clear
+          } else if (v.laneIdx < catSpec.maxLane && minGap > 50) {
             const leftLane = v.laneIdx + 1;
             const dLeft = laneCenterOffset(leftLane, v.dir, profile);
-            if (isLaneClear(v.s, dLeft, v.dir, 24, 30, v, playerS, playerD, playerOk)) {
+            if (isLaneClear(v.s, dLeft, v.dir, 32, 40, v, playerS, playerD, playerOk)) {
               v.targetLaneIdx = leftLane;
-              v.overtakeCooldown = 3.0;
+              v.overtakeCooldown = 6.5;
             }
           }
         }
 
-        // 3. Smooth lane-change lateral steering
+        // 3. Smooth gradual lane-change lateral glide (~4s per lane, never sudden)
         const targetD = laneCenterOffset(v.targetLaneIdx, v.dir, profile);
         const dErr = targetD - v.d;
         if (Math.abs(dErr) > 0.04) {
-          const latStep = Math.sign(dErr) * Math.min(Math.abs(dErr), 1.85 * clampedDt);
+          const latStep = Math.sign(dErr) * Math.min(Math.abs(dErr), 0.85 * clampedDt);
           v.d += latStep;
-          v.steerAngle = M.clamp(dErr * 0.08 * v.dir, -0.22, 0.22);
-          if (Math.abs(targetD - v.d) <= 0.06) {
+          v.steerAngle = M.clamp(dErr * 0.045 * v.dir, -0.14, 0.14);
+          if (Math.abs(targetD - v.d) <= 0.05) {
             v.d = targetD;
             v.laneIdx = v.targetLaneIdx;
           }
         } else {
-          v.steerAngle = M.lerp(v.steerAngle, 0, Math.min(1, clampedDt * 8));
+          v.steerAngle = M.lerp(v.steerAngle, 0, Math.min(1, clampedDt * 6));
         }
 
         // 4. Longitudinal speed control (gradual accel & smooth braking)
