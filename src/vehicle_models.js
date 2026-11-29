@@ -961,13 +961,28 @@
             const plateMats = [plateBackMat, plateBackMat, plateBackMat, plateBackMat, plateFaceMat, plateBackMat];
             const plateGeo = new THREE.BoxGeometry(0.50, 0.115, 0.014);
 
+            // Raycast against glbScene in local carRoot space so both plates sit flush on bumper & tailgate
+            const rc = new THREE.Raycaster();
+            const fOrigin = carRoot.localToWorld(new THREE.Vector3(0, 0.50 - cgH, -3.2));
+            const fDir = new THREE.Vector3(0, 0, 1).transformDirection(carRoot.matrixWorld);
+            rc.set(fOrigin, fDir);
+            const fHits = rc.intersectObject(glbScene, true);
+
+            const rOrigin = carRoot.localToWorld(new THREE.Vector3(0, 0.88 - cgH, 3.2));
+            const rDir = new THREE.Vector3(0, 0, -1).transformDirection(carRoot.matrixWorld);
+            rc.set(rOrigin, rDir);
+            const rHits = rc.intersectObject(glbScene, true);
+
+            const frontZ = fHits.length ? (carRoot.worldToLocal(fHits[0].point.clone()).z - 0.008) : (-2.205 + dZ);
+            const rearZ = rHits.length ? (carRoot.worldToLocal(rHits[0].point.clone()).z + 0.008) : (2.28 + dZ);
+
             const frontPlate = new THREE.Mesh(plateGeo, plateMats);
-            frontPlate.position.set(0, 0.48 - cgH, -2.212 + dZ);
+            frontPlate.position.set(0, 0.50 - cgH, frontZ);
             frontPlate.rotation.y = Math.PI;
             carRoot.add(frontPlate);
 
             const rearPlate = new THREE.Mesh(plateGeo, plateMats);
-            rearPlate.position.set(0, 0.86 - cgH, 2.345 + dZ);
+            rearPlate.position.set(0, 0.88 - cgH, rearZ);
             carRoot.add(rearPlate);
           }
 
