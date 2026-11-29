@@ -91,17 +91,7 @@
       const targetUrl = useGz ? `${url}.gz` : url;
       const dlExpected = useGz ? Math.round((expectedBytes || 0) * 0.54) : (expectedBytes || 0);
       const progressFn = makeGlbProgressHandler(label, dlExpected);
-
-      // Probe total size & Range support via HEAD, or fall back to single-stream
-      let totalSize = 0;
-      let supportsRange = false;
-      try {
-        const headResp = await fetch(targetUrl, { method: "HEAD" });
-        if (headResp.ok) {
-          totalSize = Number(headResp.headers.get("content-length") || 0);
-          supportsRange = (headResp.headers.get("accept-ranges") || "").toLowerCase().includes("bytes");
-        }
-      } catch (_) {}
+      const cdnBase = "https://cdn.jsdelivr.net/gh/raosahab3333/raosahab-game@main/";
 
       const downloadStream = async (fetchUrl, startByte, endByte, onChunkBytes) => {
         const chunks = [];
@@ -162,32 +152,68 @@
       };
 
       let downloadedBytes;
-      if (supportsRange && totalSize > 4 * 1024 * 1024) {
-        // 4 parallel Range streams to saturate 100 Mbps+ connections even when CDN throttles per-stream
-        const numParts = 4;
-        const partSize = Math.ceil(totalSize / numParts);
-        let totalLoaded = 0;
-        const onDelta = (delta) => {
-          totalLoaded = Math.max(0, totalLoaded + delta);
-          progressFn({ loaded: totalLoaded, total: totalSize });
-        };
-        const tasks = [];
-        for (let i = 0; i < numParts; i++) {
-          const s = i * partSize;
-          const e = Math.min(totalSize - 1, (i + 1) * partSize - 1);
-          tasks.push(downloadStream(targetUrl, s, e, onDelta));
+      const isSplitScorpio = useGz && url.includes("scorpio_n.glb");
+      if (useGz && !url.startsWith("http")) {
+        // Try fast multi-CDN jsDelivr first (each file < 20 MB), fallback to GitHub Pages
+        try {
+          let totalLoaded = 0;
+          const onDelta = (delta) => {
+            totalLoaded = Math.max(0, totalLoaded + delta);
+            progressFn({ loaded: totalLoaded, total: dlExpected });
+          };
+          if (isSplitScorpio) {
+            const [p0, p1] = await Promise.all([
+              downloadStream(`${cdnBase}${targetUrl}.p0`, 0, null, onDelta),
+              downloadStream(`${cdnBase}${targetUrl}.p1`, 0, null, onDelta),
+            ]);
+            downloadedBytes = new Uint8Array(p0.byteLength + p1.byteLength);
+            downloadedBytes.set(p0, 0);
+            downloadedBytes.set(p1, p0.byteLength);
+          } else {
+            downloadedBytes = await downloadStream(`${cdnBase}${targetUrl}`, 0, null, onDelta);
+          }
+        } catch (_) {
+          downloadedBytes = null;
         }
-        const parts = await Promise.all(tasks);
-        const totalLen = parts.reduce((acc, p) => acc + p.byteLength, 0);
-        downloadedBytes = new Uint8Array(totalLen);
-        let off = 0;
-        for (const p of parts) { downloadedBytes.set(p, off); off += p.byteLength; }
-      } else {
-        let totalLoaded = 0;
-        downloadedBytes = await downloadStream(targetUrl, 0, null, (delta) => {
-          totalLoaded = Math.max(0, totalLoaded + delta);
-          progressFn({ loaded: totalLoaded, total: totalSize || dlExpected });
-        });
+      }
+
+      if (!downloadedBytes) {
+        let totalSize = 0;
+        let supportsRange = false;
+        try {
+          const headResp = await fetch(targetUrl, { method: "HEAD" });
+          if (headResp.ok) {
+            totalSize = Number(headResp.headers.get("content-length") || 0);
+            supportsRange = (headResp.headers.get("accept-ranges") || "").toLowerCase().includes("bytes");
+          }
+        } catch (_) {}
+
+        if (supportsRange && totalSize > 4 * 1024 * 1024) {
+          const numParts = 4;
+          const partSize = Math.ceil(totalSize / numParts);
+          let totalLoaded = 0;
+          const onDelta = (delta) => {
+            totalLoaded = Math.max(0, totalLoaded + delta);
+            progressFn({ loaded: totalLoaded, total: totalSize });
+          };
+          const tasks = [];
+          for (let i = 0; i < numParts; i++) {
+            const s = i * partSize;
+            const e = Math.min(totalSize - 1, (i + 1) * partSize - 1);
+            tasks.push(downloadStream(targetUrl, s, e, onDelta));
+          }
+          const parts = await Promise.all(tasks);
+          const totalLen = parts.reduce((acc, p) => acc + p.byteLength, 0);
+          downloadedBytes = new Uint8Array(totalLen);
+          let off = 0;
+          for (const p of parts) { downloadedBytes.set(p, off); off += p.byteLength; }
+        } else {
+          let totalLoaded = 0;
+          downloadedBytes = await downloadStream(targetUrl, 0, null, (delta) => {
+            totalLoaded = Math.max(0, totalLoaded + delta);
+            progressFn({ loaded: totalLoaded, total: totalSize || dlExpected });
+          });
+        }
       }
 
       let finalBuf;
