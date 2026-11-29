@@ -2206,6 +2206,9 @@
     wireOverlay.visible = false;
     carRoot.add(wireOverlay);
 
+    const cluster = createClusterCanvas();
+    const infotainment = createInfotainmentCanvas();
+
     const parts = {
       corners,
       shellMeshes,
@@ -2227,6 +2230,10 @@
       steeringAxis: "z",
       steeringDir: -1,
       gearStickGroup: new THREE.Group(),
+      cluster,
+      infotainment,
+      clusterPlane: null,
+      infoPlane: null,
       forceVectorArrows: null,
       custom: {},
     };
@@ -2270,7 +2277,8 @@
 
           const boxRaw = new THREE.Box3().setFromObject(rotWrap);
           const sizeRaw = new THREE.Vector3(); boxRaw.getSize(sizeRaw);
-          const scale = len / Math.max(sizeRaw.x, sizeRaw.z);
+          // Match Scorpio-N visible roof height (1.8422 m) uniformly without body distortion
+          const scale = 1.8422 / Math.max(0.1, sizeRaw.y);
           rotWrap.scale.setScalar(scale);
           rotWrap.updateMatrixWorld(true);
 
@@ -2388,8 +2396,14 @@
               }
             }
 
-            const isInt = mName !== "carpaint" && (interiorRegex.test(nm) || interiorRegex.test(mName));
-            const isWheelChild = nm.startsWith("WHEEL_") || (obj.parent && (obj.parent.name || "").startsWith("WHEEL_"));
+            let isWheelChild = false;
+            let isSteerChild = false;
+            for (let anc = obj; anc; anc = anc.parent) {
+              const an = anc.name || "";
+              if (an.startsWith("WHEEL_")) { isWheelChild = true; break; }
+              if (an === "STEER_HR") { isSteerChild = true; break; }
+            }
+            const isInt = !isWheelChild && mName !== "carpaint" && (isSteerChild || interiorRegex.test(nm) || interiorRegex.test(mName));
             if (isInt) {
               interiorMeshes.push(obj);
               if (!interiorMats.includes(obj.material)) interiorMats.push(obj.material);
@@ -2465,13 +2479,14 @@
             shellMeshes.push(mm);
           }
 
-          // Detach all 4 named wheels into physics corners so they spin & steer properly
+          // Detach all 4 named wheels into physics corners centered on true tire Box3 center
           const wheelDefs = [
             { idx: 0, name: "WHEEL_LF" },
             { idx: 1, name: "WHEEL_RF" },
             { idx: 2, name: "WHEEL_LR" },
             { idx: 3, name: "WHEEL_RR" },
           ];
+          carRoot.updateMatrixWorld(true);
           for (const wd of wheelDefs) {
             const wNode = rawScene.getObjectByName(wd.name);
             if (!wNode) continue;
@@ -2480,32 +2495,101 @@
             const wScale = new THREE.Vector3();
             wNode.getWorldQuaternion(wQuat);
             wNode.getWorldScale(wScale);
+
             const mount = new THREE.Group();
             mount.quaternion.copy(wQuat);
             mount.scale.copy(wScale);
             c.spinGroup.add(mount);
+
+            const caliperMount = new THREE.Group();
+            caliperMount.quaternion.copy(wQuat);
+            caliperMount.scale.copy(wScale);
+            c.knuckleCamber.add(caliperMount);
+
             const chList = wNode.children.slice();
             for (const ch of chList) mount.add(ch);
             if (wNode.parent) wNode.parent.remove(wNode);
+
+            // Center wheel geometry at (0,0,0) of spinGroup so it never wobbles
+            c.spinGroup.updateMatrixWorld(true);
+            const mBox = new THREE.Box3().setFromObject(mount);
+            const mCenterW = mBox.getCenter(new THREE.Vector3());
+            const spinPosW = c.spinGroup.getWorldPosition(new THREE.Vector3());
+            const offL = c.spinGroup.worldToLocal(spinPosW.clone()).sub(c.spinGroup.worldToLocal(mCenterW.clone()));
+            mount.position.add(offL);
+            caliperMount.position.copy(mount.position);
+
+            // Keep inner brake caliper clips stationary on knuckleCamber
+            const toCaliper = [];
+            mount.traverse((sub) => {
+              if (sub.isMesh && (sub.name || "").includes("Material #4")) toCaliper.push(sub);
+            });
+            for (const cal of toCaliper) {
+              cal.updateMatrixWorld(true);
+              caliperMount.attach(cal);
+            }
           }
 
-          // Wire RHD steering wheel (STEER_HR) centered around its own Box3 center
+          // Wire RHD steering wheel (STEER_HR) aligned to its tilted 23.7-deg shaft axis
           const steerNode = rawScene.getObjectByName("STEER_HR");
           if (steerNode && steerNode.parent) {
-            const sBox = new THREE.Box3().setFromObject(steerNode);
-            const sCenterW = new THREE.Vector3();
-            sBox.getCenter(sCenterW);
             const sParent = steerNode.parent;
-            const sCenterL = sParent.worldToLocal(sCenterW.clone());
+            // Keep static steering column on sParent so only the steering wheel turns
+            const colMeshes = [];
+            steerNode.traverse((sub) => {
+              if (sub.isMesh && (sub.name || "").toLowerCase().includes("steering_column")) colMeshes.push(sub);
+            });
+            for (const cm of colMeshes) {
+              cm.updateMatrixWorld(true);
+              sParent.attach(cm);
+            }
+
+            steerNode.updateMatrixWorld(true);
+            const sBox = new THREE.Box3().setFromObject(steerNode);
+            const sCenterW = sBox.getCenter(new THREE.Vector3());
+            const sQuatW = steerNode.getWorldQuaternion(new THREE.Quaternion());
+            const sParentQuatW = sParent.getWorldQuaternion(new THREE.Quaternion());
+
             const steerPivot = new THREE.Group();
-            steerPivot.position.copy(sCenterL);
+            steerPivot.position.copy(sParent.worldToLocal(sCenterW.clone()));
+            steerPivot.quaternion.copy(sParentQuatW.invert().multiply(sQuatW));
             sParent.add(steerPivot);
-            steerPivot.add(steerNode);
-            steerNode.position.sub(sCenterL);
+            steerPivot.attach(steerNode);
             parts.steeringWheel = steerPivot;
             parts.steeringAxis = "z";
             parts.steeringDir = -1;
           }
+
+          // Live Instrument Cluster & Center Infotainment screens aligned inside Fortuner cabin
+          const clusterMat = new THREE.MeshStandardMaterial({
+            map: cluster.tex,
+            emissive: 0xffffff,
+            emissiveMap: cluster.tex,
+            emissiveIntensity: 0.94,
+            roughness: 0.16,
+            metalness: 0.04,
+          });
+          const clusterPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.082), clusterMat);
+          clusterPlane.position.set(0.380, 1.245 - cgH, -0.585);
+          clusterPlane.rotation.x = -0.14;
+          clusterPlane.visible = false;
+          carRoot.add(clusterPlane);
+          parts.clusterPlane = clusterPlane;
+
+          const infoMat = new THREE.MeshStandardMaterial({
+            map: infotainment.tex,
+            emissive: 0xffffff,
+            emissiveMap: infotainment.tex,
+            emissiveIntensity: 0.94,
+            roughness: 0.15,
+            metalness: 0.05,
+          });
+          const infoPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.185, 0.105), infoMat);
+          infoPlane.position.set(0.0, 1.215 - cgH, -0.545);
+          infoPlane.rotation.set(-0.12, 0.06, 0);
+          infoPlane.visible = false;
+          carRoot.add(infoPlane);
+          parts.infoPlane = infoPlane;
 
           if (typeof onReady === "function") onReady(parts);
           resolve(parts);
