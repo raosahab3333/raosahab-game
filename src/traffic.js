@@ -105,31 +105,27 @@
         const cat = classifyNode(node.name);
         if (!cat) continue;
 
-        // Compute world scale of this vehicle in the raw GLB (Sketchfab FBX exports are often in cm -> 0.01 or 100x)
-        const rawBox = new THREE.Box3().setFromObject(node);
-        const rawSize = new THREE.Vector3();
-        rawBox.getSize(rawSize);
-        if (rawSize.lengthSq() < 1e-4) continue;
-
-        // Auto-detect cm vs m: if max dimension > 25, scale by 0.01
-        const maxDim = Math.max(rawSize.x, rawSize.y, rawSize.z);
-        const unitScale = maxDim > 25 ? 0.01 : 1.0;
-
-        // Build normalized prototype group: ground at y=0, centered X/Z, forward along +X in ISO -> +Z or -Z in Three
-        // Let's inspect Front vs Back/Rear wheel positions in node's world space to detect forward axis!
-        const wheels = { fl: null, fr: null, rl: null, rr: null, all: [] };
-        let frontSumZ = 0, frontCnt = 0, rearSumZ = 0, rearCnt = 0;
-        let frontSumX = 0, rearSumX = 0;
+        // Preserve ancestor world scale (e.g. Sketchfab_model 0.01 cm->m) when detaching node!
+        const worldScale = new THREE.Vector3();
+        node.getWorldScale(worldScale);
+        let unitScale = Math.abs(worldScale.x) > 1e-4 ? Math.abs(worldScale.x) : 1.0;
 
         // Clone node cleanly so original gltf scene stays intact
         const clone = node.clone(true);
-        // Reset parent transforms by baking world scale if needed, keeping local hierarchy
         const wrap = new THREE.Group();
         wrap.scale.setScalar(unitScale);
         wrap.add(clone);
         wrap.updateMatrixWorld(true);
 
-        const wBox = new THREE.Box3().setFromObject(wrap);
+        let wBox = new THREE.Box3().setFromObject(wrap);
+        let wSize = new THREE.Vector3();
+        wBox.getSize(wSize);
+        if (Math.max(wSize.x, wSize.y, wSize.z) > 25) {
+          unitScale *= 0.01;
+          wrap.scale.setScalar(unitScale);
+          wrap.updateMatrixWorld(true);
+          wBox = new THREE.Box3().setFromObject(wrap);
+        }
         const wCenter = new THREE.Vector3();
         wBox.getCenter(wCenter);
 
@@ -138,6 +134,9 @@
         wrap.updateMatrixWorld(true);
 
         // Identify wheels & light materials
+        const wheels = { fl: null, fr: null, rl: null, rr: null, all: [] };
+        let frontSumZ = 0, frontCnt = 0, rearSumZ = 0, rearCnt = 0;
+        let frontSumX = 0, rearSumX = 0;
         const lightMats = [];
         const tmpB = new THREE.Box3();
         const tmpC = new THREE.Vector3();
@@ -322,7 +321,7 @@
 
         // 2. Prefer .glb.gz via jsDelivr multi-CDN, fallback to local .glb.gz / .glb
         const useGz = typeof DecompressionStream !== "undefined";
-        const cdnUrl = `https://cdn.jsdelivr.net/gh/raosahab3333/raosahab-game@main/${url}${useGz ? ".gz" : ""}`;
+        const cdnUrl = `https://cdn.jsdelivr.net/gh/raosahab3333/raosahab-game@ee6459a/${url}${useGz ? ".gz" : ""}`;
         let resp = null;
         try {
           resp = await fetch(cdnUrl);
@@ -411,6 +410,7 @@
         if (!isLaneClear(spawnS, dTarget, dir, 26, 30, null, playerS, playerD, playerOk)) continue;
 
         v.active = true;
+        v._placed = false;
         v.dir = dir;
         v.laneIdx = laneIdx;
         v.targetLaneIdx = laneIdx;
@@ -566,6 +566,7 @@
         v.worldPos.x = wx;
         v.worldPos.y = wy;
         v.worldPos.z = wz;
+        v._placed = true;
         v.yaw = v.dir === 1 ? pt.yaw : pt.yaw + Math.PI;
 
         const p3 = M.isoVecToThree({ x: wx, y: wy, z: wz });
@@ -613,7 +614,7 @@
 
       for (let i = 0; i < state.pool.length; i++) {
         const v = state.pool[i];
-        if (!v.active) continue;
+        if (!v.active || !v._placed) continue;
         const dx0 = sim.pos.x - v.worldPos.x;
         const dy0 = sim.pos.y - v.worldPos.y;
         if (dx0 * dx0 + dy0 * dy0 > 85) continue;
@@ -639,7 +640,7 @@
           if (dist < minSum) {
             const nx = dist > 1e-4 ? dx / dist : (dx0 >= 0 ? 1 : -1);
             const ny = dist > 1e-4 ? dy / dist : (dy0 >= 0 ? 1 : -1);
-            const pen = minSum - dist;
+            const pen = Math.min(0.65, minSum - dist);
             sim.pos.x += nx * pen * 0.78;
             sim.pos.y += ny * pen * 0.78;
 
