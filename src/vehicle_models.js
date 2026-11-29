@@ -2128,9 +2128,288 @@
     return parts;
   }
 
+  /**
+   * Builds the Toyota Fortuner 2021 (AN160) 3D Vehicle from the optimized GLB asset,
+   * preserving the full interior, RHD steering wheel, 4 rotating/steering wheels, and lighting.
+   */
+  function buildFortunerModel(carRoot, spec, assets, onReady) {
+    const buildGen = _buildGeneration;
+    const L = spec.chassis.wheelbase;
+    const wf = spec.chassis.frontWeightBias;
+    const a = L * (1 - wf);
+    const b = L * wf;
+    const cgH = spec.chassis.cgHeight;
+    const len = spec.style.length;
+
+    const shellMeshes = [];
+    const glassMeshes = [];
+    const interiorMeshes = [];
+    const headMats = [];
+    const drlMats = [];
+    const brakeMats = [];
+    const tailMats = [];
+    const revMats = [];
+    const indLeftMats = [];
+    const indRightMats = [];
+
+    const corners = [0, 1, 2, 3].map(() => ({
+      hubGroup: new THREE.Group(),
+      knuckleYaw: new THREE.Group(),
+      knuckleCamber: new THREE.Group(),
+      spinGroup: new THREE.Group(),
+      rotorMat: new THREE.MeshStandardMaterial({ color: 0x565e69 }),
+    }));
+    const tf = spec.chassis.trackFront * 0.5;
+    const tr = spec.chassis.trackRear * 0.5;
+    const cornerPos = [
+      { x: -tf, y: spec.tires.front.radiusM - cgH, z: -a },
+      { x: tf, y: spec.tires.front.radiusM - cgH, z: -a },
+      { x: -tr, y: spec.tires.rear.radiusM - cgH, z: b },
+      { x: tr, y: spec.tires.rear.radiusM - cgH, z: b },
+    ];
+    for (let i = 0; i < 4; i++) {
+      corners[i].hubGroup.position.set(cornerPos[i].x, cornerPos[i].y, cornerPos[i].z);
+      corners[i].hubGroup.add(corners[i].knuckleYaw);
+      corners[i].knuckleYaw.add(corners[i].knuckleCamber);
+      corners[i].knuckleCamber.add(corners[i].spinGroup);
+      carRoot.add(corners[i].hubGroup);
+    }
+
+    const attachments = createAttachmentGroup(cgH);
+    carRoot.add(attachments.group);
+
+    // Lightweight invisible-color real-time shadow proxy
+    const shadowProxyGrp = new THREE.Group();
+    const shadowProxyMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+    const proxyHull = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.72, len * 0.90), shadowProxyMat);
+    proxyHull.position.set(0, 0.78 - cgH, 0.08);
+    proxyHull.castShadow = true;
+    const proxyCabin = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.62, len * 0.54), shadowProxyMat);
+    proxyCabin.position.set(0, 1.44 - cgH, 0.42);
+    proxyCabin.castShadow = true;
+    shadowProxyGrp.add(proxyHull, proxyCabin);
+    carRoot.add(shadowProxyGrp);
+
+    const aoShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.38, len + 0.55),
+      new THREE.MeshBasicMaterial({ map: assets && assets.aoBlobTex ? assets.aoBlobTex : null, transparent: true, opacity: 0.78, depthWrite: false })
+    );
+    aoShadow.rotation.x = -Math.PI / 2;
+    aoShadow.position.set(0, 0.025 - cgH, 0.05);
+    carRoot.add(aoShadow);
+
+    const mechFrameGroup = new THREE.Group();
+    mechFrameGroup.visible = false;
+    carRoot.add(mechFrameGroup);
+
+    const wireOverlay = new THREE.Group();
+    wireOverlay.visible = false;
+    carRoot.add(wireOverlay);
+
+    const parts = {
+      corners,
+      shellMeshes,
+      glassMeshes,
+      interiorMeshes,
+      shadowProxyGrp,
+      aoShadow,
+      mechFrameGroup,
+      wireOverlay,
+      attachments,
+      headMats,
+      drlMats,
+      brakeMats,
+      tailMats,
+      revMats,
+      indLeftMats,
+      indRightMats,
+      steeringWheel: null,
+      steeringAxis: "z",
+      steeringDir: -1,
+      gearStickGroup: new THREE.Group(),
+      forceVectorArrows: null,
+      custom: {},
+    };
+
+    const loader = new THREE.GLTFLoader();
+    setModelLoadStatus("Loading Toyota Fortuner 2021 3D model: 0%", 2);
+    _readyPromise = new Promise((resolve, reject) => {
+      loadGlbResilient(
+        loader,
+        "assets/vehicles/toyota_fortuner_2021.glb",
+        "Toyota Fortuner 2021",
+        21050000,
+        (gltf) => {
+          setModelLoadStatus(null);
+          if (buildGen !== _buildGeneration) {
+            resolve(parts);
+            return;
+          }
+          const rawScene = gltf.scene;
+          rawScene.updateMatrixWorld(true);
+
+          // Align nose to -Z using WHEEL_LF vs WHEEL_LR
+          const wLF = rawScene.getObjectByName("WHEEL_LF");
+          const wLR = rawScene.getObjectByName("WHEEL_LR");
+          const pLF = new THREE.Vector3(), pLR = new THREE.Vector3();
+          if (wLF) wLF.getWorldPosition(pLF);
+          if (wLR) wLR.getWorldPosition(pLR);
+          let rotY = 0;
+          if (wLF && wLR) {
+            const dx = pLF.x - pLR.x;
+            const dz = pLF.z - pLR.z;
+            rotY = Math.PI - Math.atan2(dx, dz);
+          }
+
+          const rotWrap = new THREE.Group();
+          rotWrap.rotation.y = rotY;
+          rotWrap.add(rawScene);
+          rotWrap.updateMatrixWorld(true);
+
+          const boxRaw = new THREE.Box3().setFromObject(rotWrap);
+          const sizeRaw = new THREE.Vector3(); boxRaw.getSize(sizeRaw);
+          const centerRaw = new THREE.Vector3(); boxRaw.getCenter(centerRaw);
+          const scale = len / Math.max(sizeRaw.x, sizeRaw.z);
+
+          const pivot = new THREE.Group();
+          pivot.add(rotWrap);
+          rotWrap.scale.setScalar(scale);
+          // Ground at y=0 and align front axle (wLF) to z = -a
+          const fAxleZ = wLF ? (wLF.getWorldPosition(pLF).z * scale) : (centerRaw.z * scale - a);
+          const dZ = -a - fAxleZ;
+          pivot.position.set(-centerRaw.x * scale, -boxRaw.min.y * scale - cgH, dZ);
+          carRoot.add(pivot);
+          carRoot.updateMatrixWorld(true);
+
+          const envTex = assets && assets.envTex ? assets.envTex : null;
+          const stealthMat = new THREE.MeshPhysicalMaterial({
+            color: new THREE.Color(spec.color || "#e2e8f0"),
+            metalness: 0.45,
+            roughness: 0.20,
+            clearcoat: 0.90,
+            clearcoatRoughness: 0.08,
+            envMap: envTex,
+            envMapIntensity: 1.2,
+          });
+          const clearGlassMat = new THREE.MeshPhysicalMaterial({
+            color: new THREE.Color(0x0f1a24),
+            transparent: true,
+            opacity: 0.36,
+            metalness: 0.08,
+            roughness: 0.06,
+            clearcoat: 1.0,
+            envMap: envTex,
+            envMapIntensity: 1.35,
+            depthWrite: false,
+          });
+          parts.custom = { stealthMat, clearGlassMat, envReflectiveMats: [stealthMat, clearGlassMat], interiorMats: [] };
+
+          const makeLightClone = (mat, hex) => {
+            const cm = mat.clone();
+            cm.emissive = new THREE.Color(hex);
+            cm.emissiveIntensity = 0;
+            return cm;
+          };
+
+          // Material mapping & classification
+          const interiorRegex = /(int|seat|leather|steer|arrow|panel|console|floor|column)/i;
+          rawScene.traverse((obj) => {
+            if (!obj.isMesh || !obj.material) return;
+            const nm = obj.name || "";
+            const mName = (obj.material.name || "").toLowerCase();
+            obj.castShadow = false;
+            obj.receiveShadow = true;
+
+            if (mName === "carpaint") {
+              obj.material = stealthMat;
+            } else if (mName === "windows_glass" || mName === "glass_decal") {
+              obj.material = clearGlassMat;
+              obj.userData.baseGlassOpacity = clearGlassMat.opacity;
+              glassMeshes.push(obj);
+              return;
+            } else if (mName === "r_tailight" || mName === "r_glass") {
+              const lm = makeLightClone(obj.material, 0xff1c1c);
+              obj.material = lm;
+              tailMats.push(lm);
+              brakeMats.push(lm);
+            } else if (mName === "ind_tailighjt" || mName === "indicator_signal") {
+              const lm = makeLightClone(obj.material, 0xf59e0b);
+              obj.material = lm;
+              if (nm.includes("_L_")) indLeftMats.push(lm);
+              else if (nm.includes("_R_")) indRightMats.push(lm);
+            } else if (nm.toLowerCase().includes("headlight")) {
+              const lm = makeLightClone(obj.material, 0xeef6ff);
+              obj.material = lm;
+              headMats.push(lm);
+            }
+
+            if (interiorRegex.test(nm) || interiorRegex.test(mName)) {
+              interiorMeshes.push(obj);
+            } else if (!nm.startsWith("WHEEL_")) {
+              shellMeshes.push(obj);
+            }
+          });
+
+          // Detach all 4 named wheels into physics corners so they spin & steer properly
+          const wheelDefs = [
+            { idx: 0, name: "WHEEL_LF" },
+            { idx: 1, name: "WHEEL_RF" },
+            { idx: 2, name: "WHEEL_LR" },
+            { idx: 3, name: "WHEEL_RR" },
+          ];
+          for (const wd of wheelDefs) {
+            const wNode = rawScene.getObjectByName(wd.name);
+            if (!wNode) continue;
+            const c = corners[wd.idx];
+            const wQuat = new THREE.Quaternion();
+            const wScale = new THREE.Vector3();
+            wNode.getWorldQuaternion(wQuat);
+            wNode.getWorldScale(wScale);
+            const mount = new THREE.Group();
+            mount.quaternion.copy(wQuat);
+            mount.scale.copy(wScale);
+            c.spinGroup.add(mount);
+            const chList = wNode.children.slice();
+            for (const ch of chList) mount.add(ch);
+            if (wNode.parent) wNode.parent.remove(wNode);
+          }
+
+          // Wire RHD steering wheel (STEER_HR) centered around its own Box3 center
+          const steerNode = rawScene.getObjectByName("STEER_HR");
+          if (steerNode && steerNode.parent) {
+            const sBox = new THREE.Box3().setFromObject(steerNode);
+            const sCenterW = new THREE.Vector3();
+            sBox.getCenter(sCenterW);
+            const sParent = steerNode.parent;
+            const sCenterL = sParent.worldToLocal(sCenterW.clone());
+            const steerPivot = new THREE.Group();
+            steerPivot.position.copy(sCenterL);
+            sParent.add(steerPivot);
+            steerPivot.add(steerNode);
+            steerNode.position.sub(sCenterL);
+            parts.steeringWheel = steerPivot;
+            parts.steeringAxis = "z";
+            parts.steeringDir = -1;
+          }
+
+          if (typeof onReady === "function") onReady(parts);
+          resolve(parts);
+        },
+        (err) => {
+          setModelLoadStatus("Failed to load Toyota Fortuner 2021 — please refresh", 100);
+          console.error("Failed to load toyota_fortuner_2021.glb:", err);
+          reject(err);
+        }
+      );
+    });
+    _readyPromises.fortuner_2021 = _readyPromise;
+    return parts;
+  }
+
   const REGISTRY = {
     scorpio_n: buildScorpioNModel,
     defender_110: buildDefenderModel,
+    fortuner_2021: buildFortunerModel,
   };
 
   function buildVehicleModel(carRoot, spec, assets, onReady) {

@@ -337,6 +337,26 @@
         });
         els.vehicleCatalog.appendChild(card);
       }
+
+      // 3. Toyota Fortuner 2021 Card
+      const fortuner = ApexSim.VEHICLES.fortuner_2021_4x4;
+      if (fortuner) {
+        const isActive = currentCatalogVehicleId === fortuner.id;
+        const card = document.createElement("div");
+        card.className = `veh-card ${isActive ? "active" : ""}`;
+        card.innerHTML = `
+          <div class="veh-card-head">
+            <strong>${fortuner.name}</strong>
+            <button class="veh-eng-btn ${isActive ? "active" : ""}" data-vid="${fortuner.id}">${isActive ? "ACTIVE" : "SELECT & DRIVE"}</button>
+          </div>
+          <div class="veh-card-sub">${fortuner.subtitle}</div>
+          <div class="veh-card-meta">Length ${fortuner.dimensions.lengthMm} mm · Wheelbase ${fortuner.dimensions.wheelbaseMm} mm · Mass ${fortuner.chassis.massKg} kg · 6-Spd AT · RHD Cockpit</div>
+        `;
+        card.querySelector("button").addEventListener("click", () => {
+          if (callbacks.onSelectVehicle) callbacks.onSelectVehicle(fortuner.id);
+        });
+        els.vehicleCatalog.appendChild(card);
+      }
     }
     renderVehicleCatalog(currentCatalogVehicleId);
 
