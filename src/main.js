@@ -693,24 +693,27 @@
       const dy = e.clientY - lastMY;
       lastMX = e.clientX;
       lastMY = e.clientY;
-      if (renderer.getCameraMode().id === "orbit") {
+      const camId = renderer.getCameraMode().id;
+      if (camId === "orbit" || camId === "cockpit") {
         renderer.updateOrbit(dx, dy, 0);
       }
     });
     canvas.addEventListener("wheel", (e) => {
-      if (renderer.getCameraMode().id === "orbit") {
+      const camId = renderer.getCameraMode().id;
+      if (camId === "orbit" || camId === "cockpit") {
         renderer.updateOrbit(0, 0, e.deltaY);
         e.preventDefault();
       }
     }, { passive: false });
 
-    // Touch orbit drag & pinch zoom for Free Camera ("orbit" mode) on mobile
+    // Touch orbit drag & pinch zoom for Free Camera ("orbit") & 1st Person ("cockpit") on mobile
     let touchOrbitId = null;
     let touchOrbitX = 0, touchOrbitY = 0;
     let touchPinchDist = 0;
     canvas.addEventListener("touchstart", (e) => {
       unlockAudio();
-      if (renderer.getCameraMode().id !== "orbit") return;
+      const camId = renderer.getCameraMode().id;
+      if (camId !== "orbit" && camId !== "cockpit") return;
       if (e.touches.length === 1) {
         touchOrbitId = e.touches[0].identifier;
         touchOrbitX = e.touches[0].clientX;
@@ -725,7 +728,8 @@
       }
     }, { passive: true });
     canvas.addEventListener("touchmove", (e) => {
-      if (renderer.getCameraMode().id !== "orbit") return;
+      const camId = renderer.getCameraMode().id;
+      if (camId !== "orbit" && camId !== "cockpit") return;
       if (e.touches.length === 1 && touchOrbitId !== null) {
         const t = Array.from(e.touches).find((pt) => pt.identifier === touchOrbitId) || e.touches[0];
         const dx = t.clientX - touchOrbitX;

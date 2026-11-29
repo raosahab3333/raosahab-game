@@ -809,6 +809,7 @@
       radioLiveTxt: document.getElementById("mob-radio-live-txt"),
       radioName: document.getElementById("mob-radio-name"),
       radioPlay: document.getElementById("mob-radio-play"),
+      cluster: document.getElementById("mob-cluster"),
       speed: document.getElementById("mob-speed"),
       rpmArc: document.getElementById("mob-rpm-arc"),
       gear: document.getElementById("mob-gear"),
@@ -1946,6 +1947,9 @@
 
       // Sync Mobile HUD when active
       if (els.mobileOverlay && !els.mobileOverlay.classList.contains("hidden")) {
+        if (mobEls.cluster) {
+          mobEls.cluster.classList.toggle("hidden", camMode.id === "cockpit");
+        }
         const isManMob = sim.controls.gearboxMode === "manual";
         const gPrefMob = isManMob ? "M" : "D";
         const gearText = drv.shiftTimer > 0 ? "-" : drv.gear === -1 ? "R" : drv.gear === 0 ? "N" : `${gPrefMob}${drv.gear}`;

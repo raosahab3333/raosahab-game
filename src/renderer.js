@@ -299,6 +299,9 @@
       },
       lastCamMode: null,
       lastCockpitVisibility: null,
+      cockpitYaw: 0,
+      cockpitPitch: 0,
+      cockpitZoomOffset: 0,
       graphicsSettings: {
         preset: "medium",
         renderScale: 0.9,
@@ -461,6 +464,17 @@
     }
 
     function updateOrbit(dx, dy, wheelDelta) {
+      const camId = CAMERA_MODES[state.camIdx].id;
+      if (camId === "cockpit") {
+        if (dx || dy) {
+          state.cockpitYaw = M.clamp(state.cockpitYaw - dx * 0.0045, -1.9, 1.9);
+          state.cockpitPitch = M.clamp(state.cockpitPitch - dy * 0.0038, -0.75, 0.75);
+        }
+        if (wheelDelta) {
+          state.cockpitZoomOffset = M.clamp(state.cockpitZoomOffset + wheelDelta * 0.035, -30, 18);
+        }
+        return;
+      }
       if (dx || dy) {
         state.orbitYaw -= dx * 0.0065;
         state.orbitPitch = M.clamp(state.orbitPitch + dy * 0.0055, 0.04, 1.35);
@@ -490,6 +504,13 @@
 
     function update(sim, frameDt) {
       if (!state.carParts) rebuildCar(sim.spec);
+
+      // Keep camera aspect ratio & canvas size synced after orientation / fullscreen transitions
+      const cw = canvas.clientWidth || global.innerWidth;
+      const ch = canvas.clientHeight || global.innerHeight;
+      if (cw > 0 && ch > 0 && Math.abs(camera.aspect - cw / ch) > 0.005) {
+        resize();
+      }
 
       // Use visually interpolated pose between 120 Hz physics steps
       const posePos = sim.renderPos || sim.pos;
@@ -645,10 +666,11 @@
       }
 
       const baseFov = isCockpit
-        ? M.clamp(seatState.fovDeg || 68, 50, 88)
+        ? M.clamp((seatState.fovDeg || 68) + (state.cockpitZoomOffset || 0), 34, 88)
         : M.lerp(54, 65, M.clamp(sim.speedKmh / 180, 0, 1));
       const portraitBoost = camera.aspect < 1 ? M.clamp((1 - camera.aspect) * 32, 0, 24) : 0;
-      const targetFov = M.clamp(baseFov + portraitBoost, 50, 96);
+      const ultrawideTrim = camera.aspect > 1.9 ? M.clamp((camera.aspect - 1.9) * 10, 0, 6) : 0;
+      const targetFov = M.clamp(baseFov + portraitBoost - ultrawideTrim, 34, 96);
       if (Math.abs(camera.fov - targetFov) > 0.08) {
         camera.fov = M.lerp(camera.fov, targetFov, Math.min(1, frameDt * 8));
         camera.updateProjectionMatrix();
@@ -1033,7 +1055,15 @@
       }
 
       const eyeIso = M.vec3Add(posePos, M.quatRotateVec(poseQuat, { x: localX, y: localY, z: localZ }));
-      const lookLocal = mode === "cockpit" ? { x: 26, y: 0, z: lookZ } : { x: 18, y: 0, z: -0.4 };
+      let lookLocal;
+      if (mode === "cockpit") {
+        const dist = 26;
+        const cosY = Math.cos(state.cockpitYaw || 0), sinY = Math.sin(state.cockpitYaw || 0);
+        const cosP = Math.cos(state.cockpitPitch || 0), sinP = Math.sin(state.cockpitPitch || 0);
+        lookLocal = { x: dist * cosP * cosY, y: dist * cosP * sinY, z: lookZ + dist * sinP };
+      } else {
+        lookLocal = { x: 18, y: 0, z: -0.4 };
+      }
       const lookIso = M.vec3Add(eyeIso, M.quatRotateVec(poseQuat, lookLocal));
       const e3 = M.isoVecToThree(eyeIso);
       const l3 = M.isoVecToThree(lookIso);
