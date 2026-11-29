@@ -803,13 +803,12 @@
       actCamSt: document.getElementById("mob-act-cam-st"),
       actDiff: document.getElementById("mob-act-diff"),
       actDiffSt: document.getElementById("mob-act-diff-st"),
-      actRecover: document.getElementById("mob-act-recover"),
-      actRecoverSt: document.getElementById("mob-act-recover-st"),
+      actGearbox: document.getElementById("mob-act-gearbox"),
+      actGearboxSt: document.getElementById("mob-act-gearbox-st"),
       radioLive: document.getElementById("mob-radio-live"),
       radioLiveTxt: document.getElementById("mob-radio-live-txt"),
       radioName: document.getElementById("mob-radio-name"),
       radioPlay: document.getElementById("mob-radio-play"),
-      steerWheel: document.getElementById("mob-steer-wheel"),
       speed: document.getElementById("mob-speed"),
       rpmArc: document.getElementById("mob-rpm-arc"),
       gear: document.getElementById("mob-gear"),
@@ -819,7 +818,6 @@
       barBrk: document.getElementById("mob-bar-brk"),
     };
     let latestSimRef = null;
-    let recoverTimer = null;
 
     const bindTap = (id, fn) => {
       const b = document.getElementById(id);
@@ -844,25 +842,9 @@
     bindTap("mob-act-lights", () => callbacks.onCycleLights());
     bindTap("mob-act-cam", () => callbacks.onCycleCamera());
     bindTap("mob-act-diff", () => callbacks.onToggleDiff("rear"));
-    bindTap("mob-act-recover", () => {
-      const btn = mobEls.actRecover;
-      const st = mobEls.actRecoverSt;
-      if (btn && btn.classList.contains("warn-confirm")) {
-        if (recoverTimer) clearTimeout(recoverTimer);
-        recoverTimer = null;
-        btn.classList.remove("warn-confirm");
-        if (st) st.textContent = "RESET";
-        callbacks.onRecover();
-      } else if (btn) {
-        btn.classList.add("warn-confirm");
-        if (st) st.textContent = "CONFIRM?";
-        if (recoverTimer) clearTimeout(recoverTimer);
-        recoverTimer = setTimeout(() => {
-          btn.classList.remove("warn-confirm");
-          if (st) st.textContent = "RESET";
-          recoverTimer = null;
-        }, 2500);
-      }
+    bindTap("mob-act-gearbox", () => {
+      const isMan = latestSimRef && latestSimRef.controls.gearboxMode === "manual";
+      callbacks.onGearboxMode(isMan ? "auto" : "manual");
     });
     bindTap("mob-radio-prev", () => { if (callbacks.onRadioPrev) callbacks.onRadioPrev(); });
     bindTap("mob-radio-play", () => { if (callbacks.onRadioToggle) callbacks.onRadioToggle(); });
@@ -1982,13 +1964,6 @@
             mobEls.rpmArc.style.strokeDashoffset = dashOff;
           }
         }
-        if (mobEls.steerWheel) {
-          const deg = Math.round(M.clamp(sim.bodySteerRad * 190, -135, 135));
-          if (mobEls.steerWheel._pDeg !== deg) {
-            mobEls.steerWheel._pDeg = deg;
-            mobEls.steerWheel.style.transform = `rotate(${deg}deg)`;
-          }
-        }
 
         const dm = drv.driveMode || "normal";
         setClass(mobEls.driveMode, `mob-panel mob-drive-mode mode-${dm}`);
@@ -2020,6 +1995,10 @@
         if (mobEls.actDiff) {
           mobEls.actDiff.classList.toggle("active", !!drv.diffLockRear);
           setText(mobEls.actDiffSt, drv.diffLockRear ? "LOCK" : "LSD");
+        }
+        if (mobEls.actGearbox) {
+          mobEls.actGearbox.classList.toggle("active", isManMob);
+          setText(mobEls.actGearboxSt, isManMob ? "MANUAL" : "AUTO");
         }
 
         if (uiFrameTick === 0) {

@@ -659,10 +659,10 @@
           <span class="mob-act-lbl">DIFF LOCK</span>
           <span id="mob-act-diff-st" class="mob-act-st">LSD</span>
         </button>
-        <button id="mob-act-recover" class="mob-act-btn" title="Recover Vehicle (Tap twice to confirm)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mob-act-ico"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
-          <span class="mob-act-lbl">RECOVER</span>
-          <span id="mob-act-recover-st" class="mob-act-st">RESET</span>
+        <button id="mob-act-gearbox" class="mob-act-btn" title="Switch Auto / Manual Gearbox">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mob-act-ico"><circle cx="6" cy="6" r="2"/><circle cx="12" cy="6" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="12" cy="18" r="2"/><path d="M6 8v8M12 8v8M18 8v4H6"/></svg>
+          <span class="mob-act-lbl">GEARBOX</span>
+          <span id="mob-act-gearbox-st" class="mob-act-st">AUTO</span>
         </button>
       </div>
 
@@ -682,19 +682,15 @@
     <div class="mob-bottom-row">
       <!-- Bottom-Left Steering Control -->
       <div class="mob-steer-dock">
-        <div class="mob-steer-wheel-wrap" aria-hidden="true">
-          <svg id="mob-steer-wheel" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.2" class="mob-wheel-svg">
-            <circle cx="32" cy="32" r="24" stroke-opacity="0.7"/>
-            <circle cx="32" cy="32" r="6" fill="currentColor" stroke="none" opacity="0.85"/>
-            <line x1="10" y1="30" x2="26" y2="32"/>
-            <line x1="54" y1="30" x2="38" y2="32"/>
-            <line x1="32" y1="38" x2="32" y2="56"/>
-            <path d="M29 8h6" stroke="#f97316" stroke-width="4" stroke-linecap="round"/>
-          </svg>
-        </div>
         <div class="mob-steer">
-          <button id="mob-left" class="mob-steer-btn" aria-label="Steer Left">◀</button>
-          <button id="mob-right" class="mob-steer-btn" aria-label="Steer Right">▶</button>
+          <button id="mob-left" class="mob-steer-btn" aria-label="Steer Left">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" class="mob-ctrl-ico"><polyline points="15 18 9 12 15 6"/></svg>
+            <span class="mob-ctrl-lbl">LEFT</span>
+          </button>
+          <button id="mob-right" class="mob-steer-btn" aria-label="Steer Right">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" class="mob-ctrl-ico"><polyline points="9 18 15 12 9 6"/></svg>
+            <span class="mob-ctrl-lbl">RIGHT</span>
+          </button>
         </div>
       </div>
 
@@ -730,9 +726,18 @@
 
       <!-- Bottom-Right Pedals & Handbrake -->
       <div class="mob-pedals">
-        <button id="mob-handbrake" class="mob-hbk-btn" aria-label="Handbrake">HBK</button>
-        <button id="mob-brake" class="mob-brake-btn" aria-label="Brake / Reverse">BRAKE</button>
-        <button id="mob-throttle" class="mob-gas-btn" aria-label="Accelerator">GAS</button>
+        <button id="mob-handbrake" class="mob-hbk-btn" aria-label="Handbrake">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mob-ctrl-ico"><circle cx="12" cy="12" r="7"/><path d="M5 7a9 9 0 0 0 0 10M19 7a9 9 0 0 1 0 10"/><text x="12" y="15" text-anchor="middle" font-size="8" fill="currentColor" stroke="none" font-weight="800">P</text></svg>
+          <span class="mob-ctrl-lbl">HBK</span>
+        </button>
+        <button id="mob-brake" class="mob-brake-btn" aria-label="Brake / Reverse">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" class="mob-ctrl-ico"><rect x="6" y="4" width="12" height="16" rx="3"/><line x1="9" y1="9" x2="15" y2="9"/><line x1="9" y1="13" x2="15" y2="13"/></svg>
+          <span class="mob-ctrl-lbl">BRAKE</span>
+        </button>
+        <button id="mob-throttle" class="mob-gas-btn" aria-label="Accelerator">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" class="mob-ctrl-ico"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+          <span class="mob-ctrl-lbl">GAS</span>
+        </button>
       </div>
     </div>
   </section>

@@ -858,6 +858,44 @@
           glbContainer.add(glbScene);
           carRoot.updateMatrixWorld(true);
 
+          // Mount front & rear IND "RAOSAHAB" number plates flush on Scorpio-N bumpers
+          if (typeof document !== "undefined") {
+            const pCan = document.createElement("canvas");
+            pCan.width = 512;
+            pCan.height = 128;
+            const pCtx = pCan.getContext("2d");
+            pCtx.fillStyle = "#f1f5f9";
+            pCtx.fillRect(0, 0, 512, 128);
+            pCtx.strokeStyle = "#0f172a";
+            pCtx.lineWidth = 8;
+            pCtx.strokeRect(4, 4, 504, 120);
+            pCtx.fillStyle = "#1d4ed8";
+            pCtx.fillRect(8, 8, 52, 112);
+            pCtx.fillStyle = "#ffffff";
+            pCtx.font = "bold 20px Arial, sans-serif";
+            pCtx.textAlign = "center";
+            pCtx.fillText("IND", 34, 96);
+            pCtx.fillStyle = "#0f172a";
+            pCtx.font = "900 66px Arial, sans-serif";
+            pCtx.textBaseline = "middle";
+            pCtx.fillText("RAOSAHAB", 286, 67);
+            const plateTex = new THREE.CanvasTexture(pCan);
+            plateTex.anisotropy = 4;
+            const plateFaceMat = new THREE.MeshStandardMaterial({ map: plateTex, roughness: 0.32, metalness: 0.12 });
+            const plateBackMat = new THREE.MeshStandardMaterial({ color: 0x0b0e14, roughness: 0.7 });
+            const plateMats = [plateBackMat, plateBackMat, plateBackMat, plateBackMat, plateFaceMat, plateBackMat];
+            const plateGeo = new THREE.BoxGeometry(0.50, 0.115, 0.014);
+
+            const frontPlate = new THREE.Mesh(plateGeo, plateMats);
+            frontPlate.position.set(0, 0.48 - cgH, -2.212 + dZ);
+            frontPlate.rotation.y = Math.PI;
+            carRoot.add(frontPlate);
+
+            const rearPlate = new THREE.Mesh(plateGeo, plateMats);
+            rearPlate.position.set(0, 0.86 - cgH, 2.345 + dZ);
+            carRoot.add(rearPlate);
+          }
+
           // 1. Shared PBR Materials (selective envMap prevents expensive IBL on non-reflective scenery)
           const envTex = assets && assets.envTex ? assets.envTex : null;
           const stealthMat = new THREE.MeshPhysicalMaterial({
