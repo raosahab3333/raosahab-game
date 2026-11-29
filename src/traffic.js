@@ -277,20 +277,20 @@
       };
     }
 
-    function buildPool() {
-      // Pre-instantiate a balanced mix of vehicles across all extracted categories
-      const order = [];
+    function ensurePoolSize(targetCount) {
       const cats = Object.keys(state.byCategory);
       if (!cats.length) return;
-      for (let i = 0; i < 14; i++) {
+      while (state.pool.length < targetCount) {
+        const i = state.pool.length;
         const cat = cats[i % cats.length];
         const list = state.byCategory[cat];
         const proto = list[Math.floor(i / cats.length) % list.length];
-        order.push(proto);
-      }
-      for (const proto of order) {
         state.pool.push(createPooledInstance(proto));
       }
+    }
+
+    function buildPool() {
+      ensurePoolSize(Math.max(14, state.maxActive));
     }
 
     async function loadTrafficPack() {
@@ -690,7 +690,25 @@
       load: loadTrafficPack,
       update,
       resolvePlayerCollisions,
-      setMaxActive: (n) => { state.maxActive = M.clamp(Math.round(n), 0, 14); },
+      setMaxActive: (n) => {
+        state.maxActive = M.clamp(Math.round(n), 0, 28);
+        if (state.ready && state.maxActive > state.pool.length) {
+          ensurePoolSize(state.maxActive);
+        }
+        // Trim excess active vehicles if density lowered
+        let kept = 0;
+        for (let i = 0; i < state.pool.length; i++) {
+          const v = state.pool[i];
+          if (v.active) {
+            kept++;
+            if (kept > state.maxActive) {
+              v.active = false;
+              v._placed = false;
+              v.group.visible = false;
+            }
+          }
+        }
+      },
       setEnabled: (on) => {
         state.enabled = !!on;
         if (!state.enabled) {

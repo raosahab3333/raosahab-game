@@ -428,6 +428,13 @@
           global.localStorage.setItem("bharatdrive_gfx_v2", JSON.stringify(full));
         } catch (_) {}
       },
+      onTrafficDensityChange(level) {
+        if (!traffic) return;
+        const map = { off: 0, low: 10, medium: 18, high: 28 };
+        const count = map[level] !== undefined ? map[level] : 10;
+        traffic.setEnabled(count > 0);
+        traffic.setMaxActive(count);
+      },
       onTogglePerfMonitor(enabled) {
         try {
           const full = { ...renderer.getGraphicsSettings(), perfMonitor: !!enabled };

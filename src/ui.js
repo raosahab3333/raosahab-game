@@ -915,6 +915,18 @@
     if (els.gfxVeg) {
       els.gfxVeg.addEventListener("change", (e) => callbacks.onGraphicsChange({ vegetationDensity: e.target.value }));
     }
+    const setTrafficDensity = document.getElementById("set-traffic-density");
+    if (setTrafficDensity) {
+      let savedDens = "low";
+      try { savedDens = global.localStorage.getItem("bharatdrive_traffic_density_v1") || "low"; } catch (_) {}
+      setTrafficDensity.value = savedDens;
+      if (callbacks.onTrafficDensityChange) callbacks.onTrafficDensityChange(savedDens);
+      setTrafficDensity.addEventListener("change", (e) => {
+        const val = e.target.value;
+        try { global.localStorage.setItem("bharatdrive_traffic_density_v1", val); } catch (_) {}
+        if (callbacks.onTrafficDensityChange) callbacks.onTrafficDensityChange(val);
+      });
+    }
     if (els.gfxDetail) {
       els.gfxDetail.addEventListener("change", (e) => callbacks.onGraphicsChange({ envDetail: e.target.value }));
     }
