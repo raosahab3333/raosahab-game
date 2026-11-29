@@ -2245,7 +2245,7 @@
         loader,
         "assets/vehicles/toyota_fortuner_2021.glb",
         "Toyota Fortuner 2021",
-        22830000,
+        42570000,
         (gltf) => {
           setModelLoadStatus(null);
           if (buildGen !== _buildGeneration) {
@@ -2297,13 +2297,13 @@
 
           const envTex = assets && assets.envTex ? assets.envTex : null;
           const stealthMat = new THREE.MeshPhysicalMaterial({
-            color: new THREE.Color("#0d1016"),
-            metalness: 0.36,
+            color: new THREE.Color("#12151c"),
+            metalness: 0.62,
             roughness: 0.18,
             clearcoat: 0.92,
-            clearcoatRoughness: 0.08,
+            clearcoatRoughness: 0.09,
             envMap: envTex,
-            envMapIntensity: 1.15,
+            envMapIntensity: 1.25,
             side: THREE.FrontSide,
           });
           const clearGlassMat = new THREE.MeshPhysicalMaterial({
