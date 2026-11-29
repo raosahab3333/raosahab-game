@@ -4,7 +4,19 @@
   const ApexSim = (global.ApexSim = global.ApexSim || {});
   const M = ApexSim.Math;
 
-  // Road-type traffic profiles (Expressway active now; Village/Narrow ready for future map)
+  // Streaming & LOD distances (metres)
+  const MAX_VISIBLE_DIST = 760;
+  const SPAWN_MIN_AHEAD = 530;
+  const SPAWN_MAX_AHEAD = 750;
+  const DESPAWN_AHEAD = 790;
+  const DESPAWN_BEHIND = 320;
+  const LOD2_ENTER_DIST = 350;
+  const LOD2_EXIT_DIST = 370;
+  const LOD3_ENTER_DIST = 135;
+  const LOD3_EXIT_DIST = 145;
+  const SPATIAL_CELL_M = 40;
+
+  // Road-type traffic profiles (Expressway active now; Village/Narrow ready for future maps)
   const ROAD_PROFILES = {
     expressway: {
       lanesPerDir: 4,
@@ -12,8 +24,9 @@
       laneWidth: 3.45,
       speedMult: 1.0,
       allowOvertake: true,
-      maxVehicles: 10,
-      categories: ["hatchback", "sedan", "suv", "truck", "bus", "rickshaw", "motorbike", "ev", "emergency"],
+      maxVehicles: 26,
+      // Weighted categories for realistic Indian expressway mix
+      weights: { suv: 20, sedan: 20, hatchback: 22, truck: 14, bus: 8, motorbike: 10, ev: 4, emergency: 2 },
     },
     village: {
       lanesPerDir: 1,
@@ -21,8 +34,8 @@
       laneWidth: 3.1,
       speedMult: 0.52,
       allowOvertake: false,
-      maxVehicles: 5,
-      categories: ["hatchback", "rickshaw", "motorbike", "truck"],
+      maxVehicles: 12,
+      weights: { hatchback: 24, motorbike: 34, rickshaw: 24, truck: 10, suv: 8 },
     },
     narrow: {
       lanesPerDir: 1,
@@ -30,22 +43,22 @@
       laneWidth: 2.7,
       speedMult: 0.42,
       allowOvertake: false,
-      maxVehicles: 3,
-      categories: ["motorbike", "rickshaw", "hatchback"],
+      maxVehicles: 8,
+      weights: { motorbike: 45, rickshaw: 35, hatchback: 20 },
     },
   };
 
-  // Base cruising speeds (m/s) & preferred lanes (0 = fastest right lane, 3 = slowest outer-left lane)
+  // Base cruising speeds (km/h), acceleration/braking rates & preferred lanes (0 = fastest right, 3 = slowest left)
   const CATEGORY_SPECS = {
-    suv:       { minKmh: 82, maxKmh: 112, minLane: 0, maxLane: 2, canOvertake: true,  mass: 2100 },
-    sedan:     { minKmh: 78, maxKmh: 106, minLane: 0, maxLane: 2, canOvertake: true,  mass: 1550 },
-    ev:        { minKmh: 76, maxKmh: 102, minLane: 0, maxLane: 2, canOvertake: true,  mass: 1750 },
-    emergency: { minKmh: 86, maxKmh: 115, minLane: 0, maxLane: 1, canOvertake: true,  mass: 2300 },
-    hatchback: { minKmh: 68, maxKmh: 94,  minLane: 1, maxLane: 3, canOvertake: true,  mass: 1100 },
-    motorbike: { minKmh: 58, maxKmh: 84,  minLane: 2, maxLane: 3, canOvertake: true,  mass: 220  },
-    bus:       { minKmh: 56, maxKmh: 74,  minLane: 2, maxLane: 3, canOvertake: false, mass: 9500 },
-    truck:     { minKmh: 50, maxKmh: 68,  minLane: 2, maxLane: 3, canOvertake: false, mass: 12000 },
-    rickshaw:  { minKmh: 40, maxKmh: 54,  minLane: 3, maxLane: 3, canOvertake: false, mass: 480  },
+    suv:       { minKmh: 84, maxKmh: 114, accel: 3.1, decel: 8.2, minLane: 0, maxLane: 2, canOvertake: true,  mass: 2100 },
+    sedan:     { minKmh: 80, maxKmh: 108, accel: 3.0, decel: 8.0, minLane: 0, maxLane: 2, canOvertake: true,  mass: 1550 },
+    ev:        { minKmh: 78, maxKmh: 104, accel: 3.4, decel: 8.2, minLane: 0, maxLane: 2, canOvertake: true,  mass: 1750 },
+    emergency: { minKmh: 88, maxKmh: 118, accel: 3.3, decel: 8.4, minLane: 0, maxLane: 1, canOvertake: true,  mass: 2300 },
+    hatchback: { minKmh: 68, maxKmh: 94,  accel: 2.6, decel: 7.4, minLane: 1, maxLane: 3, canOvertake: true,  mass: 1100 },
+    motorbike: { minKmh: 58, maxKmh: 84,  accel: 3.2, decel: 7.8, minLane: 2, maxLane: 3, canOvertake: true,  mass: 220  },
+    bus:       { minKmh: 56, maxKmh: 74,  accel: 1.5, decel: 5.5, minLane: 2, maxLane: 3, canOvertake: false, mass: 9500 },
+    truck:     { minKmh: 48, maxKmh: 66,  accel: 1.2, decel: 5.0, minLane: 2, maxLane: 3, canOvertake: false, mass: 12000 },
+    rickshaw:  { minKmh: 38, maxKmh: 52,  accel: 1.9, decel: 6.2, minLane: 3, maxLane: 3, canOvertake: false, mass: 480  },
   };
 
   function classifyNode(name) {
@@ -63,17 +76,40 @@
   }
 
   function laneCenterOffset(laneIdx, dir, profile) {
-    // dir = +1 -> Left Carriageway (d > 0, moving +s); dir = -1 -> Right Carriageway (d < 0, moving -s)
-    // laneIdx 0 = fastest/rightmost (nearest median), laneIdx 3 = slowest/outer-left
-    const distFromMedian = profile.medianHalfW + (profile.lanesPerDir - 1 - laneIdx + 0.5) * profile.laneWidth;
-    // Wait: laneIdx 3 should be OUTERMOST (largest |d|), laneIdx 0 INNERMOST (smallest |d|):
     const dAbs = profile.medianHalfW + (laneIdx + 0.5) * profile.laneWidth;
     return dir * dAbs;
   }
 
   /**
-   * Loads india_traffic.glb (preferring .glb.gz via jsDelivr multi-CDN with local fallback),
-   * extracts all 31 individual vehicles + wheel hierarchies, and builds pooled AI traffic.
+   * Builds a lightweight 24-triangle LOD 1 silhouette mesh matching the vehicle's exact dimensions and colour.
+   */
+  function createLod1Silhouette(length, width, height, colorHex, cat) {
+    const grp = new THREE.Group();
+    const bodyMat = new THREE.MeshLambertMaterial({ color: colorHex });
+    const glassMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+
+    const isTall = cat === "bus" || cat === "truck";
+    const lowerH = isTall ? height * 0.72 : height * 0.52;
+    const lowerMesh = new THREE.Mesh(new THREE.BoxGeometry(width * 0.94, lowerH, length * 0.96), bodyMat);
+    lowerMesh.position.y = lowerH * 0.5 + 0.12;
+    grp.add(lowerMesh);
+
+    if (cat !== "motorbike") {
+      const cabH = height - lowerH - 0.12;
+      if (cabH > 0.12) {
+        const cabLen = isTall ? length * 0.88 : length * 0.52;
+        const cabMesh = new THREE.Mesh(new THREE.BoxGeometry(width * 0.84, cabH, cabLen), isTall ? bodyMat : glassMat);
+        cabMesh.position.y = lowerH + cabH * 0.5 + 0.10;
+        cabMesh.position.z = isTall ? 0 : length * 0.05;
+        grp.add(cabMesh);
+      }
+    }
+    return grp;
+  }
+
+  /**
+   * Loads india_traffic.glb once, extracts all 31 individual vehicle templates,
+   * and manages a pooled 3-LOD Indian highway traffic system.
    */
   function createTrafficSystem(scene) {
     const root = new THREE.Group();
@@ -85,20 +121,23 @@
       loading: false,
       enabled: true,
       profileName: "expressway",
-      maxActive: 10,
-      prototypes: [],      // extracted vehicle templates
-      byCategory: {},      // category -> prototype[]
-      pool: [],            // active + inactive pooled traffic vehicles
+      maxActive: 26,
+      prototypes: [],
+      byCategory: {},
+      pool: [],
+      spatialCells: new Map(),
       lastSpawnCheck: 0,
       initialized: false,
       nightMode: false,
+      simTime: 0,
+      frameCounter: 0,
+      plazaGateTimers: {}, // plazaId_laneIdx -> remaining open seconds for AI-only toll passes
     };
 
     function extractFleetFromGltf(gltf) {
       const glbScene = gltf.scene;
       glbScene.updateMatrixWorld(true);
 
-      // Find IN_TRAFFIC_CARS container or traverse top vehicle nodes
       const container = glbScene.getObjectByName("IN_TRAFFIC_CARS") || glbScene;
       const candidates = container.children.slice();
 
@@ -106,12 +145,10 @@
         const cat = classifyNode(node.name);
         if (!cat) continue;
 
-        // Preserve ancestor world scale (e.g. Sketchfab_model 0.01 cm->m) when detaching node!
         const worldScale = new THREE.Vector3();
         node.getWorldScale(worldScale);
         let unitScale = Math.abs(worldScale.x) > 1e-4 ? Math.abs(worldScale.x) : 1.0;
 
-        // Clone node cleanly so original gltf scene stays intact
         const clone = node.clone(true);
         const wrap = new THREE.Group();
         wrap.scale.setScalar(unitScale);
@@ -129,57 +166,53 @@
         }
         const wCenter = new THREE.Vector3();
         wBox.getCenter(wCenter);
-
-        // Offset clone so bottom is y=0 and center is x=0, z=0
         clone.position.set(-wCenter.x / unitScale, -wBox.min.y / unitScale, -wCenter.z / unitScale);
         wrap.updateMatrixWorld(true);
 
-        // Identify wheels & light materials
-        const wheels = { fl: null, fr: null, rl: null, rr: null, all: [] };
+        const wheels = { all: [] };
         let frontSumZ = 0, frontCnt = 0, rearSumZ = 0, rearCnt = 0;
         let frontSumX = 0, rearSumX = 0;
-        const lightMats = [];
+        let dominantColor = new THREE.Color(0x475569);
+        let foundBodyColor = false;
         const tmpB = new THREE.Box3();
         const tmpC = new THREE.Vector3();
+
         wrap.traverse((obj) => {
           const nm = (obj.name || "").toLowerCase();
           if (obj.isMesh) {
             obj.castShadow = false;
-            obj.receiveShadow = true;
+            obj.receiveShadow = false;
             if (obj.material) {
               const mName = (obj.material.name || "").toLowerCase();
-              if (mName.includes("light")) {
-                // Keep shared per-prototype light material so we can subtly glow at night
-                if (!lightMats.includes(obj.material)) lightMats.push(obj.material);
+              if (!foundBodyColor && !mName.includes("wheel") && !mName.includes("light") && !mName.includes("glass")) {
+                if (obj.material.color) {
+                  dominantColor = obj.material.color.clone();
+                  foundBodyColor = true;
+                }
               }
             }
           }
-          // Wheel parent nodes (direct children of vehicle node, e.g. Traffic_SUV_01_Wheel_Front_L)
           if (obj.parent === clone && (nm.includes("wheel") || nm.includes("front") || nm.includes("rear") || nm.includes("back"))) {
             tmpB.setFromObject(obj);
             tmpB.getCenter(tmpC);
-            wheels.all.push({ node: obj, isFront: nm.includes("front"), center: tmpC.clone(), radius: Math.max(0.18, (tmpB.max.y - tmpB.min.y) * 0.5) });
+            wheels.all.push({
+              node: obj,
+              isFront: nm.includes("front"),
+              radius: Math.max(0.18, (tmpB.max.y - tmpB.min.y) * 0.5),
+            });
             if (nm.includes("front")) {
               frontSumZ += tmpC.z; frontSumX += tmpC.x; frontCnt++;
-              if (nm.includes("_l")) wheels.fl = obj; else wheels.fr = obj;
             } else if (nm.includes("rear") || nm.includes("back")) {
               rearSumZ += tmpC.z; rearSumX += tmpC.x; rearCnt++;
-              if (nm.includes("_l")) wheels.rl = obj; else wheels.rr = obj;
             }
           }
         });
 
-        // Determine forward axis in Three.js space so we align vehicle nose to +X_iso (= -Z or +X? Let's check M.isoYawToThree!)
-        // In Three.js (M.isoVecToThree: x_3 = y_iso? Wait: let's match Renderer's carRoot orientation!)
-        // In Renderer: forward is ISO +X, Three.js carRoot rotation is M.isoYawToThree(yaw) where yaw=0 -> Three.js -Z or +X!
-        // Let's measure front vs rear wheel delta to align vehicle nose with Three.js -Z (same as Scorpio-N & Defender GLBs!)
         let alignRotY = 0;
         if (frontCnt > 0 && rearCnt > 0) {
           const dz = (frontSumZ / frontCnt) - (rearSumZ / rearCnt);
           const dx = (frontSumX / frontCnt) - (rearSumX / rearCnt);
-          // We want nose pointing toward Three.js -Z (angle = PI from +Z, or atan2(-dx, -dz))
-          const curAngle = Math.atan2(dx, dz); // 0 if pointing +Z, PI if pointing -Z, +PI/2 if +X
-          alignRotY = Math.PI - curAngle;
+          alignRotY = Math.PI - Math.atan2(dx, dz);
         }
 
         const protoRoot = new THREE.Group();
@@ -189,7 +222,6 @@
         protoRoot.add(aligned);
         protoRoot.updateMatrixWorld(true);
 
-        // Center aligned group at exact (0, 0, 0) with ground at y = 0 in protoRoot space
         const preBox = new THREE.Box3().setFromObject(protoRoot);
         const preCenter = new THREE.Vector3();
         preBox.getCenter(preCenter);
@@ -200,21 +232,25 @@
         const finalSize = new THREE.Vector3();
         finalBox.getSize(finalSize);
 
-        // Estimate wheel radius
         const avgWheelR = wheels.all.length
           ? wheels.all.reduce((s, w) => s + w.radius, 0) / wheels.all.length
           : 0.34;
+
+        const length = Math.max(1.8, finalSize.z);
+        const width = Math.max(0.7, finalSize.x);
+        const height = Math.max(1.0, finalSize.y);
+        const lod1Proto = createLod1Silhouette(length, width, height, dominantColor.getHex(), cat);
 
         const proto = {
           id: node.name,
           category: cat,
           protoRoot,
-          length: Math.max(1.8, finalSize.z),
-          width: Math.max(0.7, finalSize.x),
-          height: Math.max(1.0, finalSize.y),
+          lod1Proto,
+          length,
+          width,
+          height,
           wheelRadius: avgWheelR,
           hasWheels: wheels.all.length > 0,
-          lightMats,
         };
         state.prototypes.push(proto);
         if (!state.byCategory[cat]) state.byCategory[cat] = [];
@@ -229,22 +265,37 @@
 
     function createPooledInstance(proto) {
       const group = new THREE.Group();
-      const mesh = proto.protoRoot.clone(true);
-      group.add(mesh);
+      const detailMesh = proto.protoRoot.clone(true);
+      const lod1Mesh = proto.lod1Proto.clone(false);
+      lod1Mesh.visible = false;
+      detailMesh.visible = false;
+      group.add(detailMesh, lod1Mesh);
       group.visible = false;
       root.add(group);
 
-      // Collect rotatable wheel nodes on this clone first (never mutate parent during traverse)
       const spinWheels = [];
       const frontWheels = [];
-      mesh.traverse((obj) => {
+      const lightMats = [];
+      detailMesh.traverse((obj) => {
         const nm = (obj.name || "").toLowerCase();
+        if (obj.isMesh && obj.material) {
+          const mName = (obj.material.name || "").toLowerCase();
+          if (mName.includes("light")) {
+            // Clone once per pooled vehicle so brake lights glow independently at LOD 3
+            const cm = obj.material.clone();
+            cm.emissive = new THREE.Color(0xff2222);
+            cm.emissiveIntensity = 0;
+            obj.material = cm;
+            lightMats.push(cm);
+          }
+        }
         if (obj.children && obj.children.length > 0 &&
             (nm.includes("wheel") || nm.endsWith("_front") || nm.endsWith("_rear"))) {
           spinWheels.push(obj);
           if (nm.includes("front")) frontWheels.push(obj);
         }
       });
+
       const steerPivots = [];
       for (const fw of frontWheels) {
         if (fw.parent) {
@@ -258,9 +309,14 @@
       return {
         proto,
         group,
+        detailMesh,
+        lod1Mesh,
+        lightMats,
         spinWheels,
         steerPivots,
+        lodLevel: 0, // 0 = hidden, 1 = distant silhouette, 2 = medium, 3 = near full
         active: false,
+        _placed: false,
         s: 0,
         d: 0,
         dir: 1,
@@ -269,29 +325,52 @@
         speedMps: 0,
         desiredSpeedMps: 20,
         braking: false,
+        wasBraking: false,
         wheelSpin: 0,
         steerAngle: 0,
         overtakeCooldown: 0,
-        laneChangeTimer: 0,
+        tollWaitTimer: 0,
+        assignedTollLane: -1,
+        speedPhase: Math.random() * Math.PI * 2,
         worldPos: { x: 0, y: 0, z: 0 },
         yaw: 0,
       };
     }
 
+    function pickWeightedCategory(profile) {
+      const weights = profile.weights || ROAD_PROFILES.expressway.weights;
+      let total = 0;
+      const entries = [];
+      for (const cat of Object.keys(weights)) {
+        if (state.byCategory[cat] && state.byCategory[cat].length) {
+          total += weights[cat];
+          entries.push([cat, total]);
+        }
+      }
+      if (!entries.length) {
+        const cats = Object.keys(state.byCategory);
+        return cats[Math.floor(Math.random() * cats.length)];
+      }
+      const r = Math.random() * total;
+      for (let i = 0; i < entries.length; i++) {
+        if (r <= entries[i][1]) return entries[i][0];
+      }
+      return entries[entries.length - 1][0];
+    }
+
     function ensurePoolSize(targetCount) {
-      const cats = Object.keys(state.byCategory);
-      if (!cats.length) return;
+      const profile = ROAD_PROFILES[state.profileName] || ROAD_PROFILES.expressway;
+      if (!Object.keys(state.byCategory).length) return;
       while (state.pool.length < targetCount) {
-        const i = state.pool.length;
-        const cat = cats[i % cats.length];
+        const cat = pickWeightedCategory(profile);
         const list = state.byCategory[cat];
-        const proto = list[Math.floor(i / cats.length) % list.length];
+        const proto = list[Math.floor(Math.random() * list.length)];
         state.pool.push(createPooledInstance(proto));
       }
     }
 
     function buildPool() {
-      ensurePoolSize(Math.max(14, state.maxActive));
+      ensurePoolSize(Math.max(28, state.maxActive));
     }
 
     async function loadTrafficPack() {
@@ -312,10 +391,9 @@
       };
 
       try {
-        // 1. Check Cache API first
         if (typeof caches !== "undefined") {
           try {
-            const cache = await caches.open("bharatdrive-glb-v1");
+            const cache = await caches.open("bharatdrive-glb-v2");
             const cached = await cache.match(url);
             if (cached) {
               const buf = await cached.arrayBuffer();
@@ -327,7 +405,6 @@
           } catch (_) {}
         }
 
-        // 2. Prefer .glb.gz via jsDelivr multi-CDN, fallback to local .glb.gz / .glb
         const useGz = typeof DecompressionStream !== "undefined";
         const cdnUrl = `https://cdn.jsdelivr.net/gh/raosahab3333/raosahab-game@ee6459a/${url}${useGz ? ".gz" : ""}`;
         let resp = null;
@@ -336,12 +413,8 @@
           if (!resp.ok) resp = null;
         } catch (_) { resp = null; }
 
-        if (!resp) {
-          resp = await fetch(useGz ? `${url}.gz` : url);
-        }
-        if (!resp.ok) {
-          resp = await fetch(url);
-        }
+        if (!resp) resp = await fetch(useGz ? `${url}.gz` : url);
+        if (!resp.ok) resp = await fetch(url);
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
 
         let finalBuf;
@@ -353,7 +426,7 @@
         }
 
         if (typeof caches !== "undefined") {
-          caches.open("bharatdrive-glb-v1").then((cache) =>
+          caches.open("bharatdrive-glb-v2").then((cache) =>
             cache.put(url, new Response(finalBuf, { headers: { "Content-Type": "model/gltf-binary" } }))
           ).catch(() => {});
         }
@@ -370,19 +443,60 @@
       return (kmh / 3.6) * profile.speedMult;
     }
 
-    function isLaneClear(sCheck, dCheck, dirCheck, minBack, minAhead, ignoreVeh, playerS, playerD, playerOk) {
+    function rebuildSpatialGrid() {
+      for (const arr of state.spatialCells.values()) arr.length = 0;
       for (let i = 0; i < state.pool.length; i++) {
-        const o = state.pool[i];
-        if (!o.active || o === ignoreVeh) continue;
-        if (Math.abs(o.d - dCheck) > 2.3) continue;
-        const ds = (o.s - sCheck) * dirCheck;
-        if (ds > -minBack && ds < minAhead) return false;
+        const v = state.pool[i];
+        if (!v.active) continue;
+        const cell = Math.floor(v.s / SPATIAL_CELL_M);
+        let bucket = state.spatialCells.get(cell);
+        if (!bucket) {
+          bucket = [];
+          state.spatialCells.set(cell, bucket);
+        }
+        bucket.push(v);
+      }
+    }
+
+    function isLaneClear(sCheck, dCheck, dirCheck, minBack, minAhead, ignoreVeh, playerS, playerD, playerOk) {
+      const baseCell = Math.floor(sCheck / SPATIAL_CELL_M);
+      const cellSpan = Math.ceil(Math.max(minBack, minAhead) / SPATIAL_CELL_M) + 1;
+      for (let c = baseCell - cellSpan; c <= baseCell + cellSpan; c++) {
+        const bucket = state.spatialCells.get(c);
+        if (!bucket) continue;
+        for (let k = 0; k < bucket.length; k++) {
+          const o = bucket[k];
+          if (o === ignoreVeh) continue;
+          if (Math.abs(o.d - dCheck) > 2.3) continue;
+          const ds = (o.s - sCheck) * dirCheck;
+          if (ds > -minBack && ds < minAhead) return false;
+        }
       }
       if (playerOk && Math.abs(playerD - dCheck) < 2.5) {
         const dsP = (playerS - sCheck) * dirCheck;
         if (dsP > -minBack && dsP < minAhead) return false;
       }
       return true;
+    }
+
+    function activateVehicleAt(v, s, laneIdx, dir, profile, leaderSpeedOpt) {
+      v.active = true;
+      v._placed = false;
+      v.dir = dir;
+      v.laneIdx = laneIdx;
+      v.targetLaneIdx = laneIdx;
+      v.d = laneCenterOffset(laneIdx, dir, profile);
+      v.s = s;
+      v.desiredSpeedMps = pickDesiredSpeed(v.proto.category, profile);
+      v.speedMps = leaderSpeedOpt != null ? Math.min(v.desiredSpeedMps, leaderSpeedOpt) : v.desiredSpeedMps;
+      v.braking = false;
+      v.wasBraking = false;
+      v.steerAngle = 0;
+      v.overtakeCooldown = 3.5 + Math.random() * 5.0;
+      v.tollWaitTimer = 0;
+      v.assignedTollLane = -1;
+      v.lodLevel = 0;
+      v.group.visible = false;
     }
 
     function spawnAroundPlayer(playerS, playerD, playerOk) {
@@ -394,79 +508,114 @@
       }
       if (activeCount >= state.maxActive) return;
 
+      // Initial load: populate realistic platoons & gaps across 80m..720m ahead in both directions
+      if (!state.initialized) {
+        let cursorFwd = Math.max(95, playerS + 85);
+        let cursorRev = Math.max(95, playerS + 100);
+        let placed = 0;
+        for (let i = 0; i < state.pool.length && activeCount < state.maxActive; i++) {
+          const v = state.pool[i];
+          if (v.active) continue;
+          const dir = (placed % 2 === 0) ? 1 : -1;
+          const sp = CATEGORY_SPECS[v.proto.category] || CATEGORY_SPECS.hatchback;
+          const laneIdx = Math.min(profile.lanesPerDir - 1, sp.minLane + Math.floor(Math.random() * (sp.maxLane - sp.minLane + 1)));
+          const sPos = dir === 1 ? cursorFwd : cursorRev;
+          if (sPos > maxLen - 200 || sPos > playerS + 735) {
+            placed++;
+            continue;
+          }
+          // Skip inside toll plaza gate boxes
+          if (Math.abs(sPos - 18000) < 40 || Math.abs(sPos - 38000) < 40) {
+            if (dir === 1) cursorFwd += 80; else cursorRev += 80;
+            continue;
+          }
+          const dTarget = laneCenterOffset(laneIdx, dir, profile);
+          if (isLaneClear(sPos, dTarget, dir, 26, 32, null, playerS, playerD, playerOk)) {
+            activateVehicleAt(v, sPos, laneIdx, dir, profile, null);
+            activeCount++;
+            placed++;
+            // Platoon clustering: 60% short gap (22-38m), 40% highway gap (75-140m)
+            const step = (Math.random() < 0.60) ? (22 + Math.random() * 16) : (75 + Math.random() * 65);
+            if (dir === 1) cursorFwd += step; else cursorRev += step;
+          } else {
+            if (dir === 1) cursorFwd += 28; else cursorRev += 28;
+          }
+        }
+        if (activeCount > 0) state.initialized = true;
+        return;
+      }
+
+      // Continuous streaming: spawn beyond LOD1 horizon (530m..750m) so vehicles enter smoothly
       for (let i = 0; i < state.pool.length && activeCount < state.maxActive; i++) {
         const v = state.pool[i];
         if (v.active) continue;
 
-        // Alternate directions (+1 same as Km0->55, -1 oncoming Km55->0)
-        const dir = (i % 2 === 0) ? 1 : -1;
+        const dir = (Math.random() < 0.52) ? 1 : -1;
         const sp = CATEGORY_SPECS[v.proto.category] || CATEGORY_SPECS.hatchback;
-        const laneIdx = sp.minLane + Math.floor(Math.random() * (sp.maxLane - sp.minLane + 1));
+        const laneIdx = Math.min(profile.lanesPerDir - 1, sp.minLane + Math.floor(Math.random() * (sp.maxLane - sp.minLane + 1)));
         const dTarget = laneCenterOffset(laneIdx, dir, profile);
 
-        // Initial load: pre-populate evenly along expressway ahead; later: spawn at horizon (260-390m)
-        let spawnS;
-        if (!state.initialized) {
-          const slot = activeCount;
-          spawnS = Math.max(85, playerS + 80 + slot * 32 + Math.random() * 18);
-        } else if (dir === 1) {
-          spawnS = playerS + 250 + Math.random() * 130;
-        } else {
-          spawnS = playerS + 270 + Math.random() * 130;
-        }
+        const spawnS = playerS + SPAWN_MIN_AHEAD + Math.random() * (SPAWN_MAX_AHEAD - SPAWN_MIN_AHEAD);
         if (spawnS < 75 || spawnS > maxLen - 180) continue;
-        if (Math.abs(spawnS - 18000) < 100 || Math.abs(spawnS - 38000) < 100) continue;
+        if (Math.abs(spawnS - 18000) < 110 || Math.abs(spawnS - 38000) < 110) continue;
+        if (!isLaneClear(spawnS, dTarget, dir, 36, 42, null, playerS, playerD, playerOk)) continue;
 
-        if (!isLaneClear(spawnS, dTarget, dir, 38, 44, null, playerS, playerD, playerOk)) continue;
-
-        v.active = true;
-        v._placed = false;
-        v.dir = dir;
-        v.laneIdx = laneIdx;
-        v.targetLaneIdx = laneIdx;
-        v.d = dTarget;
-        v.s = spawnS;
-        v.desiredSpeedMps = pickDesiredSpeed(v.proto.category, profile);
-        v.speedMps = v.desiredSpeedMps;
-        v.braking = false;
-        v.steerAngle = 0;
-        v.overtakeCooldown = 4.5 + Math.random() * 4.0;
-        v.group.visible = true;
+        activateVehicleAt(v, spawnS, laneIdx, dir, profile, null);
         activeCount++;
       }
-      if (activeCount > 0) state.initialized = true;
+    }
+
+    function getNearestPlazaInfo(s) {
+      const plazas = ApexSim.Track && ApexSim.Track.TOLL_PLAZAS;
+      if (!plazas) return null;
+      for (let i = 0; i < plazas.length; i++) {
+        if (Math.abs(s - plazas[i].sCenter) < 165) return plazas[i];
+      }
+      return null;
     }
 
     function update(dt, sim, camPos3) {
       if (!state.enabled || !state.ready || !sim || sim.paused) return;
       const clampedDt = Math.min(dt, 0.05);
+      state.simTime += clampedDt;
+      state.frameCounter++;
       const profile = ROAD_PROFILES[state.profileName] || ROAD_PROFILES.expressway;
       const maxLen = ApexSim.Track.EXPRESSWAY_LENGTH_M;
 
-      // Approximate player s & d on expressway
+      // Update AI-only toll gate timers
+      for (const k in state.plazaGateTimers) {
+        state.plazaGateTimers[k] -= clampedDt;
+        if (state.plazaGateTimers[k] <= 0) delete state.plazaGateTimers[k];
+      }
+
       const near = ApexSim.Track.getSurfaceInfo ? ApexSim.Track.getSurfaceInfo(sim.pos.x, sim.pos.y) : null;
       const playerS = near && near.onExpressway ? near.s : Math.max(0, sim.pos.x);
       const playerD = near && near.onExpressway ? near.lateral : 0;
       const playerOk = !!(near && near.onExpressway);
 
-      // Despawn vehicles outside active 340m window
+      // Despawn vehicles well beyond the visible streaming horizon
       for (let i = 0; i < state.pool.length; i++) {
         const v = state.pool[i];
         if (!v.active) continue;
-        if (Math.abs(v.s - playerS) > 350 || v.s < 35 || v.s > maxLen - 140) {
+        const relS = v.s - playerS;
+        if (relS > DESPAWN_AHEAD || relS < -DESPAWN_BEHIND || v.s < 35 || v.s > maxLen - 140) {
           v.active = false;
+          v.lodLevel = 0;
           v.group.visible = false;
         }
       }
 
-      // Periodically top up traffic pool
+      rebuildSpatialGrid();
+
       state.lastSpawnCheck += clampedDt;
-      if (state.lastSpawnCheck > 0.35) {
+      if (state.lastSpawnCheck > 0.30) {
         state.lastSpawnCheck = 0;
         spawnAroundPlayer(playerS, playerD, playerOk);
       }
 
-      // Update each active AI vehicle
+      const camX = camPos3 ? camPos3.x : 0;
+      const camZ = camPos3 ? camPos3.z : 0;
+
       for (let i = 0; i < state.pool.length; i++) {
         const v = state.pool[i];
         if (!v.active) continue;
@@ -474,64 +623,124 @@
         if (v.overtakeCooldown > 0) v.overtakeCooldown -= clampedDt;
         const catSpec = CATEGORY_SPECS[v.proto.category] || CATEGORY_SPECS.hatchback;
 
-        // 1. Detect closest leader ahead in same lane (other AI + player)
+        // Throttle AI neighbor checks for far LOD 1 vehicles (update every 3rd frame)
+        const isFarLod = v.lodLevel === 1;
+        const runAi = !isFarLod || ((i + state.frameCounter) % 3 === 0);
+
         let minGap = 999;
         let leaderSpeed = v.desiredSpeedMps;
-        for (let j = 0; j < state.pool.length; j++) {
-          if (i === j) continue;
-          const o = state.pool[j];
-          if (!o.active) continue;
-          if (Math.abs(o.d - v.d) > 2.2) continue;
-          const ds = (o.s - v.s) * v.dir;
-          if (ds > 0) {
-            const gap = ds - (v.proto.length + o.proto.length) * 0.5;
-            if (gap < minGap) {
-              minGap = gap;
-              leaderSpeed = o.speedMps;
+        const myCell = Math.floor(v.s / SPATIAL_CELL_M);
+
+        if (runAi) {
+          for (let c = myCell - 2; c <= myCell + 2; c++) {
+            const bucket = state.spatialCells.get(c);
+            if (!bucket) continue;
+            for (let k = 0; k < bucket.length; k++) {
+              const o = bucket[k];
+              if (o === v) continue;
+              if (Math.abs(o.d - v.d) > 2.2) continue;
+              const ds = (o.s - v.s) * v.dir;
+              if (ds > 0) {
+                const gap = ds - (v.proto.length + o.proto.length) * 0.5;
+                if (gap < minGap) {
+                  minGap = gap;
+                  leaderSpeed = o.speedMps;
+                }
+              }
             }
           }
-        }
-        // Check if player blocks this AI vehicle's path
-        if (playerOk && Math.abs(playerD - v.d) < (v.proto.width + 2.1) * 0.55) {
-          const dsP = (playerS - v.s) * v.dir;
-          if (dsP > 0 && dsP < 90) {
-            const gapP = dsP - (v.proto.length + 4.7) * 0.5;
-            if (gapP < minGap) {
-              minGap = gapP;
-              leaderSpeed = Math.max(0, sim.speedMps * (v.dir === 1 ? 1 : -1));
+
+          // Player obstacle detection
+          if (playerOk && Math.abs(playerD - v.d) < (v.proto.width + 2.1) * 0.55) {
+            const dsP = (playerS - v.s) * v.dir;
+            if (dsP > 0 && dsP < 95) {
+              const gapP = dsP - (v.proto.length + 4.8) * 0.5;
+              if (gapP < minGap) {
+                minGap = gapP;
+                leaderSpeed = Math.max(0, sim.speedMps * (v.dir === 1 ? 1 : -1));
+              }
             }
           }
+          v._cachedMinGap = minGap;
+          v._cachedLeaderSpeed = leaderSpeed;
+        } else {
+          minGap = v._cachedMinGap !== undefined ? v._cachedMinGap : 999;
+          leaderSpeed = v._cachedLeaderSpeed !== undefined ? v._cachedLeaderSpeed : v.desiredSpeedMps;
         }
 
-        // 2. Overtaking on the RIGHT (smaller laneIdx) or returning LEFT after pass
-        if (profile.allowOvertake && v.targetLaneIdx === v.laneIdx && v.overtakeCooldown <= 0) {
-          const safeDist = 14 + v.speedMps * 1.25;
-          if (minGap < safeDist + 14 && leaderSpeed < v.desiredSpeedMps - 4.0 &&
-              catSpec.canOvertake && v.laneIdx > 0) {
-            const rightLane = v.laneIdx - 1;
-            const dRight = laneCenterOffset(rightLane, v.dir, profile);
-            if (isLaneClear(v.s, dRight, v.dir, 30, 42, v, playerS, playerD, playerOk)) {
-              v.targetLaneIdx = rightLane;
-              v.overtakeCooldown = 6.5;
+        // Toll plaza approach, lane queueing & barrier clearance
+        const plaza = getNearestPlazaInfo(v.s);
+        let targetD = laneCenterOffset(v.targetLaneIdx, v.dir, profile);
+        let tollCapSpeed = 999;
+        if (plaza) {
+          const dirStr = v.dir === 1 ? "east" : "west";
+          if (v.assignedTollLane < 0) {
+            // Pick closest matching toll lane, avoiding player's active lane if possible
+            let bestLi = -1, bestDist = 999;
+            for (let li = 0; li < plaza.lanes.length; li++) {
+              const ln = plaza.lanes[li];
+              if (ln.dir !== dirStr) continue;
+              const distL = Math.abs(v.d - ln.latCenter) + (sim.toll && sim.toll.activeLaneIdx === li ? 6.0 : 0);
+              if (distL < bestDist) { bestDist = distL; bestLi = li; }
             }
-          } else if (v.laneIdx < catSpec.maxLane && minGap > 50) {
-            const leftLane = v.laneIdx + 1;
-            const dLeft = laneCenterOffset(leftLane, v.dir, profile);
-            if (isLaneClear(v.s, dLeft, v.dir, 32, 40, v, playerS, playerD, playerOk)) {
-              v.targetLaneIdx = leftLane;
-              v.overtakeCooldown = 6.5;
+            v.assignedTollLane = bestLi;
+          }
+          if (v.assignedTollLane >= 0) {
+            const ln = plaza.lanes[v.assignedTollLane];
+            targetD = ln.latCenter;
+            const barrierS = plaza.sCenter + (v.dir === 1 ? 2.5 : -2.5);
+            const distToBarrier = (barrierS - v.s) * v.dir - v.proto.length * 0.5;
+            if (distToBarrier > -1.5 && distToBarrier < 120) {
+              tollCapSpeed = distToBarrier < 22 ? 6.0 : 12.0;
+              const tKey = `${plaza.id}_${v.assignedTollLane}`;
+              const tState = sim.toll && sim.toll.plazas ? sim.toll.plazas[plaza.id] : null;
+              const playerOpen = tState && tState.laneOpenFrac && tState.laneOpenFrac[v.assignedTollLane] >= 0.65;
+              const aiOpen = (state.plazaGateTimers[tKey] || 0) > 0;
+
+              if (distToBarrier < 4.8 && !playerOpen && !aiOpen) {
+                tollCapSpeed = 0;
+                v.tollWaitTimer += clampedDt;
+                if (v.tollWaitTimer > 1.8) {
+                  state.plazaGateTimers[tKey] = 2.4;
+                  v.tollWaitTimer = 0;
+                }
+              }
             }
           }
+        } else {
+          v.assignedTollLane = -1;
+          v.tollWaitTimer = 0;
+
+          // Indian highway overtaking: overtake on RIGHT (smaller laneIdx), return LEFT when clear
+          if (runAi && profile.allowOvertake && v.targetLaneIdx === v.laneIdx && v.overtakeCooldown <= 0) {
+            const safeDist = 14 + v.speedMps * 1.25;
+            if (minGap < safeDist + 14 && leaderSpeed < v.desiredSpeedMps - 3.5 &&
+                catSpec.canOvertake && v.laneIdx > 0) {
+              const rightLane = v.laneIdx - 1;
+              const dRight = laneCenterOffset(rightLane, v.dir, profile);
+              if (isLaneClear(v.s, dRight, v.dir, 32, 45, v, playerS, playerD, playerOk)) {
+                v.targetLaneIdx = rightLane;
+                v.overtakeCooldown = 6.5;
+              }
+            } else if (v.laneIdx < catSpec.maxLane && minGap > 52) {
+              const leftLane = v.laneIdx + 1;
+              const dLeft = laneCenterOffset(leftLane, v.dir, profile);
+              if (isLaneClear(v.s, dLeft, v.dir, 34, 42, v, playerS, playerD, playerOk)) {
+                v.targetLaneIdx = leftLane;
+                v.overtakeCooldown = 6.5;
+              }
+            }
+          }
+          targetD = laneCenterOffset(v.targetLaneIdx, v.dir, profile);
         }
 
-        // 3. Smooth gradual lane-change lateral glide (~4s per lane, never sudden)
-        const targetD = laneCenterOffset(v.targetLaneIdx, v.dir, profile);
+        // Smooth gradual lateral glide
         const dErr = targetD - v.d;
         if (Math.abs(dErr) > 0.04) {
-          const latStep = Math.sign(dErr) * Math.min(Math.abs(dErr), 0.85 * clampedDt);
+          const latStep = Math.sign(dErr) * Math.min(Math.abs(dErr), 0.90 * clampedDt);
           v.d += latStep;
           v.steerAngle = M.clamp(dErr * 0.045 * v.dir, -0.14, 0.14);
-          if (Math.abs(targetD - v.d) <= 0.05) {
+          if (!plaza && Math.abs(targetD - v.d) <= 0.05) {
             v.d = targetD;
             v.laneIdx = v.targetLaneIdx;
           }
@@ -539,18 +748,16 @@
           v.steerAngle = M.lerp(v.steerAngle, 0, Math.min(1, clampedDt * 6));
         }
 
-        // 4. Longitudinal speed control (gradual accel & smooth braking)
-        const safeGap = 8 + v.speedMps * 1.15;
-        let targetSpeed = v.desiredSpeedMps;
-        // Slow down near toll plazas
-        if (Math.abs(v.s - 18000) < 95 || Math.abs(v.s - 38000) < 95) {
-          targetSpeed = Math.min(targetSpeed, 11.0);
-        }
+        // Natural speed micro-variation & smooth accel/braking
+        const wave = Math.sin(state.simTime * 0.45 + v.speedPhase) * 0.55;
+        let targetSpeed = Math.min(tollCapSpeed, Math.max(4.0, v.desiredSpeedMps + wave));
+        if (tollCapSpeed === 0) targetSpeed = 0;
 
+        const safeGap = 7.5 + v.speedMps * 1.15;
         v.braking = false;
-        if (minGap < 4.5) {
+        if (minGap < 4.2 || tollCapSpeed === 0) {
           targetSpeed = 0;
-          v.speedMps = Math.max(0, v.speedMps - 11.0 * clampedDt);
+          v.speedMps = Math.max(0, v.speedMps - (catSpec.decel * 1.35) * clampedDt);
           v.braking = true;
         } else if (minGap < safeGap) {
           targetSpeed = Math.min(targetSpeed, Math.max(0, leaderSpeed * 0.94));
@@ -558,16 +765,15 @@
         }
 
         if (v.speedMps < targetSpeed) {
-          v.speedMps = Math.min(targetSpeed, v.speedMps + 2.8 * clampedDt);
-        } else if (!v.braking && v.speedMps > targetSpeed) {
-          v.speedMps = Math.max(targetSpeed, v.speedMps - 4.8 * clampedDt);
-        } else if (v.braking && v.speedMps > targetSpeed) {
-          v.speedMps = Math.max(targetSpeed, v.speedMps - 7.5 * clampedDt);
+          v.speedMps = Math.min(targetSpeed, v.speedMps + catSpec.accel * clampedDt);
+        } else if (v.speedMps > targetSpeed) {
+          const rate = v.braking ? catSpec.decel : catSpec.decel * 0.55;
+          v.speedMps = Math.max(targetSpeed, v.speedMps - rate * clampedDt);
         }
 
         v.s += v.dir * v.speedMps * clampedDt;
 
-        // 5. Place mesh on expressway surface + slope
+        // Place vehicle on road surface
         const pt = ApexSim.Track.getPointAtS(v.s);
         const ptAhead = ApexSim.Track.getPointAtS(v.s + v.dir * 2.0);
         const wx = pt.x + pt.nx * v.d;
@@ -581,16 +787,34 @@
 
         const p3 = M.isoVecToThree({ x: wx, y: wy, z: wz });
         v.group.position.set(p3.x, p3.y, p3.z);
-        const dx3 = p3.x - (camPos3 ? camPos3.x : 0);
-        const dz3 = p3.z - (camPos3 ? camPos3.z : 0);
+        const dx3 = p3.x - camX;
+        const dz3 = p3.z - camZ;
         const distSq = dx3 * dx3 + dz3 * dz3;
 
-        // Distance-based LOD culling (> 420m hidden)
-        if (distSq > 420 * 420) {
+        if (distSq > MAX_VISIBLE_DIST * MAX_VISIBLE_DIST) {
           v.group.visible = false;
+          v.lodLevel = 0;
           continue;
         }
         v.group.visible = true;
+
+        // 3-Tier LOD selection with hysteresis (zero popping/flickering)
+        let nextLod = v.lodLevel || 1;
+        if (nextLod === 0) {
+          nextLod = distSq <= LOD3_ENTER_DIST * LOD3_ENTER_DIST ? 3 : distSq <= LOD2_ENTER_DIST * LOD2_ENTER_DIST ? 2 : 1;
+        } else if (nextLod === 1) {
+          if (distSq <= LOD2_ENTER_DIST * LOD2_ENTER_DIST) nextLod = distSq <= LOD3_ENTER_DIST * LOD3_ENTER_DIST ? 3 : 2;
+        } else if (nextLod === 2) {
+          if (distSq > LOD2_EXIT_DIST * LOD2_EXIT_DIST) nextLod = 1;
+          else if (distSq <= LOD3_ENTER_DIST * LOD3_ENTER_DIST) nextLod = 3;
+        } else if (nextLod === 3) {
+          if (distSq > LOD3_EXIT_DIST * LOD3_EXIT_DIST) nextLod = distSq > LOD2_EXIT_DIST * LOD2_EXIT_DIST ? 1 : 2;
+        }
+        if (nextLod !== v.lodLevel) {
+          v.lodLevel = nextLod;
+          v.lod1Mesh.visible = nextLod === 1;
+          v.detailMesh.visible = nextLod >= 2;
+        }
 
         const slopePitch = Math.atan2(ptAhead.z - pt.z, 2.0);
         const qYaw = M.quatFromAxisAngle(0, 0, 1, v.yaw);
@@ -598,22 +822,24 @@
         const q3 = M.isoQuatToThree(M.quatMul(qYaw, qPitch));
         v.group.quaternion.set(q3.x, q3.y, q3.z, q3.w);
 
-        // 6. Spin wheels & steer front wheels when within 180m
-        if (distSq < 180 * 180 && v.spinWheels.length) {
+        // LOD 2/3 wheel spin, LOD 3 steering & brake lights
+        if (nextLod >= 2 && v.spinWheels.length) {
           v.wheelSpin += (v.speedMps / Math.max(0.2, v.proto.wheelRadius)) * clampedDt;
-          for (let w = 0; w < v.spinWheels.length; w++) {
-            v.spinWheels[w].rotation.x = -v.wheelSpin;
+          if (nextLod === 3 || (state.frameCounter & 1) === 0) {
+            for (let w = 0; w < v.spinWheels.length; w++) v.spinWheels[w].rotation.x = -v.wheelSpin;
           }
-          for (let sIdx = 0; sIdx < v.steerPivots.length; sIdx++) {
-            v.steerPivots[sIdx].rotation.y = v.steerAngle;
+          if (nextLod === 3) {
+            for (let sIdx = 0; sIdx < v.steerPivots.length; sIdx++) v.steerPivots[sIdx].rotation.y = v.steerAngle;
           }
+        }
+        if (nextLod === 3 && v.lightMats.length && v.braking !== v.wasBraking) {
+          v.wasBraking = v.braking;
+          const em = v.braking ? 1.8 : 0.0;
+          for (let lm = 0; lm < v.lightMats.length; lm++) v.lightMats[lm].emissiveIntensity = em;
         }
       }
     }
 
-    /**
-     * Resolves player-vs-traffic collisions with realistic impulse, push-out & damage.
-     */
     function resolvePlayerCollisions(sim) {
       if (!state.enabled || !state.ready) return;
       const hw = sim.spec.chassis.width ? sim.spec.chassis.width * 0.5 : sim.spec.style.width * 0.48;
@@ -624,7 +850,7 @@
 
       for (let i = 0; i < state.pool.length; i++) {
         const v = state.pool[i];
-        if (!v.active || !v._placed) continue;
+        if (!v.active || !v._placed || v.lodLevel < 2) continue;
         const dx0 = sim.pos.x - v.worldPos.x;
         const dy0 = sim.pos.y - v.worldPos.y;
         if (dx0 * dx0 + dy0 * dy0 > 85) continue;
@@ -638,7 +864,6 @@
         for (let a = 0; a < sampleOffsets.length; a++) {
           const px = sim.pos.x + fwd.x * sampleOffsets[a];
           const py = sim.pos.y + fwd.y * sampleOffsets[a];
-          // Project onto AI longitudinal axis
           const relX = px - v.worldPos.x;
           const relY = py - v.worldPos.y;
           const proj = M.clamp(relX * aiFwdX + relY * aiFwdY, -hlAi, hlAi);
@@ -677,13 +902,24 @@
     }
 
     function getStatus() {
-      let active = 0;
-      for (let i = 0; i < state.pool.length; i++) if (state.pool[i].active) active++;
+      let active = 0, lod1 = 0, lod2 = 0, lod3 = 0;
+      for (let i = 0; i < state.pool.length; i++) {
+        const v = state.pool[i];
+        if (!v.active) continue;
+        active++;
+        if (v.lodLevel === 1) lod1++;
+        else if (v.lodLevel === 2) lod2++;
+        else if (v.lodLevel === 3) lod3++;
+      }
       return {
         ready: state.ready,
         loading: state.loading,
         prototypeCount: state.prototypes.length,
         activeCount: active,
+        lod1Count: lod1,
+        lod2Count: lod2,
+        lod3Count: lod3,
+        maxVisibleDistM: MAX_VISIBLE_DIST,
         maxActive: state.maxActive,
         categories: Object.keys(state.byCategory),
       };
@@ -693,12 +929,12 @@
       load: loadTrafficPack,
       update,
       resolvePlayerCollisions,
+      setProfile: (name) => { if (ROAD_PROFILES[name]) state.profileName = name; },
       setMaxActive: (n) => {
-        state.maxActive = M.clamp(Math.round(n), 0, 28);
+        state.maxActive = M.clamp(Math.round(n), 0, 64);
         if (state.ready && state.maxActive > state.pool.length) {
           ensurePoolSize(state.maxActive);
         }
-        // Trim excess active vehicles if density lowered
         let kept = 0;
         for (let i = 0; i < state.pool.length; i++) {
           const v = state.pool[i];
@@ -707,6 +943,7 @@
             if (kept > state.maxActive) {
               v.active = false;
               v._placed = false;
+              v.lodLevel = 0;
               v.group.visible = false;
             }
           }
@@ -715,7 +952,7 @@
       setEnabled: (on) => {
         state.enabled = !!on;
         if (!state.enabled) {
-          for (const v of state.pool) { v.active = false; v.group.visible = false; }
+          for (const v of state.pool) { v.active = false; v.lodLevel = 0; v.group.visible = false; }
         }
       },
       getStatus,
@@ -724,9 +961,14 @@
     };
   }
 
+  let _activeSystem = null;
   ApexSim.Traffic = {
     ROAD_PROFILES,
     CATEGORY_SPECS,
-    createTrafficSystem,
+    createTrafficSystem: (scene) => {
+      _activeSystem = createTrafficSystem(scene);
+      return _activeSystem;
+    },
+    getActiveSystem: () => _activeSystem,
   };
 })(window);

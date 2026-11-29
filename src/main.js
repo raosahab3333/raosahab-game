@@ -430,8 +430,8 @@
       },
       onTrafficDensityChange(level) {
         if (!traffic) return;
-        const map = { off: 0, low: 10, medium: 18, high: 28 };
-        const count = map[level] !== undefined ? map[level] : 10;
+        const map = { off: 0, low: 14, normal: 26, medium: 26, high: 42, very_high: 64 };
+        const count = map[level] !== undefined ? map[level] : 26;
         traffic.setEnabled(count > 0);
         traffic.setMaxActive(count);
       },

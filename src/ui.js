@@ -937,8 +937,10 @@
     }
     const setTrafficDensity = document.getElementById("set-traffic-density");
     if (setTrafficDensity) {
-      let savedDens = "low";
-      try { savedDens = global.localStorage.getItem("bharatdrive_traffic_density_v1") || "low"; } catch (_) {}
+      const isCoarse = typeof global.matchMedia === "function" && global.matchMedia("(pointer: coarse)").matches;
+      let savedDens = isCoarse ? "low" : "normal";
+      try { savedDens = global.localStorage.getItem("bharatdrive_traffic_density_v1") || savedDens; } catch (_) {}
+      if (savedDens === "medium") savedDens = "normal";
       setTrafficDensity.value = savedDens;
       if (callbacks.onTrafficDensityChange) callbacks.onTrafficDensityChange(savedDens);
       setTrafficDensity.addEventListener("change", (e) => {
