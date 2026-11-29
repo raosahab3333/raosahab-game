@@ -48,6 +48,121 @@
   }
 
   /**
+   * Downloads a GLB with Cache API lookup + HTTP Range resume & stall recovery
+   * so mobile connections never get stuck mid-download, then parses via GLTFLoader.
+   */
+  async function loadGlbResilient(loader, url, label, expectedBytes, onLoad, onError) {
+    const onProgress = makeGlbProgressHandler(label, expectedBytes);
+    const basePath = url.substring(0, url.lastIndexOf("/") + 1);
+    const parseBuffer = (buf) => {
+      setModelLoadStatus(`Parsing ${label} 3D model...`, 99);
+      // Yield a frame so UI updates before synchronous GLTF parse
+      setTimeout(() => loader.parse(buf, basePath, onLoad, onError), 16);
+    };
+
+    try {
+      // 1. Check Cache API first for instant offline/repeat load
+      if (typeof caches !== "undefined") {
+        try {
+          const cache = await caches.open("bharatdrive-glb-v1");
+          const cached = await cache.match(url);
+          if (cached) {
+            const buf = await cached.arrayBuffer();
+            if (!expectedBytes || buf.byteLength >= expectedBytes * 0.9) {
+              parseBuffer(buf);
+              return;
+            }
+          }
+        } catch (_) {}
+      }
+
+      // 2. Fallback to standard loader if ReadableStream is unavailable
+      if (typeof fetch !== "function" || typeof ReadableStream === "undefined") {
+        loader.load(url, onLoad, onProgress, onError);
+        return;
+      }
+
+      const chunks = [];
+      let received = 0;
+      let total = expectedBytes || 0;
+      const maxAttempts = 6;
+
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+        let stallTimer = null;
+        const resetStall = () => {
+          if (stallTimer) clearTimeout(stallTimer);
+          if (ctrl) stallTimer = setTimeout(() => ctrl.abort(), 12000);
+        };
+
+        try {
+          const headers = received > 0 ? { Range: `bytes=${received}-` } : {};
+          resetStall();
+          const resp = await fetch(url, { headers, signal: ctrl ? ctrl.signal : undefined });
+          if (!resp.ok && resp.status !== 206) {
+            throw new Error(`HTTP ${resp.status}`);
+          }
+          // If server ignored Range and sent full 200, reset buffer
+          if (received > 0 && resp.status === 200) {
+            chunks.length = 0;
+            received = 0;
+          }
+          if (!total) {
+            const cl = Number(resp.headers.get("content-length") || 0);
+            if (cl > 0) total = received + cl;
+          }
+          const reader = resp.body && resp.body.getReader ? resp.body.getReader() : null;
+          if (!reader) {
+            const buf = await resp.arrayBuffer();
+            if (stallTimer) clearTimeout(stallTimer);
+            parseBuffer(buf);
+            return;
+          }
+
+          while (true) {
+            resetStall();
+            const { done, value } = await reader.read();
+            if (done) break;
+            if (value && value.byteLength) {
+              chunks.push(value);
+              received += value.byteLength;
+              onProgress({ loaded: received, total });
+            }
+          }
+          if (stallTimer) clearTimeout(stallTimer);
+          if (!expectedBytes || received >= expectedBytes) break;
+          // Incomplete stream — retry from `received`
+          setModelLoadStatus(`Resuming ${label} download (${Math.round((received / (total || 1)) * 100)}%)...`, Math.min(98, Math.round((received / (total || 1)) * 100)));
+        } catch (err) {
+          if (stallTimer) clearTimeout(stallTimer);
+          if (attempt === maxAttempts - 1) throw err;
+          const pct = total ? Math.min(98, Math.round((received / total) * 100)) : 50;
+          setModelLoadStatus(`Reconnecting ${label} (${pct}%)...`, pct);
+          await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
+        }
+      }
+
+      const merged = new Uint8Array(received);
+      let offset = 0;
+      for (const c of chunks) {
+        merged.set(c, offset);
+        offset += c.byteLength;
+      }
+
+      // Store in Cache API for future instant loads (ignore quota errors)
+      if (typeof caches !== "undefined") {
+        caches.open("bharatdrive-glb-v1").then((cache) =>
+          cache.put(url, new Response(merged, { headers: { "Content-Type": "model/gltf-binary" } }))
+        ).catch(() => {});
+      }
+
+      parseBuffer(merged.buffer);
+    } catch (err) {
+      if (typeof onError === "function") onError(err);
+    }
+  }
+
+  /**
    * Builds modular 3D exterior, armour, and auxiliary lighting attachments shared by both
    * the live driving vehicle and the Workshop 3D preview.
    */
@@ -725,8 +840,11 @@
     const loader = new THREE.GLTFLoader();
     setModelLoadStatus("Loading Scorpio-N 3D model: 0%", 2);
     _readyPromise = new Promise((resolve, reject) => {
-      loader.load(
-        "https://github.com/raosahab3333/raosahab-game/releases/download/v1.0-assets/scorpio_n.glb",
+      loadGlbResilient(
+        loader,
+        "assets/vehicles/scorpio_n.glb",
+        "Scorpio-N",
+        57813844,
         (gltf) => {
           setModelLoadStatus(null);
           if (buildGen !== _buildGeneration) {
@@ -1202,7 +1320,6 @@
           if (typeof onReady === "function") onReady(parts);
           resolve(parts);
         },
-        makeGlbProgressHandler("Scorpio-N", 57813844),
         (err) => {
           setModelLoadStatus("Failed to load Scorpio-N 3D model — please refresh", 100);
           console.error("Failed to load scorpio_n.glb:", err);
@@ -1753,8 +1870,11 @@
       _defenderGlbLoadPromise = new Promise((resolveLoad, rejectLoad) => {
         const loader = new THREE.GLTFLoader();
         setModelLoadStatus("Loading Defender 110 3D model: 0%", 2);
-        loader.load(
-          "https://github.com/raosahab3333/raosahab-game/releases/download/v1.0-assets/defender_110.glb",
+        loadGlbResilient(
+          loader,
+          "assets/vehicles/defender_110.glb",
+          "Defender 110",
+          23758140,
           (gltf) => {
             setModelLoadStatus(null);
             const rawScene = gltf.scene;
@@ -1772,7 +1892,6 @@
             pivot.updateMatrixWorld(true);
             resolveLoad({ rawScene, pivot });
           },
-          makeGlbProgressHandler("Defender 110", 23758140),
           (err) => {
             setModelLoadStatus("Failed to load Defender 110 3D model — please refresh", 100);
             _defenderGlbLoadPromise = null;

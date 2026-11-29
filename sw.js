@@ -1,5 +1,5 @@
 // BharatDrive 3D — Service Worker (PWA install support)
-const CACHE = "bharatdrive-v1";
+const CACHE = "bharatdrive-v2";
 const PRECACHE = [
   "/raosahab-game/",
   "/raosahab-game/index.html",
@@ -14,14 +14,12 @@ self.addEventListener("install", e => {
 });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(keys =>
-    Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))
+    Promise.all(keys.filter(k => k !== CACHE && k !== "bharatdrive-glb-v1").map(k => caches.delete(k)))
   ).then(() => self.clients.claim()));
 });
-// Network-first for GLB assets, cache-first for everything else
+// Let browser stream large GLB / Range requests directly without SW buffering
 self.addEventListener("fetch", e => {
-  if (e.request.url.includes(".glb")) {
-    // Always network for large 3D models
-    e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+  if (e.request.url.includes(".glb") || e.request.headers.has("range")) {
     return;
   }
   e.respondWith(
