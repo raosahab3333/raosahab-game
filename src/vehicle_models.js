@@ -726,7 +726,7 @@
     setModelLoadStatus("Loading Scorpio-N 3D model: 0%", 2);
     _readyPromise = new Promise((resolve, reject) => {
       loader.load(
-        "assets/vehicles/scorpio_n.glb",
+        "https://github.com/raosahab3333/raosahab-game/releases/download/v1.0-assets/scorpio_n.glb",
         (gltf) => {
           setModelLoadStatus(null);
           if (buildGen !== _buildGeneration) {
@@ -1754,7 +1754,7 @@
         const loader = new THREE.GLTFLoader();
         setModelLoadStatus("Loading Defender 110 3D model: 0%", 2);
         loader.load(
-          "assets/vehicles/defender_110.glb",
+          "https://github.com/raosahab3333/raosahab-game/releases/download/v1.0-assets/defender_110.glb",
           (gltf) => {
             setModelLoadStatus(null);
             const rawScene = gltf.scene;
