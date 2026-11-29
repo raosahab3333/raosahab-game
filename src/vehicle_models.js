@@ -2178,14 +2178,14 @@
     const attachments = createAttachmentGroup(cgH);
     carRoot.add(attachments.group);
 
-    // Lightweight invisible-color real-time shadow proxy
+    // Lightweight invisible-color real-time shadow proxy (inset cleanly inside body so it never self-shadows doors)
     const shadowProxyGrp = new THREE.Group();
     const shadowProxyMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
-    const proxyHull = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.72, len * 0.90), shadowProxyMat);
-    proxyHull.position.set(0, 0.78 - cgH, 0.08);
+    const proxyHull = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.58, len * 0.82), shadowProxyMat);
+    proxyHull.position.set(0, 0.76 - cgH, 0.06);
     proxyHull.castShadow = true;
-    const proxyCabin = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.62, len * 0.54), shadowProxyMat);
-    proxyCabin.position.set(0, 1.44 - cgH, 0.42);
+    const proxyCabin = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.54, len * 0.48), shadowProxyMat);
+    proxyCabin.position.set(0, 1.38 - cgH, 0.40);
     proxyCabin.castShadow = true;
     shadowProxyGrp.add(proxyHull, proxyCabin);
     carRoot.add(shadowProxyGrp);
@@ -2298,13 +2298,13 @@
           const envTex = assets && assets.envTex ? assets.envTex : null;
           const stealthMat = new THREE.MeshPhysicalMaterial({
             color: new THREE.Color(spec.color || "#141820"),
-            metalness: 0.56,
-            roughness: 0.16,
-            clearcoat: 0.96,
-            clearcoatRoughness: 0.06,
+            metalness: 0.48,
+            roughness: 0.20,
+            clearcoat: 0.88,
+            clearcoatRoughness: 0.08,
             envMap: envTex,
-            envMapIntensity: 1.65,
-            side: THREE.DoubleSide,
+            envMapIntensity: 1.35,
+            side: THREE.FrontSide,
           });
           const clearGlassMat = new THREE.MeshPhysicalMaterial({
             color: new THREE.Color(0x0f1a24),
@@ -2316,15 +2316,15 @@
             envMap: envTex,
             envMapIntensity: 1.35,
             depthWrite: false,
-            side: THREE.DoubleSide,
+            side: THREE.FrontSide,
           });
           const chromeMat = new THREE.MeshStandardMaterial({
             color: 0xe2e8f0,
             metalness: 0.78,
             roughness: 0.18,
             envMap: envTex,
-            envMapIntensity: 1.55,
-            side: THREE.DoubleSide,
+            envMapIntensity: 1.45,
+            side: THREE.FrontSide,
           });
           const trimDarkMat = new THREE.MeshStandardMaterial({
             color: 0x1e242e,
@@ -2332,7 +2332,7 @@
             roughness: 0.48,
             envMap: envTex,
             envMapIntensity: 0.85,
-            side: THREE.DoubleSide,
+            side: THREE.FrontSide,
           });
           const interiorMats = [];
           parts.custom = { stealthMat, clearGlassMat, envReflectiveMats: [stealthMat, clearGlassMat, chromeMat, trimDarkMat], interiorMats };
@@ -2341,7 +2341,7 @@
             const cm = mat.clone();
             cm.emissive = new THREE.Color(hex);
             cm.emissiveIntensity = 0;
-            cm.side = THREE.DoubleSide;
+            cm.side = THREE.FrontSide;
             return cm;
           };
 
@@ -2354,7 +2354,7 @@
             const nm = obj.name || "";
             const mName = (obj.material.name || "").toLowerCase();
             obj.castShadow = false;
-            obj.receiveShadow = true;
+            obj.receiveShadow = false;
 
             let isDynamicLight = false;
             if (mName === "carpaint") {
@@ -2386,7 +2386,7 @@
               obj.material = lm;
               headMats.push(lm);
             } else {
-              obj.material.side = THREE.DoubleSide;
+              obj.material.side = THREE.FrontSide;
               if (obj.material.color && obj.material.color.r < 0.04 && obj.material.color.g < 0.04 && obj.material.color.b < 0.04) {
                 obj.material.color.setHex(0x232934);
               }
@@ -2474,7 +2474,7 @@
             mg.setIndex(new THREE.BufferAttribute(idx, 1));
             const mm = new THREE.Mesh(mg, mat);
             mm.castShadow = false;
-            mm.receiveShadow = true;
+            mm.receiveShadow = false;
             carRoot.add(mm);
             shellMeshes.push(mm);
           }
