@@ -1,5 +1,5 @@
-// BharatDrive 3D — Service Worker (PWA install support)
-const CACHE = "bharatdrive-v2";
+// BharatDrive / Bharat Simulator — Service Worker (Network-first for code so all devices auto-refresh)
+const CACHE = "bharatdrive-v3";
 const PRECACHE = [
   "/raosahab-game/",
   "/raosahab-game/index.html",
@@ -17,18 +17,19 @@ self.addEventListener("activate", e => {
     Promise.all(keys.filter(k => k !== CACHE && k !== "bharatdrive-glb-v1").map(k => caches.delete(k)))
   ).then(() => self.clients.claim()));
 });
-// Let browser stream large GLB / Range requests directly without SW buffering
 self.addEventListener("fetch", e => {
   if (e.request.url.includes(".glb") || e.request.headers.has("range")) {
     return;
   }
+  if (e.request.method !== "GET") return;
+  // Network-first so every device immediately receives game updates when online
   e.respondWith(
-    caches.match(e.request).then(cached => cached || fetch(e.request).then(resp => {
-      if (resp && resp.status === 200 && e.request.method === "GET") {
+    fetch(e.request).then(resp => {
+      if (resp && resp.status === 200) {
         const clone = resp.clone();
-        caches.open(CACHE).then(c => c.put(e.request, clone));
+        caches.open(CACHE).then(c => c.put(e.request, clone)).catch(() => {});
       }
       return resp;
-    }))
+    }).catch(() => caches.match(e.request))
   );
 });
