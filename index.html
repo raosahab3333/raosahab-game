@@ -584,27 +584,154 @@
     </div>
   </section>
 
-  <!-- MOBILE TOUCH DRIVING CONTROLS (Active in Mobile Mode or when Touch Overlay enabled) -->
-  <section id="mobile-overlay" class="hidden" aria-label="Mobile Touch Controls">
-    <div class="mob-top-strip">
-      <button id="mob-camera" class="mob-chip" title="Cycle Camera">CAM</button>
-      <button id="mob-radio" class="mob-chip" title="Toggle Radio">RADIO</button>
-      <button id="mob-engine" class="mob-chip" title="Engine Start/Stop">ENG</button>
-      <button id="mob-lights" class="mob-chip" title="Headlights">LIGHTS</button>
-      <button id="mob-gear-down" class="mob-chip" title="Shift Down">G −</button>
-      <button id="mob-gear-up" class="mob-chip" title="Shift Up">G +</button>
-      <button id="mob-menu" class="mob-chip mob-chip-menu" title="Menu & Pause">MENU</button>
-      <button id="mob-fullscreen" class="mob-chip" title="Toggle Fullscreen">⛶</button>
-      <button id="mob-install" class="mob-chip hidden" title="Install App" onclick="window._triggerPwaInstall()">⬇APP</button>
-    </div>
-    <div class="mob-bottom-row">
-      <div class="mob-steer">
-        <button id="mob-left" class="mob-steer-btn" aria-label="Steer Left">◀</button>
-        <button id="mob-right" class="mob-steer-btn" aria-label="Steer Right">▶</button>
+  <!-- MOBILE DRIVING HUD (Active in Mobile Mode or when Touch Overlay enabled) -->
+  <section id="mobile-overlay" class="hidden" aria-label="Mobile Driving HUD">
+    <!-- Top-Left Fuel & Drivetrain Card (sits right beside minimap in mobile mode) -->
+    <div id="mob-left-info" class="mob-panel mob-left-info">
+      <div class="mob-fuel-row">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mob-ico-xs" aria-hidden="true">
+          <path d="M3 22V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v17"/><path d="M3 22h12"/><path d="M6 7h6v5H6z"/><path d="M15 10h2a2 2 0 0 1 2 2v5a2 2 0 0 0 2 2h0a2 2 0 0 0 2-2V9l-3-3"/>
+        </svg>
+        <span id="mob-fuel-val">57 L</span>
+        <span class="mob-dot">·</span>
+        <span id="mob-range-val">~680 km</span>
       </div>
+      <div id="mob-cond-val" class="mob-cond-val">4H · 0% DMG</div>
+    </div>
+
+    <!-- Top-Centre World & Vehicle Status -->
+    <div id="mob-top-center" class="mob-panel mob-top-center">
+      <span class="mob-world-dot"></span>
+      <span class="mob-world-lbl">OPEN WORLD</span>
+      <span class="mob-sep">|</span>
+      <span id="mob-veh-name" class="mob-veh-name">SCORPIO-N Z8L 4WD</span>
+    </div>
+
+    <!-- Top-Right Drive Mode, Utility, 2x4 Action Grid & Radio Strip -->
+    <div id="mob-top-right" class="mob-top-right">
+      <div class="mob-tr-head">
+        <button id="mob-drive-mode" class="mob-panel mob-drive-mode mode-normal" title="Cycle Drive Mode (Normal / Eco / Sport)">
+          <span class="mob-dm-kicker">MODE</span>
+          <span id="mob-drive-mode-lbl" class="mob-dm-val">NORMAL</span>
+        </button>
+        <div class="mob-util-row">
+          <button id="mob-engine" class="mob-util-btn" title="Engine Start/Stop">ENG</button>
+          <button id="mob-fullscreen" class="mob-util-btn" title="Toggle Fullscreen">⛶</button>
+          <button id="mob-install" class="mob-util-btn hidden" title="Install App" onclick="window._triggerPwaInstall()">⬇APP</button>
+          <button id="mob-menu" class="mob-util-btn mob-util-menu" title="Menu &amp; Pause">MENU</button>
+        </div>
+      </div>
+
+      <!-- 2x4 Vehicle Action Grid -->
+      <div class="mob-panel mob-action-grid" role="group" aria-label="Vehicle Actions">
+        <button id="mob-act-tcs" class="mob-act-btn" title="Traction Control">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mob-act-ico"><path d="M12 2l7 4v6c0 5-3.5 9-7 10-3.5-1-7-5-7-10V6l7-4z"/><path d="M9 12l2 2 4-4"/></svg>
+          <span class="mob-act-lbl">TCS</span>
+          <span id="mob-act-tcs-st" class="mob-act-st">ON</span>
+        </button>
+        <button id="mob-act-abs" class="mob-act-btn" title="Anti-Lock Braking">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mob-act-ico"><circle cx="12" cy="12" r="7"/><path d="M5 7a9 9 0 0 0 0 10M19 7a9 9 0 0 1 0 10"/><text x="12" y="15" text-anchor="middle" font-size="7" fill="currentColor" stroke="none" font-weight="700">ABS</text></svg>
+          <span class="mob-act-lbl">ABS</span>
+          <span id="mob-act-abs-st" class="mob-act-st">ON</span>
+        </button>
+        <button id="mob-act-4wd" class="mob-act-btn" title="Switch 2WD / 4WD">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mob-act-ico"><rect x="4" y="4" width="4" height="6" rx="1"/><rect x="16" y="4" width="4" height="6" rx="1"/><rect x="4" y="14" width="4" height="6" rx="1"/><rect x="16" y="14" width="4" height="6" rx="1"/><path d="M8 7h8M8 17h8M12 7v10"/></svg>
+          <span class="mob-act-lbl">2WD/4WD</span>
+          <span id="mob-act-4wd-st" class="mob-act-st">4H</span>
+        </button>
+        <button id="mob-act-lights" class="mob-act-btn" title="Headlights">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mob-act-ico"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.6.6 1 1.5 1 2.5h6c0-1 .4-1.9 1-2.5A6 6 0 0 0 12 3z"/></svg>
+          <span class="mob-act-lbl">LIGHTS</span>
+          <span id="mob-act-lights-st" class="mob-act-st">OFF</span>
+        </button>
+        <button id="mob-act-cam" class="mob-act-btn" title="Cycle Camera">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mob-act-ico"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          <span class="mob-act-lbl">CAMERA</span>
+          <span id="mob-act-cam-st" class="mob-act-st">CHASE</span>
+        </button>
+        <button id="mob-act-horn" class="mob-act-btn" title="Hold for Horn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mob-act-ico"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12"/></svg>
+          <span class="mob-act-lbl">HORN</span>
+          <span class="mob-act-st">HOLD</span>
+        </button>
+        <button id="mob-act-diff" class="mob-act-btn" title="Differential Lock">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mob-act-ico"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+          <span class="mob-act-lbl">DIFF LOCK</span>
+          <span id="mob-act-diff-st" class="mob-act-st">LSD</span>
+        </button>
+        <button id="mob-act-recover" class="mob-act-btn" title="Recover Vehicle (Tap twice to confirm)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mob-act-ico"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+          <span class="mob-act-lbl">RECOVER</span>
+          <span id="mob-act-recover-st" class="mob-act-st">RESET</span>
+        </button>
+      </div>
+
+      <!-- Compact Radio Strip -->
+      <div class="mob-panel mob-radio-strip" role="region" aria-label="Mobile Radio">
+        <span id="mob-radio-live" class="mob-radio-live off"><span class="mob-radio-dot"></span><span id="mob-radio-live-txt">OFF</span></span>
+        <span id="mob-radio-name" class="mob-radio-name">Hindi Gold Radio</span>
+        <div class="mob-radio-btns">
+          <button id="mob-radio-prev" class="mob-r-btn" title="Previous Station">⏮</button>
+          <button id="mob-radio-play" class="mob-r-btn play" title="Play / Pause Radio">▶</button>
+          <button id="mob-radio-next" class="mob-r-btn" title="Next Station">⏭</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Controls Row: Steering | Instrument Cluster | Pedals -->
+    <div class="mob-bottom-row">
+      <!-- Bottom-Left Steering Control -->
+      <div class="mob-steer-dock">
+        <div class="mob-steer-wheel-wrap" aria-hidden="true">
+          <svg id="mob-steer-wheel" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.2" class="mob-wheel-svg">
+            <circle cx="32" cy="32" r="24" stroke-opacity="0.7"/>
+            <circle cx="32" cy="32" r="6" fill="currentColor" stroke="none" opacity="0.85"/>
+            <line x1="10" y1="30" x2="26" y2="32"/>
+            <line x1="54" y1="30" x2="38" y2="32"/>
+            <line x1="32" y1="38" x2="32" y2="56"/>
+            <path d="M29 8h6" stroke="#f97316" stroke-width="4" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="mob-steer">
+          <button id="mob-left" class="mob-steer-btn" aria-label="Steer Left">◀</button>
+          <button id="mob-right" class="mob-steer-btn" aria-label="Steer Right">▶</button>
+        </div>
+      </div>
+
+      <!-- Bottom-Centre Compact Instrument Cluster -->
+      <div id="mob-cluster" class="mob-panel mob-cluster" aria-label="Instrument Cluster">
+        <div class="mob-gauge-wrap">
+          <svg viewBox="0 0 100 60" class="mob-rpm-svg" aria-hidden="true">
+            <path d="M 10 54 A 40 40 0 0 1 90 54" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="7" stroke-linecap="round"/>
+            <path id="mob-rpm-arc" d="M 10 54 A 40 40 0 0 1 90 54" fill="none" stroke="#f97316" stroke-width="7" stroke-linecap="round" stroke-dasharray="126" stroke-dashoffset="126"/>
+          </svg>
+          <div class="mob-speed-block">
+            <div id="mob-speed" class="mob-speed-val">0</div>
+            <div class="mob-speed-unit">KM/H</div>
+          </div>
+        </div>
+        <div class="mob-cluster-meta">
+          <div class="mob-gear-row">
+            <button id="mob-gear-down" class="mob-gear-btn" title="Shift Down">−</button>
+            <span id="mob-gear" class="mob-gear-val">D1</span>
+            <button id="mob-gear-up" class="mob-gear-btn" title="Shift Up">+</button>
+          </div>
+          <div class="mob-telem-line">
+            <span id="mob-rpm-val">750 RPM</span>
+            <span class="mob-dot">·</span>
+            <span id="mob-torque-val">0 Nm</span>
+          </div>
+          <div class="mob-ped-bars">
+            <div class="mob-pbar"><span class="mob-pbar-lbl">THR</span><div class="mob-pbar-trk"><div id="mob-bar-thr" class="mob-pbar-fill thr"></div></div></div>
+            <div class="mob-pbar"><span class="mob-pbar-lbl">BRK</span><div class="mob-pbar-trk"><div id="mob-bar-brk" class="mob-pbar-fill brk"></div></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom-Right Pedals & Handbrake -->
       <div class="mob-pedals">
         <button id="mob-handbrake" class="mob-hbk-btn" aria-label="Handbrake">HBK</button>
-        <button id="mob-brake" class="mob-brake-btn" aria-label="Brake / Reverse">BRK</button>
+        <button id="mob-brake" class="mob-brake-btn" aria-label="Brake / Reverse">BRAKE</button>
         <button id="mob-throttle" class="mob-gas-btn" aria-label="Accelerator">GAS</button>
       </div>
     </div>

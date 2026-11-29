@@ -781,6 +781,45 @@
     bindHold("mob-throttle", "throttle");
     bindHold("mob-brake", "brake");
     bindHold("mob-handbrake", "handbrake");
+    bindHold("mob-act-horn", "horn");
+
+    const mobEls = {
+      fuelVal: document.getElementById("mob-fuel-val"),
+      rangeVal: document.getElementById("mob-range-val"),
+      condVal: document.getElementById("mob-cond-val"),
+      vehName: document.getElementById("mob-veh-name"),
+      driveMode: document.getElementById("mob-drive-mode"),
+      driveModeLbl: document.getElementById("mob-drive-mode-lbl"),
+      engine: document.getElementById("mob-engine"),
+      actTcs: document.getElementById("mob-act-tcs"),
+      actTcsSt: document.getElementById("mob-act-tcs-st"),
+      actAbs: document.getElementById("mob-act-abs"),
+      actAbsSt: document.getElementById("mob-act-abs-st"),
+      act4wd: document.getElementById("mob-act-4wd"),
+      act4wdSt: document.getElementById("mob-act-4wd-st"),
+      actLights: document.getElementById("mob-act-lights"),
+      actLightsSt: document.getElementById("mob-act-lights-st"),
+      actCam: document.getElementById("mob-act-cam"),
+      actCamSt: document.getElementById("mob-act-cam-st"),
+      actDiff: document.getElementById("mob-act-diff"),
+      actDiffSt: document.getElementById("mob-act-diff-st"),
+      actRecover: document.getElementById("mob-act-recover"),
+      actRecoverSt: document.getElementById("mob-act-recover-st"),
+      radioLive: document.getElementById("mob-radio-live"),
+      radioLiveTxt: document.getElementById("mob-radio-live-txt"),
+      radioName: document.getElementById("mob-radio-name"),
+      radioPlay: document.getElementById("mob-radio-play"),
+      steerWheel: document.getElementById("mob-steer-wheel"),
+      speed: document.getElementById("mob-speed"),
+      rpmArc: document.getElementById("mob-rpm-arc"),
+      gear: document.getElementById("mob-gear"),
+      rpmVal: document.getElementById("mob-rpm-val"),
+      torqueVal: document.getElementById("mob-torque-val"),
+      barThr: document.getElementById("mob-bar-thr"),
+      barBrk: document.getElementById("mob-bar-brk"),
+    };
+    let latestSimRef = null;
+    let recoverTimer = null;
 
     const bindTap = (id, fn) => {
       const b = document.getElementById(id);
@@ -793,16 +832,41 @@
     };
     bindTap("mob-gear-up", () => callbacks.onShiftUp());
     bindTap("mob-gear-down", () => callbacks.onShiftDown());
-    bindTap("mob-camera", () => callbacks.onCycleCamera());
-    bindTap("mob-radio", () => {
-      if (els.radioWidget) {
-        const open = els.radioWidget.classList.toggle("mob-radio-open");
-        const btn = document.getElementById("mob-radio");
-        if (btn) btn.classList.toggle("active", open);
+    bindTap("mob-engine", () => callbacks.onToggleEngine());
+    bindTap("mob-drive-mode", () => { if (callbacks.onCycleEcoSportMode) callbacks.onCycleEcoSportMode(); });
+    bindTap("mob-act-tcs", () => callbacks.onToggleTcs());
+    bindTap("mob-act-abs", () => callbacks.onToggleAbs());
+    bindTap("mob-act-4wd", () => {
+      const cur = latestSimRef ? latestSimRef.drivetrain.transferMode : "4H";
+      const next = cur === "2H" ? "4H" : "2H";
+      callbacks.onTransferMode(next);
+    });
+    bindTap("mob-act-lights", () => callbacks.onCycleLights());
+    bindTap("mob-act-cam", () => callbacks.onCycleCamera());
+    bindTap("mob-act-diff", () => callbacks.onToggleDiff("rear"));
+    bindTap("mob-act-recover", () => {
+      const btn = mobEls.actRecover;
+      const st = mobEls.actRecoverSt;
+      if (btn && btn.classList.contains("warn-confirm")) {
+        if (recoverTimer) clearTimeout(recoverTimer);
+        recoverTimer = null;
+        btn.classList.remove("warn-confirm");
+        if (st) st.textContent = "RESET";
+        callbacks.onRecover();
+      } else if (btn) {
+        btn.classList.add("warn-confirm");
+        if (st) st.textContent = "CONFIRM?";
+        if (recoverTimer) clearTimeout(recoverTimer);
+        recoverTimer = setTimeout(() => {
+          btn.classList.remove("warn-confirm");
+          if (st) st.textContent = "RESET";
+          recoverTimer = null;
+        }, 2500);
       }
     });
-    bindTap("mob-engine", () => callbacks.onToggleEngine());
-    bindTap("mob-lights", () => callbacks.onCycleLights());
+    bindTap("mob-radio-prev", () => { if (callbacks.onRadioPrev) callbacks.onRadioPrev(); });
+    bindTap("mob-radio-play", () => { if (callbacks.onRadioToggle) callbacks.onRadioToggle(); });
+    bindTap("mob-radio-next", () => { if (callbacks.onRadioNext) callbacks.onRadioNext(); });
     bindTap("mob-menu", () => {
       releaseAllTouchInputs();
       toggleMenu(true);
@@ -959,6 +1023,14 @@
             ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/>'
             : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/>';
         }
+      }
+      // Sync compact mobile radio strip
+      if (mobEls.radioName) mobEls.radioName.textContent = state.station.name;
+      if (mobEls.radioLive) mobEls.radioLive.className = `mob-radio-live ${state.status}`;
+      if (mobEls.radioLiveTxt) mobEls.radioLiveTxt.textContent = state.status === "live" ? "LIVE" : state.status === "buffering" ? "WAIT" : "OFF";
+      if (mobEls.radioPlay) {
+        mobEls.radioPlay.classList.toggle("active", active);
+        mobEls.radioPlay.textContent = active ? "⏸" : "▶";
       }
     }
 
@@ -1888,6 +1960,76 @@
 
       drawTachometer(sim);
       drawTorqueDial(sim);
+      latestSimRef = sim;
+
+      // Sync Mobile HUD when active
+      if (els.mobileOverlay && !els.mobileOverlay.classList.contains("hidden")) {
+        const isManMob = sim.controls.gearboxMode === "manual";
+        const gPrefMob = isManMob ? "M" : "D";
+        const gearText = drv.shiftTimer > 0 ? "-" : drv.gear === -1 ? "R" : drv.gear === 0 ? "N" : `${gPrefMob}${drv.gear}`;
+        setText(mobEls.speed, String(Math.round(sim.speedKmh)));
+        setText(mobEls.gear, gearText);
+        setText(mobEls.rpmVal, `${Math.round(drv.rpm)} RPM`);
+        setText(mobEls.torqueVal, `${Math.round(drv.engineTorqueNm)} Nm`);
+        setWidth(mobEls.barThr, `${Math.round(drv.throttleEffective * 100)}%`);
+        setWidth(mobEls.barBrk, `${Math.round(sim.controls.brake * 100)}%`);
+        if (mobEls.rpmArc) {
+          const redline = sim.spec.engine.redlineRpm || 5000;
+          const frac = M.clamp(drv.rpm / redline, 0, 1);
+          const dashOff = (126 - 126 * frac).toFixed(1);
+          if (mobEls.rpmArc._pOff !== dashOff) {
+            mobEls.rpmArc._pOff = dashOff;
+            mobEls.rpmArc.style.strokeDashoffset = dashOff;
+          }
+        }
+        if (mobEls.steerWheel) {
+          const deg = Math.round(M.clamp(sim.bodySteerRad * 190, -135, 135));
+          if (mobEls.steerWheel._pDeg !== deg) {
+            mobEls.steerWheel._pDeg = deg;
+            mobEls.steerWheel.style.transform = `rotate(${deg}deg)`;
+          }
+        }
+
+        const dm = drv.driveMode || "normal";
+        setClass(mobEls.driveMode, `mob-panel mob-drive-mode mode-${dm}`);
+        setText(mobEls.driveModeLbl, dm.toUpperCase());
+        if (mobEls.engine) mobEls.engine.classList.toggle("active", !!drv.engineRunning);
+
+        if (mobEls.actTcs) {
+          mobEls.actTcs.disabled = !caps.tcsSupported;
+          mobEls.actTcs.classList.toggle("active", caps.tcsSupported && caps.tcsEnabled);
+          setText(mobEls.actTcsSt, !caps.tcsSupported ? "N/A" : caps.tcsEnabled ? "ON" : "OFF");
+        }
+        if (mobEls.actAbs) {
+          mobEls.actAbs.disabled = !caps.absSupported;
+          mobEls.actAbs.classList.toggle("active", caps.absSupported && caps.absEnabled);
+          setText(mobEls.actAbsSt, !caps.absSupported ? "N/A" : caps.absEnabled ? "ON" : "OFF");
+        }
+        if (mobEls.act4wd) {
+          const is4wd = drv.transferMode !== "2H";
+          mobEls.act4wd.classList.toggle("active", is4wd);
+          setText(mobEls.act4wdSt, drv.transferMode === "4H" ? "4WD" : drv.transferMode === "4L" ? "4L" : "2WD");
+        }
+        if (mobEls.actLights) {
+          mobEls.actLights.classList.toggle("active", hl > 0);
+          setText(mobEls.actLightsSt, hl === 2 ? "HIGH" : hl === 1 ? "LOW" : "OFF");
+        }
+        if (mobEls.actCamSt) {
+          setText(mobEls.actCamSt, camMode.label.toUpperCase());
+        }
+        if (mobEls.actDiff) {
+          mobEls.actDiff.classList.toggle("active", !!drv.diffLockRear);
+          setText(mobEls.actDiffSt, drv.diffLockRear ? "LOCK" : "LSD");
+        }
+
+        if (uiFrameTick === 0) {
+          const estRangeKm = Math.round((drv.fuelLiters / sim.spec.engine.fuelTankLiters) * 680);
+          setText(mobEls.fuelVal, `${drv.fuelLiters.toFixed(0)} L`);
+          setText(mobEls.rangeVal, `~${estRangeKm} km`);
+          setText(mobEls.condVal, `${drv.transferMode} · ${Math.round(sim.damagePct)}% DMG`);
+          setText(mobEls.vehName, sim.spec.shortName.toUpperCase());
+        }
+      }
       if (uiFrameTick === 0) {
         drawWorldMap(els.minimapCanvas, sim, true);
         if (!els.mapOverlay.classList.contains("hidden")) {
