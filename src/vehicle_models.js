@@ -48,16 +48,21 @@
   }
 
   /**
-   * Downloads a GLB with Cache API lookup + HTTP Range resume & stall recovery
-   * so mobile connections never get stuck mid-download, then parses via GLTFLoader.
+   * Downloads a GLB (preferring lossless .glb.gz via 4 parallel Range streams + DecompressionStream)
+   * with Cache API lookup, stall recovery, and Range resume, then parses via GLTFLoader.
    */
   async function loadGlbResilient(loader, url, label, expectedBytes, onLoad, onError) {
     const onProgress = makeGlbProgressHandler(label, expectedBytes);
     const basePath = url.substring(0, url.lastIndexOf("/") + 1);
     const parseBuffer = (buf) => {
       setModelLoadStatus(`Parsing ${label} 3D model...`, 99);
-      // Yield a frame so UI updates before synchronous GLTF parse
-      setTimeout(() => loader.parse(buf, basePath, onLoad, onError), 16);
+      setTimeout(() => {
+        try {
+          loader.parse(buf, basePath, onLoad, onError);
+        } catch (err) {
+          if (typeof onError === "function") onError(err);
+        }
+      }, 16);
     };
 
     try {
@@ -76,87 +81,131 @@
         } catch (_) {}
       }
 
-      // 2. Fallback to standard loader if ReadableStream is unavailable
       if (typeof fetch !== "function" || typeof ReadableStream === "undefined") {
         loader.load(url, onLoad, onProgress, onError);
         return;
       }
 
-      const chunks = [];
-      let received = 0;
-      let total = expectedBytes || 0;
-      const maxAttempts = 6;
+      // Prefer .glb.gz when DecompressionStream('gzip') is supported (~50% smaller download!)
+      const useGz = typeof DecompressionStream !== "undefined";
+      const targetUrl = useGz ? `${url}.gz` : url;
+      const dlExpected = useGz ? Math.round((expectedBytes || 0) * 0.54) : (expectedBytes || 0);
+      const progressFn = makeGlbProgressHandler(label, dlExpected);
 
-      for (let attempt = 0; attempt < maxAttempts; attempt++) {
-        const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-        let stallTimer = null;
-        const resetStall = () => {
-          if (stallTimer) clearTimeout(stallTimer);
-          if (ctrl) stallTimer = setTimeout(() => ctrl.abort(), 12000);
-        };
-
-        try {
-          const headers = received > 0 ? { Range: `bytes=${received}-` } : {};
-          resetStall();
-          const resp = await fetch(url, { headers, signal: ctrl ? ctrl.signal : undefined });
-          if (!resp.ok && resp.status !== 206) {
-            throw new Error(`HTTP ${resp.status}`);
-          }
-          // If server ignored Range and sent full 200, reset buffer
-          if (received > 0 && resp.status === 200) {
-            chunks.length = 0;
-            received = 0;
-          }
-          if (!total) {
-            const cl = Number(resp.headers.get("content-length") || 0);
-            if (cl > 0) total = received + cl;
-          }
-          const reader = resp.body && resp.body.getReader ? resp.body.getReader() : null;
-          if (!reader) {
-            const buf = await resp.arrayBuffer();
-            if (stallTimer) clearTimeout(stallTimer);
-            parseBuffer(buf);
-            return;
-          }
-
-          while (true) {
-            resetStall();
-            const { done, value } = await reader.read();
-            if (done) break;
-            if (value && value.byteLength) {
-              chunks.push(value);
-              received += value.byteLength;
-              onProgress({ loaded: received, total });
-            }
-          }
-          if (stallTimer) clearTimeout(stallTimer);
-          if (!expectedBytes || received >= expectedBytes) break;
-          // Incomplete stream — retry from `received`
-          setModelLoadStatus(`Resuming ${label} download (${Math.round((received / (total || 1)) * 100)}%)...`, Math.min(98, Math.round((received / (total || 1)) * 100)));
-        } catch (err) {
-          if (stallTimer) clearTimeout(stallTimer);
-          if (attempt === maxAttempts - 1) throw err;
-          const pct = total ? Math.min(98, Math.round((received / total) * 100)) : 50;
-          setModelLoadStatus(`Reconnecting ${label} (${pct}%)...`, pct);
-          await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
+      // Probe total size & Range support via HEAD, or fall back to single-stream
+      let totalSize = 0;
+      let supportsRange = false;
+      try {
+        const headResp = await fetch(targetUrl, { method: "HEAD" });
+        if (headResp.ok) {
+          totalSize = Number(headResp.headers.get("content-length") || 0);
+          supportsRange = (headResp.headers.get("accept-ranges") || "").toLowerCase().includes("bytes");
         }
+      } catch (_) {}
+
+      const downloadStream = async (fetchUrl, startByte, endByte, onChunkBytes) => {
+        const chunks = [];
+        let received = 0;
+        const expectedLen = endByte != null ? (endByte - startByte + 1) : 0;
+        const maxAttempts = 5;
+
+        for (let attempt = 0; attempt < maxAttempts; attempt++) {
+          const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+          let stallTimer = null;
+          const resetStall = () => {
+            if (stallTimer) clearTimeout(stallTimer);
+            if (ctrl) stallTimer = setTimeout(() => ctrl.abort(), 12000);
+          };
+          try {
+            const curStart = startByte + received;
+            const headers = (endByte != null || curStart > 0)
+              ? { Range: `bytes=${curStart}-${endByte != null ? endByte : ""}` }
+              : {};
+            resetStall();
+            const resp = await fetch(fetchUrl, { headers, signal: ctrl ? ctrl.signal : undefined });
+            if (!resp.ok && resp.status !== 206) throw new Error(`HTTP ${resp.status}`);
+            if (curStart > 0 && resp.status === 200) {
+              // Server ignored Range — reset this chunk
+              onChunkBytes(-received);
+              chunks.length = 0;
+              received = 0;
+            }
+            const reader = resp.body && resp.body.getReader ? resp.body.getReader() : null;
+            if (!reader) {
+              const ab = await resp.arrayBuffer();
+              if (stallTimer) clearTimeout(stallTimer);
+              onChunkBytes(ab.byteLength - received);
+              return new Uint8Array(ab);
+            }
+            while (true) {
+              resetStall();
+              const { done, value } = await reader.read();
+              if (done) break;
+              if (value && value.byteLength) {
+                chunks.push(value);
+                received += value.byteLength;
+                onChunkBytes(value.byteLength);
+              }
+            }
+            if (stallTimer) clearTimeout(stallTimer);
+            if (!expectedLen || received >= expectedLen) break;
+          } catch (err) {
+            if (stallTimer) clearTimeout(stallTimer);
+            if (attempt === maxAttempts - 1) throw err;
+            await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
+          }
+        }
+        const out = new Uint8Array(received);
+        let off = 0;
+        for (const c of chunks) { out.set(c, off); off += c.byteLength; }
+        return out;
+      };
+
+      let downloadedBytes;
+      if (supportsRange && totalSize > 4 * 1024 * 1024) {
+        // 4 parallel Range streams to saturate 100 Mbps+ connections even when CDN throttles per-stream
+        const numParts = 4;
+        const partSize = Math.ceil(totalSize / numParts);
+        let totalLoaded = 0;
+        const onDelta = (delta) => {
+          totalLoaded = Math.max(0, totalLoaded + delta);
+          progressFn({ loaded: totalLoaded, total: totalSize });
+        };
+        const tasks = [];
+        for (let i = 0; i < numParts; i++) {
+          const s = i * partSize;
+          const e = Math.min(totalSize - 1, (i + 1) * partSize - 1);
+          tasks.push(downloadStream(targetUrl, s, e, onDelta));
+        }
+        const parts = await Promise.all(tasks);
+        const totalLen = parts.reduce((acc, p) => acc + p.byteLength, 0);
+        downloadedBytes = new Uint8Array(totalLen);
+        let off = 0;
+        for (const p of parts) { downloadedBytes.set(p, off); off += p.byteLength; }
+      } else {
+        let totalLoaded = 0;
+        downloadedBytes = await downloadStream(targetUrl, 0, null, (delta) => {
+          totalLoaded = Math.max(0, totalLoaded + delta);
+          progressFn({ loaded: totalLoaded, total: totalSize || dlExpected });
+        });
       }
 
-      const merged = new Uint8Array(received);
-      let offset = 0;
-      for (const c of chunks) {
-        merged.set(c, offset);
-        offset += c.byteLength;
+      let finalBuf;
+      if (useGz) {
+        setModelLoadStatus(`Decompressing ${label} 3D model...`, 98);
+        const ds = new DecompressionStream("gzip");
+        finalBuf = await new Response(new Blob([downloadedBytes]).stream().pipeThrough(ds)).arrayBuffer();
+      } else {
+        finalBuf = downloadedBytes.buffer;
       }
 
-      // Store in Cache API for future instant loads (ignore quota errors)
       if (typeof caches !== "undefined") {
         caches.open("bharatdrive-glb-v1").then((cache) =>
-          cache.put(url, new Response(merged, { headers: { "Content-Type": "model/gltf-binary" } }))
+          cache.put(url, new Response(finalBuf, { headers: { "Content-Type": "model/gltf-binary" } }))
         ).catch(() => {});
       }
 
-      parseBuffer(merged.buffer);
+      parseBuffer(finalBuf);
     } catch (err) {
       if (typeof onError === "function") onError(err);
     }
