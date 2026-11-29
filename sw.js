@@ -1,5 +1,5 @@
 // BharatDrive / Bharat Simulator — Service Worker (Network-first for code so all devices auto-refresh)
-const CACHE = "bharatdrive-v3";
+const CACHE = "bharatdrive-v4";
 const PRECACHE = [
   "/raosahab-game/",
   "/raosahab-game/index.html",
@@ -14,7 +14,7 @@ self.addEventListener("install", e => {
 });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(keys =>
-    Promise.all(keys.filter(k => k !== CACHE && k !== "bharatdrive-glb-v1").map(k => caches.delete(k)))
+    Promise.all(keys.filter(k => k !== CACHE && k !== "bharatdrive-glb-v2").map(k => caches.delete(k)))
   ).then(() => self.clients.claim()));
 });
 self.addEventListener("fetch", e => {

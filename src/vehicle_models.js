@@ -69,7 +69,7 @@
       // 1. Check Cache API first for instant offline/repeat load
       if (typeof caches !== "undefined") {
         try {
-          const cache = await caches.open("bharatdrive-glb-v1");
+          const cache = await caches.open("bharatdrive-glb-v2");
           const cached = await cache.match(url);
           if (cached) {
             const buf = await cached.arrayBuffer();
@@ -153,7 +153,7 @@
 
       let downloadedBytes;
       const isSplitScorpio = useGz && url.includes("scorpio_n.glb");
-      if (useGz && !url.startsWith("http")) {
+      if (isSplitScorpio && !url.startsWith("http")) {
         // Try fast multi-CDN jsDelivr first (each file < 20 MB), fallback to GitHub Pages
         try {
           let totalLoaded = 0;
@@ -226,7 +226,7 @@
       }
 
       if (typeof caches !== "undefined") {
-        caches.open("bharatdrive-glb-v1").then((cache) =>
+        caches.open("bharatdrive-glb-v2").then((cache) =>
           cache.put(url, new Response(finalBuf, { headers: { "Content-Type": "model/gltf-binary" } }))
         ).catch(() => {});
       }
