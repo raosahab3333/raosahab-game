@@ -2297,13 +2297,13 @@
 
           const envTex = assets && assets.envTex ? assets.envTex : null;
           const stealthMat = new THREE.MeshPhysicalMaterial({
-            color: new THREE.Color(spec.color || "#141820"),
-            metalness: 0.48,
-            roughness: 0.20,
-            clearcoat: 0.88,
+            color: new THREE.Color("#0d1016"),
+            metalness: 0.36,
+            roughness: 0.18,
+            clearcoat: 0.92,
             clearcoatRoughness: 0.08,
             envMap: envTex,
-            envMapIntensity: 1.35,
+            envMapIntensity: 1.15,
             side: THREE.FrontSide,
           });
           const clearGlassMat = new THREE.MeshPhysicalMaterial({
