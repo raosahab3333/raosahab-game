@@ -801,10 +801,13 @@
       actLightsSt: document.getElementById("mob-act-lights-st"),
       actCam: document.getElementById("mob-act-cam"),
       actCamSt: document.getElementById("mob-act-cam-st"),
-      actDiff: document.getElementById("mob-act-diff"),
-      actDiffSt: document.getElementById("mob-act-diff-st"),
+      actEsp: document.getElementById("mob-act-esp"),
+      actEspSt: document.getElementById("mob-act-esp-st"),
       actGearbox: document.getElementById("mob-act-gearbox"),
       actGearboxSt: document.getElementById("mob-act-gearbox-st"),
+      roadRan: document.getElementById("mob-road-ran"),
+      roadLeft: document.getElementById("mob-road-left"),
+      roadToll: document.getElementById("mob-road-toll"),
       radioLive: document.getElementById("mob-radio-live"),
       radioLiveTxt: document.getElementById("mob-radio-live-txt"),
       radioName: document.getElementById("mob-radio-name"),
@@ -842,7 +845,7 @@
     });
     bindTap("mob-act-lights", () => callbacks.onCycleLights());
     bindTap("mob-act-cam", () => callbacks.onCycleCamera());
-    bindTap("mob-act-diff", () => callbacks.onToggleDiff("rear"));
+    bindTap("mob-act-esp", () => callbacks.onToggleEsc());
     bindTap("mob-act-gearbox", () => {
       const isMan = latestSimRef && latestSimRef.controls.gearboxMode === "manual";
       callbacks.onGearboxMode(isMan ? "auto" : "manual");
@@ -885,6 +888,17 @@
         antialias: els.gfxAA ? els.gfxAA.checked : undefined,
       });
     });
+    const gfxResPreset = document.getElementById("gfx-res-preset");
+    if (gfxResPreset) {
+      gfxResPreset.addEventListener("change", (e) => {
+        const v = Number(e.target.value);
+        if (els.gfxScale) {
+          els.gfxScale.value = v;
+          els.gfxScaleVal.textContent = `${v.toFixed(2)}x`;
+        }
+        callbacks.onGraphicsChange({ renderScale: v });
+      });
+    }
     els.gfxScale.addEventListener("input", (e) => {
       const v = Number(e.target.value);
       els.gfxScaleVal.textContent = `${v.toFixed(2)}x`;
@@ -1996,9 +2010,9 @@
         if (mobEls.actCamSt) {
           setText(mobEls.actCamSt, camMode.label.toUpperCase());
         }
-        if (mobEls.actDiff) {
-          mobEls.actDiff.classList.toggle("active", !!drv.diffLockRear);
-          setText(mobEls.actDiffSt, drv.diffLockRear ? "LOCK" : "LSD");
+        if (mobEls.actEsp) {
+          mobEls.actEsp.classList.toggle("active", !!caps.escEnabled);
+          setText(mobEls.actEspSt, caps.escEnabled ? "ON" : "OFF");
         }
         if (mobEls.actGearbox) {
           mobEls.actGearbox.classList.toggle("active", isManMob);
@@ -2011,6 +2025,14 @@
           setText(mobEls.rangeVal, `~${estRangeKm} km`);
           setText(mobEls.condVal, `${drv.transferMode} · ${Math.round(sim.damagePct)}% DMG`);
           setText(mobEls.vehName, sim.spec.shortName.toUpperCase());
+          if (sim.toll && sim.toll.journey) {
+            const jrMob = sim.toll.journey;
+            const ranKm = jrMob.onExpressway ? jrMob.corridorKm : drv.odometerKm;
+            const leftKm = jrMob.onExpressway ? jrMob.remainingKm : Math.max(0, jrMob.totalKm - drv.odometerKm);
+            setText(mobEls.roadRan, `${ranKm.toFixed(1)} km`);
+            setText(mobEls.roadLeft, `${leftKm.toFixed(1)} km`);
+            setText(mobEls.roadToll, `Next: ${jrMob.nextTollName} (${jrMob.nextTollDistKm.toFixed(1)} km)`);
+          }
         }
       }
       if (uiFrameTick === 0) {

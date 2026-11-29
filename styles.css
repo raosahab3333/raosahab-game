@@ -1445,6 +1445,35 @@ button.danger {
   color: rgba(226, 232, 240, 0.72);
   letter-spacing: 0.04em;
 }
+.mob-road-info {
+  position: fixed;
+  top: calc(max(8px, env(safe-area-inset-top)) + 70px);
+  left: max(10px, env(safe-area-inset-left));
+  padding: 5px 9px;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 210px;
+}
+.mob-road-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: rgba(226, 232, 240, 0.78);
+  letter-spacing: 0.03em;
+}
+.mob-road-row strong { color: #f8fafc; }
+.mob-road-toll {
+  font-size: 9px;
+  font-weight: 600;
+  color: #fb923c;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
 /* Top-Centre World & Vehicle Status */
 .mob-top-center {
@@ -2677,6 +2706,10 @@ body.mobile-mode #model-loading-pill {
     max-width: calc(100vw - 236px);
     font-size: 9px;
     padding: 4px 7px;
+  }
+  body.mobile-mode .mob-road-info {
+    top: 108px;
+    max-width: calc(100vw - 236px);
   }
   body.mobile-mode .mob-world-lbl,
   body.mobile-mode .mob-sep { display: none; }
