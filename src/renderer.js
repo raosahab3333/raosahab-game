@@ -344,7 +344,7 @@
       const shRes = shQual === "low" ? 512 : shQual === "high" ? 2048 : 1024;
       const useEnv = gs.preset !== "low" && (gs.envDetail || preset.envDetail) !== "low";
 
-      const maxDpr = document.body && document.body.classList.contains("mobile-mode") ? 1.35 : 2.0;
+      const maxDpr = document.body && document.body.classList.contains("mobile-mode") ? 3.0 : 2.0;
       renderer.setPixelRatio(Math.min((global.devicePixelRatio || 1) * scale, maxDpr));
       renderer.shadowMap.enabled = shEnabled;
       sun.castShadow = shEnabled;
@@ -480,6 +480,9 @@
       const w = canvas.clientWidth || global.innerWidth;
       const h = canvas.clientHeight || global.innerHeight;
       if (w <= 0 || h <= 0) return;
+      const maxDpr = document.body && document.body.classList.contains("mobile-mode") ? 3.0 : 2.0;
+      const scale = (state.gfxSettings && state.gfxSettings.renderScale) || 1.0;
+      renderer.setPixelRatio(Math.min((global.devicePixelRatio || 1) * scale, maxDpr));
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
@@ -641,9 +644,11 @@
         }
       }
 
-      const targetFov = isCockpit
+      const baseFov = isCockpit
         ? M.clamp(seatState.fovDeg || 68, 50, 88)
         : M.lerp(54, 65, M.clamp(sim.speedKmh / 180, 0, 1));
+      const portraitBoost = camera.aspect < 1 ? M.clamp((1 - camera.aspect) * 32, 0, 24) : 0;
+      const targetFov = M.clamp(baseFov + portraitBoost, 50, 96);
       if (Math.abs(camera.fov - targetFov) > 0.08) {
         camera.fov = M.lerp(camera.fov, targetFov, Math.min(1, frameDt * 8));
         camera.updateProjectionMatrix();

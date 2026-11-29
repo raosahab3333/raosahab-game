@@ -2671,19 +2671,21 @@ body.mobile-mode #model-loading-pill {
 /* Portrait phone adjustments (360x800, 390x844, 412x915) */
 @media (max-width: 600px) and (orientation: portrait) {
   body.mobile-mode .mob-top-center {
-    top: 76px;
+    top: 78px;
     left: max(10px, env(safe-area-inset-left));
     transform: none;
-    max-width: calc(100vw - 270px);
+    max-width: calc(100vw - 236px);
     font-size: 9px;
     padding: 4px 7px;
   }
+  body.mobile-mode .mob-world-lbl,
+  body.mobile-mode .mob-sep { display: none; }
   body.mobile-mode .mob-left-info {
     left: calc(max(10px, env(safe-area-inset-left)) + 68px);
     padding: 4px 7px;
   }
   body.mobile-mode .mob-top-right {
-    width: 214px;
+    width: 212px;
   }
   body.mobile-mode .mob-act-btn {
     min-height: 40px;
@@ -2720,8 +2722,15 @@ body.mobile-mode #model-loading-pill {
 
 /* Compact landscape phones (e.g. 844x390, 667x375) */
 @media (max-height: 440px) and (orientation: landscape) {
-  body.mobile-mode .mob-top-right { width: 238px; gap: 4px; }
-  body.mobile-mode .mob-act-btn { min-height: 38px; padding: 4px 2px !important; }
+  body.mobile-mode .mob-top-center {
+    max-width: calc(100vw - 440px);
+    font-size: 9px;
+    padding: 4px 8px;
+  }
+  body.mobile-mode .mob-top-right { width: 232px; gap: 3px; }
+  body.mobile-mode .mob-action-grid { padding: 4px; gap: 3px; }
+  body.mobile-mode .mob-act-btn { min-height: 36px; padding: 3px 2px !important; }
+  body.mobile-mode .mob-radio-strip { padding: 3px 7px; }
   body.mobile-mode .mob-steer-btn { width: 74px; height: 70px; }
   body.mobile-mode .mob-hbk-btn { width: 56px; height: 56px; }
   body.mobile-mode .mob-brake-btn { width: 68px; height: 80px; }

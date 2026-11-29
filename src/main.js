@@ -317,7 +317,7 @@
             if (!hasSavedGfx) {
               renderer.applyGraphicsSettings({
                 preset: "low",
-                renderScale: 0.85,
+                renderScale: 1.0,
                 shadowQuality: "low",
                 drawDistance: 900,
                 vegetationDensity: "low",
@@ -325,8 +325,8 @@
               });
               if (ui.els.gfxPreset) ui.els.gfxPreset.value = "low";
               if (ui.els.gfxScale) {
-                ui.els.gfxScale.value = 0.85;
-                ui.els.gfxScaleVal.textContent = "0.85x";
+                ui.els.gfxScale.value = 1.0;
+                ui.els.gfxScaleVal.textContent = "1.00x";
               }
               if (ui.els.gfxShadows) ui.els.gfxShadows.value = "low";
               if (ui.els.gfxDist) {
