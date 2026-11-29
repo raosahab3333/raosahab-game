@@ -784,6 +784,8 @@
     return {
       rebuildCar,
       applyCustomization,
+      getScene: () => state.scene,
+      getCamera: () => state.camera,
       update,
       resize,
       applyGraphicsSettings,

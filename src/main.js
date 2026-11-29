@@ -48,6 +48,13 @@
   function startApp() {
     const canvas = document.getElementById("sim-canvas");
     const renderer = ApexSim.Renderer.createRenderer(canvas);
+    const traffic = ApexSim.Traffic && renderer.getScene
+      ? ApexSim.Traffic.createTrafficSystem(renderer.getScene())
+      : null;
+    if (traffic) {
+      traffic.load();
+      global.__traffic = traffic;
+    }
     const audio = ApexSim.Audio.createAudioEngine();
     ApexSim._audio = audio;
     const radio = ApexSim.Radio ? ApexSim.Radio.createRadioEngine() : null;
@@ -846,6 +853,11 @@
 
       readRawInputs();
       ApexSim.Physics.stepFrame(sim, dt);
+      if (traffic) {
+        traffic.resolvePlayerCollisions(sim);
+        const camObj = renderer.getCamera ? renderer.getCamera() : null;
+        traffic.update(dt, sim, camObj ? camObj.position : null);
+      }
       renderer.update(sim, dt);
       const camNow = renderer.getCameraMode();
       audio.update(sim, camNow ? camNow.id : "chase", renderer.getOrbitDist ? renderer.getOrbitDist() : 6.4);
