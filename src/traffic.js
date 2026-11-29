@@ -188,6 +188,13 @@
         protoRoot.add(aligned);
         protoRoot.updateMatrixWorld(true);
 
+        // Center aligned group at exact (0, 0, 0) with ground at y = 0 in protoRoot space
+        const preBox = new THREE.Box3().setFromObject(protoRoot);
+        const preCenter = new THREE.Vector3();
+        preBox.getCenter(preCenter);
+        aligned.position.set(-preCenter.x, -preBox.min.y, -preCenter.z);
+        protoRoot.updateMatrixWorld(true);
+
         const finalBox = new THREE.Box3().setFromObject(protoRoot);
         const finalSize = new THREE.Vector3();
         finalBox.getSize(finalSize);
@@ -570,21 +577,21 @@
         v.yaw = v.dir === 1 ? pt.yaw : pt.yaw + Math.PI;
 
         const p3 = M.isoVecToThree({ x: wx, y: wy, z: wz });
+        v.group.position.set(p3.x, p3.y, p3.z);
         const dx3 = p3.x - (camPos3 ? camPos3.x : 0);
         const dz3 = p3.z - (camPos3 ? camPos3.z : 0);
         const distSq = dx3 * dx3 + dz3 * dz3;
 
-        // Distance-based LOD culling (> 270m hidden)
-        if (distSq > 270 * 270) {
+        // Distance-based LOD culling (> 420m hidden)
+        if (distSq > 420 * 420) {
           v.group.visible = false;
           continue;
         }
         v.group.visible = true;
-        v.group.position.set(p3.x, p3.y, p3.z);
 
         const slopePitch = Math.atan2(ptAhead.z - pt.z, 2.0);
-        const qYaw = M.quatFromAxisAngle({ x: 0, y: 0, z: 1 }, v.yaw);
-        const qPitch = M.quatFromAxisAngle({ x: 0, y: 1, z: 0 }, -slopePitch);
+        const qYaw = M.quatFromAxisAngle(0, 0, 1, v.yaw);
+        const qPitch = M.quatFromAxisAngle(0, 1, 0, -slopePitch);
         const q3 = M.isoQuatToThree(M.quatMul(qYaw, qPitch));
         v.group.quaternion.set(q3.x, q3.y, q3.z, q3.w);
 
