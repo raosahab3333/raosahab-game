@@ -2238,7 +2238,7 @@
         loader,
         "assets/vehicles/toyota_fortuner_2021.glb",
         "Toyota Fortuner 2021",
-        18660000,
+        22830000,
         (gltf) => {
           setModelLoadStatus(null);
           if (buildGen !== _buildGeneration) {
@@ -2338,7 +2338,7 @@
           };
 
           // Material mapping, exterior/interior classification & draw-call merge buckets
-          const interiorRegex = /(int|seat|leather|steer|arrow|panel|console|floor|column)/i;
+          const interiorRegex = /(_int\b|\bin_|interior|seat|leather|steer|arrow|panel_console|console|floor|column|stitch|plastic_egg)/i;
           const staticBuckets = new Map();
 
           rawScene.traverse((obj) => {
@@ -2388,12 +2388,12 @@
               }
             }
 
-            const isInt = interiorRegex.test(nm) || interiorRegex.test(mName);
+            const isInt = mName !== "carpaint" && (interiorRegex.test(nm) || interiorRegex.test(mName));
             const isWheelChild = nm.startsWith("WHEEL_") || (obj.parent && (obj.parent.name || "").startsWith("WHEEL_"));
             if (isInt) {
               interiorMeshes.push(obj);
               if (!interiorMats.includes(obj.material)) interiorMats.push(obj.material);
-            } else if (!isWheelChild && !isDynamicLight) {
+            } else if (!isWheelChild && !isDynamicLight && mName !== "carpaint") {
               let bList = staticBuckets.get(obj.material);
               if (!bList) { bList = []; staticBuckets.set(obj.material, bList); }
               bList.push(obj);
