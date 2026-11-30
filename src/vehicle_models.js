@@ -1689,11 +1689,11 @@
       metalness: 0.04,
     });
     const clusterPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.255, 0.102),
+      new THREE.PlaneGeometry(0.320, 0.132),
       clusterMat
     );
-    clusterPlane.position.set(0.442, 1.215 - cgH, -0.605 + dZ);
-    clusterPlane.rotation.x = -0.16;
+    clusterPlane.position.set(0.456, 1.196 - cgH, -0.752 + dZ);
+    clusterPlane.rotation.x = -0.22;
     carRoot.add(clusterPlane);
 
     const infoMat = new THREE.MeshStandardMaterial({
@@ -1705,11 +1705,11 @@
       metalness: 0.05,
     });
     const infoPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.238, 0.132),
+      new THREE.PlaneGeometry(0.246, 0.142),
       infoMat
     );
-    infoPlane.position.set(0.0, 1.242 - cgH, -0.605 + dZ);
-    infoPlane.rotation.set(-0.12, 0.0, 0);
+    infoPlane.position.set(0.0, 1.188 - cgH, -0.632 + dZ);
+    infoPlane.rotation.set(-0.284, 0.0, 0);
     carRoot.add(infoPlane);
 
     const gearStickGroup = new THREE.Group();
@@ -1719,40 +1719,6 @@
     const steerWheel = new THREE.Group();
     steerColPivot.add(steerWheel);
     interiorGroup.add(steerColPivot);
-
-    // 12-o'clock steering rim centering stripe so upper-rim rotation is unmistakably visible
-    const rimStripe = new THREE.Mesh(
-      new THREE.BoxGeometry(0.016, 0.037, 0.037),
-      new THREE.MeshBasicMaterial({ color: isOcta ? 0xf97316 : 0x94a3b8 })
-    );
-    rimStripe.position.set(0, 0.184, 0.021);
-    steerWheel.add(rimStripe);
-    interiorMeshes.push(rimStripe);
-
-    // OCTA-specific steering wheel accents (diamond badge + edge-lit shift paddles) & ambient cabin strip
-    if (isOcta) {
-      const octaBadge = new THREE.Mesh(
-        new THREE.BoxGeometry(0.026, 0.014, 0.006),
-        new THREE.MeshBasicMaterial({ color: 0xf97316 })
-      );
-      octaBadge.position.set(0, -0.055, 0.041);
-      const padGeo = new THREE.BoxGeometry(0.018, 0.052, 0.006);
-      const padMat = new THREE.MeshBasicMaterial({ color: 0xea580c });
-      const padL = new THREE.Mesh(padGeo, padMat);
-      padL.position.set(-0.116, 0.022, -0.035);
-      const padR = new THREE.Mesh(padGeo, padMat);
-      padR.position.set(0.116, 0.022, -0.035);
-      steerWheel.add(octaBadge, padL, padR);
-      interiorMeshes.push(octaBadge, padL, padR);
-
-      const ambStrip = new THREE.Mesh(
-        new THREE.BoxGeometry(1.18, 0.005, 0.006),
-        new THREE.MeshBasicMaterial({ color: 0xf97316 })
-      );
-      ambStrip.position.set(0, 1.02 - cgH, -0.68 + dZ);
-      interiorGroup.add(ambStrip);
-      interiorMeshes.push(ambStrip);
-    }
 
     if (!global._defenderIntGlbPromise) {
       global._defenderIntGlbPromise = new Promise((resInt, rejInt) => {
@@ -1860,7 +1826,7 @@
       indRightMat: indRightMats,
       steeringWheel: steerWheel,
       steeringAxis: "z",
-      steeringDir: -1,
+      steeringDir: 1,
       gearStickGroup,
       cluster,
       infotainment,
