@@ -66,13 +66,27 @@
     if (n.includes("hatchback")) return "hatchback";
     if (n.includes("luxury")) return "sedan";
     if (n.includes("suv")) return "suv";
-    if (n.includes("truck")) return "truck";
+    if (n.includes("truck") || n.includes("tractor")) return "truck";
     if (n.includes("bus")) return "bus";
     if (n.includes("rickshaw")) return "rickshaw";
     if (n.includes("motorbike")) return "motorbike";
     if (n.includes("emergency")) return "emergency";
     if (n.includes("ev_")) return "ev";
     return null;
+  }
+
+  const PERSONALITIES = {
+    cautious:   { speedMult: 0.88, gapMult: 1.35, accelMult: 0.85, overtakeChance: 0.25 },
+    normal:     { speedMult: 1.00, gapMult: 1.00, accelMult: 1.00, overtakeChance: 0.65 },
+    aggressive: { speedMult: 1.12, gapMult: 0.78, accelMult: 1.20, overtakeChance: 0.95 },
+  };
+
+  function pickPersonality(cat) {
+    if (cat === "truck" || cat === "bus" || cat === "rickshaw") {
+      return Math.random() < 0.45 ? "cautious" : "normal";
+    }
+    const r = Math.random();
+    return r < 0.25 ? "cautious" : r < 0.80 ? "normal" : "aggressive";
   }
 
   function laneCenterOffset(laneIdx, dir, profile) {
@@ -126,7 +140,7 @@
       byCategory: {},
       pool: [],
       spatialCells: new Map(),
-      lastSpawnCheck: 0,
+      lastSpawnCheck: 1.0,
       initialized: false,
       nightMode: false,
       simTime: 0,
@@ -332,6 +346,8 @@
         tollWaitTimer: 0,
         assignedTollLane: -1,
         speedPhase: Math.random() * Math.PI * 2,
+        personality: "normal",
+        indicatorDir: 0,
         worldPos: { x: 0, y: 0, z: 0 },
         yaw: 0,
       };
@@ -487,10 +503,13 @@
       v.targetLaneIdx = laneIdx;
       v.d = laneCenterOffset(laneIdx, dir, profile);
       v.s = s;
-      v.desiredSpeedMps = pickDesiredSpeed(v.proto.category, profile);
+      v.personality = pickPersonality(v.proto.category);
+      const pSpec = PERSONALITIES[v.personality] || PERSONALITIES.normal;
+      v.desiredSpeedMps = pickDesiredSpeed(v.proto.category, profile) * pSpec.speedMult;
       v.speedMps = leaderSpeedOpt != null ? Math.min(v.desiredSpeedMps, leaderSpeedOpt) : v.desiredSpeedMps;
       v.braking = false;
       v.wasBraking = false;
+      v.indicatorDir = 0;
       v.steerAngle = 0;
       v.overtakeCooldown = 3.5 + Math.random() * 5.0;
       v.tollWaitTimer = 0;
@@ -508,10 +527,11 @@
       }
       if (activeCount >= state.maxActive) return;
 
-      // Initial load: populate realistic platoons & gaps across 80m..720m ahead in both directions
-      if (!state.initialized) {
-        let cursorFwd = Math.max(95, playerS + 85);
-        let cursorRev = Math.max(95, playerS + 100);
+      // Initial load (or full repopulation if returning to Home): populate 16m..740m in BOTH directions
+      if (!state.initialized || activeCount < Math.floor(state.maxActive * 0.45)) {
+        state.initialized = true;
+        let cursorFwd = playerS < 120 ? 18 : Math.max(18, playerS - 240);
+        let cursorRev = playerS < 120 ? 32 : Math.max(28, playerS + 45);
         let placed = 0;
         for (let i = 0; i < state.pool.length && activeCount < state.maxActive; i++) {
           const v = state.pool[i];
@@ -520,7 +540,7 @@
           const sp = CATEGORY_SPECS[v.proto.category] || CATEGORY_SPECS.hatchback;
           const laneIdx = Math.min(profile.lanesPerDir - 1, sp.minLane + Math.floor(Math.random() * (sp.maxLane - sp.minLane + 1)));
           const sPos = dir === 1 ? cursorFwd : cursorRev;
-          if (sPos > maxLen - 200 || sPos > playerS + 735) {
+          if (sPos > maxLen - 200 || sPos > playerS + 740) {
             placed++;
             continue;
           }
@@ -530,22 +550,26 @@
             continue;
           }
           const dTarget = laneCenterOffset(laneIdx, dir, profile);
-          if (isLaneClear(sPos, dTarget, dir, 26, 32, null, playerS, playerD, playerOk)) {
+          if (isLaneClear(sPos, dTarget, dir, 24, 30, null, playerS, playerD, playerOk)) {
             activateVehicleAt(v, sPos, laneIdx, dir, profile, null);
             activeCount++;
             placed++;
-            // Platoon clustering: 60% short gap (22-38m), 40% highway gap (75-140m)
-            const step = (Math.random() < 0.60) ? (22 + Math.random() * 16) : (75 + Math.random() * 65);
+            // Realistic Indian highway platoons: denser near Home/foreground, wider gaps further out
+            const nearWindow = sPos < playerS + 260;
+            const step = nearWindow
+              ? (24 + Math.random() * 24)
+              : ((Math.random() < 0.60) ? (28 + Math.random() * 22) : (70 + Math.random() * 60));
             if (dir === 1) cursorFwd += step; else cursorRev += step;
           } else {
-            if (dir === 1) cursorFwd += 28; else cursorRev += 28;
+            if (dir === 1) cursorFwd += 26; else cursorRev += 26;
           }
         }
-        if (activeCount > 0) state.initialized = true;
         return;
       }
 
-      // Continuous streaming: spawn beyond LOD1 horizon (530m..750m) so vehicles enter smoothly
+      // Continuous bidirectional streaming:
+      // - dir = -1 (oncoming) spawns beyond LOD1 horizon ahead (530..750m)
+      // - dir = +1 (same carriageway) spawns behind (-290..-150m, or 16..55m near Home) AND ahead (530..750m)
       for (let i = 0; i < state.pool.length && activeCount < state.maxActive; i++) {
         const v = state.pool[i];
         if (v.active) continue;
@@ -555,10 +579,17 @@
         const laneIdx = Math.min(profile.lanesPerDir - 1, sp.minLane + Math.floor(Math.random() * (sp.maxLane - sp.minLane + 1)));
         const dTarget = laneCenterOffset(laneIdx, dir, profile);
 
-        const spawnS = playerS + SPAWN_MIN_AHEAD + Math.random() * (SPAWN_MAX_AHEAD - SPAWN_MIN_AHEAD);
-        if (spawnS < 75 || spawnS > maxLen - 180) continue;
+        let spawnS;
+        if (dir === 1 && Math.random() < 0.55) {
+          spawnS = playerS < 180
+            ? (16 + Math.random() * 44)
+            : (playerS - 290 + Math.random() * 140);
+        } else {
+          spawnS = playerS + SPAWN_MIN_AHEAD + Math.random() * (SPAWN_MAX_AHEAD - SPAWN_MIN_AHEAD);
+        }
+        if (spawnS < 14 || spawnS > maxLen - 180) continue;
         if (Math.abs(spawnS - 18000) < 110 || Math.abs(spawnS - 38000) < 110) continue;
-        if (!isLaneClear(spawnS, dTarget, dir, 36, 42, null, playerS, playerD, playerOk)) continue;
+        if (!isLaneClear(spawnS, dTarget, dir, 32, 38, null, playerS, playerD, playerOk)) continue;
 
         activateVehicleAt(v, spawnS, laneIdx, dir, profile, null);
         activeCount++;
@@ -598,7 +629,7 @@
         const v = state.pool[i];
         if (!v.active) continue;
         const relS = v.s - playerS;
-        if (relS > DESPAWN_AHEAD || relS < -DESPAWN_BEHIND || v.s < 35 || v.s > maxLen - 140) {
+        if (relS > DESPAWN_AHEAD || relS < -DESPAWN_BEHIND || v.s < 8 || v.s > maxLen - 140) {
           v.active = false;
           v.lodLevel = 0;
           v.group.visible = false;
@@ -622,6 +653,7 @@
 
         if (v.overtakeCooldown > 0) v.overtakeCooldown -= clampedDt;
         const catSpec = CATEGORY_SPECS[v.proto.category] || CATEGORY_SPECS.hatchback;
+        const pSpec = PERSONALITIES[v.personality] || PERSONALITIES.normal;
 
         // Throttle AI neighbor checks for far LOD 1 vehicles (update every 3rd frame)
         const isFarLod = v.lodLevel === 1;
@@ -713,13 +745,14 @@
 
           // Indian highway overtaking: overtake on RIGHT (smaller laneIdx), return LEFT when clear
           if (runAi && profile.allowOvertake && v.targetLaneIdx === v.laneIdx && v.overtakeCooldown <= 0) {
-            const safeDist = 14 + v.speedMps * 1.25;
+            const safeDist = (14 + v.speedMps * 1.25) * pSpec.gapMult;
             if (minGap < safeDist + 14 && leaderSpeed < v.desiredSpeedMps - 3.5 &&
-                catSpec.canOvertake && v.laneIdx > 0) {
+                catSpec.canOvertake && v.laneIdx > 0 && Math.random() < pSpec.overtakeChance) {
               const rightLane = v.laneIdx - 1;
               const dRight = laneCenterOffset(rightLane, v.dir, profile);
               if (isLaneClear(v.s, dRight, v.dir, 32, 45, v, playerS, playerD, playerOk)) {
                 v.targetLaneIdx = rightLane;
+                v.indicatorDir = -1;
                 v.overtakeCooldown = 6.5;
               }
             } else if (v.laneIdx < catSpec.maxLane && minGap > 52) {
@@ -727,6 +760,7 @@
               const dLeft = laneCenterOffset(leftLane, v.dir, profile);
               if (isLaneClear(v.s, dLeft, v.dir, 34, 42, v, playerS, playerD, playerOk)) {
                 v.targetLaneIdx = leftLane;
+                v.indicatorDir = 1;
                 v.overtakeCooldown = 6.5;
               }
             }
@@ -743,9 +777,11 @@
           if (!plaza && Math.abs(targetD - v.d) <= 0.05) {
             v.d = targetD;
             v.laneIdx = v.targetLaneIdx;
+            v.indicatorDir = 0;
           }
         } else {
           v.steerAngle = M.lerp(v.steerAngle, 0, Math.min(1, clampedDt * 6));
+          v.indicatorDir = 0;
         }
 
         // Natural speed micro-variation & smooth accel/braking
@@ -753,7 +789,7 @@
         let targetSpeed = Math.min(tollCapSpeed, Math.max(4.0, v.desiredSpeedMps + wave));
         if (tollCapSpeed === 0) targetSpeed = 0;
 
-        const safeGap = 7.5 + v.speedMps * 1.15;
+        const safeGap = (7.5 + v.speedMps * 1.15) * pSpec.gapMult;
         v.braking = false;
         if (minGap < 4.2 || tollCapSpeed === 0) {
           targetSpeed = 0;
@@ -765,7 +801,7 @@
         }
 
         if (v.speedMps < targetSpeed) {
-          v.speedMps = Math.min(targetSpeed, v.speedMps + catSpec.accel * clampedDt);
+          v.speedMps = Math.min(targetSpeed, v.speedMps + (catSpec.accel * pSpec.accelMult) * clampedDt);
         } else if (v.speedMps > targetSpeed) {
           const rate = v.braking ? catSpec.decel : catSpec.decel * 0.55;
           v.speedMps = Math.max(targetSpeed, v.speedMps - rate * clampedDt);
@@ -832,10 +868,17 @@
             for (let sIdx = 0; sIdx < v.steerPivots.length; sIdx++) v.steerPivots[sIdx].rotation.y = v.steerAngle;
           }
         }
-        if (nextLod === 3 && v.lightMats.length && v.braking !== v.wasBraking) {
-          v.wasBraking = v.braking;
-          const em = v.braking ? 1.8 : 0.0;
-          for (let lm = 0; lm < v.lightMats.length; lm++) v.lightMats[lm].emissiveIntensity = em;
+        if (nextLod === 3 && v.lightMats.length) {
+          const indBlink = v.indicatorDir !== 0 && ((Math.floor(state.simTime * 3.5) & 1) === 0);
+          const wantEm = v.braking ? 1.8 : (indBlink ? 1.1 : 0.0);
+          if (wantEm !== v._lastEm) {
+            v._lastEm = wantEm;
+            const col = v.braking ? 0xff2222 : 0xf59e0b;
+            for (let lm = 0; lm < v.lightMats.length; lm++) {
+              v.lightMats[lm].emissive.setHex(col);
+              v.lightMats[lm].emissiveIntensity = wantEm;
+            }
+          }
         }
       }
     }
