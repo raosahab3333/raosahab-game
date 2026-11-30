@@ -2501,28 +2501,24 @@
           }
 
           // Wire original 3D Fortuner speedometer (ARROW_SPEED) and tachometer (ARROW_RPM) needles
-          const makeFortunerNeedlePivot = (arrowName, capName) => {
+          // Each ARROW_* node's own origin is the exact dial center and its local +Y axis is the dial plane normal.
+          const makeFortunerNeedlePivot = (arrowName) => {
             const arrow = rawScene.getObjectByName(arrowName);
-            const cap = arrow ? arrow.getObjectByName(capName) : null;
             if (!arrow || !arrow.parent) return null;
             const nParent = arrow.parent;
             nParent.updateMatrixWorld(true);
-            const cBox = new THREE.Box3().setFromObject(cap || arrow);
-            const cCenterW = cBox.getCenter(new THREE.Vector3());
-            // Dial plane normal in carRoot space is (0, 0.3513, 0.9312) normalized
-            const carQuatW = carRoot.getWorldQuaternion(new THREE.Quaternion());
+            const aPosW = arrow.getWorldPosition(new THREE.Vector3());
+            const aQuatW = arrow.getWorldQuaternion(new THREE.Quaternion());
             const pQuatW = nParent.getWorldQuaternion(new THREE.Quaternion());
-            const nWorld = new THREE.Vector3(0, 0.3513, 0.9312).normalize().applyQuaternion(carQuatW);
-            const nLocal = nWorld.clone().applyQuaternion(pQuatW.clone().invert()).normalize();
             const piv = new THREE.Group();
-            piv.position.copy(nParent.worldToLocal(cCenterW.clone()));
-            piv.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), nLocal);
+            piv.position.copy(nParent.worldToLocal(aPosW.clone()));
+            piv.quaternion.copy(pQuatW.clone().invert().multiply(aQuatW));
             nParent.add(piv);
             piv.attach(arrow);
             return piv;
           };
-          const fortunerRpmPivot = makeFortunerNeedlePivot("ARROW_RPM", "Object126");
-          const fortunerSpeedPivot = makeFortunerNeedlePivot("ARROW_SPEED", "Object278");
+          const fortunerRpmPivot = makeFortunerNeedlePivot("ARROW_RPM");
+          const fortunerSpeedPivot = makeFortunerNeedlePivot("ARROW_SPEED");
           if (fortunerRpmPivot || fortunerSpeedPivot) {
             parts.custom.fortunerNeedles = {
               rpmPivot: fortunerRpmPivot,
