@@ -1720,6 +1720,15 @@
     steerColPivot.add(steerWheel);
     interiorGroup.add(steerColPivot);
 
+    // 12-o'clock steering rim centering stripe so upper-rim rotation is unmistakably visible
+    const rimStripe = new THREE.Mesh(
+      new THREE.BoxGeometry(0.016, 0.037, 0.037),
+      new THREE.MeshBasicMaterial({ color: isOcta ? 0xf97316 : 0x94a3b8 })
+    );
+    rimStripe.position.set(0, 0.184, 0.021);
+    steerWheel.add(rimStripe);
+    interiorMeshes.push(rimStripe);
+
     // OCTA-specific steering wheel accents (diamond badge + edge-lit shift paddles) & ambient cabin strip
     if (isOcta) {
       const octaBadge = new THREE.Mesh(
