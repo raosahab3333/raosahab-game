@@ -1664,176 +1664,87 @@
       roughness: 0.26,
     });
 
-    // Build Sculpted Defender L663 RHD Working Interior Cockpit (true matte ebony leather, crisp visible screens)
+    // Transplanted RHD 2024 Land Rover Defender Interior (loaded from defender_110_interior.glb)
     const interiorGroup = new THREE.Group();
-    const defDashMat = new THREE.MeshLambertMaterial({ color: 0x161a21 });
-    const defUpperLeatherMat = new THREE.MeshLambertMaterial({ color: 0x1d222b });
-    const defBeamMat = new THREE.MeshStandardMaterial({ color: 0x3b434f, roughness: 0.42, metalness: 0.62 });
+    carRoot.add(interiorGroup);
     const defSeatMat = new THREE.MeshStandardMaterial({
       color: spec.engine.cylinders === 8 ? 0x241f1b : 0x6e523b,
       roughness: 0.78,
       metalness: 0.04,
     });
     defSeatMat.name = "defender_seats_leather";
+    const defDashMat = new THREE.MeshLambertMaterial({ color: 0x161a21 });
     const defTrimMat = new THREE.MeshLambertMaterial({ color: 0x101318 });
-    const defPianoMat = new THREE.MeshStandardMaterial({ color: 0x050609, roughness: 0.26, metalness: 0.35 });
-    const defMetalRingMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.28, metalness: 0.80 });
-    const defBadgeMat = new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.28, metalness: 0.35 });
-    const defLedAmberMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
-    // Keep only leather seats in interiorMats so black dash stays rich ebony and never glows grey!
     const interiorMats = [defSeatMat];
 
-    const addIntMesh = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, name = "int_dash") => {
-      const m = new THREE.Mesh(geo, mat);
-      m.position.set(x, y - cgH, z + dZ);
-      if (rx || ry || rz) m.rotation.set(rx, ry, rz);
-      m.name = name;
-      interiorGroup.add(m);
-      interiorMeshes.push(m);
-      return m;
-    };
-    const addIntBox = (w, h, d, x, y, z, mat, rx = 0, name = "int_dash") =>
-      addIntMesh(new THREE.BoxGeometry(w, h, d), mat, x, y, z, rx, 0, 0, name);
-
-    // 1. Sealed lower bulkhead & cabin floor tunnel (prevents headlight bleed)
-    addIntBox(1.52, 0.56, 0.08, 0, 0.74, -1.06, defTrimMat, 0, "int_firewall");
-    addIntBox(1.48, 0.06, 1.85, 0, 0.56, -0.05, defTrimMat, 0, "int_floor");
-
-    // 2. Low-slung sloped Defender soft-touch dashboard cowl (tucked forward under windshield, zero flat grey shelf)
-    addIntBox(1.46, 0.05, 0.22, 0, 1.07, -0.94, defDashMat, -0.22, "int_dashboard");
-    addIntBox(1.20, 0.014, 0.05, 0, 1.11, -0.98, defTrimMat, -0.15, "int_defrost_vents");
-    addIntBox(1.44, 0.16, 0.18, 0, 0.92, -0.92, defTrimMat, 0, "int_dash_lower");
-    // Stepped soft-touch passenger leather pad + sculpted satin HVAC vents
-    addIntBox(0.36, 0.08, 0.08, -0.44, 1.05, -0.84, defUpperLeatherMat, -0.08, "int_dash_pass");
-    for (const vx of [-0.62, 0.64, 0.18]) {
-      addIntBox(0.085, 0.044, 0.025, vx, 1.08, -0.81, defTrimMat, 0, "int_ac_vent");
-      addIntBox(0.090, 0.048, 0.010, vx, 1.08, -0.80, defMetalRingMat, 0, "int_ac_vent_ring");
-    }
-
-    // Sculpted Driver Instrument Binnacle Eyebrow + Side Cheeks (clusterPlane sits cleanly inside open steering aperture!)
-    addIntBox(0.34, 0.020, 0.12, 0.41, 1.245, -0.71, defDashMat, -0.10, "int_binnacle_hood");
-    addIntBox(0.020, 0.12, 0.11, 0.25, 1.18, -0.71, defDashMat, 0, "int_binnacle_l");
-    addIntBox(0.020, 0.12, 0.11, 0.57, 1.18, -0.71, defDashMat, 0, "int_binnacle_r");
-    addIntBox(0.31, 0.12, 0.022, 0.41, 1.18, -0.74, defPianoMat, -0.16, "int_cluster_bezel");
-
-    // 3. Signature Defender exposed dark brushed-magnesium cross-car structural beam
-    addIntBox(1.46, 0.064, 0.08, 0, 1.005, -0.82, defBeamMat, 0, "int_beam");
-    for (const bx of [-0.69, -0.63, 0.63, 0.69]) {
-      addIntMesh(new THREE.CylinderGeometry(0.008, 0.008, 0.014, 8), defMetalRingMat, bx, 1.005, -0.778, Math.PI / 2, 0, 0, "int_beam_bolt");
-    }
-    // Passenger-side open rubberized parcel tray + grab handle
-    addIntBox(0.50, 0.024, 0.12, -0.43, 0.945, -0.79, defTrimMat, 0, "int_shelf");
-    addIntMesh(new THREE.CylinderGeometry(0.011, 0.011, 0.26, 8), defBeamMat, -0.58, 1.005, -0.74, 0, 0, Math.PI / 2, "int_grab_handle");
-
-    // 4. Floating 11.4" Curved Pivi Pro housing (angled slightly toward driver) + Terrain Response console
-    addIntMesh(new THREE.BoxGeometry(0.285, 0.165, 0.020), defPianoMat, 0.04, 1.195, -0.652, -0.14, 0.18, 0, "int_pivi_housing");
-    addIntBox(0.28, 0.26, 0.48, 0.02, 0.91, -0.60, defTrimMat, -0.34, "int_console_stack");
-    addIntBox(0.26, 0.18, 0.72, 0, 0.76, -0.24, defTrimMat, 0, "int_tunnel");
-    // Dual rotary climate dials & central Terrain Response selector on console
-    for (const dx of [-0.055, 0.085]) {
-      addIntMesh(new THREE.CylinderGeometry(0.022, 0.024, 0.020, 14), defMetalRingMat, dx, 0.99, -0.61, 1.22, 0, 0, "int_hvac_dial");
-      addIntMesh(new THREE.RingGeometry(0.012, 0.016, 14), defLedAmberMat, dx, 0.995, -0.598, -0.35, 0, 0, "int_hvac_ring");
-    }
-    addIntMesh(new THREE.CylinderGeometry(0.018, 0.020, 0.018, 14), defMetalRingMat, -0.045, 0.95, -0.52, 1.22, 0, 0, "int_tr_dial");
-    // Cupholder bezel + stitched leather center armrest lid
-    addIntBox(0.22, 0.02, 0.20, 0, 0.86, -0.24, defPianoMat, 0, "int_cupholders");
-    addIntBox(0.27, 0.09, 0.42, 0, 0.90, 0.16, defUpperLeatherMat, 0, "int_armrest");
-
-    // 5. Left & Right Door Cards (leather armrest bolster, magnesium door pull & speaker grille)
-    for (const sideSign of [-1, 1]) {
-      const dx = sideSign * 0.77;
-      addIntBox(0.055, 0.36, 0.86, dx, 0.88, -0.22, defTrimMat, 0, "int_door_card");
-      addIntBox(0.085, 0.055, 0.54, dx - sideSign * 0.02, 0.90, -0.14, defSeatMat, 0, "int_door_armrest");
-      addIntBox(0.045, 0.042, 0.24, dx - sideSign * 0.025, 0.98, -0.42, defBeamMat, -0.25, "int_door_pull");
-      addIntMesh(new THREE.CylinderGeometry(0.075, 0.075, 0.012, 14), defPianoMat, dx - sideSign * 0.028, 0.72, -0.44, 0, 0, Math.PI / 2, "int_door_spk");
-    }
-
-    // 6. Sculpted two-tone front seats & 2nd-row bench (hidden cleanly in cockpit, shown in Free Cam / Orbit)
-    for (const sx of [-0.41, 0.41]) {
-      addIntBox(0.46, 0.12, 0.48, sx, 0.72, -0.08, defSeatMat, 0.06, "int_seats_base");
-      addIntBox(0.08, 0.14, 0.46, sx - 0.21, 0.75, -0.08, defTrimMat, 0.06, "int_seats_bol_l");
-      addIntBox(0.08, 0.14, 0.46, sx + 0.21, 0.75, -0.08, defTrimMat, 0.06, "int_seats_bol_r");
-      addIntBox(0.42, 0.54, 0.12, sx, 0.99, 0.15, defSeatMat, 0.18, "int_seat_reck");
-      addIntBox(0.07, 0.48, 0.14, sx - 0.19, 0.99, 0.14, defTrimMat, 0.18, "int_seat_reck_bl");
-      addIntBox(0.07, 0.48, 0.14, sx + 0.19, 0.99, 0.14, defTrimMat, 0.18, "int_seat_reck_br");
-      addIntBox(0.22, 0.17, 0.10, sx, 1.33, 0.21, defSeatMat, 0.08, "int_seats_head");
-    }
-    addIntBox(1.34, 0.14, 0.46, 0, 0.76, 0.76, defSeatMat, 0, "int_seats_rear");
-    addIntBox(1.32, 0.52, 0.13, 0, 1.03, 0.98, defSeatMat, 0.16, "int_seat_reck_rear");
-    for (const hx of [-0.44, 0, 0.44]) {
-      addIntBox(0.21, 0.16, 0.09, hx, 1.35, 1.04, defSeatMat, 0.08, "int_seats_rhead");
-    }
-
-    // Live 12.3" Interactive Driver Display + 11.4" Pivi Pro Infotainment Screen (aligned cleanly in aperture!)
+    // Live 12.3" Interactive Driver Display + 11.4" Pivi Pro Infotainment Screen (aligned flush to donor bezels)
     const clusterPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.295, 0.108),
+      new THREE.PlaneGeometry(0.255, 0.102),
       new THREE.MeshBasicMaterial({ map: cluster.tex })
     );
-    clusterPlane.position.set(0.41, 1.18 - cgH, -0.715 + dZ);
+    clusterPlane.position.set(0.442, 1.215 - cgH, -0.605 + dZ);
     clusterPlane.rotation.x = -0.16;
     carRoot.add(clusterPlane);
 
     const infoPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.265, 0.148),
+      new THREE.PlaneGeometry(0.238, 0.132),
       new THREE.MeshBasicMaterial({ map: infotainment.tex })
     );
-    infoPlane.position.set(0.04, 1.195 - cgH, -0.635 + dZ);
-    infoPlane.rotation.set(-0.14, 0.18, 0);
+    infoPlane.position.set(0.0, 1.242 - cgH, -0.605 + dZ);
+    infoPlane.rotation.set(-0.12, 0.0, 0);
     carRoot.add(infoPlane);
 
-    // Animated ZF Stubby Defender Gear Selector on Center Bridge
     const gearStickGroup = new THREE.Group();
-    gearStickGroup.position.set(0.055, 0.93 - cgH, -0.51 + dZ);
-    const knobStem = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.075, 0.044), defBeamMat);
-    knobStem.position.y = 0.038;
-    const knobTop = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.024, 0.066), defUpperLeatherMat);
-    knobTop.position.y = 0.078;
-    const knobChrome = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.008, 0.050), defMetalRingMat);
-    knobChrome.position.y = 0.091;
-    gearStickGroup.add(knobStem, knobTop, knobChrome);
-    interiorGroup.add(gearStickGroup);
-    interiorMeshes.push(knobStem, knobTop, knobChrome);
-
-    // Detailed RHD 4-Spoke Defender Steering Wheel + Column Shroud & Twin Stalks
-    const colShroud = addIntMesh(new THREE.CylinderGeometry(0.044, 0.052, 0.24, 14), defTrimMat, 0.41, 1.075, -0.58, Math.PI / 2 - 0.28, 0, 0, "int_steer_col");
-    const stalkL = addIntBox(0.09, 0.012, 0.014, 0.34, 1.085, -0.51, defTrimMat, 0, "int_stalk_l");
-    stalkL.rotation.z = 0.16;
-    const stalkR = addIntBox(0.09, 0.012, 0.014, 0.48, 1.085, -0.51, defTrimMat, 0, "int_stalk_r");
-    stalkR.rotation.z = -0.16;
-
     const steerColPivot = new THREE.Group();
-    steerColPivot.position.set(0.41, 1.105 - cgH, -0.455 + dZ);
-    steerColPivot.rotation.x = 0.30;
+    steerColPivot.position.set(0.4447, 1.1422 - cgH, -0.48 + dZ);
+    steerColPivot.rotation.x = 0.28;
     const steerWheel = new THREE.Group();
-    const rimMesh = new THREE.Mesh(new THREE.TorusGeometry(0.168, 0.019, 12, 32), defUpperLeatherMat);
-    const rimAccent = new THREE.Mesh(new THREE.TorusGeometry(0.149, 0.005, 8, 32), defBeamMat);
-    const hubMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.064, 0.036, 20), defUpperLeatherMat);
-    hubMesh.rotation.x = Math.PI / 2;
-    const hubRing = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.004, 8, 24), defMetalRingMat);
-    hubRing.position.z = 0.018;
-    const badgeMesh = new THREE.Mesh(new THREE.BoxGeometry(0.040, 0.020, 0.010), defBadgeMat);
-    badgeMesh.position.z = 0.020;
-    const spL = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.032, 0.016), defBeamMat);
-    spL.position.set(-0.092, -0.005, -0.004);
-    const spR = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.032, 0.016), defBeamMat);
-    spR.position.set(0.092, -0.005, -0.004);
-    const padL = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.024, 0.012), defPianoMat);
-    padL.position.set(-0.088, -0.005, 0.006);
-    const padR = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.024, 0.012), defPianoMat);
-    padR.position.set(0.088, -0.005, 0.006);
-    const spB1 = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.105, 0.016), defBeamMat);
-    spB1.position.set(-0.030, -0.092, -0.004);
-    const spB2 = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.105, 0.016), defBeamMat);
-    spB2.position.set(0.030, -0.092, -0.004);
-    const paddleL = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.075, 0.008), defMetalRingMat);
-    paddleL.position.set(-0.115, 0.028, -0.032);
-    const paddleR = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.075, 0.008), defMetalRingMat);
-    paddleR.position.set(0.115, 0.028, -0.032);
-    steerWheel.add(rimMesh, rimAccent, hubMesh, hubRing, badgeMesh, spL, spR, padL, padR, spB1, spB2, paddleL, paddleR);
     steerColPivot.add(steerWheel);
     interiorGroup.add(steerColPivot);
-    interiorMeshes.push(rimMesh, rimAccent, hubMesh, hubRing, badgeMesh, spL, spR, padL, padR, spB1, spB2, paddleL, paddleR);
-    carRoot.add(interiorGroup);
+
+    if (!global._defenderIntGlbPromise) {
+      global._defenderIntGlbPromise = new Promise((resInt, rejInt) => {
+        new THREE.GLTFLoader().load("assets/vehicles/defender_110_interior.glb", (g) => resInt(g.scene), undefined, rejInt);
+      });
+    }
+    global._defenderIntGlbPromise.then((tplScene) => {
+      if (buildGen !== _buildGeneration) return;
+      const intScene = tplScene.clone(true);
+      intScene.position.set(0, -cgH, dZ + 0.19);
+      intScene.traverse((obj) => {
+        if (!obj.isMesh) return;
+        obj.castShadow = false;
+        obj.receiveShadow = false;
+        if (obj.material) {
+          const m = obj.material.clone();
+          m.side = THREE.FrontSide;
+          m.metalness = 0.08;
+          m.roughness = 0.65;
+          if (envTex) { m.envMap = envTex; m.envMapIntensity = 0.85; }
+          m.emissive = new THREE.Color(0x0f131a);
+          m.emissiveIntensity = 0.45;
+          obj.material = m;
+          if (!interiorMats.includes(m)) interiorMats.push(m);
+        }
+        if ((obj.name || "") === "DEF_FRONT_SEATS") {
+          obj.name = "int_seats_donor";
+        }
+        interiorMeshes.push(obj);
+      });
+
+      const donorSteer = intScene.getObjectByName("DEF_STEER_WHEEL");
+      if (donorSteer && donorSteer.parent) {
+        steerColPivot.position.set(
+          donorSteer.position.x,
+          donorSteer.position.y - cgH,
+          donorSteer.position.z + dZ + 0.19
+        );
+        donorSteer.position.set(0, 0, 0);
+        donorSteer.rotation.x = -0.28;
+        steerWheel.add(donorSteer);
+      }
+      interiorGroup.add(intScene);
+    }).catch(() => {});
 
     // Realistic 3rd-person sculpted cabin seats + headrests visible through all exterior windows
     const chaseInteriorGroup = new THREE.Group();
