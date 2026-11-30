@@ -88,6 +88,8 @@
       btnWinchIn: document.getElementById("btn-winch-in"),
       btnWinchOut: document.getElementById("btn-winch-out"),
       btnRecover: document.getElementById("btn-recover"),
+      btnRecoverTop: document.getElementById("btn-recover-top"),
+      mobRecover: document.getElementById("mob-recover"),
       btnBoards: document.getElementById("btn-boards"),
       btnHorn: document.getElementById("btn-horn"),
       btnRoadWet: document.getElementById("btn-road-wet"),
@@ -562,6 +564,8 @@
     els.btnWinchOut.addEventListener("mouseup", () => callbacks.onWinchReel(0));
     els.btnWinchOut.addEventListener("mouseleave", () => callbacks.onWinchReel(0));
     els.btnRecover.addEventListener("click", () => callbacks.onRecover());
+    if (els.btnRecoverTop) els.btnRecoverTop.addEventListener("click", () => callbacks.onRecover());
+    if (els.mobRecover) els.mobRecover.addEventListener("click", () => callbacks.onRecover());
     els.btnBoards.addEventListener("click", () => callbacks.onDeployBoards());
     els.btnHorn.addEventListener("mousedown", () => callbacks.onHornHold(true));
     els.btnHorn.addEventListener("mouseup", () => callbacks.onHornHold(false));

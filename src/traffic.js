@@ -348,6 +348,7 @@
         speedPhase: Math.random() * Math.PI * 2,
         personality: "normal",
         indicatorDir: 0,
+        crashStopTimer: 0,
         worldPos: { x: 0, y: 0, z: 0 },
         yaw: 0,
       };
@@ -510,6 +511,7 @@
       v.braking = false;
       v.wasBraking = false;
       v.indicatorDir = 0;
+      v.crashStopTimer = 0;
       v.steerAngle = 0;
       v.overtakeCooldown = 3.5 + Math.random() * 5.0;
       v.tollWaitTimer = 0;
@@ -682,22 +684,28 @@
             }
           }
 
-          // Player obstacle detection
-          if (playerOk && Math.abs(playerD - v.d) < (v.proto.width + 2.1) * 0.55) {
-            const dsP = (playerS - v.s) * v.dir;
-            if (dsP > 0 && dsP < 95) {
-              const gapP = dsP - (v.proto.length + 4.8) * 0.5;
-              if (gapP < minGap) {
-                minGap = gapP;
-                leaderSpeed = Math.max(0, sim.speedMps * (v.dir === 1 ? 1 : -1));
-              }
-            }
-          }
           v._cachedMinGap = minGap;
           v._cachedLeaderSpeed = leaderSpeed;
         } else {
           minGap = v._cachedMinGap !== undefined ? v._cachedMinGap : 999;
           leaderSpeed = v._cachedLeaderSpeed !== undefined ? v._cachedLeaderSpeed : v.desiredSpeedMps;
+        }
+
+        // Always check player obstacle every frame within 110m so AI never misses a crashed/stopped player
+        if (playerOk && Math.abs(playerS - v.s) < 115) {
+          const pFwd = M.quatRotateVec(sim.quat, { x: 1, y: 0, z: 0 });
+          const pHalfLat = 1.15 + Math.abs(pFwd.y) * 1.4;
+          if (Math.abs(playerD - v.d) < v.proto.width * 0.5 + pHalfLat + 0.35) {
+            const dsP = (playerS - v.s) * v.dir;
+            if (dsP > 0 && dsP < 110) {
+              const gapP = dsP - (v.proto.length + 4.8) * 0.5;
+              if (gapP < minGap) {
+                minGap = gapP;
+                const pAlong = (sim.vel ? sim.vel.x * v.dir : 0);
+                leaderSpeed = (sim.rollover || sim.speedMps < 1.5 || pAlong < 0.5) ? 0 : Math.max(0, sim.speedMps);
+              }
+            }
+          }
         }
 
         // Toll plaza approach, lane queueing & barrier clearance
@@ -746,7 +754,7 @@
           // Indian highway overtaking: overtake on RIGHT (smaller laneIdx), return LEFT when clear
           if (runAi && profile.allowOvertake && v.targetLaneIdx === v.laneIdx && v.overtakeCooldown <= 0) {
             const safeDist = (14 + v.speedMps * 1.25) * pSpec.gapMult;
-            if (minGap < safeDist + 14 && leaderSpeed < v.desiredSpeedMps - 3.5 &&
+            if (minGap > 18 && minGap < safeDist + 14 && leaderSpeed < v.desiredSpeedMps - 3.5 &&
                 catSpec.canOvertake && v.laneIdx > 0 && Math.random() < pSpec.overtakeChance) {
               const rightLane = v.laneIdx - 1;
               const dRight = laneCenterOffset(rightLane, v.dir, profile);
@@ -791,9 +799,14 @@
 
         const safeGap = (7.5 + v.speedMps * 1.15) * pSpec.gapMult;
         v.braking = false;
-        if (minGap < 4.2 || tollCapSpeed === 0) {
+        if (v.crashStopTimer > 0) {
+          v.crashStopTimer -= clampedDt;
           targetSpeed = 0;
-          v.speedMps = Math.max(0, v.speedMps - (catSpec.decel * 1.35) * clampedDt);
+          v.speedMps = 0;
+          v.braking = true;
+        } else if (minGap < 5.0 || tollCapSpeed === 0) {
+          targetSpeed = 0;
+          v.speedMps = Math.max(0, v.speedMps - (catSpec.decel * 1.6) * clampedDt);
           v.braking = true;
         } else if (minGap < safeGap) {
           targetSpeed = Math.min(targetSpeed, Math.max(0, leaderSpeed * 0.94));
@@ -931,7 +944,8 @@
               sim.vel.y -= relVn * 1.1 * ny;
               sim.vel.x *= 0.90;
               sim.vel.y *= 0.90;
-              v.speedMps = Math.max(0, v.speedMps * 0.6);
+              v.speedMps = 0;
+              v.crashStopTimer = 2.0;
               v.braking = true;
               if (impulse > 2.2) {
                 sim.lastImpactImpulse = Math.max(sim.lastImpactImpulse || 0, impulse);
