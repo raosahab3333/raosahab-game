@@ -2336,12 +2336,14 @@
 
             let isWheelChild = false;
             let isSteerChild = false;
+            let isNeedleChild = false;
             for (let anc = obj; anc; anc = anc.parent) {
               const an = anc.name || "";
               if (an.startsWith("WHEEL_")) { isWheelChild = true; break; }
               if (an === "STEER_HR") { isSteerChild = true; break; }
+              if (an === "ARROW_RPM" || an === "ARROW_SPEED") { isNeedleChild = true; break; }
             }
-            const isInt = !isWheelChild && mName !== "carpaint" && (isSteerChild || interiorRegex.test(nm) || interiorRegex.test(mName));
+            const isInt = !isWheelChild && mName !== "carpaint" && (isSteerChild || isNeedleChild || interiorRegex.test(nm) || interiorRegex.test(mName));
             if (isInt) {
               interiorMeshes.push(obj);
               if (!interiorMats.includes(obj.material)) interiorMats.push(obj.material);
