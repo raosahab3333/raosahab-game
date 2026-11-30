@@ -1714,8 +1714,8 @@
 
     const gearStickGroup = new THREE.Group();
     const steerColPivot = new THREE.Group();
-    steerColPivot.position.set(0.4447, 1.1422 - cgH, -0.48 + dZ);
-    steerColPivot.rotation.x = -0.5277; // Exact -30.24-deg steering column shaft tilt (+Z points to driver)
+    steerColPivot.position.set(0.4546, 1.1873 - cgH, -0.5167 + dZ);
+    steerColPivot.rotation.x = -0.5957; // Exact -34.13-deg steering column shaft tilt (+Z points to driver)
     const steerWheel = new THREE.Group();
     steerColPivot.add(steerWheel);
     interiorGroup.add(steerColPivot);
@@ -1726,7 +1726,7 @@
         new THREE.BoxGeometry(0.026, 0.014, 0.006),
         new THREE.MeshBasicMaterial({ color: 0xf97316 })
       );
-      octaBadge.position.set(0, -0.055, 0.018);
+      octaBadge.position.set(0, -0.055, 0.041);
       const padGeo = new THREE.BoxGeometry(0.018, 0.052, 0.006);
       const padMat = new THREE.MeshBasicMaterial({ color: 0xea580c });
       const padL = new THREE.Mesh(padGeo, padMat);
