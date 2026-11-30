@@ -1747,7 +1747,7 @@
 
     if (!global._defenderIntGlbPromise) {
       global._defenderIntGlbPromise = new Promise((resInt, rejInt) => {
-        new THREE.GLTFLoader().load("assets/vehicles/defender_110_interior.glb", (g) => resInt(g.scene), undefined, rejInt);
+        new THREE.GLTFLoader().load("assets/vehicles/defender_110_interior.glb?v=2", (g) => resInt(g.scene), undefined, rejInt);
       });
     }
     global._defenderIntGlbPromise.then((tplScene) => {
