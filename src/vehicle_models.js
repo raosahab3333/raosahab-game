@@ -1565,8 +1565,10 @@
       });
     }
 
-    const cluster = createClusterCanvas();
-    const infotainment = createInfotainmentCanvas();
+    const isOcta = spec.engine.cylinders === 8;
+    const useDefDisplays = !!ApexSim.DefenderDisplays;
+    const cluster = useDefDisplays ? ApexSim.DefenderDisplays.createClusterDisplay(isOcta) : createClusterCanvas();
+    const infotainment = useDefDisplays ? ApexSim.DefenderDisplays.createInfotainmentDisplay(isOcta) : createInfotainmentCanvas();
     const headMats = [];
     const drlMats = [];
     const brakeMats = [];
@@ -1678,17 +1680,33 @@
     const interiorMats = [defSeatMat];
 
     // Live 12.3" Interactive Driver Display + 11.4" Pivi Pro Infotainment Screen (aligned flush to donor bezels)
+    const clusterMat = new THREE.MeshStandardMaterial({
+      map: cluster.tex,
+      emissive: 0xffffff,
+      emissiveMap: cluster.tex,
+      emissiveIntensity: 0.92,
+      roughness: 0.16,
+      metalness: 0.04,
+    });
     const clusterPlane = new THREE.Mesh(
       new THREE.PlaneGeometry(0.255, 0.102),
-      new THREE.MeshBasicMaterial({ map: cluster.tex })
+      clusterMat
     );
     clusterPlane.position.set(0.442, 1.215 - cgH, -0.605 + dZ);
     clusterPlane.rotation.x = -0.16;
     carRoot.add(clusterPlane);
 
+    const infoMat = new THREE.MeshStandardMaterial({
+      map: infotainment.tex,
+      emissive: 0xffffff,
+      emissiveMap: infotainment.tex,
+      emissiveIntensity: 0.92,
+      roughness: 0.15,
+      metalness: 0.05,
+    });
     const infoPlane = new THREE.Mesh(
       new THREE.PlaneGeometry(0.238, 0.132),
-      new THREE.MeshBasicMaterial({ map: infotainment.tex })
+      infoMat
     );
     infoPlane.position.set(0.0, 1.242 - cgH, -0.605 + dZ);
     infoPlane.rotation.set(-0.12, 0.0, 0);
@@ -1697,10 +1715,35 @@
     const gearStickGroup = new THREE.Group();
     const steerColPivot = new THREE.Group();
     steerColPivot.position.set(0.4447, 1.1422 - cgH, -0.48 + dZ);
-    steerColPivot.rotation.x = 0.28;
+    steerColPivot.rotation.x = -0.5277; // Exact -30.24-deg steering column shaft tilt (+Z points to driver)
     const steerWheel = new THREE.Group();
     steerColPivot.add(steerWheel);
     interiorGroup.add(steerColPivot);
+
+    // OCTA-specific steering wheel accents (diamond badge + edge-lit shift paddles) & ambient cabin strip
+    if (isOcta) {
+      const octaBadge = new THREE.Mesh(
+        new THREE.BoxGeometry(0.026, 0.014, 0.006),
+        new THREE.MeshBasicMaterial({ color: 0xf97316 })
+      );
+      octaBadge.position.set(0, -0.055, 0.018);
+      const padGeo = new THREE.BoxGeometry(0.018, 0.052, 0.006);
+      const padMat = new THREE.MeshBasicMaterial({ color: 0xea580c });
+      const padL = new THREE.Mesh(padGeo, padMat);
+      padL.position.set(-0.116, 0.022, -0.035);
+      const padR = new THREE.Mesh(padGeo, padMat);
+      padR.position.set(0.116, 0.022, -0.035);
+      steerWheel.add(octaBadge, padL, padR);
+      interiorMeshes.push(octaBadge, padL, padR);
+
+      const ambStrip = new THREE.Mesh(
+        new THREE.BoxGeometry(1.18, 0.005, 0.006),
+        new THREE.MeshBasicMaterial({ color: 0xf97316 })
+      );
+      ambStrip.position.set(0, 1.02 - cgH, -0.68 + dZ);
+      interiorGroup.add(ambStrip);
+      interiorMeshes.push(ambStrip);
+    }
 
     if (!global._defenderIntGlbPromise) {
       global._defenderIntGlbPromise = new Promise((resInt, rejInt) => {
@@ -1715,18 +1758,22 @@
         if (!obj.isMesh) return;
         obj.castShadow = false;
         obj.receiveShadow = false;
+        const isFrontSeats = (obj.name || "") === "DEF_FRONT_SEATS";
         if (obj.material) {
           const m = obj.material.clone();
           m.side = THREE.FrontSide;
           m.metalness = 0.08;
           m.roughness = 0.65;
+          if (isOcta && isFrontSeats) {
+            m.color.setHex(0xd8a888); // Burnt Sienna / Ebony OCTA performance seat finish
+          }
           if (envTex) { m.envMap = envTex; m.envMapIntensity = 0.85; }
           m.emissive = new THREE.Color(0x0f131a);
           m.emissiveIntensity = 0.45;
           obj.material = m;
           if (!interiorMats.includes(m)) interiorMats.push(m);
         }
-        if ((obj.name || "") === "DEF_FRONT_SEATS") {
+        if (isFrontSeats) {
           obj.name = "int_seats_donor";
         }
         interiorMeshes.push(obj);
@@ -1740,7 +1787,7 @@
           donorSteer.position.z + dZ + 0.19
         );
         donorSteer.position.set(0, 0, 0);
-        donorSteer.rotation.x = -0.28;
+        donorSteer.rotation.set(0, 0, 0);
         steerWheel.add(donorSteer);
       }
       interiorGroup.add(intScene);
@@ -1804,7 +1851,7 @@
       indRightMat: indRightMats,
       steeringWheel: steerWheel,
       steeringAxis: "z",
-      steeringDir: 1,
+      steeringDir: -1,
       gearStickGroup,
       cluster,
       infotainment,
@@ -1813,6 +1860,9 @@
       corners,
       attachments,
       custom: {
+        isDefenderDisplay: useDefDisplays,
+        clusterMat,
+        infoMat,
         stealthMat,
         clearGlassMat,
         tailLensMat,
@@ -2117,8 +2167,10 @@
     wireOverlay.visible = false;
     carRoot.add(wireOverlay);
 
-    const cluster = createClusterCanvas();
-    const infotainment = createInfotainmentCanvas();
+    const isOcta = spec.engine.cylinders === 8;
+    const useDefDisplays = !!ApexSim.DefenderDisplays;
+    const cluster = useDefDisplays ? ApexSim.DefenderDisplays.createClusterDisplay(isOcta) : createClusterCanvas();
+    const infotainment = useDefDisplays ? ApexSim.DefenderDisplays.createInfotainmentDisplay(isOcta) : createInfotainmentCanvas();
 
     const parts = {
       corners,

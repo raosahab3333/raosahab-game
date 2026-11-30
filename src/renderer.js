@@ -660,6 +660,16 @@
           if (state.screenFrameCounter % 8 === 1) {
             ApexSim.ScorpioDisplays.renderInfotainment(parts, sim);
           }
+        } else if (parts.custom && parts.custom.isDefenderDisplay && ApexSim.DefenderDisplays) {
+          const hlOn = sim.lighting && sim.lighting.headlights > 0;
+          if (parts.custom.clusterMat) parts.custom.clusterMat.emissiveIntensity = hlOn ? 1.05 : 0.92;
+          if (parts.custom.infoMat) parts.custom.infoMat.emissiveIntensity = hlOn ? 1.02 : 0.92;
+          if (state.screenFrameCounter % 2 === 0) {
+            ApexSim.DefenderDisplays.renderCluster(parts, sim);
+          }
+          if (state.screenFrameCounter % 6 === 1) {
+            ApexSim.DefenderDisplays.renderInfotainment(parts, sim);
+          }
         } else if (state.screenFrameCounter % 3 === 0) {
           ApexSim.VehicleModels.updateInteriorScreens(parts, sim);
         }
@@ -767,7 +777,12 @@
     function pickInfotainmentClick(clientX, clientY, sim) {
       const parts = state.carParts;
       if (!parts || !parts.infoPlane || !parts.infoPlane.visible) return false;
-      if (!parts.custom || !parts.custom.isScorpioDisplay || !ApexSim.ScorpioDisplays) return false;
+      const disp = (parts.custom && parts.custom.isDefenderDisplay && ApexSim.DefenderDisplays)
+        ? ApexSim.DefenderDisplays
+        : (parts.custom && parts.custom.isScorpioDisplay && ApexSim.ScorpioDisplays)
+          ? ApexSim.ScorpioDisplays
+          : null;
+      if (!disp) return false;
       if (CAMERA_MODES[state.camIdx].id !== "cockpit") return false;
       const rect = renderer.domElement.getBoundingClientRect();
       if (!rect.width || !rect.height) return false;
@@ -776,9 +791,9 @@
       screenRaycaster.setFromCamera(screenPointer, state.camera);
       const hits = screenRaycaster.intersectObject(parts.infoPlane, false);
       if (!hits.length || !hits[0].uv) return false;
-      const cx = hits[0].uv.x * ApexSim.ScorpioDisplays.INFO_W;
-      const cy = (1 - hits[0].uv.y) * ApexSim.ScorpioDisplays.INFO_H;
-      return ApexSim.ScorpioDisplays.handleTouch(parts, sim, cx, cy);
+      const cx = hits[0].uv.x * disp.INFO_W;
+      const cy = (1 - hits[0].uv.y) * disp.INFO_H;
+      return disp.handleTouch(parts, sim, cx, cy);
     }
 
     return {
