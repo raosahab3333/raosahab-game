@@ -648,6 +648,16 @@
         if (parts.gearStickGroup) {
           parts.gearStickGroup.rotation.x = sim.drivetrain.gear === -1 ? -0.22 : sim.drivetrain.gear === 0 ? 0.0 : 0.22;
         }
+        if (parts.custom && parts.custom.fortunerNeedles) {
+          const fn = parts.custom.fortunerNeedles;
+          const tgtRpm = Math.max(0, Math.min(1, (sim.drivetrain.rpm || 0) / 6000));
+          const tgtSpd = Math.max(0, Math.min(1, Math.abs(sim.speedKmh || 0) / 200));
+          fn.rpmSmooth += (tgtRpm - fn.rpmSmooth) * 0.22;
+          fn.spdSmooth += (tgtSpd - fn.spdSmooth) * 0.22;
+          const sweepRad = (240 * Math.PI) / 180;
+          if (fn.rpmPivot) fn.rpmPivot.rotation.z = -fn.rpmSmooth * sweepRad;
+          if (fn.speedPivot) fn.speedPivot.rotation.z = -fn.spdSmooth * sweepRad;
+        }
         state.screenFrameCounter++;
         if (parts.custom && parts.custom.isScorpioDisplay && ApexSim.ScorpioDisplays) {
           // Smooth night-time backlight tuning when headlights are active

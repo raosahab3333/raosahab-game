@@ -2498,21 +2498,40 @@
             parts.steeringDir = -1;
           }
 
-          // Live Instrument Cluster & Center Infotainment screens aligned inside Fortuner cabin
-          const clusterMat = new THREE.MeshStandardMaterial({
-            map: cluster.tex,
-            emissive: 0xffffff,
-            emissiveMap: cluster.tex,
-            emissiveIntensity: 0.94,
-            roughness: 0.16,
-            metalness: 0.04,
-          });
-          const clusterPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.082), clusterMat);
-          clusterPlane.position.set(0.380, 1.245 - cgH, -0.585);
-          clusterPlane.rotation.x = -0.14;
-          clusterPlane.visible = false;
-          carRoot.add(clusterPlane);
-          parts.clusterPlane = clusterPlane;
+          // Wire original 3D Fortuner speedometer (ARROW_SPEED) and tachometer (ARROW_RPM) needles
+          const makeFortunerNeedlePivot = (arrowName, capName) => {
+            const arrow = rawScene.getObjectByName(arrowName);
+            const cap = arrow ? arrow.getObjectByName(capName) : null;
+            if (!arrow || !arrow.parent) return null;
+            const nParent = arrow.parent;
+            nParent.updateMatrixWorld(true);
+            const cBox = new THREE.Box3().setFromObject(cap || arrow);
+            const cCenterW = cBox.getCenter(new THREE.Vector3());
+            // Dial plane normal in carRoot space is (0, 0.3513, 0.9312) normalized
+            const carQuatW = carRoot.getWorldQuaternion(new THREE.Quaternion());
+            const pQuatW = nParent.getWorldQuaternion(new THREE.Quaternion());
+            const nWorld = new THREE.Vector3(0, 0.3513, 0.9312).normalize().applyQuaternion(carQuatW);
+            const nLocal = nWorld.clone().applyQuaternion(pQuatW.clone().invert()).normalize();
+            const piv = new THREE.Group();
+            piv.position.copy(nParent.worldToLocal(cCenterW.clone()));
+            piv.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), nLocal);
+            nParent.add(piv);
+            piv.attach(arrow);
+            return piv;
+          };
+          const fortunerRpmPivot = makeFortunerNeedlePivot("ARROW_RPM", "Object126");
+          const fortunerSpeedPivot = makeFortunerNeedlePivot("ARROW_SPEED", "Object278");
+          if (fortunerRpmPivot || fortunerSpeedPivot) {
+            parts.custom.fortunerNeedles = {
+              rpmPivot: fortunerRpmPivot,
+              speedPivot: fortunerSpeedPivot,
+              rpmSmooth: 0,
+              spdSmooth: 0,
+            };
+          }
+
+          // Center Infotainment screen aligned inside Fortuner cabin (original Optitron cluster stays visible)
+          parts.clusterPlane = null;
 
           const infoMat = new THREE.MeshStandardMaterial({
             map: infotainment.tex,
