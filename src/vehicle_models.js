@@ -2142,10 +2142,9 @@
     wireOverlay.visible = false;
     carRoot.add(wireOverlay);
 
-    const isOcta = spec.engine.cylinders === 8;
-    const useDefDisplays = !!ApexSim.DefenderDisplays;
-    const cluster = useDefDisplays ? ApexSim.DefenderDisplays.createClusterDisplay(isOcta) : createClusterCanvas();
-    const infotainment = useDefDisplays ? ApexSim.DefenderDisplays.createInfotainmentDisplay(isOcta) : createInfotainmentCanvas();
+    const useFortDisplays = !!ApexSim.FortunerDisplays;
+    const cluster = useFortDisplays ? ApexSim.FortunerDisplays.createMidDisplay() : createClusterCanvas();
+    const infotainment = useFortDisplays ? ApexSim.FortunerDisplays.createInfotainmentDisplay() : createInfotainmentCanvas();
 
     const parts = {
       corners,
@@ -2530,23 +2529,43 @@
             };
           }
 
-          // Center Infotainment screen aligned inside Fortuner cabin (original Optitron cluster stays visible)
-          parts.clusterPlane = null;
+          // Central TFT MID (between analogue gauges) + 8-inch Infotainment touchscreen aligned to rawScene housings
+          const midNrm = new THREE.Vector3(-0.0383, 0.3513, -0.9312).normalize();
+          const midMat = new THREE.MeshStandardMaterial({
+            map: cluster.tex,
+            emissive: 0xffffff,
+            emissiveMap: cluster.tex,
+            emissiveIntensity: 0.92,
+            roughness: 0.16,
+            metalness: 0.04,
+          });
+          const midPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.048, 0.080), midMat);
+          midPlane.position.set(-0.3674, 1.1892, 0.4917).addScaledVector(midNrm, 0.004);
+          midPlane.up.set(0, 1, 0);
+          midPlane.lookAt(midPlane.position.clone().add(midNrm));
+          midPlane.visible = false;
+          rawScene.add(midPlane);
+          parts.clusterPlane = midPlane;
 
+          const infoNrm = new THREE.Vector3(0.0, 0.326, -0.945).normalize();
           const infoMat = new THREE.MeshStandardMaterial({
             map: infotainment.tex,
             emissive: 0xffffff,
             emissiveMap: infotainment.tex,
-            emissiveIntensity: 0.94,
+            emissiveIntensity: 0.92,
             roughness: 0.15,
             metalness: 0.05,
           });
-          const infoPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.185, 0.105), infoMat);
-          infoPlane.position.set(0.0, 1.215 - cgH, -0.545);
-          infoPlane.rotation.set(-0.12, 0.06, 0);
+          const infoPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.182, 0.122), infoMat);
+          infoPlane.position.set(0.0196, 1.178, 0.328).addScaledVector(infoNrm, 0.005);
+          infoPlane.up.set(0, 1, 0);
+          infoPlane.lookAt(infoPlane.position.clone().add(infoNrm));
           infoPlane.visible = false;
-          carRoot.add(infoPlane);
+          rawScene.add(infoPlane);
           parts.infoPlane = infoPlane;
+          parts.custom.isFortunerDisplay = useFortDisplays;
+          parts.custom.clusterMat = midMat;
+          parts.custom.infoMat = infoMat;
 
           if (typeof onReady === "function") onReady(parts);
           resolve(parts);

@@ -680,6 +680,13 @@
           if (state.screenFrameCounter % 6 === 1) {
             ApexSim.DefenderDisplays.renderInfotainment(parts, sim);
           }
+        } else if (parts.custom && parts.custom.isFortunerDisplay && ApexSim.FortunerDisplays) {
+          if (state.screenFrameCounter % 3 === 0) {
+            ApexSim.FortunerDisplays.renderMid(parts, sim);
+          }
+          if (state.screenFrameCounter % 6 === 1) {
+            ApexSim.FortunerDisplays.renderInfotainment(parts, sim);
+          }
         } else if (state.screenFrameCounter % 3 === 0) {
           ApexSim.VehicleModels.updateInteriorScreens(parts, sim);
         }
@@ -789,9 +796,11 @@
       if (!parts || !parts.infoPlane || !parts.infoPlane.visible) return false;
       const disp = (parts.custom && parts.custom.isDefenderDisplay && ApexSim.DefenderDisplays)
         ? ApexSim.DefenderDisplays
-        : (parts.custom && parts.custom.isScorpioDisplay && ApexSim.ScorpioDisplays)
-          ? ApexSim.ScorpioDisplays
-          : null;
+        : (parts.custom && parts.custom.isFortunerDisplay && ApexSim.FortunerDisplays)
+          ? ApexSim.FortunerDisplays
+          : (parts.custom && parts.custom.isScorpioDisplay && ApexSim.ScorpioDisplays)
+            ? ApexSim.ScorpioDisplays
+            : null;
       if (!disp) return false;
       if (CAMERA_MODES[state.camIdx].id !== "cockpit") return false;
       const rect = renderer.domElement.getBoundingClientRect();
@@ -799,6 +808,13 @@
       screenPointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
       screenPointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
       screenRaycaster.setFromCamera(screenPointer, state.camera);
+      if (parts.custom && parts.custom.isFortunerDisplay && parts.clusterPlane && parts.clusterPlane.visible) {
+        const midHits = screenRaycaster.intersectObject(parts.clusterPlane, false);
+        if (midHits.length) {
+          ApexSim.FortunerDisplays.cycleMidPage(parts, sim);
+          return true;
+        }
+      }
       const hits = screenRaycaster.intersectObject(parts.infoPlane, false);
       if (!hits.length || !hits[0].uv) return false;
       const cx = hits[0].uv.x * disp.INFO_W;
