@@ -154,18 +154,21 @@
 
       let downloadedBytes;
       const isSplitScorpio = useGz && url.includes("scorpio_n.glb");
-      if ((r2Base || isSplitScorpio) && !url.startsWith("http")) {
-        // Try R2 (if configured) or fast multi-CDN jsDelivr (files < 20 MB), fallback to same-origin relative path
+      const isSplitFortuner = useGz && url.includes("toyota_fortuner_2021.glb");
+      const isSplitAsset = isSplitScorpio || isSplitFortuner;
+      if ((r2Base || isSplitAsset) && !url.startsWith("http")) {
+        // Try R2 (if configured), fast multi-CDN jsDelivr for Scorpio, or same-origin split parts for Fortuner
         try {
           let totalLoaded = 0;
           const onDelta = (delta) => {
             totalLoaded = Math.max(0, totalLoaded + delta);
             progressFn({ loaded: totalLoaded, total: dlExpected });
           };
-          if (isSplitScorpio && !r2Base) {
+          if (isSplitAsset && !r2Base) {
+            const splitBase = isSplitFortuner ? "" : cdnBase;
             const [p0, p1] = await Promise.all([
-              downloadStream(`${cdnBase}${targetUrl}.p0`, 0, null, onDelta),
-              downloadStream(`${cdnBase}${targetUrl}.p1`, 0, null, onDelta),
+              downloadStream(`${splitBase}${targetUrl}.p0`, 0, null, onDelta),
+              downloadStream(`${splitBase}${targetUrl}.p1`, 0, null, onDelta),
             ]);
             downloadedBytes = new Uint8Array(p0.byteLength + p1.byteLength);
             downloadedBytes.set(p0, 0);
