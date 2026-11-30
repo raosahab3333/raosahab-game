@@ -652,9 +652,9 @@
           const fn = parts.custom.fortunerNeedles;
           const tgtRpm = Math.max(0, Math.min(1, (sim.drivetrain.rpm || 0) / 6000));
           const tgtSpd = Math.max(0, Math.min(1, Math.abs(sim.speedKmh || 0) / 200));
-          fn.rpmSmooth += (tgtRpm - fn.rpmSmooth) * 0.22;
-          fn.spdSmooth += (tgtSpd - fn.spdSmooth) * 0.22;
-          const sweepRad = (240 * Math.PI) / 180;
+          fn.rpmSmooth += (tgtRpm - fn.rpmSmooth) * 0.35;
+          fn.spdSmooth += (tgtSpd - fn.spdSmooth) * 0.35;
+          const sweepRad = (210 * Math.PI) / 180;
           if (fn.rpmPivot) fn.rpmPivot.rotation.z = -fn.rpmSmooth * sweepRad;
           if (fn.speedPivot) fn.speedPivot.rotation.z = -fn.spdSmooth * sweepRad;
         }
