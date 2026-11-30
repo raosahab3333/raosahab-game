@@ -112,8 +112,8 @@
     const maxKmh = isOcta ? 260 : 220;
     const maxRpm = isOcta ? 7000 : 5500;
     const redRpm = isOcta ? 6200 : 4500;
-    drawDialFace(148, 150, 108, maxKmh, 20, 2, maxKmh + 10, "KM/H", 0);
-    drawDialFace(620, 150, 108, maxRpm, 1000, 2, redRpm, "x1000 RPM", 1000);
+    drawDialFace(176, 166, 90, maxKmh, 20, 2, maxKmh + 10, "KM/H", 0);
+    drawDialFace(592, 166, 90, maxRpm, 1000, 2, redRpm, "x1000 RPM", 1000);
 
     return c;
   }
@@ -221,18 +221,18 @@
 
     // Speedometer needle + digital readout
     const spdA = startA + (sKmh / maxKmh) * span;
-    drawNeedle(ctx, 148, 150, spdA, 88, accent);
+    drawNeedle(ctx, 176, 166, spdA, 72, accent);
     ctx.fillStyle = "#f8fafc";
-    ctx.font = "bold 28px monospace";
+    ctx.font = "bold 24px monospace";
     ctx.textAlign = "center";
-    ctx.fillText(String(Math.round(sim.speedKmh || 0)), 148, 198);
+    ctx.fillText(String(Math.round(sim.speedKmh || 0)), 176, 206);
 
     // Tachometer needle + digital RPM
     const rpmA = startA + (sRpm / maxRpm) * span;
-    drawNeedle(ctx, 620, 150, rpmA, 88, accent);
+    drawNeedle(ctx, 592, 166, rpmA, 72, accent);
     ctx.fillStyle = "#cbd5e1";
-    ctx.font = "bold 20px monospace";
-    ctx.fillText(String(Math.round(sim.drivetrain.rpm || 0)), 620, 198);
+    ctx.font = "bold 18px monospace";
+    ctx.fillText(String(Math.round(sim.drivetrain.rpm || 0)), 592, 206);
 
     // Top status bar: Indicators, High Beam, Brand/Spec
     if (sim.lighting && sim.lighting.leftIndicator && sim.lighting.indicatorPhase < 0.5) {
