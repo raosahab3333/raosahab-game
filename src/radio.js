@@ -101,6 +101,12 @@
       url: "https://stream.zeno.fm/ryektectsf9uv",
     },
     {
+      id: "sidhu_moose_wala",
+      name: "Sidhu Moose Wala Radio",
+      genre: "Punjabi Hip-Hop",
+      url: "https://stream.zeno.fm/e5hahqs7twzuv",
+    },
+    {
       id: "punjabi_virsa",
       name: "Radio Punjabi Virsa",
       genre: "Punjabi",
