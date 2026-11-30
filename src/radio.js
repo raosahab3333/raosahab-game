@@ -94,6 +94,42 @@
       genre: "Modern Indian",
       url: "https://drive.uber.radio/uber/bollywood2010s/icecast.audio",
     },
+    {
+      id: "punjabi_haryanvi_dj",
+      name: "Punjabi Haryanvi DJ",
+      genre: "Haryanvi & Punjabi",
+      url: "https://stream.zeno.fm/ryektectsf9uv",
+    },
+    {
+      id: "punjabi_virsa",
+      name: "Radio Punjabi Virsa",
+      genre: "Punjabi",
+      url: "https://node-15.zeno.fm/vpak30btzwzuv",
+    },
+    {
+      id: "risham_punjabi",
+      name: "Radio Risham Punjabi",
+      genre: "Punjabi",
+      url: "https://stream.zeno.fm/4pd041xv1a0uv",
+    },
+    {
+      id: "bol_punjabi",
+      name: "Bol Punjabi Radio",
+      genre: "Punjabi",
+      url: "https://bolpunjabi-ekamsoftware.radioca.st/stream",
+    },
+    {
+      id: "dreamzz_punjabi",
+      name: "Dreamzz Punjabi Radio",
+      genre: "Punjabi",
+      url: "https://c7.radioboss.fm/stream/52",
+    },
+    {
+      id: "old_punjabi_songs",
+      name: "Old Punjabi Songs",
+      genre: "Old Punjabi",
+      url: "https://stream.zeno.fm/1hv8up0ww8quv",
+    },
   ];
 
   function loadStoredStationIndex() {
