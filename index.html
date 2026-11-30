@@ -260,13 +260,6 @@
       </svg>
       <span>SETTINGS</span>
     </button>
-    <button id="btn-recover-top" class="sq-btn" title="Recover Upright at Same Spot">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-        <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
-        <polyline points="3 3 3 8 8 8"/>
-      </svg>
-      <span>RESET</span>
-    </button>
     <button id="btn-pause" class="sq-btn" title="Pause Simulation [P]">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <line x1="9" y1="5" x2="9" y2="19"/>
@@ -281,12 +274,12 @@
     <!-- 1. ALWAYS-VISIBLE STABILITY PANEL (Upper Portion on Right Edge) -->
     <section id="always-stability-bar" class="th-card right-card">
       <div class="ctrl-grid-2x2">
-        <button id="btn-abs-tile" class="th-toggle-tile active" title="Toggle ABS [J]">
+        <button id="btn-recover-tile" class="th-toggle-tile active" title="Reset Upright at Same Spot">
           <span class="tt-head">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="ico-sm"><circle cx="12" cy="12" r="7"/><path d="M5 7a9 9 0 0 0 0 10M19 7a9 9 0 0 1 0 10"/></svg>
-            <span class="tt-name">ABS</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="ico-sm"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/></svg>
+            <span class="tt-name">RESET</span>
           </span>
-          <span id="dash-abs-note" class="tt-state">ON</span>
+          <span class="tt-state">SPOT</span>
         </button>
         <button id="btn-tcs-tile" class="th-toggle-tile active" title="Toggle TCS [K]">
           <span class="tt-head">
@@ -638,7 +631,6 @@
           <button id="mob-engine" class="mob-util-btn" title="Engine Start/Stop">ENG</button>
           <button id="mob-fullscreen" class="mob-util-btn" title="Toggle Fullscreen">⛶</button>
           <button id="mob-install" class="mob-util-btn hidden" title="Install App" onclick="window._triggerPwaInstall()">⬇APP</button>
-          <button id="mob-recover" class="mob-util-btn" title="Recover Upright at Same Spot">RST</button>
           <button id="mob-menu" class="mob-util-btn mob-util-menu" title="Menu &amp; Pause">MENU</button>
         </div>
       </div>
@@ -650,10 +642,10 @@
           <span class="mob-act-lbl">TCS</span>
           <span id="mob-act-tcs-st" class="mob-act-st">ON</span>
         </button>
-        <button id="mob-act-abs" class="mob-act-btn" title="Anti-Lock Braking">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mob-act-ico"><circle cx="12" cy="12" r="7"/><path d="M5 7a9 9 0 0 0 0 10M19 7a9 9 0 0 1 0 10"/><text x="12" y="15" text-anchor="middle" font-size="7" fill="currentColor" stroke="none" font-weight="700">ABS</text></svg>
-          <span class="mob-act-lbl">ABS</span>
-          <span id="mob-act-abs-st" class="mob-act-st">ON</span>
+        <button id="mob-act-reset" class="mob-act-btn active" title="Reset Upright at Same Spot">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mob-act-ico"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/></svg>
+          <span class="mob-act-lbl">RESET</span>
+          <span class="mob-act-st">SPOT</span>
         </button>
         <button id="mob-act-4wd" class="mob-act-btn" title="Switch 2WD / 4WD">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mob-act-ico"><rect x="4" y="4" width="4" height="6" rx="1"/><rect x="16" y="4" width="4" height="6" rx="1"/><rect x="4" y="14" width="4" height="6" rx="1"/><rect x="16" y="14" width="4" height="6" rx="1"/><path d="M8 7h8M8 17h8M12 7v10"/></svg>

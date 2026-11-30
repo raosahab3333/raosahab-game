@@ -53,7 +53,7 @@
       dashSettingsPanel: document.getElementById("dash-settings-panel"),
       btnCloseDash: document.getElementById("btn-close-dash"),
       btnInfoScreen: document.getElementById("btn-info-screen"),
-      btnAbsTile: document.getElementById("btn-abs-tile"),
+      btnRecoverTile: document.getElementById("btn-recover-tile"),
       btnTcsTile: document.getElementById("btn-tcs-tile"),
       btnEscTile: document.getElementById("btn-esc-tile"),
       btnSteerTile: document.getElementById("btn-steer-tile"),
@@ -88,8 +88,6 @@
       btnWinchIn: document.getElementById("btn-winch-in"),
       btnWinchOut: document.getElementById("btn-winch-out"),
       btnRecover: document.getElementById("btn-recover"),
-      btnRecoverTop: document.getElementById("btn-recover-top"),
-      mobRecover: document.getElementById("mob-recover"),
       btnBoards: document.getElementById("btn-boards"),
       btnHorn: document.getElementById("btn-horn"),
       btnRoadWet: document.getElementById("btn-road-wet"),
@@ -500,7 +498,7 @@
     els.btnResetTiming.addEventListener("click", () => callbacks.onResetTiming());
 
     // Stability Single-Click Tiles
-    els.btnAbsTile.addEventListener("click", () => callbacks.onToggleAbs());
+    if (els.btnRecoverTile) els.btnRecoverTile.addEventListener("click", () => callbacks.onRecover());
     els.btnTcsTile.addEventListener("click", () => callbacks.onToggleTcs());
     els.btnEscTile.addEventListener("click", () => callbacks.onToggleEsc());
     els.btnSteerTile.addEventListener("click", () => callbacks.onToggleSteerAssist());
@@ -564,8 +562,6 @@
     els.btnWinchOut.addEventListener("mouseup", () => callbacks.onWinchReel(0));
     els.btnWinchOut.addEventListener("mouseleave", () => callbacks.onWinchReel(0));
     els.btnRecover.addEventListener("click", () => callbacks.onRecover());
-    if (els.btnRecoverTop) els.btnRecoverTop.addEventListener("click", () => callbacks.onRecover());
-    if (els.mobRecover) els.mobRecover.addEventListener("click", () => callbacks.onRecover());
     els.btnBoards.addEventListener("click", () => callbacks.onDeployBoards());
     els.btnHorn.addEventListener("mousedown", () => callbacks.onHornHold(true));
     els.btnHorn.addEventListener("mouseup", () => callbacks.onHornHold(false));
@@ -861,7 +857,7 @@
     bindTap("mob-engine", () => callbacks.onToggleEngine());
     bindTap("mob-drive-mode", () => { if (callbacks.onCycleEcoSportMode) callbacks.onCycleEcoSportMode(); });
     bindTap("mob-act-tcs", () => callbacks.onToggleTcs());
-    bindTap("mob-act-abs", () => callbacks.onToggleAbs());
+    bindTap("mob-act-reset", () => callbacks.onRecover());
     bindTap("mob-act-4wd", () => {
       const cur = latestSimRef ? latestSimRef.drivetrain.transferMode : "4H";
       const next = cur === "2H" ? "4H" : "2H";
@@ -1785,9 +1781,11 @@
       setText(els.badgeEsc, caps.escEnabled ? (sim.escActive ? "ESC!" : "ESC ON") : "ESC OFF");
 
       // Always-Visible Stability & Drivetrain Bar
-      els.btnAbsTile.disabled = !caps.absSupported;
-      setClass(els.btnAbsTile, `th-toggle-tile ${caps.absEnabled ? "active" : "warn-on"}`);
-      setText(els.dashAbsNote, caps.absEnabled ? "ON" : "OFF");
+      if (els.btnAbsTile) {
+        els.btnAbsTile.disabled = !caps.absSupported;
+        setClass(els.btnAbsTile, `th-toggle-tile ${caps.absEnabled ? "active" : "warn-on"}`);
+        setText(els.dashAbsNote, caps.absEnabled ? "ON" : "OFF");
+      }
 
       els.btnTcsTile.disabled = !caps.tcsSupported;
       if (!caps.tcsSupported) {
@@ -2033,8 +2031,6 @@
         }
         if (mobEls.actAbs) {
           mobEls.actAbs.disabled = !caps.absSupported;
-          mobEls.actAbs.classList.toggle("active", caps.absSupported && caps.absEnabled);
-          setText(mobEls.actAbsSt, !caps.absSupported ? "N/A" : caps.absEnabled ? "ON" : "OFF");
         }
         if (mobEls.act4wd) {
           const is4wd = drv.transferMode !== "2H";

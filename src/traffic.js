@@ -621,10 +621,13 @@
         if (state.plazaGateTimers[k] <= 0) delete state.plazaGateTimers[k];
       }
 
-      const near = ApexSim.Track.getSurfaceInfo ? ApexSim.Track.getSurfaceInfo(sim.pos.x, sim.pos.y) : null;
-      const playerS = near && near.onExpressway ? near.s : Math.max(0, sim.pos.x);
-      const playerD = near && near.onExpressway ? near.lateral : 0;
-      const playerOk = !!(near && near.onExpressway);
+      const exp = ApexSim.Track.sampleExpressway ? ApexSim.Track.sampleExpressway(sim.pos.x, sim.pos.y) : null;
+      const near = exp || (ApexSim.Track.getSurfaceInfo ? ApexSim.Track.getSurfaceInfo(sim.pos.x, sim.pos.y) : null);
+      const onExp = !!(near && typeof near.sDist === "number" && typeof near.signedLat === "number" &&
+        (near.roadType === "expressway" || near.roadType === "shoulder" || near.roadType === "median"));
+      const playerS = onExp ? near.sDist : Math.max(0, sim.pos.x);
+      const playerD = onExp ? near.signedLat : 0;
+      const playerOk = onExp;
 
       // Despawn vehicles well beyond the visible streaming horizon
       for (let i = 0; i < state.pool.length; i++) {
