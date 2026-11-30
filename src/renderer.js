@@ -323,6 +323,8 @@
       smokePool: createSmokePool(scene),
       lastSkidPos: [null, null, null, null],
       forceLines: createForceVectorVisuals(scene),
+      cinematic: ApexSim.CinematicCamera.create(),
+      cinematicPrevCamIdx: 0,
       winchLine: (() => {
         const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
         const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xf97316, linewidth: 2 }));
@@ -692,7 +694,9 @@
         }
       }
 
-      const baseFov = isCockpit
+      const baseFov = state.cinematic.isActive()
+        ? M.lerp(48, 58, M.clamp(Math.abs(sim.speedKmh) / 140, 0, 1))
+        : isCockpit
         ? M.clamp((seatState.fovDeg || 68) + (state.cockpitZoomOffset || 0), 34, 88)
         : M.lerp(54, 65, M.clamp(sim.speedKmh / 180, 0, 1));
       const portraitBoost = camera.aspect < 1 ? M.clamp((1 - camera.aspect) * 32, 0, 24) : 0;
@@ -853,6 +857,19 @@
       getCarParts: () => state.carParts,
       getCamera: () => state.camera,
       pickInfotainmentClick,
+      setCinematic(enabled) {
+        if (enabled && !state.cinematic.isActive()) {
+          state.cinematicPrevCamIdx = state.camIdx;
+          const pPos = state.camera.position.clone();
+          const carP = carRoot.position.clone();
+          state.cinematic.enable(state.camera, carP);
+        } else if (!enabled && state.cinematic.isActive()) {
+          state.cinematic.disable();
+          state.camIdx = state.cinematicPrevCamIdx;
+        }
+      },
+      isCinematic: () => state.cinematic.isActive(),
+      getCinematicLabel: () => state.cinematic.getShotLabel(),
     };
   }
 
@@ -1056,6 +1073,19 @@
     const upWorldIso = M.quatRotateVec(poseQuat, { x: 0, y: 0, z: 1 });
     const fwd3 = M.isoVecToThree(fwdWorldIso);
     const up3 = M.isoVecToThree(upWorldIso);
+
+    /* ── Cinematic camera override ─────────────────────────── */
+    if (state.cinematic.isActive()) {
+      state.cinematic.update(
+        state.camera, carPos3, fwd3,
+        sim.speedKmh, sim.controls.steer || 0, dt,
+        state.camera.aspect
+      );
+      avoidCameraCollisions(state.camera.position, carPos3);
+      state.camPosSmooth.copy(state.camera.position);
+      state.camLookSmooth.set(carPos3.x, carPos3.y + 0.5, carPos3.z);
+      return;
+    }
 
     if (mode === "hood" || mode === "cockpit") {
       const baseOff = mode === "hood"

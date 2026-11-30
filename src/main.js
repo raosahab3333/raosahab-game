@@ -87,8 +87,32 @@
 
     const refreshHUD = () => ui.updateHUD(sim, renderer.getCameraMode());
 
+    /* ── Cinematic Camera Toggle ──────────────────────────────────── */
+    let cinematicActive = false;
+    const cineOverlay  = document.getElementById("cinematic-overlay");
+    const cineShotLbl  = document.getElementById("cine-shot-label");
+    const btnCineDsk   = document.getElementById("btn-cinematic");
+    const btnCineMob   = document.getElementById("mob-cinematic");
+    const btnCineExit  = document.getElementById("btn-cine-exit");
+
+    function toggleCinematic(forceOff) {
+      cinematicActive = forceOff === true ? false : !cinematicActive;
+      renderer.setCinematic(cinematicActive);
+      document.body.classList.toggle("cinematic-active", cinematicActive);
+      if (cineOverlay) cineOverlay.classList.toggle("hidden", !cinematicActive);
+      if (btnCineDsk)  btnCineDsk.classList.toggle("active", cinematicActive);
+      if (btnCineMob)  btnCineMob.classList.toggle("active", cinematicActive);
+      if (!cinematicActive) refreshHUD();
+    }
+
+    if (btnCineDsk) btnCineDsk.addEventListener("click", () => { unlockAudio(); toggleCinematic(); });
+    if (btnCineMob) btnCineMob.addEventListener("click", () => { unlockAudio(); toggleCinematic(); });
+    if (btnCineExit) btnCineExit.addEventListener("click", () => toggleCinematic(true));
+    /* ─────────────────────────────────────────────────────────────── */
+
     function selectVehicle(vehicleId) {
       if (!ApexSim.VEHICLES[vehicleId]) return;
+      if (cinematicActive) toggleCinematic(true);
       const prevPos = { ...sim.pos };
       const prevQuat = { ...sim.quat };
       const prevZone = sim.zoneId;
@@ -588,6 +612,7 @@
           ApexSim.Physics.selectGear(sim, -1);
           refreshHUD();
         } else if (code === keybinds.camera) {
+          if (cinematicActive) toggleCinematic(true);
           renderer.cycleCamera();
           refreshHUD();
         } else if (code === keybinds.reset) {
@@ -667,10 +692,14 @@
             refreshHUD();
           }
         } else if (code === "Escape") {
-          if (ui.els.tollModal && !ui.els.tollModal.classList.contains("hidden")) ui.toggleTollModal(false);
+          if (cinematicActive) { toggleCinematic(true); }
+          else if (ui.els.tollModal && !ui.els.tollModal.classList.contains("hidden")) ui.toggleTollModal(false);
           else if (!ui.els.mapOverlay.classList.contains("hidden")) ui.toggleMap(false);
           else if (!ui.els.setupDrawer.classList.contains("hidden")) ui.toggleSetupDrawer(false);
           else ui.toggleMenu();
+        } else if (code === "F5") {
+          e.preventDefault();
+          toggleCinematic();
         }
       }
       if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(code)) {
@@ -868,6 +897,13 @@
       renderer.update(sim, dt);
       const camNow = renderer.getCameraMode();
       audio.update(sim, camNow ? camNow.id : "chase", renderer.getOrbitDist ? renderer.getOrbitDist() : 6.4);
+
+      /* Update cinematic shot label */
+      if (cinematicActive && cineShotLbl) {
+        const lbl = renderer.getCinematicLabel ? renderer.getCinematicLabel() : "";
+        cineShotLbl.textContent = "CINEMATIC · " + (lbl || "Showcase");
+      }
+
       const perfData = ui.isPerfMonitorOpen()
         ? { ...renderer.getPerfStats(), frameMs: frameMsSmoothed }
         : null;

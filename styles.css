@@ -2867,3 +2867,102 @@ body.mobile-mode .menu-actions button {
     width: 100%;
   }
 }
+
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   CINEMATIC CAMERA  –  HUD hiding, overlay, exit button, shot label
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Hide all gameplay HUD when cinematic is active */
+body.cinematic-active #left-hud,
+body.cinematic-active #top-right-toolbar,
+body.cinematic-active #bottom-hud,
+body.cinematic-active #mobile-overlay,
+body.cinematic-active #fps-counter,
+body.cinematic-active #perf-monitor,
+body.cinematic-active #journey-hud { display: none !important; }
+
+/* Cinematic overlay – fixed bottom-centre strip */
+.cinematic-overlay {
+  position: fixed;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  z-index: 9999;
+  pointer-events: none;
+}
+.cinematic-overlay.hidden { display: none !important; }
+body.cinematic-active .cinematic-overlay:not(.hidden) { display: flex; }
+
+/* Shot label */
+.cine-shot-label {
+  font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.65);
+  text-shadow: 0 1px 4px rgba(0,0,0,0.6);
+  user-select: none;
+  pointer-events: none;
+}
+
+/* Exit button – glassmorphism pill */
+.cine-exit-btn {
+  pointer-events: auto;
+  padding: 7px 18px;
+  border: 1px solid rgba(255,255,255,0.25);
+  border-radius: 20px;
+  background: rgba(0,0,0,0.45);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #fff;
+  font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+  user-select: none;
+}
+.cine-exit-btn:hover {
+  background: rgba(255,60,60,0.55);
+  border-color: rgba(255,100,100,0.5);
+}
+
+/* Cinematic letterbox bars (subtle) */
+body.cinematic-active::before,
+body.cinematic-active::after {
+  content: '';
+  position: fixed;
+  left: 0; right: 0;
+  height: 5vh;
+  background: #000;
+  z-index: 9998;
+  pointer-events: none;
+  transition: height 0.6s ease;
+}
+body.cinematic-active::before { top: 0; }
+body.cinematic-active::after  { bottom: 0; }
+
+/* Active state for desktop CINE button */
+#btn-cinematic.active {
+  background: rgba(255,180,0,0.25);
+  border-color: rgba(255,180,0,0.6);
+  color: #ffb400;
+}
+
+/* Active state for mobile CINE button */
+#mob-cinematic.active {
+  background: rgba(255,180,0,0.3);
+  color: #ffb400;
+}
+
+@media (max-width: 600px) {
+  .cinematic-overlay { bottom: 18px; gap: 10px; }
+  .cine-shot-label { font-size: 10px; letter-spacing: 1px; }
+  .cine-exit-btn { padding: 6px 14px; font-size: 11px; }
+}
