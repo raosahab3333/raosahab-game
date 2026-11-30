@@ -2501,18 +2501,20 @@
           }
 
           // Wire original 3D Fortuner speedometer (ARROW_SPEED) and tachometer (ARROW_RPM) needles
-          // Each ARROW_* node's own origin is the exact dial center and its local +Y axis is the dial plane normal.
+          // Use each ARROW_* node's own origin (exact dial center) + the dial plane normal (rotation.z)
           const makeFortunerNeedlePivot = (arrowName) => {
             const arrow = rawScene.getObjectByName(arrowName);
             if (!arrow || !arrow.parent) return null;
             const nParent = arrow.parent;
             nParent.updateMatrixWorld(true);
             const aPosW = arrow.getWorldPosition(new THREE.Vector3());
-            const aQuatW = arrow.getWorldQuaternion(new THREE.Quaternion());
+            const carQuatW = carRoot.getWorldQuaternion(new THREE.Quaternion());
             const pQuatW = nParent.getWorldQuaternion(new THREE.Quaternion());
+            const nWorld = new THREE.Vector3(0, 0.3513, 0.9312).normalize().applyQuaternion(carQuatW);
+            const nLocal = nWorld.clone().applyQuaternion(pQuatW.clone().invert()).normalize();
             const piv = new THREE.Group();
             piv.position.copy(nParent.worldToLocal(aPosW.clone()));
-            piv.quaternion.copy(pQuatW.clone().invert().multiply(aQuatW));
+            piv.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), nLocal);
             nParent.add(piv);
             piv.attach(arrow);
             return piv;

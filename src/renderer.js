@@ -655,8 +655,8 @@
           fn.rpmSmooth += (tgtRpm - fn.rpmSmooth) * 0.22;
           fn.spdSmooth += (tgtSpd - fn.spdSmooth) * 0.22;
           const sweepRad = (240 * Math.PI) / 180;
-          if (fn.rpmPivot) fn.rpmPivot.rotation.y = -fn.rpmSmooth * sweepRad;
-          if (fn.speedPivot) fn.speedPivot.rotation.y = -fn.spdSmooth * sweepRad;
+          if (fn.rpmPivot) fn.rpmPivot.rotation.z = -fn.rpmSmooth * sweepRad;
+          if (fn.speedPivot) fn.speedPivot.rotation.z = -fn.spdSmooth * sweepRad;
         }
         state.screenFrameCounter++;
         if (parts.custom && parts.custom.isScorpioDisplay && ApexSim.ScorpioDisplays) {
