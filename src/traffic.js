@@ -423,7 +423,10 @@
         }
 
         const useGz = typeof DecompressionStream !== "undefined";
-        const cdnUrl = `https://cdn.jsdelivr.net/gh/raosahab3333/raosahab-game@ee6459a/${url}${useGz ? ".gz" : ""}`;
+        const r2Url = (ApexSim.AssetConfig && ApexSim.AssetConfig.R2_BASE)
+          ? `${ApexSim.AssetConfig.resolve(url, true)}${useGz ? ".gz" : ""}`
+          : null;
+        const cdnUrl = r2Url || `https://cdn.jsdelivr.net/gh/raosahab3333/raosahab-game@ee6459a/${url}${useGz ? ".gz" : ""}`;
         let resp = null;
         try {
           resp = await fetch(cdnUrl);

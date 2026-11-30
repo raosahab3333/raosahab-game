@@ -91,7 +91,8 @@
       const targetUrl = useGz ? `${url}.gz` : url;
       const dlExpected = useGz ? Math.round((expectedBytes || 0) * 0.54) : (expectedBytes || 0);
       const progressFn = makeGlbProgressHandler(label, dlExpected);
-      const cdnBase = "https://cdn.jsdelivr.net/gh/raosahab3333/raosahab-game@main/";
+      const r2Base = (ApexSim.AssetConfig && ApexSim.AssetConfig.R2_BASE) ? ApexSim.AssetConfig.R2_BASE.replace(/\/+$/, "") : "";
+      const cdnBase = r2Base ? `${r2Base}/` : "https://cdn.jsdelivr.net/gh/raosahab3333/raosahab-game@main/";
 
       const downloadStream = async (fetchUrl, startByte, endByte, onChunkBytes) => {
         const chunks = [];
@@ -153,15 +154,15 @@
 
       let downloadedBytes;
       const isSplitScorpio = useGz && url.includes("scorpio_n.glb");
-      if (isSplitScorpio && !url.startsWith("http")) {
-        // Try fast multi-CDN jsDelivr first (each file < 20 MB), fallback to GitHub Pages
+      if ((r2Base || isSplitScorpio) && !url.startsWith("http")) {
+        // Try R2 (if configured) or fast multi-CDN jsDelivr (files < 20 MB), fallback to same-origin relative path
         try {
           let totalLoaded = 0;
           const onDelta = (delta) => {
             totalLoaded = Math.max(0, totalLoaded + delta);
             progressFn({ loaded: totalLoaded, total: dlExpected });
           };
-          if (isSplitScorpio) {
+          if (isSplitScorpio && !r2Base) {
             const [p0, p1] = await Promise.all([
               downloadStream(`${cdnBase}${targetUrl}.p0`, 0, null, onDelta),
               downloadStream(`${cdnBase}${targetUrl}.p1`, 0, null, onDelta),

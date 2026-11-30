@@ -1,12 +1,12 @@
 // BharatDrive / Bharat Simulator — Service Worker (Network-first for code so all devices auto-refresh)
 const CACHE = "bharatdrive-v4";
 const PRECACHE = [
-  "/raosahab-game/",
-  "/raosahab-game/index.html",
-  "/raosahab-game/styles.css",
-  "/raosahab-game/manifest.json",
-  "/raosahab-game/icons/icon-192.png",
-  "/raosahab-game/icons/icon-512.png"
+  "./",
+  "./index.html",
+  "./styles.css",
+  "./manifest.json",
+  "./icons/icon-192.png",
+  "./icons/icon-512.png"
 ];
 
 self.addEventListener("install", e => {

@@ -1,0 +1,45 @@
+# Cloudflare Pages HTTP Headers & MIME Types for RaoSahab Game
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate
+
+/sw.js
+  Cache-Control: public, max-age=0, must-revalidate
+  Content-Type: application/javascript; charset=utf-8
+
+/src/*.js
+  Cache-Control: public, max-age=300, must-revalidate
+  Content-Type: application/javascript; charset=utf-8
+
+/vendor/*.js
+  Cache-Control: public, max-age=2592000, immutable
+  Content-Type: application/javascript; charset=utf-8
+
+/assets/vehicles/*.glb
+  Content-Type: model/gltf-binary
+  Cache-Control: public, max-age=604800
+  Access-Control-Allow-Origin: *
+
+/assets/vehicles/*.glb.gz
+  Content-Type: application/gzip
+  Cache-Control: public, max-age=604800
+  Access-Control-Allow-Origin: *
+
+/assets/vehicles/*.p0
+  Content-Type: application/octet-stream
+  Cache-Control: public, max-age=604800
+
+/assets/vehicles/*.p1
+  Content-Type: application/octet-stream
+  Cache-Control: public, max-age=604800
+
+/assets/audio/*.mp3
+  Content-Type: audio/mpeg
+  Cache-Control: public, max-age=604800
+
+/assets/audio/*.wav
+  Content-Type: audio/wav
+  Cache-Control: public, max-age=604800
+
+/assets/audio/*.ogg
+  Content-Type: audio/ogg
+  Cache-Control: public, max-age=604800
