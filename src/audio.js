@@ -217,8 +217,11 @@
             const src = ctx.createBufferSource();
             src.buffer = d.buf;
             src.loop = true;
+            // Start & loop strictly inside the steady diesel running segment (skipping 0-2.5s self-start and 20s+ shutoff)
+            src.loopStart = 10.2;
+            src.loopEnd = Math.min(18.5, d.buf.duration || 18.5);
             src.connect(scorpioToneFilter);
-            src.start();
+            src.start(0, 10.2);
             engine.scorpioOptSrc = src;
           } else if (entry.key === "intake_open") {
             const node = spawnLoop(d.buf, sampleToneFilter);
@@ -723,13 +726,13 @@
       if (useSuvDieselField) {
         const rpmSpan = M.clamp((rpm - 750) / 3750, 0, 1);
         const pitchMultSuv = isFortDiesel ? 0.92 : 1.0;
-        const rate = (0.68 + 0.77 * Math.pow(rpmSpan, 0.85)) * pitchMultSuv;
-        engine.scorpioOptSrc.playbackRate.setTargetAtTime(rate, now, 0.035);
-        const toneFreq = (1900 + rpmNorm * 3400 * (0.45 + 0.55 * load)) * (isDecel ? 0.80 : 1.0) * cruiseFactor;
-        engine.scorpioToneFilter.frequency.setTargetAtTime(toneFreq, now, 0.045);
-        const bodyGain = M.lerp(0.34, 0.46 + 0.24 * load, 1 - idleBlend);
-        const masterOut = running ? bodyGain * cruiseFactor * limiterMod : 0;
-        engine.scorpioMasterGain.gain.setTargetAtTime(masterOut, now, 0.04);
+        const rate = (0.68 + 0.82 * Math.pow(rpmSpan, 0.82)) * pitchMultSuv;
+        engine.scorpioOptSrc.playbackRate.setTargetAtTime(rate, now, 0.025);
+        const toneFreq = (2100 + rpmNorm * 3600 * (0.45 + 0.55 * load)) * (isDecel ? 0.82 : 1.0) * cruiseFactor;
+        engine.scorpioToneFilter.frequency.setTargetAtTime(toneFreq, now, 0.035);
+        const bodyGain = M.lerp(0.62, 0.85 + 0.35 * load, 1 - idleBlend);
+        const masterOut = spinAudible ? bodyGain * cruiseFactor * limiterMod : 0;
+        engine.scorpioMasterGain.gain.setTargetAtTime(masterOut, now, 0.025);
       } else if (engine.scorpioMasterGain) {
         engine.scorpioMasterGain.gain.setTargetAtTime(0, now, 0.03);
       }
@@ -925,15 +928,15 @@
       engine.roadRumbleFilter.frequency.setTargetAtTime(95 + speedNorm * (wetAmt > 0 ? 220 : 120), now, 0.05);
       engine.roadRumbleGain.gain.setTargetAtTime((inCabin ? 0.062 : 0.030) * M.clamp(sim.speedKmh / 90, 0, 1) * (1 + wetAmt * 0.65), now, 0.05);
 
-      // Tire scrub on asphalt/concrete (gated below 0.12 slip so normal driving never whistles)
+      // Tire scrub on asphalt/concrete (gated below 0.24 slip and kept subtle below engine volume)
       const rawSlip = M.clamp(Math.sqrt(totalSlipW / 28000), 0, 1);
-      const slipInt = rawSlip > 0.12 ? (rawSlip - 0.12) / 0.88 : 0;
-      const brakeSqueal = sim.controls.brake > 0.5 && sim.speedMps > 4.0 ? 0.025 : 0;
+      const slipInt = rawSlip > 0.24 ? (rawSlip - 0.24) / 0.76 : 0;
+      const brakeSqueal = sim.controls.brake > 0.5 && sim.speedMps > 4.0 ? 0.005 : 0;
       engine.tireFilter.frequency.setTargetAtTime(M.lerp(820, 1240, slipInt), now, 0.03);
-      engine.tireGain.gain.setTargetAtTime(slipInt * (1 - 0.7 * offroadAmt) * (1 - 0.35 * wetAmt) * 0.14 + brakeSqueal, now, 0.03);
+      engine.tireGain.gain.setTargetAtTime(slipInt * (1 - 0.7 * offroadAmt) * (1 - 0.35 * wetAmt) * 0.032 + brakeSqueal, now, 0.03);
 
       engine.gravelFilter.frequency.setTargetAtTime(320 + speedNorm * 580, now, 0.04);
-      engine.gravelGain.gain.setTargetAtTime((offroadAmt + wetAmt * 0.45) * M.clamp(sim.speedKmh / 65, 0, 1) * 0.18, now, 0.04);
+      engine.gravelGain.gain.setTargetAtTime((offroadAmt + wetAmt * 0.45) * M.clamp(sim.speedKmh / 65, 0, 1) * 0.09, now, 0.04);
 
       // Wind
       engine.windFilter.frequency.setTargetAtTime((inCabin ? 180 : 220) + speedNorm * (inCabin ? 520 : 1100), now, 0.05);
