@@ -160,21 +160,23 @@
     if (controls.gearboxMode === "auto" && state.shiftTimer <= 0 && state.shiftCooldown <= 0) {
       if (state.gear > 0) {
         const kickdown = throttleMapped > 0.82 ? 1.10 : 1.0;
-        const maxUpRpm = eng.fuelType === "diesel" ? eng.redlineRpm * 0.88 : eng.redlineRpm * 0.96;
-        const baseUp = eng.idleRpm + (maxUpRpm - eng.idleRpm) * (0.30 + 0.70 * throttleMapped);
-        const upshiftRpm = Math.min(eng.redlineRpm * 0.93, baseUp * upshiftBias);
-        const downshiftRpm = (eng.idleRpm + (maxUpRpm - eng.idleRpm) * (0.18 + 0.25 * throttleMapped)) * downshiftBias * kickdown;
+        const maxUpRpm = eng.fuelType === "diesel" ? eng.redlineRpm * 0.72 : eng.redlineRpm * 0.94;
+        const baseUp = eng.idleRpm + (maxUpRpm - eng.idleRpm) * (0.20 + 0.80 * throttleMapped);
+        const upshiftRpm = Math.min(eng.redlineRpm * 0.92, baseUp * upshiftBias);
+        // Guarantee hysteresis margin below upshiftRpm so gears never hunt/stick in 2nd or 3rd
+        const rawDown = (eng.idleRpm + (maxUpRpm - eng.idleRpm) * (0.12 + 0.18 * throttleMapped)) * downshiftBias * kickdown;
+        const downshiftRpm = Math.min(rawDown, upshiftRpm * (state.driveMode === "sport" ? 0.60 : 0.54));
 
         if (state.rpm > upshiftRpm && state.gear < forwardGears && throttleMapped > 0.05) {
           state.targetGear = state.gear + 1;
-          state.shiftTimer = drv.shiftTimeSec;
-          state.shiftCooldown = 0.45;
+          state.shiftTimer = isTCAuto ? drv.shiftTimeSec * 0.65 : drv.shiftTimeSec;
+          state.shiftCooldown = 0.35;
           state.lastShiftDir = 1;
           state.shiftFlashTimer = 0.32;
-        } else if (state.gear > 1 && state.rpm < downshiftRpm && (Math.abs(carSpeedMps) > 2.2 || throttleMapped > 0.72)) {
+        } else if (state.gear > 1 && (state.rpm < downshiftRpm || Math.abs(carSpeedMps) < 2.2)) {
           state.targetGear = state.gear - 1;
-          state.shiftTimer = drv.shiftTimeSec * 0.85;
-          state.shiftCooldown = 0.40;
+          state.shiftTimer = isTCAuto ? drv.shiftTimeSec * 0.60 : drv.shiftTimeSec * 0.85;
+          state.shiftCooldown = 0.35;
           state.lastShiftDir = -1;
           state.shiftFlashTimer = 0.32;
         }
@@ -220,7 +222,7 @@
 
     let rawThrottle = throttleMapped;
     if (isShifting && state.gear !== 0) {
-      rawThrottle = state.lastShiftDir > 0 ? Math.min(rawThrottle, 0.15) : Math.max(rawThrottle, autoBlip);
+      rawThrottle = state.lastShiftDir > 0 ? Math.min(rawThrottle, isTCAuto ? 0.38 : 0.15) : Math.max(rawThrottle, autoBlip);
     }
     if (controls.tcsThrottleCut > 0) {
       rawThrottle *= (1 - M.clamp(controls.tcsThrottleCut, 0, 0.90));

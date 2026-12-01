@@ -789,17 +789,17 @@
         const dieselRate = 0.48 + 0.62 * Math.pow(rpmSpan, 0.85);
         engine.scorpioPrimarySrc.playbackRate.setTargetAtTime(dieselRate, now, 0.035);
 
-        // Deep diesel chest punch + comfortable restrained volume
-        const clatterDb = isDecel ? 0.8 : (2.0 + 3.8 * load * M.clamp(0.4 + 0.6 * rpmNorm, 0, 1));
+        // Soothing, comfortable 2.2L mHawk diesel tone
+        const clatterDb = isDecel ? 0.5 : (1.2 + 2.4 * load * M.clamp(0.4 + 0.6 * rpmNorm, 0, 1));
         engine.scorpioClatterEQ.frequency.setTargetAtTime(240, now, 0.05);
         engine.scorpioClatterEQ.gain.setTargetAtTime(clatterDb, now, 0.05);
-        engine.scorpioSubEQ.gain.setTargetAtTime(inCabin ? 3.8 : 6.5, now, 0.05);
+        engine.scorpioSubEQ.gain.setTargetAtTime(inCabin ? 3.0 : 5.2, now, 0.05);
 
-        const toneFreq = (3400 + rpmNorm * 4800 * (0.45 + 0.55 * load)) * (isDecel ? 0.80 : 1.0) * cruiseFactor;
+        const toneFreq = (2200 + rpmNorm * 3200 * (0.45 + 0.55 * load)) * (isDecel ? 0.80 : 1.0) * cruiseFactor;
         engine.scorpioToneFilter.frequency.setTargetAtTime(toneFreq, now, 0.045);
 
-        const idleGain = 0.30;
-        const loadGain = 0.38 + 0.22 * load;
+        const idleGain = 0.15;
+        const loadGain = 0.20 + 0.14 * load;
         const bodyGain = M.lerp(idleGain, loadGain, 1 - idleBlend);
         const masterOut = running ? bodyGain * startFade * shiftDip * cruiseFactor * limiterMod : 0;
         engine.scorpioMasterGain.gain.setTargetAtTime(masterOut, now, 0.04);
