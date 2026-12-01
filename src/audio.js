@@ -789,16 +789,17 @@
         const dieselRate = 0.72 + 0.80 * Math.pow(rpmSpan, 0.85);
         engine.scorpioPrimarySrc.playbackRate.setTargetAtTime(dieselRate, now, 0.035);
 
-        // Dynamic diesel clatter & tone shaping (stronger mid-clatter under load, steady warm idle, soft decel)
-        const clatterDb = isDecel ? 0.5 : (1.5 + 4.5 * load * M.clamp(0.4 + 0.6 * rpmNorm, 0, 1));
+        // Dynamic diesel clatter & tone shaping (open, energetic mHawk roar under load, naturally muffled only in cockpit)
+        const clatterDb = isDecel ? 1.0 : (2.5 + 4.5 * load * M.clamp(0.4 + 0.6 * rpmNorm, 0, 1));
+        engine.scorpioClatterEQ.frequency.setTargetAtTime(480, now, 0.05);
         engine.scorpioClatterEQ.gain.setTargetAtTime(clatterDb, now, 0.05);
-        engine.scorpioSubEQ.gain.setTargetAtTime(inCabin ? 1.5 : 3.2, now, 0.05);
+        engine.scorpioSubEQ.gain.setTargetAtTime(inCabin ? 1.2 : 2.5, now, 0.05);
 
-        const toneFreq = (1850 + rpmNorm * 2350 * (0.45 + 0.55 * load)) * (isDecel ? 0.78 : 1.0) * cruiseFactor;
+        const toneFreq = (3800 + rpmNorm * 5700 * (0.45 + 0.55 * load)) * (isDecel ? 0.80 : 1.0) * cruiseFactor;
         engine.scorpioToneFilter.frequency.setTargetAtTime(toneFreq, now, 0.045);
 
-        const idleGain = 0.45;
-        const loadGain = 0.56 + 0.36 * load;
+        const idleGain = 0.58;
+        const loadGain = 0.72 + 0.34 * load;
         const bodyGain = M.lerp(idleGain, loadGain, 1 - idleBlend);
         const masterOut = running ? bodyGain * startFade * shiftDip * cruiseFactor * limiterMod : 0;
         engine.scorpioMasterGain.gain.setTargetAtTime(masterOut, now, 0.04);
