@@ -784,9 +784,9 @@
         const sinceStart = engine.scorpioStartTime >= 0 ? (now - engine.scorpioStartTime) : 99;
         const startFade = sinceStart < 0.50 ? 0.0 : M.clamp((sinceStart - 0.50) / 0.25, 0, 1);
 
-        // Restrained 2.2L mHawk diesel pitch curve (0.96x natural idle -> 1.98x redline clatter, never petrol screaming)
+        // Deep, bold 2.2L mHawk diesel pitch curve (0.72x deep idle -> 1.52x bold redline)
         const rpmSpan = M.clamp((rpm - 750) / 3750, 0, 1);
-        const dieselRate = 0.96 + 1.02 * Math.pow(rpmSpan, 0.85);
+        const dieselRate = 0.72 + 0.80 * Math.pow(rpmSpan, 0.85);
         engine.scorpioPrimarySrc.playbackRate.setTargetAtTime(dieselRate, now, 0.035);
 
         // Dynamic diesel clatter & tone shaping (stronger mid-clatter under load, steady warm idle, soft decel)
