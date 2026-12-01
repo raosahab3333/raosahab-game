@@ -84,6 +84,10 @@
       scorpioToneFilter: null,
       scorpioOptBuffers: {},
       scorpioOptSrc: null,
+      suvDieselBuf: null,
+      suvShotSrc: null,
+      suvStartTime: -1,
+      hasBooted: false,
       // Fallback oscillator layers (auto-fades to 0 once real samples decode)
       idleOsc: null,
       idleFilter: null,
@@ -211,6 +215,7 @@
             const node = spawnLoop(d.buf, sampleToneFilter);
             exhBands.push({ key: entry.key, rpm: entry.rpm, src: node.src, gain: node.gain });
           } else if (entry.group === "suv_diesel") {
+            engine.suvDieselBuf = d.buf;
             if (engine.scorpioOptSrc) {
               try { engine.scorpioOptSrc.stop(); engine.scorpioOptSrc.disconnect(); } catch (_) {}
             }
@@ -566,6 +571,26 @@
       osc.stop(now + 0.14);
     }
 
+    function playSuvDieselShot(offsetSec, durationSec, vol = 0.72) {
+      if (!engine.enabled || !engine.ctx || engine.muted || !engine.suvDieselBuf) return;
+      if (engine.suvShotSrc) {
+        try { engine.suvShotSrc.stop(); engine.suvShotSrc.disconnect(); } catch (_) {}
+        engine.suvShotSrc = null;
+      }
+      const now = engine.ctx.currentTime;
+      const src = engine.ctx.createBufferSource();
+      src.buffer = engine.suvDieselBuf;
+      const g = engine.ctx.createGain();
+      g.gain.setValueAtTime(vol, now);
+      src.connect(g).connect(engine.worldBus);
+      src.onended = () => {
+        try { src.disconnect(); g.disconnect(); } catch (_) {}
+        if (engine.suvShotSrc === src) engine.suvShotSrc = null;
+      };
+      src.start(now, offsetSec, durationSec);
+      engine.suvShotSrc = src;
+    }
+
     // Distinct acoustic startup, shutdown, and gear-change transients per Defender powertrain
     function playDefenderEvent(profileId, kind, isUp = true, inCabin = false) {
       if (!engine.enabled || !engine.ctx || engine.muted) return;
@@ -692,21 +717,26 @@
 
       // Startup combustion catch / shutdown detection
       const running = drv.engineRunning && !drv.stalled && drv.fuelLiters > 0;
-      if (running && !engine.wasEngineRunning) {
-        if (!isSuv4Diesel) {
-          if (isOcta || isDefDiesel) {
-            playDefenderEvent(profileId, "start", true, inCabin);
-          } else {
-            playThud(0.45);
-          }
+      if (!engine.hasBooted) {
+        engine.hasBooted = true;
+        engine.wasEngineRunning = running;
+      } else if (running && !engine.wasEngineRunning) {
+        if (isSuv4Diesel) {
+          engine.suvStartTime = now;
+          playSuvDieselShot(0.45, 2.35, inCabin ? 0.56 : 0.78);
+        } else if (isOcta || isDefDiesel) {
+          playDefenderEvent(profileId, "start", true, inCabin);
+        } else {
+          playThud(0.45);
         }
       } else if (!running && engine.wasEngineRunning) {
-        if (!isSuv4Diesel) {
-          if (isOcta || isDefDiesel) {
-            playDefenderEvent(profileId, "stop", false, inCabin);
-          } else {
-            playThud(0.24);
-          }
+        if (isSuv4Diesel) {
+          engine.suvStartTime = -1;
+          playSuvDieselShot(18.8, 2.2, inCabin ? 0.45 : 0.65);
+        } else if (isOcta || isDefDiesel) {
+          playDefenderEvent(profileId, "stop", false, inCabin);
+        } else {
+          playThud(0.24);
         }
       }
       engine.wasEngineRunning = running;
@@ -732,7 +762,9 @@
         const toneFreq = (1600 + rpmNorm * 4800 * (0.45 + 0.55 * load)) * (isDecel ? 0.80 : 1.0) * cruiseFactor;
         engine.scorpioToneFilter.frequency.setTargetAtTime(toneFreq, now, 0.03);
         const bodyGain = M.lerp(0.56, 0.86 + 0.36 * load, 1 - idleBlend);
-        const masterOut = spinAudible ? bodyGain * cruiseFactor * limiterMod : 0;
+        const sinceStart = engine.suvStartTime >= 0 ? (now - engine.suvStartTime) : 99;
+        const startFade = sinceStart < 1.85 ? 0.0 : M.clamp((sinceStart - 1.85) / 0.45, 0, 1);
+        const masterOut = running ? bodyGain * startFade * cruiseFactor * limiterMod : 0;
         engine.scorpioMasterGain.gain.setTargetAtTime(masterOut, now, 0.025);
       } else if (engine.scorpioMasterGain) {
         engine.scorpioMasterGain.gain.setTargetAtTime(0, now, 0.03);
