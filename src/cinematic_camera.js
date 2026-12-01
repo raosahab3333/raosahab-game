@@ -17,12 +17,7 @@
 
   /* ── GTA-style cinematic moving shots (user-selectable) ──── */
   const SHOTS = [
-    { id: "low_pursuit",     type: "follow", yaw:  0.08, dist: 5.6, h: 0.85, lookUp: 0.45, bank: 0.04 },
     { id: "chase_wide",      type: "follow", yaw: -0.14, dist: 9.5, h: 2.70, lookUp: 0.60, bank: 0.04 },
-    { id: "drive_by_left",   type: "static", side: -1, ahead: 30, off: 6.5, h: 1.4, lookUp: 0.65 },
-    { id: "drive_by_right",  type: "static", side:  1, ahead: 32, off: 6.5, h: 1.5, lookUp: 0.65 },
-    { id: "low_wheel_left",  type: "follow", yaw: -Math.PI * 0.24, dist: 3.6, h: 0.65, lookUp: 0.35, bank: 0.05 },
-    { id: "low_wheel_right", type: "follow", yaw:  Math.PI * 0.24, dist: 3.6, h: 0.65, lookUp: 0.35, bank: 0.05 },
     { id: "rolling_left",    type: "follow", yaw: -Math.PI * 0.46, dist: 6.8, h: 1.35, lookUp: 0.55, bank: 0.03 },
     { id: "rolling_right",   type: "follow", yaw:  Math.PI * 0.46, dist: 6.8, h: 1.35, lookUp: 0.55, bank: 0.03 },
     { id: "front_3q_left",   type: "follow", yaw:  Math.PI * 0.78, dist: 7.8, h: 2.10, lookUp: 0.50, bank: 0.03 },
