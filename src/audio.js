@@ -784,16 +784,16 @@
         const sinceStart = engine.scorpioStartTime >= 0 ? (now - engine.scorpioStartTime) : 99;
         const startFade = sinceStart < 0.50 ? 0.0 : M.clamp((sinceStart - 0.50) / 0.25, 0, 1);
 
-        // Deep, bold 2.2L mHawk diesel pitch curve (0.72x deep idle -> 1.52x bold redline)
+        // Deep, bold 2.2L mHawk diesel pitch curve (0.58x deep rumble -> 1.30x deep redline roar)
         const rpmSpan = M.clamp((rpm - 750) / 3750, 0, 1);
-        const dieselRate = 0.72 + 0.80 * Math.pow(rpmSpan, 0.85);
+        const dieselRate = 0.58 + 0.72 * Math.pow(rpmSpan, 0.85);
         engine.scorpioPrimarySrc.playbackRate.setTargetAtTime(dieselRate, now, 0.035);
 
-        // Dynamic diesel clatter & tone shaping (open, energetic mHawk roar under load, naturally muffled only in cockpit)
+        // Deep diesel chest punch + clear mHawk roar under load
         const clatterDb = isDecel ? 1.0 : (2.5 + 4.5 * load * M.clamp(0.4 + 0.6 * rpmNorm, 0, 1));
-        engine.scorpioClatterEQ.frequency.setTargetAtTime(480, now, 0.05);
+        engine.scorpioClatterEQ.frequency.setTargetAtTime(320, now, 0.05);
         engine.scorpioClatterEQ.gain.setTargetAtTime(clatterDb, now, 0.05);
-        engine.scorpioSubEQ.gain.setTargetAtTime(inCabin ? 1.2 : 2.5, now, 0.05);
+        engine.scorpioSubEQ.gain.setTargetAtTime(inCabin ? 3.5 : 6.0, now, 0.05);
 
         const toneFreq = (3800 + rpmNorm * 5700 * (0.45 + 0.55 * load)) * (isDecel ? 0.80 : 1.0) * cruiseFactor;
         engine.scorpioToneFilter.frequency.setTargetAtTime(toneFreq, now, 0.045);
