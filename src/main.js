@@ -91,6 +91,7 @@
     let cinematicActive = false;
     const cineOverlay  = document.getElementById("cinematic-overlay");
     const cineShotLbl  = document.getElementById("cine-shot-label");
+    const btnCineNext  = document.getElementById("btn-cine-next");
     const btnCineExit  = document.getElementById("btn-cine-exit");
 
     function syncCinematicUI() {
@@ -106,6 +107,12 @@
       if (!cinematicActive) refreshHUD();
     }
 
+    if (btnCineNext) btnCineNext.addEventListener("click", () => {
+      if (renderer.nextCinematicShot && cineShotLbl) {
+        const lbl = renderer.nextCinematicShot();
+        cineShotLbl.textContent = "CINEMATIC · " + lbl;
+      }
+    });
     if (btnCineExit) btnCineExit.addEventListener("click", () => toggleCinematic(true));
     /* ─────────────────────────────────────────────────────────────── */
 

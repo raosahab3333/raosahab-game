@@ -887,6 +887,7 @@
       },
       isCinematic: () => CAMERA_MODES[state.camIdx].id === "cinematic",
       getCinematicLabel: () => state.cinematic.getShotLabel(),
+      nextCinematicShot: () => state.cinematic.nextShot(),
     };
   }
 

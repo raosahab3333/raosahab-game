@@ -15,36 +15,37 @@
   const ORBIT_HEIGHT_BASE = 2.6;
   const ORBIT_HEIGHT_VARY = 0.5;
 
-  /* ── GTA-style cinematic shot library ────────────────────── */
+  /* ── GTA-style cinematic moving shots (user-selectable) ──── */
   const SHOTS = [
-    { id: "drive_by_left",   type: "static", side: -1, ahead: 30, off: 6.5, h: 1.4, lookUp: 0.65, dur: [3.2, 4.8], minSpd: 18 },
-    { id: "drive_by_right",  type: "static", side:  1, ahead: 32, off: 6.5, h: 1.5, lookUp: 0.65, dur: [3.2, 4.8], minSpd: 18 },
-    { id: "low_pursuit",     type: "follow", yaw:  0.08, dist: 5.6, h: 0.85, lookUp: 0.45, bank: 0.04, dur: [4.5, 7.0] },
-    { id: "low_wheel_left",  type: "follow", yaw: -Math.PI * 0.24, dist: 3.6, h: 0.65, lookUp: 0.35, bank: 0.05, dur: [3.5, 5.5] },
-    { id: "low_wheel_right", type: "follow", yaw:  Math.PI * 0.24, dist: 3.6, h: 0.65, lookUp: 0.35, bank: 0.05, dur: [3.5, 5.5] },
-    { id: "rolling_left",    type: "follow", yaw: -Math.PI * 0.46, dist: 6.8, h: 1.35, lookUp: 0.55, bank: 0.03, dur: [4.0, 6.5] },
-    { id: "rolling_right",   type: "follow", yaw:  Math.PI * 0.46, dist: 6.8, h: 1.35, lookUp: 0.55, bank: 0.03, dur: [4.0, 6.5] },
-    { id: "front_3q_left",   type: "follow", yaw:  Math.PI * 0.78, dist: 7.8, h: 2.10, lookUp: 0.50, bank: 0.03, dur: [4.0, 6.0] },
-    { id: "front_3q_right",  type: "follow", yaw: -Math.PI * 0.78, dist: 7.8, h: 2.10, lookUp: 0.50, bank: 0.03, dur: [4.0, 6.0] },
-    { id: "heli_sweep",      type: "sweep",  yaw:  0.4, dist: 12.5, h: 9.5,  lookUp: 0.30, bank: 0.02, dur: [5.0, 7.5] },
-    { id: "chase_wide",      type: "follow", yaw: -0.14, dist: 9.5, h: 2.70, lookUp: 0.60, bank: 0.04, dur: [5.0, 8.0] },
+    { id: "low_pursuit",     type: "follow", yaw:  0.08, dist: 5.6, h: 0.85, lookUp: 0.45, bank: 0.04 },
+    { id: "chase_wide",      type: "follow", yaw: -0.14, dist: 9.5, h: 2.70, lookUp: 0.60, bank: 0.04 },
+    { id: "drive_by_left",   type: "static", side: -1, ahead: 30, off: 6.5, h: 1.4, lookUp: 0.65 },
+    { id: "drive_by_right",  type: "static", side:  1, ahead: 32, off: 6.5, h: 1.5, lookUp: 0.65 },
+    { id: "low_wheel_left",  type: "follow", yaw: -Math.PI * 0.24, dist: 3.6, h: 0.65, lookUp: 0.35, bank: 0.05 },
+    { id: "low_wheel_right", type: "follow", yaw:  Math.PI * 0.24, dist: 3.6, h: 0.65, lookUp: 0.35, bank: 0.05 },
+    { id: "rolling_left",    type: "follow", yaw: -Math.PI * 0.46, dist: 6.8, h: 1.35, lookUp: 0.55, bank: 0.03 },
+    { id: "rolling_right",   type: "follow", yaw:  Math.PI * 0.46, dist: 6.8, h: 1.35, lookUp: 0.55, bank: 0.03 },
+    { id: "front_3q_left",   type: "follow", yaw:  Math.PI * 0.78, dist: 7.8, h: 2.10, lookUp: 0.50, bank: 0.03 },
+    { id: "front_3q_right",  type: "follow", yaw: -Math.PI * 0.78, dist: 7.8, h: 2.10, lookUp: 0.50, bank: 0.03 },
+    { id: "heli_sweep",      type: "sweep",  yaw:  0.4, dist: 12.5, h: 9.5,  lookUp: 0.30, bank: 0.02 },
   ];
+
+  function formatShotName(id) {
+    return id.replace(/_/g, " ").replace(/\b\w/g, function(c) { return c.toUpperCase(); });
+  }
 
   function create() {
     let active  = false;
-    let mode    = "orbit";       // "orbit" | "tracking"
+    let mode    = "orbit";       // "orbit" (stationary) | "tracking" (moving)
     let dwell   = 0;
 
     // Orbit state
     let oAngle = 0, oPhase = 0;
 
-    // Tracking state
-    let shotIdx   = 2;
-    let shotTimer = 0;
-    let shotDur   = 6;
-    let prevShot  = -1;
+    // Tracking state (locked to user's chosen shotIdx; never auto-changes)
+    let shotIdx    = 0;
     let sweepPhase = 0;
-    let cutSnap   = false;       // snap position on GTA-style shot cut
+    let cutSnap    = false;
 
     // Static drive-by world anchor
     let anchorX = 0, anchorY = 1.5, anchorZ = 0;
@@ -55,24 +56,13 @@
     let lx = 0, ly = 1, lz = 0;
     let bankSmooth = 0;
 
-    /* ── Shot picker (avoid repeat, respect speed) ─────────── */
-    function pickShot(absSpeed, reversing, snapCut) {
-      let candidates = [];
-      for (let i = 0; i < SHOTS.length; i++) {
-        const s = SHOTS[i];
-        if (i === prevShot) continue;
-        if (s.type === "static" && (reversing || absSpeed < (s.minSpd || 18))) continue;
-        candidates.push(i);
-      }
-      if (!candidates.length) candidates = [2, 5, 10];
-      prevShot  = shotIdx;
-      shotIdx   = candidates[Math.floor(Math.random() * candidates.length)];
-      const s   = SHOTS[shotIdx];
-      shotDur   = s.dur[0] + Math.random() * (s.dur[1] - s.dur[0]);
-      shotTimer = 0;
-      sweepPhase = Math.random() * Math.PI * 2;
+    /* ── Manual shot cycle (button in cinematic overlay) ───── */
+    function nextShot() {
+      shotIdx = (shotIdx + 1) % SHOTS.length;
       hasAnchor = false;
-      if (snapCut) cutSnap = true;
+      sweepPhase = 0;
+      if (mode === "tracking") cutSnap = true;
+      return getShotLabel();
     }
 
     /* ── Enable / Disable ──────────────────────────────────── */
@@ -109,13 +99,13 @@
       const absSpeed  = Math.abs(speedKmh || 0);
       const reversing = (speedKmh || 0) < -2;
 
-      /* ── Hysteresis mode switch ──────────────────────────── */
+      /* ── Hysteresis mode switch (stationary <-> moving) ──── */
       if (mode === "orbit" && absSpeed > SPEED_START_TRACKING) {
         dwell += dt;
         if (dwell > DWELL_SECONDS) {
           mode = "tracking";
           dwell = 0;
-          pickShot(absSpeed, reversing, false);
+          hasAnchor = false;
         }
       } else if (mode === "tracking" && absSpeed < SPEED_STOP_TRACKING) {
         dwell += dt;
@@ -131,10 +121,10 @@
       /* ── Forward / right on XZ plane ─────────────────────── */
       const fLen = Math.hypot(fwd3.x, fwd3.z) || 1;
       const fnx  = fwd3.x / fLen, fnz = fwd3.z / fLen;
-      const rnx  = fnz, rnz = -fnx;             // right vector
+      const rnx  = fnz, rnz = -fnx;
 
-      let tx, ty, tz;      // target camera position
-      let tlx, tly, tlz;   // target look-at
+      let tx, ty, tz;
+      let tlx, tly, tlz;
       let targetBank = 0;
 
       if (mode === "orbit") {
@@ -150,28 +140,27 @@
         tly = carPos.y + 0.65 + lookUpAdd;
         tlz = carPos.z;
       } else {
-        shotTimer += dt;
-        if (shotTimer >= shotDur) {
-          pickShot(absSpeed, reversing, true);
-        }
-
         const s = SHOTS[shotIdx];
-        if (s.type === "static") {
+        if (s.type === "static" && !reversing) {
           if (!hasAnchor) {
-            // Plant roadside camera ahead of the moving vehicle
-            const speedLead = M.clamp(absSpeed * 0.45, 20, 42);
+            const speedLead = M.clamp(absSpeed * 0.45, 18, 40);
             const sideDist  = s.off * (portrait ? 1.15 : 1.0) * s.side;
             anchorX = carPos.x + fnx * speedLead + rnx * sideDist;
             anchorY = carPos.y + s.h;
             anchorZ = carPos.z + fnz * speedLead + rnz * sideDist;
             hasAnchor = true;
           }
-          // If car has passed far behind the camera, cut to next shot early
+          // Re-plant the SAME drive-by shot ahead once the car passes
           const toCarX = carPos.x - anchorX;
           const toCarZ = carPos.z - anchorZ;
           const aheadDot = toCarX * fnx + toCarZ * fnz;
           if (aheadDot > 24) {
-            pickShot(absSpeed, reversing, true);
+            const speedLead = M.clamp(absSpeed * 0.45, 18, 40);
+            const sideDist  = s.off * (portrait ? 1.15 : 1.0) * s.side;
+            anchorX = carPos.x + fnx * speedLead + rnx * sideDist;
+            anchorY = carPos.y + s.h;
+            anchorZ = carPos.z + fnz * speedLead + rnz * sideDist;
+            cutSnap = true;
           }
           tx  = anchorX;
           ty  = anchorY;
@@ -182,8 +171,8 @@
           targetBank = (steer || 0) * 0.02;
         } else {
           sweepPhase += dt * 0.35;
-          const yaw  = s.type === "sweep" ? s.yaw + Math.sin(sweepPhase) * 0.65 : s.yaw;
-          const d    = s.dist * distScale;
+          const yaw  = s.type === "sweep" ? s.yaw + Math.sin(sweepPhase) * 0.65 : (s.yaw || 0);
+          const d    = (s.dist || 7.5) * distScale;
           const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
 
           const ox = -fnx * d * cosY + rnx * d * sinY;
@@ -204,7 +193,7 @@
         }
       }
 
-      /* ── Snap on GTA-style cut, smooth follow otherwise ──── */
+      /* ── Snap on manual cut / re-plant, smooth follow otherwise ─ */
       if (cutSnap) {
         cx = tx; cy = ty; cz = tz;
         lx = tlx; ly = tly; lz = tlz;
@@ -220,7 +209,6 @@
       cy = Math.max(0.42, cy);
 
       camera.position.set(cx, cy, cz);
-      // Subtle Dutch roll into turns
       camera.up.set(rnx * bankSmooth, 1, rnz * bankSmooth).normalize();
       camera.lookAt(lx, ly, lz);
     }
@@ -228,11 +216,12 @@
     /* ── Info helpers ──────────────────────────────────────── */
     function getMode() { return mode; }
     function getShotLabel() {
-      if (mode === "orbit") return "Showcase";
-      return SHOTS[shotIdx].id.replace(/_/g, " ").replace(/\b\w/g, function(c) { return c.toUpperCase(); });
+      const shotName = formatShotName(SHOTS[shotIdx].id);
+      if (mode === "orbit") return "Showcase (" + shotName + ")";
+      return shotName;
     }
 
-    return { enable, disable, isActive, update, getMode, getShotLabel };
+    return { enable, disable, isActive, update, getMode, getShotLabel, nextShot };
   }
 
   ApexSim.CinematicCamera = { create: create };

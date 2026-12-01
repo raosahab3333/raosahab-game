@@ -2914,13 +2914,14 @@ body.cinematic-active .cinematic-overlay:not(.hidden) { display: flex; }
   pointer-events: none;
 }
 
-/* Exit button – glassmorphism pill */
+/* Exit & Next Angle buttons – glassmorphism pills */
+.cine-next-btn,
 .cine-exit-btn {
   pointer-events: auto;
-  padding: 7px 18px;
-  border: 1px solid rgba(255,255,255,0.25);
+  padding: 7px 16px;
+  border: 1px solid rgba(255,255,255,0.28);
   border-radius: 20px;
-  background: rgba(0,0,0,0.45);
+  background: rgba(0,0,0,0.48);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   color: #fff;
@@ -2931,35 +2932,49 @@ body.cinematic-active .cinematic-overlay:not(.hidden) { display: flex; }
   cursor: pointer;
   transition: background 0.2s, border-color 0.2s;
   user-select: none;
+  white-space: nowrap;
+}
+.cine-next-btn {
+  border-color: rgba(255,180,0,0.55);
+  color: #fbbf24;
+}
+.cine-next-btn:hover {
+  background: rgba(255,180,0,0.28);
 }
 .cine-exit-btn:hover {
   background: rgba(255,60,60,0.55);
   border-color: rgba(255,100,100,0.5);
 }
 
-/* Cinematic letterbox bars (subtle) */
-body.cinematic-active::before,
-body.cinematic-active::after {
-  content: '';
-  position: fixed;
-  left: 0; right: 0;
-  height: 5vh;
-  background: #000;
-  z-index: 9998;
-  pointer-events: none;
-  transition: height 0.6s ease;
-}
-body.cinematic-active::before { top: 0; }
-body.cinematic-active::after  { bottom: 0; }
-
-/* Mobile mode: place cinematic exit bar at top so steering & pedals stay clear */
+/* Mobile mode: place cinematic bar near top, full-screen with no black bars */
 body.mobile-mode.cinematic-active .cinematic-overlay {
-  top: 6vh;
+  top: max(10px, env(safe-area-inset-top));
   bottom: auto;
+  max-width: calc(100vw - 20px);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+/* Portrait narrow phones: ensure steering & pedals fit cleanly without clipping */
+@media (max-width: 480px) {
+  body.mobile-mode #mobile-overlay {
+    padding: max(8px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+  }
+  body.mobile-mode #mobile-overlay .mob-bottom-row {
+    gap: 4px;
+  }
+  body.mobile-mode #mobile-overlay .mob-steer,
+  body.mobile-mode #mobile-overlay .mob-pedals {
+    gap: 4px;
+  }
+  body.mobile-mode .mob-steer-btn { width: 58px; height: 58px; }
+  body.mobile-mode .mob-hbk-btn   { width: 46px; height: 48px; }
+  body.mobile-mode .mob-brake-btn { width: 54px; height: 66px; }
+  body.mobile-mode .mob-gas-btn   { width: 58px; height: 94px; }
 }
 
 @media (max-width: 600px) {
-  .cinematic-overlay { bottom: 18px; gap: 10px; }
-  .cine-shot-label { font-size: 10px; letter-spacing: 1px; }
-  .cine-exit-btn { padding: 6px 14px; font-size: 11px; }
+  .cinematic-overlay { bottom: 18px; gap: 8px; }
+  .cine-shot-label { font-size: 10px; letter-spacing: 0.8px; }
+  .cine-next-btn, .cine-exit-btn { padding: 6px 12px; font-size: 11px; }
 }
