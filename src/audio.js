@@ -23,6 +23,7 @@
     { key: "scorpio_opt3", url: "assets/audio/scorpio_opt3.mp3", group: "scorpio_opt", rpm: 780 },
     { key: "scorpio_opt4", url: "assets/audio/scorpio_opt4.mp3", group: "scorpio_opt", rpm: 780 },
     { key: "scorpio_opt5", url: "assets/audio/scorpio_opt5.mp3", group: "scorpio_opt", rpm: 780 },
+    { key: "scorpio_opt6", url: "assets/audio/scorpio_opt6.mp3", group: "scorpio_opt", rpm: 780 },
   ];
 
   function computeBandWeights(effRpm, bands) {
