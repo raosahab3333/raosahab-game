@@ -2873,14 +2873,18 @@ body.mobile-mode .menu-actions button {
    CINEMATIC CAMERA  –  HUD hiding, overlay, exit button, shot label
    ═══════════════════════════════════════════════════════════════════════════ */
 
-/* Hide all gameplay HUD when cinematic is active */
+/* Hide gameplay HUD panels when cinematic is active (keep mobile driving controls) */
 body.cinematic-active #left-hud,
 body.cinematic-active #top-right-toolbar,
 body.cinematic-active #bottom-hud,
-body.cinematic-active #mobile-overlay,
 body.cinematic-active #fps-counter,
 body.cinematic-active #perf-monitor,
-body.cinematic-active #journey-hud { display: none !important; }
+body.cinematic-active #journey-hud,
+body.cinematic-active #mob-left-info,
+body.cinematic-active #mob-road-info,
+body.cinematic-active #mob-top-center,
+body.cinematic-active #mob-top-right,
+body.cinematic-active #mob-cluster { display: none !important; }
 
 /* Cinematic overlay – fixed bottom-centre strip */
 .cinematic-overlay {
@@ -2948,17 +2952,10 @@ body.cinematic-active::after {
 body.cinematic-active::before { top: 0; }
 body.cinematic-active::after  { bottom: 0; }
 
-/* Active state for desktop CINE button */
-#btn-cinematic.active {
-  background: rgba(255,180,0,0.25);
-  border-color: rgba(255,180,0,0.6);
-  color: #ffb400;
-}
-
-/* Active state for mobile CINE button */
-#mob-cinematic.active {
-  background: rgba(255,180,0,0.3);
-  color: #ffb400;
+/* Mobile mode: place cinematic exit bar at top so steering & pedals stay clear */
+body.mobile-mode.cinematic-active .cinematic-overlay {
+  top: 6vh;
+  bottom: auto;
 }
 
 @media (max-width: 600px) {

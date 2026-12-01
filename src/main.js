@@ -87,26 +87,25 @@
 
     const refreshHUD = () => ui.updateHUD(sim, renderer.getCameraMode());
 
-    /* ── Cinematic Camera Toggle ──────────────────────────────────── */
+    /* ── Cinematic Camera Sync (Integrated in Camera Switch) ──────── */
     let cinematicActive = false;
     const cineOverlay  = document.getElementById("cinematic-overlay");
     const cineShotLbl  = document.getElementById("cine-shot-label");
-    const btnCineDsk   = document.getElementById("btn-cinematic");
-    const btnCineMob   = document.getElementById("mob-cinematic");
     const btnCineExit  = document.getElementById("btn-cine-exit");
 
-    function toggleCinematic(forceOff) {
-      cinematicActive = forceOff === true ? false : !cinematicActive;
-      renderer.setCinematic(cinematicActive);
+    function syncCinematicUI() {
+      cinematicActive = !!(renderer.isCinematic && renderer.isCinematic());
       document.body.classList.toggle("cinematic-active", cinematicActive);
       if (cineOverlay) cineOverlay.classList.toggle("hidden", !cinematicActive);
-      if (btnCineDsk)  btnCineDsk.classList.toggle("active", cinematicActive);
-      if (btnCineMob)  btnCineMob.classList.toggle("active", cinematicActive);
+    }
+
+    function toggleCinematic(forceOff) {
+      const next = forceOff === true ? false : !cinematicActive;
+      renderer.setCinematic(next);
+      syncCinematicUI();
       if (!cinematicActive) refreshHUD();
     }
 
-    if (btnCineDsk) btnCineDsk.addEventListener("click", () => { unlockAudio(); toggleCinematic(); });
-    if (btnCineMob) btnCineMob.addEventListener("click", () => { unlockAudio(); toggleCinematic(); });
     if (btnCineExit) btnCineExit.addEventListener("click", () => toggleCinematic(true));
     /* ─────────────────────────────────────────────────────────────── */
 
@@ -169,6 +168,7 @@
       },
       onCycleCamera() {
         renderer.cycleCamera();
+        syncCinematicUI();
         refreshHUD();
       },
       onToggleXRay() {
@@ -612,8 +612,8 @@
           ApexSim.Physics.selectGear(sim, -1);
           refreshHUD();
         } else if (code === keybinds.camera) {
-          if (cinematicActive) toggleCinematic(true);
           renderer.cycleCamera();
+          syncCinematicUI();
           refreshHUD();
         } else if (code === keybinds.reset) {
           ApexSim.Physics.resetToZone(sim, currentZoneId);

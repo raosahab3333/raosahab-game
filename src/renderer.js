@@ -10,6 +10,7 @@
     { id: "hood", label: "Bonnet Cam" },
     { id: "cockpit", label: "Cockpit (RHD)" },
     { id: "orbit", label: "Free Camera" },
+    { id: "cinematic", label: "Cinematic" },
   ];
 
   const GRAPHICS_PRESETS = {
@@ -455,13 +456,29 @@
       applyXRayState();
     }
 
+    function syncCinematicMode(prevIdx) {
+      const prevId = CAMERA_MODES[prevIdx] ? CAMERA_MODES[prevIdx].id : "chase";
+      const nextId = CAMERA_MODES[state.camIdx].id;
+      if (nextId === "cinematic" && prevId !== "cinematic") {
+        state.cinematicPrevCamIdx = prevIdx;
+        state.cinematic.enable(state.camera, carRoot.position.clone());
+      } else if (nextId !== "cinematic" && prevId === "cinematic") {
+        state.cinematic.disable();
+        state.camera.up.set(0, 1, 0);
+      }
+    }
+
     function cycleCamera() {
+      const prevIdx = state.camIdx;
       state.camIdx = (state.camIdx + 1) % CAMERA_MODES.length;
+      syncCinematicMode(prevIdx);
       return CAMERA_MODES[state.camIdx];
     }
 
     function setCameraIndex(idx) {
+      const prevIdx = state.camIdx;
       state.camIdx = ((idx % CAMERA_MODES.length) + CAMERA_MODES.length) % CAMERA_MODES.length;
+      syncCinematicMode(prevIdx);
       return CAMERA_MODES[state.camIdx];
     }
 
@@ -858,17 +875,17 @@
       getCamera: () => state.camera,
       pickInfotainmentClick,
       setCinematic(enabled) {
-        if (enabled && !state.cinematic.isActive()) {
-          state.cinematicPrevCamIdx = state.camIdx;
-          const pPos = state.camera.position.clone();
-          const carP = carRoot.position.clone();
-          state.cinematic.enable(state.camera, carP);
-        } else if (!enabled && state.cinematic.isActive()) {
-          state.cinematic.disable();
-          state.camIdx = state.cinematicPrevCamIdx;
+        const cineIdx = CAMERA_MODES.findIndex((m) => m.id === "cinematic");
+        if (enabled && CAMERA_MODES[state.camIdx].id !== "cinematic") {
+          setCameraIndex(cineIdx >= 0 ? cineIdx : 0);
+        } else if (!enabled && CAMERA_MODES[state.camIdx].id === "cinematic") {
+          const restoreIdx = CAMERA_MODES[state.cinematicPrevCamIdx] && CAMERA_MODES[state.cinematicPrevCamIdx].id !== "cinematic"
+            ? state.cinematicPrevCamIdx
+            : 0;
+          setCameraIndex(restoreIdx);
         }
       },
-      isCinematic: () => state.cinematic.isActive(),
+      isCinematic: () => CAMERA_MODES[state.camIdx].id === "cinematic",
       getCinematicLabel: () => state.cinematic.getShotLabel(),
     };
   }
