@@ -9,11 +9,11 @@
   const DWELL_SECONDS        = 0.6; // dwell before switching
 
   /* ── Stationary orbit parameters ─────────────────────────── */
-  const ORBIT_RAD_PER_SEC = 0.45;   // ~14 s per revolution
-  const ORBIT_DIST_BASE   = 8.6;
-  const ORBIT_DIST_VARY   = 1.4;
-  const ORBIT_HEIGHT_BASE = 2.6;
-  const ORBIT_HEIGHT_VARY = 0.5;
+  const ORBIT_RAD_PER_SEC = 0.48;   // ~13 s per revolution
+  const ORBIT_DIST_BASE   = 7.9;
+  const ORBIT_DIST_VARY   = 1.35;
+  const ORBIT_HEIGHT_BASE = 1.95;
+  const ORBIT_HEIGHT_VARY = 0.95;
 
   /* ── GTA-style cinematic moving shots (user-selectable) ──── */
   const SHOTS = [
@@ -23,6 +23,17 @@
     { id: "front_3q_left",   type: "follow", yaw:  Math.PI * 0.78, dist: 7.8, h: 2.10, lookUp: 0.50, bank: 0.03 },
     { id: "front_3q_right",  type: "follow", yaw: -Math.PI * 0.78, dist: 7.8, h: 2.10, lookUp: 0.50, bank: 0.03 },
     { id: "heli_sweep",      type: "sweep",  yaw:  0.4, dist: 12.5, h: 9.5,  lookUp: 0.30, bank: 0.02 },
+  ];
+
+  /* ── Pro Insta-Reel cameraman shots (auto-cycled in Reel Mode) */
+  const REEL_SHOTS = [
+    { id: "low_rear_stance",  type: "follow", yaw: -0.24,           dist: 7.4,  h: 1.05, lookUp: 0.52, bank: 0.05 },
+    { id: "low_roller_left",  type: "follow", yaw: -Math.PI * 0.40, dist: 6.4,  h: 0.78, lookUp: 0.55, bank: 0.045 },
+    { id: "front_3q_hero_r",  type: "follow", yaw: -Math.PI * 0.76, dist: 7.5,  h: 1.45, lookUp: 0.52, bank: 0.05 },
+    { id: "boom_arc_sweep",   type: "sweep",  yaw:  0.35,           dist: 8.6,  h: 2.85, lookUp: 0.50, bank: 0.04 },
+    { id: "low_roller_right", type: "follow", yaw:  Math.PI * 0.40, dist: 6.4,  h: 0.78, lookUp: 0.55, bank: 0.045 },
+    { id: "front_3q_hero_l",  type: "follow", yaw:  Math.PI * 0.76, dist: 7.5,  h: 1.45, lookUp: 0.52, bank: 0.05 },
+    { id: "high_chase_hero",  type: "follow", yaw:  0.18,           dist: 8.8,  h: 2.95, lookUp: 0.48, bank: 0.04 },
   ];
 
   function formatShotName(id) {
@@ -95,17 +106,21 @@
       if (!active) return;
 
       const portrait  = aspect < 1;
-      const distScale = portrait ? 1.24 : 1.0;
-      const lookUpAdd = portrait ? 0.18 : 0;
+      // Scale distance inversely with narrow portrait aspect so the full SUV stays framed on 9:16 phones
+      const distScale = portrait ? M.clamp(0.86 / Math.max(aspect, 0.40), 1.35, 1.85) : 1.0;
+      const lookUpAdd = portrait ? 0.12 : 0;
       const absSpeed  = Math.abs(speedKmh || 0);
       const reversing = (speedKmh || 0) < -2;
+      const activeShots = autoCycle ? REEL_SHOTS : SHOTS;
+      if (shotIdx >= activeShots.length) shotIdx = 0;
 
       if (autoCycle && mode === "tracking") {
         autoTimer += dt;
-        if (autoTimer >= 5.5) {
+        if (autoTimer >= 3.8) {
           autoTimer = 0;
-          shotIdx = (shotIdx + 1) % SHOTS.length;
+          shotIdx = (shotIdx + 1) % activeShots.length;
           sweepPhase = 0;
+          cutSnap = true;
         }
       } else {
         autoTimer = 0;
@@ -141,18 +156,18 @@
 
       if (mode === "orbit") {
         oAngle += ORBIT_RAD_PER_SEC * dt;
-        oPhase += dt * 0.3;
+        oPhase += dt * 0.48;
         const dist = (ORBIT_DIST_BASE + Math.sin(oPhase * 0.7) * ORBIT_DIST_VARY) * distScale;
         const hgt  = ORBIT_HEIGHT_BASE + Math.sin(oPhase) * ORBIT_HEIGHT_VARY;
 
         tx  = carPos.x + Math.sin(oAngle) * dist;
-        ty  = carPos.y + Math.max(0.5, hgt);
+        ty  = carPos.y + Math.max(0.65, hgt);
         tz  = carPos.z + Math.cos(oAngle) * dist;
         tlx = carPos.x;
         tly = carPos.y + 0.65 + lookUpAdd;
         tlz = carPos.z;
       } else {
-        const s = SHOTS[shotIdx];
+        const s = activeShots[shotIdx];
         if (s.type === "static" && !reversing) {
           if (!hasAnchor) {
             const speedLead = M.clamp(absSpeed * 0.45, 18, 40);
@@ -182,25 +197,26 @@
           tlz = carPos.z;
           targetBank = (steer || 0) * 0.02;
         } else {
-          sweepPhase += dt * 0.35;
-          const yaw  = s.type === "sweep" ? s.yaw + Math.sin(sweepPhase) * 0.65 : (s.yaw || 0);
+          sweepPhase += dt * 0.52;
+          const yaw  = s.type === "sweep" ? s.yaw + Math.sin(sweepPhase) * 0.85 : (s.yaw || 0);
           const d    = (s.dist || 7.5) * distScale;
           const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
 
           const ox = -fnx * d * cosY + rnx * d * sinY;
           const oz = -fnz * d * cosY + rnz * d * sinY;
 
-          const spd     = M.clamp(absSpeed / 130, 0, 1) * 1.8;
+          const spd     = M.clamp(absSpeed / 130, 0, 1) * (portrait ? 0.9 : 1.8);
           const dirSign = reversing ? -1 : 1;
 
           tx  = carPos.x + ox * dirSign - fnx * spd * dirSign;
           ty  = carPos.y + s.h;
           tz  = carPos.z + oz * dirSign - fnz * spd * dirSign;
 
-          const ss = (steer || 0) * 1.6;
-          tlx = carPos.x + fnx * (2.6 * dirSign) + rnx * ss;
+          const lead = portrait ? 0.65 : 2.4;
+          const ss   = (steer || 0) * (portrait ? 0.55 : 1.6);
+          tlx = carPos.x + fnx * (lead * dirSign) + rnx * ss;
           tly = carPos.y + s.lookUp + lookUpAdd;
-          tlz = carPos.z + fnz * (2.6 * dirSign) + rnz * ss;
+          tlz = carPos.z + fnz * (lead * dirSign) + rnz * ss;
           targetBank = -(steer || 0) * (s.bank || 0.03);
         }
       }
@@ -212,8 +228,8 @@
         bankSmooth = targetBank;
         cutSnap = false;
       } else {
-        const pa = 1 - Math.exp(-(mode === "orbit" ? 3.2 : 6.5) * dt);
-        const la = 1 - Math.exp(-10 * dt);
+        const pa = 1 - Math.exp(-(mode === "orbit" ? 3.8 : 8.5) * dt);
+        const la = 1 - Math.exp(-12 * dt);
         cx += (tx  - cx) * pa;   cy += (ty  - cy) * pa;   cz += (tz  - cz) * pa;
         lx += (tlx - lx) * la;  ly += (tly - ly) * la;  lz += (tlz - lz) * la;
         bankSmooth += (targetBank - bankSmooth) * Math.min(1, dt * 5);
@@ -228,7 +244,9 @@
     /* ── Info helpers ──────────────────────────────────────── */
     function getMode() { return mode; }
     function getShotLabel() {
-      const shotName = formatShotName(SHOTS[shotIdx].id);
+      const list = autoCycle ? REEL_SHOTS : SHOTS;
+      const shot = list[shotIdx % list.length];
+      const shotName = formatShotName(shot.id);
       if (mode === "orbit") return "Showcase (" + shotName + ")";
       return shotName;
     }
