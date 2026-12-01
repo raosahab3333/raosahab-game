@@ -37,10 +37,12 @@
     // Orbit state
     let oAngle = 0, oPhase = 0;
 
-    // Tracking state (locked to user's chosen shotIdx; never auto-changes)
+    // Tracking state
     let shotIdx    = 0;
     let sweepPhase = 0;
     let cutSnap    = false;
+    let autoCycle  = false;
+    let autoTimer  = 0;
 
     // Static drive-by world anchor
     let anchorX = 0, anchorY = 1.5, anchorZ = 0;
@@ -81,18 +83,33 @@
       hasAnchor = false;
     }
 
-    function disable() { active = false; }
+    function disable() { active = false; autoTimer = 0; }
     function isActive() { return active; }
+    function setAutoCycle(enabled) {
+      autoCycle = !!enabled;
+      autoTimer = 0;
+    }
 
     /* ── Per-frame update ──────────────────────────────────── */
     function update(camera, carPos, fwd3, speedKmh, steer, dt, aspect) {
       if (!active) return;
 
       const portrait  = aspect < 1;
-      const distScale = portrait ? 1.05 : 1.0;
-      const lookUpAdd = portrait ? 0.25 : 0;
+      const distScale = portrait ? 1.24 : 1.0;
+      const lookUpAdd = portrait ? 0.18 : 0;
       const absSpeed  = Math.abs(speedKmh || 0);
       const reversing = (speedKmh || 0) < -2;
+
+      if (autoCycle && mode === "tracking") {
+        autoTimer += dt;
+        if (autoTimer >= 5.5) {
+          autoTimer = 0;
+          shotIdx = (shotIdx + 1) % SHOTS.length;
+          sweepPhase = 0;
+        }
+      } else {
+        autoTimer = 0;
+      }
 
       /* ── Hysteresis mode switch (stationary <-> moving) ──── */
       if (mode === "orbit" && absSpeed > SPEED_START_TRACKING) {
@@ -216,7 +233,7 @@
       return shotName;
     }
 
-    return { enable, disable, isActive, update, getMode, getShotLabel, nextShot };
+    return { enable, disable, isActive, update, getMode, getShotLabel, nextShot, setAutoCycle };
   }
 
   ApexSim.CinematicCamera = { create: create };

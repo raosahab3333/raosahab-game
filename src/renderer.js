@@ -911,6 +911,10 @@
           }
         }
       },
+      setReelMode(enabled) {
+        if (state.cinematic.setAutoCycle) state.cinematic.setAutoCycle(!!enabled);
+        this.setCinematic(!!enabled);
+      },
       isCinematic: () => CAMERA_MODES[state.camIdx].id === "cinematic",
       getCinematicLabel: () => state.cinematic.getShotLabel(),
       nextCinematicShot: () => state.cinematic.nextShot(),
