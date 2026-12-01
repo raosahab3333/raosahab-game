@@ -1317,7 +1317,8 @@
         for (let k = 0; k < shRowW; k++) {
           const lat = shStops[k];
           const isDrain = k === 0 || k === 5;
-          const zVal = isDrain ? Math.min(pt.z * 0.4, pt.z) - 0.38 : pt.z + shZOff[k];
+          const isLeftExitCut = s >= 1960 && s <= 2040 && k >= 3;
+          const zVal = isLeftExitCut ? (pt.z - 0.85) : (isDrain ? Math.min(pt.z * 0.4, pt.z) - 0.38 : pt.z + shZOff[k]);
           const p3 = M.isoVecToThree({ x: pt.x + pt.nx * lat, y: pt.y + pt.ny * lat, z: zVal });
           const vo = (i * shRowW + k) * 3;
           const uo = (i * shRowW + k) * 2;

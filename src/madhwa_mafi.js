@@ -29,28 +29,25 @@
     return tex;
   }
 
-  function makeOffroadTexture() {
+  function makePakkaRoadTexture() {
     const c = document.createElement("canvas");
     c.width = 512;
     c.height = 512;
     const ctx = c.getContext("2d");
-    ctx.fillStyle = "#b8a68e";
+    ctx.fillStyle = "#484d55";
     ctx.fillRect(0, 0, 512, 512);
-    // Longitudinal wheel-rut darkening strips
-    for (const rx of [190, 322]) {
-      const g = ctx.createLinearGradient(rx - 36, 0, rx + 36, 0);
-      g.addColorStop(0, "rgba(0,0,0,0)");
-      g.addColorStop(0.5, "rgba(48,32,18,0.34)");
-      g.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = g;
-      ctx.fillRect(rx - 36, 0, 72, 512);
-    }
-    // Loose stones, gravel & soil grain
+    // Stone aggregate grain
     for (let i = 0; i < 16000; i++) {
-      const v = 90 + Math.floor(Math.random() * 105);
-      const sz = i % 7 === 0 ? 4 : 2;
-      ctx.fillStyle = `rgb(${v + 12},${v},${v - 16})`;
-      ctx.fillRect(Math.random() * 512, Math.random() * 512, sz, sz);
+      const v = 50 + Math.floor(Math.random() * 64);
+      ctx.fillStyle = `rgb(${v},${v + 2},${v + 4})`;
+      ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+    }
+    // Crisp white edge lines & dashed center line
+    ctx.fillStyle = "rgba(248,250,252,0.88)";
+    ctx.fillRect(14, 0, 10, 512);
+    ctx.fillRect(488, 0, 10, 512);
+    for (let y = 0; y < 512; y += 128) {
+      ctx.fillRect(252, y + 12, 8, 72);
     }
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
@@ -313,14 +310,13 @@
     scene.add(exitGrp, offroadGrp1, offroadGrp2, villageGrp);
 
     const brickTex = makeBrickTex();
-    const offroadTex = makeOffroadTexture();
-    const dirtMat = new THREE.MeshStandardMaterial({ map: offroadTex, vertexColors: true, roughness: 0.96, metalness: 0 });
-    const waterMat = new THREE.MeshStandardMaterial({ color: 0x3b4d3b, roughness: 0.12, metalness: 0.55 });
-    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.92 });
+    const pakkaTex = makePakkaRoadTexture();
+    const pakkaMat = new THREE.MeshStandardMaterial({ map: pakkaTex, roughness: 0.86, metalness: 0.02 });
+    const shoulderMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0 });
     const concreteMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.85 });
     const poleMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.65, roughness: 0.4 });
 
-    // 1. GREEN EXPRESSWAY SIGNBOARD ("← MILAK MADHWA") at s = 1860m (Left side) + Median Crossover & Left Exit Apron
+    // 1. GREEN EXPRESSWAY SIGNBOARD ("← MILAK MADHWA") at s = 1860m (Left side) + Seamless Crossover & Left Exit
     {
       const spSign = T.getPointAtS(1860);
       const p3s = M.isoVecToThree({ x: spSign.x + spSign.nx * 18.2, y: spSign.y + spSign.ny * 18.2, z: spSign.z });
@@ -349,7 +345,7 @@
       const exSign = new THREE.Mesh(
         new THREE.BoxGeometry(3.8, 1.3, 0.14),
         new THREE.MeshStandardMaterial({
-          map: makeHindiSignTex("← MILAK MADHWA", "OFF-ROAD 2 KM", "#15803d", "#ffffff", 512, 160),
+          map: makeHindiSignTex("← MILAK MADHWA", "PAKKA ROAD 2 KM", "#15803d", "#ffffff", 512, 160),
           roughness: 0.45,
         })
       );
@@ -357,74 +353,90 @@
       exSign.rotation.y = spExit.yaw - 0.55;
       exitGrp.add(exSign);
 
-      // Asphalt crossover pad across median at s = 2000m + left exit apron connecting smoothly to d = 0
-      const p3c = M.isoVecToThree({ x: spExit.x, y: spExit.y, z: spExit.z + 0.02 });
+      // Flush asphalt crossover pad across median at s = 2000m
+      const p3c = M.isoVecToThree({ x: spExit.x, y: spExit.y, z: spExit.z + 0.015 });
       const crossPad = new THREE.Mesh(
-        new THREE.BoxGeometry(4.2, 0.06, 28),
-        new THREE.MeshStandardMaterial({ color: 0x4b515a, roughness: 0.88 })
+        new THREE.BoxGeometry(4.2, 0.04, 28),
+        new THREE.MeshStandardMaterial({ color: 0x484d55, roughness: 0.86 })
       );
       crossPad.position.set(p3c.x, p3c.y, p3c.z);
       crossPad.rotation.y = spExit.yaw;
       exitGrp.add(crossPad);
-
-      const p3ap = M.isoVecToThree({ x: spExit.x + spExit.nx * 19.5, y: spExit.y + spExit.ny * 19.5, z: spExit.z + 0.025 });
-      const exitApron = new THREE.Mesh(
-        new THREE.BoxGeometry(10.0, 0.06, 22),
-        new THREE.MeshStandardMaterial({ color: 0x6b6458, roughness: 0.94 })
-      );
-      exitApron.position.set(p3ap.x, p3ap.y, p3ap.z);
-      exitApron.rotation.y = spExit.yaw;
-      exitGrp.add(exitApron);
     }
 
-    // 2. 2 KM OFF-ROAD APPROACH + VILLAGE MAIN STREET RIBBON GEOMETRY
+    // 2. 2 KM PAKKA ASPHALT ROAD + VILLAGE MAIN STREET + GRAVEL SHOULDERS
     const buildRoadStrip = (dStart, dEnd, targetGrp, isVillage) => {
       const step = 10;
       const n = Math.round((dEnd - dStart) / step);
-      const stops = isVillage ? [-14, -6.2, -3.6, 0, 3.6, 6.2, 14] : [-12, -4.6, -2.8, 0, 2.8, 4.6, 12];
-      const cols = stops.length;
-      const pos = new Float32Array((n + 1) * cols * 3);
-      const col = new Float32Array((n + 1) * cols * 3);
-      const uv = new Float32Array((n + 1) * cols * 2);
-      const norm = new Float32Array((n + 1) * cols * 3);
-      const idx = new Uint16Array(n * (cols - 1) * 6);
 
+      // 2a. Paved Pakka Asphalt Carriageway (bell-mouth flare at d = 0..40m matching expressway left lane)
+      const aPos = new Float32Array((n + 1) * 2 * 3);
+      const aUv = new Float32Array((n + 1) * 2 * 2);
+      const aNorm = new Float32Array((n + 1) * 2 * 3);
+      const aIdx = new Uint16Array(n * 6);
       for (let i = 0; i <= n; i++) {
         const d = dStart + i * step;
         const pt = MD.getPointAtD(d);
+        const hw = (!isVillage && d < 40) ? M.lerp(11.5, 4.4, d / 40) : 4.4;
+        for (let k = 0; k < 2; k++) {
+          const lat = k === 0 ? -hw : hw;
+          const p3 = M.isoVecToThree({ x: pt.x + pt.nx * lat, y: pt.y + pt.ny * lat, z: pt.z + 0.025 });
+          const vo = (i * 2 + k) * 3;
+          const uo = (i * 2 + k) * 2;
+          aPos[vo] = p3.x; aPos[vo + 1] = p3.y; aPos[vo + 2] = p3.z;
+          aUv[uo] = k;
+          aUv[uo + 1] = d * 0.08;
+          aNorm[vo + 1] = 1;
+        }
+      }
+      for (let i = 0; i < n; i++) {
+        const a = i * 2, b = a + 2, c = a + 3, d = a + 1;
+        aIdx[i * 6] = a; aIdx[i * 6 + 1] = b; aIdx[i * 6 + 2] = d;
+        aIdx[i * 6 + 3] = b; aIdx[i * 6 + 4] = c; aIdx[i * 6 + 5] = d;
+      }
+      const aGeo = new THREE.BufferGeometry();
+      aGeo.setAttribute("position", new THREE.BufferAttribute(aPos, 3));
+      aGeo.setAttribute("uv", new THREE.BufferAttribute(aUv, 2));
+      aGeo.setAttribute("normal", new THREE.BufferAttribute(aNorm, 3));
+      aGeo.setIndex(new THREE.BufferAttribute(aIdx, 1));
+      aGeo.computeVertexNormals();
+      const aMesh = new THREE.Mesh(aGeo, pakkaMat);
+      aMesh.receiveShadow = true;
+      targetGrp.add(aMesh);
+
+      // 2b. Gravel Shoulders & Green/Mustard Fields
+      const cols = 6;
+      const pos = new Float32Array((n + 1) * cols * 3);
+      const col = new Float32Array((n + 1) * cols * 3);
+      const norm = new Float32Array((n + 1) * cols * 3);
+      const idx = new Uint16Array(n * 4 * 6);
+      for (let i = 0; i <= n; i++) {
+        const d = dStart + i * step;
+        const pt = MD.getPointAtD(d);
+        const hw = (!isVillage && d < 40) ? M.lerp(11.5, 4.4, d / 40) : 4.4;
+        const stops = [-14, -(hw + 1.8), -hw, hw, hw + 1.8, 14];
         for (let k = 0; k < cols; k++) {
           const lat = stops[k];
           let z = pt.z;
-          if (!isVillage && Math.abs(lat) > 2.8) z -= 0.16;
-          if (Math.abs(lat) > 6.5) z -= 0.28;
-          const p3 = M.isoVecToThree({ x: pt.x + pt.nx * lat, y: pt.y + pt.ny * lat, z: z + 0.04 });
+          if (Math.abs(lat) > hw + 1.5) z -= 0.22;
+          const p3 = M.isoVecToThree({ x: pt.x + pt.nx * lat, y: pt.y + pt.ny * lat, z: z + 0.015 });
           const vo = (i * cols + k) * 3;
-          const uo = (i * cols + k) * 2;
           pos[vo] = p3.x; pos[vo + 1] = p3.y; pos[vo + 2] = p3.z;
-          uv[uo] = (lat + 12) / 10;
-          uv[uo + 1] = d * 0.09;
           norm[vo + 1] = 1;
-
-          if (Math.abs(lat) > (isVillage ? 6.0 : 4.4)) {
+          if (Math.abs(lat) > hw + 1.2) {
             const mustard = Math.sin(d * 0.015 + (lat > 0 ? 1 : -1)) > 0.35;
             col[vo] = mustard ? 0.56 : 0.25;
             col[vo + 1] = mustard ? 0.52 : 0.42;
             col[vo + 2] = mustard ? 0.16 : 0.18;
-          } else if (isVillage) {
-            col[vo] = 0.44; col[vo + 1] = 0.42; col[vo + 2] = 0.39;
-          } else if (d >= 740 && d <= 1220) {
-            col[vo] = 0.30; col[vo + 1] = 0.23; col[vo + 2] = 0.16;
-          } else if (d >= 1220 && d <= 1650) {
-            col[vo] = 0.48; col[vo + 1] = 0.43; col[vo + 2] = 0.36;
           } else {
-            col[vo] = 0.52; col[vo + 1] = 0.41; col[vo + 2] = 0.28;
+            col[vo] = 0.52; col[vo + 1] = 0.48; col[vo + 2] = 0.41;
           }
         }
       }
       let pi = 0;
       for (let i = 0; i < n; i++) {
-        for (let k = 0; k < cols - 1; k++) {
-          const a = i * cols + k, b = (i + 1) * cols + k, c = (i + 1) * cols + k + 1, d = i * cols + k + 1;
+        for (const [c0, c1] of [[0, 1], [1, 2], [3, 4], [4, 5]]) {
+          const a = i * cols + c0, b = (i + 1) * cols + c0, c = (i + 1) * cols + c1, d = i * cols + c1;
           idx[pi++] = a; idx[pi++] = b; idx[pi++] = d;
           idx[pi++] = b; idx[pi++] = c; idx[pi++] = d;
         }
@@ -432,11 +444,10 @@
       const geo = new THREE.BufferGeometry();
       geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
       geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
-      geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
       geo.setAttribute("normal", new THREE.BufferAttribute(norm, 3));
       geo.setIndex(new THREE.BufferAttribute(idx, 1));
       geo.computeVertexNormals();
-      const mesh = new THREE.Mesh(geo, dirtMat);
+      const mesh = new THREE.Mesh(geo, shoulderMat);
       mesh.receiveShadow = true;
       targetGrp.add(mesh);
     };
@@ -445,20 +456,7 @@
     buildRoadStrip(1000, 2000, offroadGrp2, false);
     buildRoadStrip(1990, 2440, villageGrp, true);
 
-    const puddleGeo = new THREE.CircleGeometry(1, 10);
-    puddleGeo.rotateX(-Math.PI / 2);
-    const wetList1 = [], wetList2 = [], stoneList1 = [], stoneList2 = [];
     const dummy = new THREE.Object3D();
-    for (let i = 0; i < MD.potholes.length; i++) {
-      const ph = MD.potholes[i];
-      const p3 = M.isoVecToThree({ x: ph.x, y: ph.y, z: ph.z - ph.depth * 0.45 });
-      dummy.position.set(p3.x, p3.y + 0.02, p3.z);
-      dummy.rotation.set(0, i * 0.7, 0);
-      dummy.scale.set(ph.rad * 0.85, 1, ph.rad * 0.72);
-      dummy.updateMatrix();
-      if (ph.wet) (ph.d < 1000 ? wetList1 : wetList2).push(dummy.matrix.clone());
-      else (ph.d < 1000 ? stoneList1 : stoneList2).push(dummy.matrix.clone());
-    }
     const addInst = (parent, geo, mat, mats) => {
       if (!mats.length) return;
       const im = new THREE.InstancedMesh(geo, mat, mats.length);
@@ -466,20 +464,6 @@
       im.frustumCulled = false;
       parent.add(im);
     };
-    addInst(offroadGrp1, puddleGeo, waterMat, wetList1);
-    addInst(offroadGrp2, puddleGeo, waterMat, wetList2);
-    const stoneGeo = new THREE.DodecahedronGeometry(0.32, 0);
-    addInst(offroadGrp1, stoneGeo, stoneMat, stoneList1);
-    addInst(offroadGrp2, stoneGeo, stoneMat, stoneList2);
-
-    for (const [cd, tg] of [[640, offroadGrp1], [1360, offroadGrp2]]) {
-      const cp = MD.getPointAtD(cd);
-      const cp3 = M.isoVecToThree({ x: cp.x, y: cp.y, z: cp.z + 0.05 });
-      const cul = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.25, 3.2), concreteMat);
-      cul.position.set(cp3.x, cp3.y, cp3.z);
-      cul.rotation.y = cp.yaw + Math.PI * 0.5;
-      tg.add(cul);
-    }
 
     const tTrunkGeo = new THREE.CylinderGeometry(0.20, 0.36, 3.2, 6);
     const tCrownGeo = new THREE.IcosahedronGeometry(2.3, 0);

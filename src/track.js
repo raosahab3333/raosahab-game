@@ -403,8 +403,8 @@
     const segs = [];
     const STEP = 10; // 10m step for smooth 2.44km route
     const TOTAL_D = 2440; // 0..2000m off-road approach, 2000..2440m Madhwa Mafi village main road
-    let cx = pt2k.x + pt2k.nx * 17.5;
-    let cy = pt2k.y + pt2k.ny * 17.5;
+    let cx = pt2k.x + pt2k.nx * 14.5;
+    let cy = pt2k.y + pt2k.ny * 14.5;
     let cyaw = pt2k.yaw;
     pts.push({ x: cx, y: cy, z: pt2k.z, yaw: cyaw, d: 0 });
 
@@ -412,9 +412,9 @@
     for (let i = 1; i <= steps; i++) {
       const dMid = (i - 0.5) * STEP;
       const dEnd = i * STEP;
-      // Turn ~83 deg LEFT (+Y) over first 65m, then gentle rural S-bends, straight through village (d >= 1960)
+      // Smoothly turn ~83 deg LEFT (+Y) over 85m, then gentle curves to Milak Madhwa
       let curv = 0;
-      if (dMid < 65) curv = 0.035 * Math.sin((dMid / 65) * Math.PI);
+      if (dMid < 85) curv = 0.0268 * Math.sin((dMid / 85) * Math.PI);
       else if (dMid >= 240 && dMid < 620) curv = -0.0014 * Math.sin(((dMid - 240) / 380) * Math.PI);
       else if (dMid >= 760 && dMid < 1220) curv = 0.0016 * Math.sin(((dMid - 760) / 460) * Math.PI);
       else if (dMid >= 1380 && dMid < 1760) curv = -0.0013 * Math.sin(((dMid - 1380) / 380) * Math.PI);
@@ -422,19 +422,8 @@
       cyaw += curv * STEP;
       cx += Math.cos(cyaw) * STEP;
       cy += Math.sin(cyaw) * STEP;
-      // Smoothly drop from expressway z to rural ground (~0m) over first 35m, with gentle rural dips
-      let zBase = dEnd < 35 ? pt2k.z * (1 - M.smoothstep(0, 35, dEnd)) : 0;
-      if (dEnd >= 200 && dEnd <= 1940) {
-        const env = M.smoothstep(200, 320, dEnd) * (1 - M.smoothstep(1820, 1940, dEnd));
-        zBase += env * (0.45 * Math.sin(dEnd * 0.011) - 0.25 * Math.cos(dEnd * 0.023));
-        // Muddy low-lying dip (750..1200m)
-        if (dEnd > 750 && dEnd < 1200) {
-          zBase -= 0.35 * Math.sin(((dEnd - 750) / 450) * Math.PI);
-        }
-        // Small culvert humps at 640m and 1360m
-        if (Math.abs(dEnd - 640) < 12) zBase += 0.22 * (1 - Math.abs(dEnd - 640) / 12);
-        if (Math.abs(dEnd - 1360) < 12) zBase += 0.24 * (1 - Math.abs(dEnd - 1360) / 12);
-      }
+      // Smoothly grade from expressway height down to level village plain over 140m (pakka road)
+      const zBase = dEnd < 140 ? pt2k.z * (1 - M.smoothstep(0, 140, dEnd)) : 0;
       pts.push({ x: cx, y: cy, z: zBase, yaw: cyaw, d: dEnd });
     }
 
@@ -463,21 +452,8 @@
       };
     }
 
-    // Deterministic potholes along the 2km off-road (water-filled & dry)
+    // Pakka road: no potholes on Milak Madhwa road
     const potholes = [];
-    for (let d = 175; d <= 1920; d += 34) {
-      const p = getPointAtD(d);
-      const lat = ((d * 17) % 32 - 16) * 0.12; // -1.9m .. +1.9m
-      const rad = 0.75 + ((d * 7) % 5) * 0.18;
-      const depth = (d >= 740 && d <= 1220) ? (0.16 + ((d * 3) % 4) * 0.025) : (0.09 + ((d * 5) % 4) * 0.022);
-      const wet = (d >= 720 && d <= 1240) || ((d * 13) % 7 < 2);
-      potholes.push({
-        x: p.x + p.nx * lat,
-        y: p.y + p.ny * lat,
-        z: p.z,
-        d, lat, rad, depth, wet,
-      });
-    }
 
     // Temple at d = 100m on the RIGHT side (lat = -16.5m)
     const tPt = getPointAtD(100);
@@ -558,43 +534,16 @@
       const d = best.d;
       const absLat = Math.abs(best.signedLat);
       const isVillage = d >= 2000;
-      const halfRoad = isVillage ? 4.2 : 2.8;
-      const halfEdge = isVillage ? 6.2 : 4.6;
+      const bellMouth = d < 40 ? M.lerp(11.5, 4.4, d / 40) : 4.4;
+      const halfRoad = isVillage ? 4.4 : bellMouth;
+      const halfEdge = halfRoad + 1.8;
 
       if (absLat <= halfEdge) {
         let z = best.z;
-        let surf = "dirt";
-        if (isVillage) {
-          surf = absLat <= 3.6 ? "broken_asphalt" : "dirt";
-          if (d > 2400 && absLat <= 12) surf = "broken_asphalt"; // Village square turnaround
-        } else {
-          // Challenging off-road: wheel ruts + surface variation + potholes
-          const rut = -0.055 * Math.exp(-Math.pow((absLat - 0.88) / 0.36, 2));
-          const micro = 0.028 * Math.sin(d * 0.85) * Math.cos(best.signedLat * 1.9);
-          z += rut + micro;
-          if (d < 55) surf = "gravel";
-          else if (d >= 740 && d <= 1220) surf = "mud";
-          else if (d > 1220 && d <= 1650) surf = absLat < 2.2 ? "gravel" : "dirt";
-          else surf = absLat < 2.1 ? "dirt" : "gravel";
-
-          // Check nearby potholes
-          for (let pi = 0; pi < M_D.potholes.length; pi++) {
-            const ph = M_D.potholes[pi];
-            if (Math.abs(ph.d - d) > 3.0) continue;
-            const pd = Math.hypot(x - ph.x, y - ph.y);
-            if (pd < ph.rad) {
-              const bowl = Math.cos((pd / ph.rad) * Math.PI * 0.5);
-              z -= ph.depth * bowl;
-              if (ph.wet) surf = "mud";
-            }
-          }
-          if (absLat > halfRoad) {
-            z -= 0.14 * ((absLat - halfRoad) / (halfEdge - halfRoad));
-            surf = "grass";
-          }
-        }
-        const zoneName = d < 65 ? "Km 2 · Milak Madhwa Exit" : d < 2000 ? "Milak Madhwa Off-Road" : "Milak Madhwa Village";
-        return { z, surfaceType: surf, ...SURFACES[surf], roadType: isVillage ? "madhwa_village" : "madhwa_offroad", zoneName };
+        let surf = absLat <= halfRoad ? "asphalt" : "gravel";
+        if (isVillage && d > 2400 && absLat <= 12) surf = "asphalt";
+        const zoneName = d < 75 ? "Km 2 · Milak Madhwa Exit" : d < 2000 ? "Milak Madhwa Road" : "Milak Madhwa Village";
+        return { z, surfaceType: surf, ...SURFACES[surf], roadType: isVillage ? "madhwa_village" : "madhwa_pakka", zoneName };
       }
     }
 
@@ -917,6 +866,10 @@
         (s >= 24720 && s <= 25280) ? "Km 25 · Expressway Flyover" :
         "Modern Expressway";
       return { z: best.z, surfaceType: "asphalt", roadType: "expressway", zoneName: zName, sDist: s, signedLat: lat };
+    }
+    // Cut open left shoulder/embankment at Km 2 Milak Madhwa Exit so Milak Madhwa road joins cleanly at grade
+    if (s >= 1965 && s <= 2035 && lat > roadLim) {
+      return null;
     }
     if (absLat <= shLim) {
       return {
