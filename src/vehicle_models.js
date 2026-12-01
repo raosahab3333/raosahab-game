@@ -474,14 +474,14 @@
       const targetR = (rimIn * 0.0254 * 0.5) + (widMm * 0.001 * (wallPct / 100));
       const baseR = parts.baseWheelRadius || 0.382;
       const radScale = targetR / baseR;
-      const widScale = widMm / (baseR > 0.395 && parts.specWidthMm ? parts.specWidthMm : 255);
+      const widScale = widMm / (parts.specWidthMm || 255);
       const offM = (setup.wheelOffsetMm || 0) * 0.001;
       for (let i = 0; i < parts.corners.length; i++) {
         const cn = parts.corners[i];
         const side = i % 2 === 0 ? 1 : -1;
-        if (cn.knuckleCamber) {
-          cn.knuckleCamber.scale.set(widScale, radScale, radScale);
-          cn.knuckleCamber.position.x = -side * offM;
+        if (cn.spinGroup) {
+          cn.spinGroup.scale.set(widScale, radScale, radScale);
+          cn.spinGroup.position.x = -side * offM;
         }
       }
     }
@@ -854,6 +854,8 @@
       clusterPlane: null,
       infoPlane: null,
       corners,
+      baseWheelRadius: spec.tires.front.radiusM || 0.3816,
+      specWidthMm: Math.round((spec.tires.front.widthM || 0.255) * 1000),
       attachments,
       custom: { isScorpioDisplay: useScorpioDisplays },
     };
@@ -1048,9 +1050,9 @@
             side: THREE.DoubleSide,
           });
           const tireRubberMat = new THREE.MeshStandardMaterial({
-            color: 0x16191f,
-            metalness: 0.04,
-            roughness: 0.78,
+            color: 0x111317,
+            metalness: 0.02,
+            roughness: 0.86,
             side: THREE.DoubleSide,
           });
           const rotorSteelMat = new THREE.MeshStandardMaterial({
@@ -2152,6 +2154,8 @@
 
     const parts = {
       corners,
+      baseWheelRadius: 0.385,
+      specWidthMm: Math.round((spec.tires.front.widthM || 0.265) * 1000),
       shellMeshes,
       glassMeshes,
       interiorMeshes,
