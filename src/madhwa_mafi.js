@@ -29,6 +29,35 @@
     return tex;
   }
 
+  function makeOffroadTexture() {
+    const c = document.createElement("canvas");
+    c.width = 512;
+    c.height = 512;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#b8a68e";
+    ctx.fillRect(0, 0, 512, 512);
+    // Longitudinal wheel-rut darkening strips
+    for (const rx of [190, 322]) {
+      const g = ctx.createLinearGradient(rx - 36, 0, rx + 36, 0);
+      g.addColorStop(0, "rgba(0,0,0,0)");
+      g.addColorStop(0.5, "rgba(48,32,18,0.34)");
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(rx - 36, 0, 72, 512);
+    }
+    // Loose stones, gravel & soil grain
+    for (let i = 0; i < 16000; i++) {
+      const v = 90 + Math.floor(Math.random() * 105);
+      const sz = i % 7 === 0 ? 4 : 2;
+      ctx.fillStyle = `rgb(${v + 12},${v},${v - 16})`;
+      ctx.fillRect(Math.random() * 512, Math.random() * 512, sz, sz);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 2;
+    return tex;
+  }
+
   function makeBrickTex() {
     const c = document.createElement("canvas");
     c.width = 256;
@@ -258,7 +287,7 @@
     addB(mSaffron, 11.2, 0.28, 1.05, 0, 6.38, 0);
 
     const signMat = new THREE.MeshStandardMaterial({
-      map: makeHindiSignTex("आपका स्वागत है — माधवा माफी", "MADHWA MAFI · WESTERN UTTAR PRADESH", "#9a3412", "#fef08a", 640, 144),
+      map: makeHindiSignTex("आपका स्वागत है — मिलक माधवा", "MILAK MADHWA · WESTERN UTTAR PRADESH", "#9a3412", "#fef08a", 640, 144),
       roughness: 0.5,
     });
     for (const sz of [-0.46, 0.46]) {
@@ -284,16 +313,17 @@
     scene.add(exitGrp, offroadGrp1, offroadGrp2, villageGrp);
 
     const brickTex = makeBrickTex();
-    const dirtMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0 });
+    const offroadTex = makeOffroadTexture();
+    const dirtMat = new THREE.MeshStandardMaterial({ map: offroadTex, vertexColors: true, roughness: 0.96, metalness: 0 });
     const waterMat = new THREE.MeshStandardMaterial({ color: 0x3b4d3b, roughness: 0.12, metalness: 0.55 });
     const stoneMat = new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.92 });
     const concreteMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.85 });
     const poleMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.65, roughness: 0.4 });
 
-    // 1. GREEN EXPRESSWAY SIGNBOARD ("MADHWA MAFI →") at s = 1860m
+    // 1. GREEN EXPRESSWAY SIGNBOARD ("← MILAK MADHWA") at s = 1860m (Left side) + Median Crossover & Left Exit Apron
     {
       const spSign = T.getPointAtS(1860);
-      const p3s = M.isoVecToThree({ x: spSign.x + spSign.nx * (-18.2), y: spSign.y + spSign.ny * (-18.2), z: spSign.z });
+      const p3s = M.isoVecToThree({ x: spSign.x + spSign.nx * 18.2, y: spSign.y + spSign.ny * 18.2, z: spSign.z });
       const signGrp = new THREE.Group();
       signGrp.position.set(p3s.x, p3s.y, p3s.z);
       signGrp.rotation.y = spSign.yaw;
@@ -306,7 +336,7 @@
       const board = new THREE.Mesh(
         new THREE.BoxGeometry(6.2, 2.0, 0.16),
         new THREE.MeshStandardMaterial({
-          map: makeHindiSignTex("MADHWA MAFI →", "VILLAGE EXIT · 140 M AHEAD", "#15803d", "#ffffff", 512, 160),
+          map: makeHindiSignTex("← MILAK MADHWA", "LEFT EXIT · 140 M AHEAD", "#15803d", "#ffffff", 512, 160),
           roughness: 0.45,
         })
       );
@@ -315,17 +345,36 @@
       exitGrp.add(signGrp);
 
       const spExit = T.getPointAtS(2005);
-      const p3e = M.isoVecToThree({ x: spExit.x + spExit.nx * (-22.5), y: spExit.y + spExit.ny * (-22.5), z: spExit.z });
+      const p3e = M.isoVecToThree({ x: spExit.x + spExit.nx * 22.5, y: spExit.y + spExit.ny * 22.5, z: spExit.z });
       const exSign = new THREE.Mesh(
         new THREE.BoxGeometry(3.8, 1.3, 0.14),
         new THREE.MeshStandardMaterial({
-          map: makeHindiSignTex("MADHWA MAFI →", "OFF-ROAD 2 KM", "#15803d", "#ffffff", 512, 160),
+          map: makeHindiSignTex("← MILAK MADHWA", "OFF-ROAD 2 KM", "#15803d", "#ffffff", 512, 160),
           roughness: 0.45,
         })
       );
       exSign.position.set(p3e.x, p3e.y + 3.2, p3e.z);
-      exSign.rotation.y = spExit.yaw + 0.55;
+      exSign.rotation.y = spExit.yaw - 0.55;
       exitGrp.add(exSign);
+
+      // Asphalt crossover pad across median at s = 2000m + left exit apron connecting smoothly to d = 0
+      const p3c = M.isoVecToThree({ x: spExit.x, y: spExit.y, z: spExit.z + 0.02 });
+      const crossPad = new THREE.Mesh(
+        new THREE.BoxGeometry(4.2, 0.06, 28),
+        new THREE.MeshStandardMaterial({ color: 0x4b515a, roughness: 0.88 })
+      );
+      crossPad.position.set(p3c.x, p3c.y, p3c.z);
+      crossPad.rotation.y = spExit.yaw;
+      exitGrp.add(crossPad);
+
+      const p3ap = M.isoVecToThree({ x: spExit.x + spExit.nx * 19.5, y: spExit.y + spExit.ny * 19.5, z: spExit.z + 0.025 });
+      const exitApron = new THREE.Mesh(
+        new THREE.BoxGeometry(10.0, 0.06, 22),
+        new THREE.MeshStandardMaterial({ color: 0x6b6458, roughness: 0.94 })
+      );
+      exitApron.position.set(p3ap.x, p3ap.y, p3ap.z);
+      exitApron.rotation.y = spExit.yaw;
+      exitGrp.add(exitApron);
     }
 
     // 2. 2 KM OFF-ROAD APPROACH + VILLAGE MAIN STREET RIBBON GEOMETRY
@@ -336,6 +385,7 @@
       const cols = stops.length;
       const pos = new Float32Array((n + 1) * cols * 3);
       const col = new Float32Array((n + 1) * cols * 3);
+      const uv = new Float32Array((n + 1) * cols * 2);
       const norm = new Float32Array((n + 1) * cols * 3);
       const idx = new Uint16Array(n * (cols - 1) * 6);
 
@@ -349,7 +399,10 @@
           if (Math.abs(lat) > 6.5) z -= 0.28;
           const p3 = M.isoVecToThree({ x: pt.x + pt.nx * lat, y: pt.y + pt.ny * lat, z: z + 0.04 });
           const vo = (i * cols + k) * 3;
+          const uo = (i * cols + k) * 2;
           pos[vo] = p3.x; pos[vo + 1] = p3.y; pos[vo + 2] = p3.z;
+          uv[uo] = (lat + 12) / 10;
+          uv[uo + 1] = d * 0.09;
           norm[vo + 1] = 1;
 
           if (Math.abs(lat) > (isVillage ? 6.0 : 4.4)) {
@@ -379,6 +432,7 @@
       const geo = new THREE.BufferGeometry();
       geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
       geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+      geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
       geo.setAttribute("normal", new THREE.BufferAttribute(norm, 3));
       geo.setIndex(new THREE.BufferAttribute(idx, 1));
       geo.computeVertexNormals();
@@ -541,7 +595,7 @@
     // Panchayat Bhawan + Village Water Tank + Hand Pump + Chabutra + Tractor
     {
       const vp = MD.getPointAtD(2220);
-      addBuilding(vp.x + vp.nx * (-16), vp.y + vp.ny * (-16), vp.z, 11.5, 4.4, 7.5, vp.yaw, plasterMat, "ग्राम पंचायत भवन · MADHWA MAFI", "#9a3412", true);
+      addBuilding(vp.x + vp.nx * (-16), vp.y + vp.ny * (-16), vp.z, 11.5, 4.4, 7.5, vp.yaw, plasterMat, "ग्राम पंचायत भवन · MILAK MADHWA", "#9a3412", true);
 
       const wt3 = M.isoVecToThree({ x: vp.x + vp.nx * 18, y: vp.y + vp.ny * 18, z: vp.z });
       const wtGrp = new THREE.Group();

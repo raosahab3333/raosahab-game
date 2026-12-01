@@ -221,11 +221,11 @@
       extraTag = "emergency_bay";
     }
 
-    // Km 2 Madhwa Mafi Village Exit deceleration taper
+    // Km 2 Milak Madhwa Village Exit deceleration taper (Left side)
     if (s >= 1940 && s <= 2035) {
       const f = s < 1995 ? M.smoothstep(1940, 1995, s) : (1 - M.smoothstep(2005, 2035, s));
-      rightRoad += 4.2 * f;
-      rightShoulder += 4.5 * f;
+      leftRoad += 4.2 * f;
+      leftShoulder += 4.5 * f;
       if (!extraTag) extraTag = "madhwa_exit";
     }
 
@@ -266,20 +266,21 @@
     return { leftRoad, rightRoad, leftShoulder, rightShoulder, extraTag };
   }
 
-  // Median divider openings (House entrance merge at Km 0, Km 30 U-turns, Km 55 Turnaround mouth)
+  // Median divider openings (House entrance merge at Km 0, Km 2 Milak Madhwa Exit, Km 30 U-turns, Km 55 Turnaround mouth)
   function isMedianOpenAtS(s) {
     return (
       s < 32 ||
+      Math.abs(s - 2000) < 18 ||
       Math.abs(s - 29830) < 16 ||
       Math.abs(s - 30170) < 16 ||
       s > EXPRESSWAY_LENGTH_M - 34
     );
   }
 
-  // Outer shoulder guardrail openings (House driveway junction, Km 25 Flyover ramps, Km 50 Exit/Entry ramps)
+  // Outer shoulder guardrail openings (House driveway junction, Km 2 Milak Madhwa Left Exit, Km 25 Flyover ramps, Km 50 Exit/Entry ramps)
   function isExpresswayRailOpen(s, sideSign) {
     if (s < 28) return true; // Connects house driveway apron cleanly into Km 0
-    if (sideSign < 0 && s >= 1975 && s <= 2030) return true; // Km 2 Madhwa Mafi Village Exit
+    if (sideSign > 0 && s >= 1975 && s <= 2030) return true; // Km 2 Milak Madhwa Left Exit
     if (sideSign < 0 && ((s >= 24690 && s <= 24770) || (s >= 25230 && s <= 25310))) return true; // Km 25 Flyover ramps
     if (sideSign < 0 && ((s >= 49810 && s <= 49870) || (s >= 50130 && s <= 50190))) return true; // Km 50 Exit/Entry ramps
     return false;
@@ -402,8 +403,8 @@
     const segs = [];
     const STEP = 10; // 10m step for smooth 2.44km route
     const TOTAL_D = 2440; // 0..2000m off-road approach, 2000..2440m Madhwa Mafi village main road
-    let cx = pt2k.x + pt2k.nx * (-17.5);
-    let cy = pt2k.y + pt2k.ny * (-17.5);
+    let cx = pt2k.x + pt2k.nx * 17.5;
+    let cy = pt2k.y + pt2k.ny * 17.5;
     let cyaw = pt2k.yaw;
     pts.push({ x: cx, y: cy, z: pt2k.z, yaw: cyaw, d: 0 });
 
@@ -411,12 +412,12 @@
     for (let i = 1; i <= steps; i++) {
       const dMid = (i - 0.5) * STEP;
       const dEnd = i * STEP;
-      // Turn ~83 deg right (-Y) over first 65m, then gentle rural S-bends, straight through village (d >= 1960)
+      // Turn ~83 deg LEFT (+Y) over first 65m, then gentle rural S-bends, straight through village (d >= 1960)
       let curv = 0;
-      if (dMid < 65) curv = -0.035 * Math.sin((dMid / 65) * Math.PI);
-      else if (dMid >= 240 && dMid < 620) curv = 0.0014 * Math.sin(((dMid - 240) / 380) * Math.PI);
-      else if (dMid >= 760 && dMid < 1220) curv = -0.0016 * Math.sin(((dMid - 760) / 460) * Math.PI);
-      else if (dMid >= 1380 && dMid < 1760) curv = 0.0013 * Math.sin(((dMid - 1380) / 380) * Math.PI);
+      if (dMid < 65) curv = 0.035 * Math.sin((dMid / 65) * Math.PI);
+      else if (dMid >= 240 && dMid < 620) curv = -0.0014 * Math.sin(((dMid - 240) / 380) * Math.PI);
+      else if (dMid >= 760 && dMid < 1220) curv = 0.0016 * Math.sin(((dMid - 760) / 460) * Math.PI);
+      else if (dMid >= 1380 && dMid < 1760) curv = -0.0013 * Math.sin(((dMid - 1380) / 380) * Math.PI);
 
       cyaw += curv * STEP;
       cx += Math.cos(cyaw) * STEP;
@@ -536,7 +537,7 @@
     if (tDist < 26) {
       const dxT = x - tp.x, dyT = y - tp.y;
       if (Math.hypot(dxT, dyT) < 16.5) {
-        return { z: tp.z + 0.02, surfaceType: "concrete", ...SURFACES.concrete, roadType: "madhwa_temple", zoneName: "Madhwa Mafi Temple" };
+        return { z: tp.z + 0.02, surfaceType: "concrete", ...SURFACES.concrete, roadType: "madhwa_temple", zoneName: "Milak Madhwa Temple" };
       }
     }
 
@@ -592,7 +593,7 @@
             surf = "grass";
           }
         }
-        const zoneName = d < 65 ? "Km 2 · Madhwa Mafi Exit" : d < 2000 ? "Madhwa Mafi Off-Road" : "Madhwa Mafi Village";
+        const zoneName = d < 65 ? "Km 2 · Milak Madhwa Exit" : d < 2000 ? "Milak Madhwa Off-Road" : "Milak Madhwa Village";
         return { z, surfaceType: surf, ...SURFACES[surf], roadType: isVillage ? "madhwa_village" : "madhwa_offroad", zoneName };
       }
     }
@@ -603,7 +604,7 @@
       const pr = segProj(x, y, ln.ax, ln.ay, ln.bx, ln.by);
       if (pr.dist <= ln.halfW + 1.2) {
         const surf = pr.dist <= ln.halfW ? "dirt" : "grass";
-        return { z: ln.z, surfaceType: surf, ...SURFACES[surf], roadType: "madhwa_lane", zoneName: "Madhwa Mafi Village" };
+        return { z: ln.z, surfaceType: surf, ...SURFACES[surf], roadType: "madhwa_lane", zoneName: "Milak Madhwa Village" };
       }
     }
     return null;
@@ -631,33 +632,33 @@
       const p = getPointAtS(1780);
       return {
         id: "madhwa_exit",
-        name: "Km 2 · Madhwa Mafi Exit",
+        name: "Km 2 · Milak Madhwa Exit",
         x: p.x + p.nx * (-10.5),
         y: p.y + p.ny * (-10.5),
         yawDeg: p.yaw * M.RAD2DEG,
-        description: "Approaching Km 2 green MADHWA MAFI exit signboard & off-road turnoff",
+        description: "Approaching Km 2 green MILAK MADHWA exit signboard & left-side off-road turnoff",
       };
     })(),
     madhwa_temple: (() => {
       const p = MADHWA_DATA.getPointAtD(75);
       return {
         id: "madhwa_temple",
-        name: "Madhwa Mafi · Temple",
+        name: "Milak Madhwa · Temple",
         x: p.x,
         y: p.y,
         yawDeg: p.yaw * M.RAD2DEG,
-        description: "Approaching the orange & turquoise Madhwa Mafi Temple (100m into off-road)",
+        description: "Approaching the orange & turquoise Milak Madhwa Temple (100m into off-road)",
       };
     })(),
     madhwa_village: (() => {
       const p = MADHWA_DATA.getPointAtD(1965);
       return {
         id: "madhwa_village",
-        name: "Madhwa Mafi · Village Gate",
+        name: "Milak Madhwa · Village Gate",
         x: p.x,
         y: p.y,
         yawDeg: p.yaw * M.RAD2DEG,
-        description: "Entrance gateway of Madhwa Mafi village after the 2 km off-road trail",
+        description: "Entrance gateway of Milak Madhwa village after the 2 km off-road trail",
       };
     })(),
     km10: (() => {
