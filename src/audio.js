@@ -794,7 +794,7 @@
         engine.scorpioClatterEQ.gain.setTargetAtTime(clatterDb, now, 0.05);
         engine.scorpioSubEQ.gain.setTargetAtTime(inCabin ? 1.5 : 3.2, now, 0.05);
 
-        const toneFreq = (650 + rpmNorm * 1450 * (0.45 + 0.55 * load)) * (isDecel ? 0.72 : 1.0) * cruiseFactor;
+        const toneFreq = (1850 + rpmNorm * 2350 * (0.45 + 0.55 * load)) * (isDecel ? 0.78 : 1.0) * cruiseFactor;
         engine.scorpioToneFilter.frequency.setTargetAtTime(toneFreq, now, 0.045);
 
         const idleGain = 0.45;
