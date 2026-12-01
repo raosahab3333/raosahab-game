@@ -784,22 +784,22 @@
         const sinceStart = engine.scorpioStartTime >= 0 ? (now - engine.scorpioStartTime) : 99;
         const startFade = sinceStart < 0.50 ? 0.0 : M.clamp((sinceStart - 0.50) / 0.25, 0, 1);
 
-        // Deep, bold 2.2L mHawk diesel pitch curve (0.58x deep rumble -> 1.30x deep redline roar)
+        // Ultra-deep, restrained 2.2L mHawk diesel pitch curve (0.48x deep idle -> 1.10x deep redline)
         const rpmSpan = M.clamp((rpm - 750) / 3750, 0, 1);
-        const dieselRate = 0.58 + 0.72 * Math.pow(rpmSpan, 0.85);
+        const dieselRate = 0.48 + 0.62 * Math.pow(rpmSpan, 0.85);
         engine.scorpioPrimarySrc.playbackRate.setTargetAtTime(dieselRate, now, 0.035);
 
-        // Deep diesel chest punch + clear mHawk roar under load
-        const clatterDb = isDecel ? 1.0 : (2.5 + 4.5 * load * M.clamp(0.4 + 0.6 * rpmNorm, 0, 1));
-        engine.scorpioClatterEQ.frequency.setTargetAtTime(320, now, 0.05);
+        // Deep diesel chest punch + comfortable restrained volume
+        const clatterDb = isDecel ? 0.8 : (2.0 + 3.8 * load * M.clamp(0.4 + 0.6 * rpmNorm, 0, 1));
+        engine.scorpioClatterEQ.frequency.setTargetAtTime(240, now, 0.05);
         engine.scorpioClatterEQ.gain.setTargetAtTime(clatterDb, now, 0.05);
-        engine.scorpioSubEQ.gain.setTargetAtTime(inCabin ? 3.5 : 6.0, now, 0.05);
+        engine.scorpioSubEQ.gain.setTargetAtTime(inCabin ? 3.8 : 6.5, now, 0.05);
 
-        const toneFreq = (3800 + rpmNorm * 5700 * (0.45 + 0.55 * load)) * (isDecel ? 0.80 : 1.0) * cruiseFactor;
+        const toneFreq = (3400 + rpmNorm * 4800 * (0.45 + 0.55 * load)) * (isDecel ? 0.80 : 1.0) * cruiseFactor;
         engine.scorpioToneFilter.frequency.setTargetAtTime(toneFreq, now, 0.045);
 
-        const idleGain = 0.58;
-        const loadGain = 0.72 + 0.34 * load;
+        const idleGain = 0.30;
+        const loadGain = 0.38 + 0.22 * load;
         const bodyGain = M.lerp(idleGain, loadGain, 1 - idleBlend);
         const masterOut = running ? bodyGain * startFade * shiftDip * cruiseFactor * limiterMod : 0;
         engine.scorpioMasterGain.gain.setTargetAtTime(masterOut, now, 0.04);
