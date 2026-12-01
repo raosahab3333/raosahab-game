@@ -9,7 +9,7 @@
   const DWELL_SECONDS        = 0.6; // dwell before switching
 
   /* ── Stationary orbit parameters ─────────────────────────── */
-  const ORBIT_RAD_PER_SEC = 0.30;   // ~21 s per revolution
+  const ORBIT_RAD_PER_SEC = 0.45;   // ~14 s per revolution
   const ORBIT_DIST_BASE   = 8.6;
   const ORBIT_DIST_VARY   = 1.4;
   const ORBIT_HEIGHT_BASE = 2.6;
@@ -70,7 +70,7 @@
       oAngle = Math.atan2(
         camera.position.x - carPos.x,
         camera.position.z - carPos.z
-      );
+      ) + 0.35;
       oPhase = 0;
       cx = camera.position.x;
       cy = camera.position.y;

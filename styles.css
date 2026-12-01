@@ -1551,8 +1551,12 @@ button.danger {
   height: 12px;
   flex-shrink: 0;
 }
-body.cinematic-active.reel-active #cinematic-overlay { display: none !important; }
+body.cinematic-active.reel-active #cinematic-overlay,
+body.cinematic-active.reel-active #cluster-panel,
+body.cinematic-active.reel-active #dash-settings-panel,
+body.cinematic-active.reel-active #telemetry-panel { display: none !important; }
 body.cinematic-active.reel-active #mob-paint-btn { display: none !important; }
+body.cinematic-active.reel-active #mobile-overlay .mob-quick-row { z-index: 40; }
 body.cinematic-active.reel-active #left-hud { display: block !important; }
 body.cinematic-active.reel-active #left-hud > :not(.tl-actions) { display: none !important; }
 body.cinematic-active.reel-active #left-hud .tl-actions > :not(#btn-reel-mode) { display: none !important; }
