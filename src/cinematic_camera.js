@@ -9,31 +9,21 @@
   const DWELL_SECONDS        = 0.6; // dwell before switching
 
   /* ── Stationary orbit parameters ─────────────────────────── */
-  const ORBIT_RAD_PER_SEC = 0.50;   // ~12.5 s per revolution
-  const ORBIT_DIST_BASE   = 6.6;
-  const ORBIT_DIST_VARY   = 0.85;
-  const ORBIT_HEIGHT_BASE = 1.45;
-  const ORBIT_HEIGHT_VARY = 0.55;
+  const ORBIT_RAD_PER_SEC = 0.30;   // ~21 s per revolution
+  const ORBIT_DIST_BASE   = 8.6;
+  const ORBIT_DIST_VARY   = 1.4;
+  const ORBIT_HEIGHT_BASE = 2.6;
+  const ORBIT_HEIGHT_VARY = 0.5;
 
   /* ── GTA-style cinematic moving shots (user-selectable) ──── */
   const SHOTS = [
-    { id: "chase_wide",      type: "follow", yaw: -0.14, dist: 9.5, h: 2.70, lookUp: 0.60, bank: 0.04 },
-    { id: "rolling_left",    type: "follow", yaw: -Math.PI * 0.46, dist: 6.8, h: 1.35, lookUp: 0.55, bank: 0.03 },
-    { id: "rolling_right",   type: "follow", yaw:  Math.PI * 0.46, dist: 6.8, h: 1.35, lookUp: 0.55, bank: 0.03 },
-    { id: "front_3q_left",   type: "follow", yaw:  Math.PI * 0.78, dist: 7.8, h: 2.10, lookUp: 0.50, bank: 0.03 },
-    { id: "front_3q_right",  type: "follow", yaw: -Math.PI * 0.78, dist: 7.8, h: 2.10, lookUp: 0.50, bank: 0.03 },
-    { id: "heli_sweep",      type: "sweep",  yaw:  0.4, dist: 12.5, h: 9.5,  lookUp: 0.30, bank: 0.02 },
-  ];
-
-  /* ── Pro Insta-Reel cameraman shots (auto-cycled in Reel Mode) */
-  const REEL_SHOTS = [
-    { id: "front_closeup_r",  type: "follow", yaw: -Math.PI * 0.80, dist: 5.5, h: 1.15, lookUp: 0.48, bank: 0.05 },
-    { id: "side_wheel_left",  type: "follow", yaw: -Math.PI * 0.42, dist: 4.9, h: 0.72, lookUp: 0.50, bank: 0.05 },
-    { id: "rear_speed_low",   type: "follow", yaw: -0.16,           dist: 5.4, h: 0.92, lookUp: 0.48, bank: 0.055 },
-    { id: "front_headon_low", type: "follow", yaw:  Math.PI * 0.94, dist: 5.8, h: 0.95, lookUp: 0.46, bank: 0.045 },
-    { id: "side_wheel_right", type: "follow", yaw:  Math.PI * 0.42, dist: 4.9, h: 0.72, lookUp: 0.50, bank: 0.05 },
-    { id: "front_closeup_l",  type: "follow", yaw:  Math.PI * 0.80, dist: 5.5, h: 1.15, lookUp: 0.48, bank: 0.05 },
-    { id: "rear_3q_tight",    type: "follow", yaw:  0.48,           dist: 5.9, h: 1.18, lookUp: 0.50, bank: 0.05 },
+    { id: "chase_wide",         type: "follow", yaw: -0.14,           dist: 9.5,  h: 2.70, lookUp: 0.60, bank: 0.04 },
+    { id: "front_zoom_closeup", type: "follow", yaw:  Math.PI * 0.90, dist: 5.2,  h: 1.05, lookUp: 0.48, bank: 0.04 },
+    { id: "rolling_left",       type: "follow", yaw: -Math.PI * 0.46, dist: 6.8,  h: 1.35, lookUp: 0.55, bank: 0.03 },
+    { id: "rolling_right",      type: "follow", yaw:  Math.PI * 0.46, dist: 6.8,  h: 1.35, lookUp: 0.55, bank: 0.03 },
+    { id: "front_3q_left",      type: "follow", yaw:  Math.PI * 0.78, dist: 7.8,  h: 2.10, lookUp: 0.50, bank: 0.03 },
+    { id: "front_3q_right",     type: "follow", yaw: -Math.PI * 0.78, dist: 7.8,  h: 2.10, lookUp: 0.50, bank: 0.03 },
+    { id: "heli_sweep",         type: "sweep",  yaw:  0.4,            dist: 12.5, h: 9.5,  lookUp: 0.30, bank: 0.02 },
   ];
 
   function formatShotName(id) {
@@ -48,12 +38,10 @@
     // Orbit state
     let oAngle = 0, oPhase = 0;
 
-    // Tracking state
+    // Tracking state (locked to user's chosen shotIdx; never auto-changes)
     let shotIdx    = 0;
     let sweepPhase = 0;
     let cutSnap    = false;
-    let autoCycle  = false;
-    let autoTimer  = 0;
 
     // Static drive-by world anchor
     let anchorX = 0, anchorY = 1.5, anchorZ = 0;
@@ -94,41 +82,18 @@
       hasAnchor = false;
     }
 
-    function disable() { active = false; autoTimer = 0; }
+    function disable() { active = false; }
     function isActive() { return active; }
-    function setAutoCycle(enabled) {
-      autoCycle = !!enabled;
-      autoTimer = 0;
-      shotIdx = 0;
-    }
-    function isAutoCycle() { return autoCycle; }
 
     /* ── Per-frame update ──────────────────────────────────── */
     function update(camera, carPos, fwd3, speedKmh, steer, dt, aspect) {
       if (!active) return;
 
       const portrait  = aspect < 1;
-      // Scale distance inversely with narrow portrait aspect so close-ups still keep the full SUV framed on 9:16 phones
-      const distScale = portrait
-        ? (autoCycle ? M.clamp(0.92 / Math.max(aspect, 0.40), 1.42, 1.92) : M.clamp(0.86 / Math.max(aspect, 0.40), 1.35, 1.85))
-        : 1.0;
+      const distScale = portrait ? M.clamp(0.86 / Math.max(aspect, 0.40), 1.35, 1.85) : 1.0;
       const lookUpAdd = portrait ? 0.12 : 0;
       const absSpeed  = Math.abs(speedKmh || 0);
       const reversing = (speedKmh || 0) < -2;
-      const activeShots = autoCycle ? REEL_SHOTS : SHOTS;
-      if (shotIdx >= activeShots.length) shotIdx = 0;
-
-      if (autoCycle && mode === "tracking") {
-        autoTimer += dt;
-        if (autoTimer >= 3.2) {
-          autoTimer = 0;
-          shotIdx = (shotIdx + 1) % activeShots.length;
-          sweepPhase = 0;
-          cutSnap = true;
-        }
-      } else {
-        autoTimer = 0;
-      }
 
       /* ── Hysteresis mode switch (stationary <-> moving) ──── */
       if (mode === "orbit" && absSpeed > SPEED_START_TRACKING) {
@@ -171,7 +136,7 @@
         tly = carPos.y + 0.65 + lookUpAdd;
         tlz = carPos.z;
       } else {
-        const s = activeShots[shotIdx];
+        const s = SHOTS[shotIdx];
         if (s.type === "static" && !reversing) {
           if (!hasAnchor) {
             const speedLead = M.clamp(absSpeed * 0.45, 18, 40);
@@ -209,15 +174,12 @@
           const ox = -fnx * d * cosY + rnx * d * sinY;
           const oz = -fnz * d * cosY + rnz * d * sinY;
 
-          const spd     = M.clamp(absSpeed / 120, 0, 1) * (portrait ? 0.55 : 0.95);
+          const spd     = M.clamp(absSpeed / 130, 0, 1) * (portrait ? 0.7 : 1.4);
           const dirSign = reversing ? -1 : 1;
-          const speedShake = (autoCycle && absSpeed > 25)
-            ? Math.sin(sweepPhase * 34) * 0.022 * M.clamp((absSpeed - 25) / 110, 0, 1)
-            : 0;
 
-          tx  = carPos.x + ox * dirSign - fnx * spd * dirSign + rnx * speedShake;
-          ty  = carPos.y + s.h + speedShake * 0.7;
-          tz  = carPos.z + oz * dirSign - fnz * spd * dirSign + rnz * speedShake;
+          tx  = carPos.x + ox * dirSign - fnx * spd * dirSign;
+          ty  = carPos.y + s.h;
+          tz  = carPos.z + oz * dirSign - fnz * spd * dirSign;
 
           const lead = portrait ? 0.65 : 2.4;
           const ss   = (steer || 0) * (portrait ? 0.55 : 1.6);
@@ -251,14 +213,12 @@
     /* ── Info helpers ──────────────────────────────────────── */
     function getMode() { return mode; }
     function getShotLabel() {
-      const list = autoCycle ? REEL_SHOTS : SHOTS;
-      const shot = list[shotIdx % list.length];
-      const shotName = formatShotName(shot.id);
+      const shotName = formatShotName(SHOTS[shotIdx].id);
       if (mode === "orbit") return "Showcase (" + shotName + ")";
       return shotName;
     }
 
-    return { enable, disable, isActive, update, getMode, getShotLabel, nextShot, setAutoCycle, isAutoCycle };
+    return { enable, disable, isActive, update, getMode, getShotLabel, nextShot };
   }
 
   ApexSim.CinematicCamera = { create: create };

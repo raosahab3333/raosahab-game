@@ -93,58 +93,25 @@
 
     const refreshHUD = () => ui.updateHUD(sim, renderer.getCameraMode());
 
-    /* ── Cinematic Camera & Reel Mode Sync ──────────────────────── */
+    /* ── Cinematic Camera Sync (Integrated in Camera Switch) ──────── */
     let cinematicActive = false;
-    let reelActive = false;
     const cineOverlay  = document.getElementById("cinematic-overlay");
     const cineShotLbl  = document.getElementById("cine-shot-label");
     const btnCineNext  = document.getElementById("btn-cine-next");
     const btnCineExit  = document.getElementById("btn-cine-exit");
-    const btnReelDesktop = document.getElementById("btn-reel-mode");
-    const btnReelMobile  = document.getElementById("mob-reel-btn");
 
     function syncCinematicUI() {
       cinematicActive = !!(renderer.isCinematic && renderer.isCinematic());
-      if (!cinematicActive) reelActive = false;
       document.body.classList.toggle("cinematic-active", cinematicActive);
-      document.body.classList.toggle("reel-active", reelActive);
-      if (btnReelDesktop) btnReelDesktop.classList.toggle("active", reelActive);
-      if (btnReelMobile) btnReelMobile.classList.toggle("active", reelActive);
-      if (cineOverlay) cineOverlay.classList.toggle("hidden", !cinematicActive || reelActive);
+      if (cineOverlay) cineOverlay.classList.toggle("hidden", !cinematicActive);
     }
 
     function toggleCinematic(forceOff) {
-      if (forceOff === true && reelActive) {
-        toggleReelMode(true);
-        return;
-      }
       const next = forceOff === true ? false : !cinematicActive;
-      reelActive = false;
-      if (renderer.setReelMode) renderer.setReelMode(false);
-      else renderer.setCinematic(next);
-      if (next) renderer.setCinematic(true);
+      renderer.setCinematic(next);
       syncCinematicUI();
       if (!cinematicActive) refreshHUD();
     }
-
-    function toggleReelMode(forceOff) {
-      const next = forceOff === true ? false : !reelActive;
-      reelActive = next;
-      if (renderer.setReelMode) renderer.setReelMode(next);
-      else renderer.setCinematic(next);
-      syncCinematicUI();
-      if (!reelActive) refreshHUD();
-    }
-
-    if (btnReelDesktop) btnReelDesktop.addEventListener("click", () => {
-      toggleReelMode();
-      btnReelDesktop.blur();
-    });
-    if (btnReelMobile) btnReelMobile.addEventListener("click", (e) => {
-      e.preventDefault();
-      toggleReelMode();
-      btnReelMobile.blur();
-    });
 
     if (btnCineNext) btnCineNext.addEventListener("click", () => {
       if (renderer.nextCinematicShot && cineShotLbl) {
