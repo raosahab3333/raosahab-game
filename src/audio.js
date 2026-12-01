@@ -572,41 +572,42 @@
           osc.start(now);
           osc.stop(now + 0.14);
         }
-      } else if (profileId === "defender_i6_diesel") {
+      } else if (profileId === "defender_i6_diesel" || profileId === "scorpio_mhawk_diesel" || profileId === "fortuner_1gd_diesel") {
+        const isFort = profileId === "fortuner_1gd_diesel";
         if (kind === "start") {
           osc.type = "triangle";
-          osc.frequency.setValueAtTime(68, now);
-          osc.frequency.exponentialRampToValueAtTime(118, now + 0.12);
-          osc.frequency.exponentialRampToValueAtTime(62, now + 0.36);
+          osc.frequency.setValueAtTime(isFort ? 56 : 64, now);
+          osc.frequency.exponentialRampToValueAtTime(isFort ? 98 : 112, now + 0.14);
+          osc.frequency.exponentialRampToValueAtTime(isFort ? 52 : 60, now + 0.38);
           flt.type = "bandpass";
-          flt.frequency.setValueAtTime(240, now);
-          g.gain.setValueAtTime(0.20 * cabScale, now);
-          g.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+          flt.frequency.setValueAtTime(isFort ? 195 : 230, now);
+          g.gain.setValueAtTime(0.18 * cabScale, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.40);
           osc.connect(flt).connect(g).connect(engine.worldBus);
           osc.start(now);
-          osc.stop(now + 0.40);
+          osc.stop(now + 0.42);
         } else if (kind === "stop") {
           osc.type = "sine";
-          osc.frequency.setValueAtTime(76, now);
-          osc.frequency.exponentialRampToValueAtTime(30, now + 0.24);
+          osc.frequency.setValueAtTime(isFort ? 64 : 74, now);
+          osc.frequency.exponentialRampToValueAtTime(26, now + 0.24);
           flt.type = "lowpass";
-          flt.frequency.setValueAtTime(180, now);
-          g.gain.setValueAtTime(0.18 * cabScale, now);
-          g.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+          flt.frequency.setValueAtTime(isFort ? 150 : 175, now);
+          g.gain.setValueAtTime(0.16 * cabScale, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
           osc.connect(flt).connect(g).connect(engine.worldBus);
           osc.start(now);
-          osc.stop(now + 0.27);
+          osc.stop(now + 0.28);
         } else if (kind === "shift") {
           osc.type = "sine";
-          osc.frequency.setValueAtTime(86, now);
-          osc.frequency.exponentialRampToValueAtTime(38, now + 0.09);
+          osc.frequency.setValueAtTime(isFort ? 72 : 82, now);
+          osc.frequency.exponentialRampToValueAtTime(34, now + 0.08);
           flt.type = "lowpass";
-          flt.frequency.setValueAtTime(240, now);
-          g.gain.setValueAtTime(0.13 * cabScale, now);
-          g.gain.exponentialRampToValueAtTime(0.001, now + 0.10);
+          flt.frequency.setValueAtTime(isFort ? 190 : 220, now);
+          g.gain.setValueAtTime(0.10 * cabScale, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
           osc.connect(flt).connect(g).connect(engine.worldBus);
           osc.start(now);
-          osc.stop(now + 0.12);
+          osc.stop(now + 0.11);
         }
       }
     }
@@ -630,29 +631,33 @@
       const isI6 = cyl === 6;
 
       // Profile classification (used for real sample voicing + debug reporting)
+      const isFortuner = (spec.modelId === "fortuner_2021") || (spec.id && spec.id.includes("fortuner"));
       const profileId = isV8
         ? "defender_octa_tt_v8"
         : isDiesel
-          ? (isI6 ? "defender_i6_diesel" : "scorpio_mhawk_diesel")
+          ? (isI6 ? "defender_i6_diesel" : isFortuner ? "fortuner_1gd_diesel" : "scorpio_mhawk_diesel")
           : "petrol_generic";
       const isOcta = profileId === "defender_octa_tt_v8";
       const isDefDiesel = profileId === "defender_i6_diesel";
+      const isScorpioDiesel = profileId === "scorpio_mhawk_diesel";
+      const isFortDiesel = profileId === "fortuner_1gd_diesel";
+      const isSuv4Diesel = isScorpioDiesel || isFortDiesel;
       engine.lastProfileId = profileId;
 
       // Camera Acoustic Space: realistic laminated cabin acoustic damping vs exterior open exhaust + orbit distance attenuation
       const inCabin = camModeId === "cockpit";
-      const cabCut = isOcta ? 880 : isDefDiesel ? 680 : 760;
+      const cabCut = isOcta ? 880 : isFortDiesel ? 580 : isScorpioDiesel ? 640 : isDefDiesel ? 680 : 760;
       engine.cabinFilter.frequency.setTargetAtTime(inCabin ? cabCut : 14500, now, 0.06);
       const distAtten = camModeId === "orbit" ? 1 / (1 + 0.04 * Math.max(0, camDist - 5)) : inCabin ? 0.78 : 1.0;
       engine.extDistGain.gain.setTargetAtTime(distAtten, now, 0.06);
 
-      // Startup combustion catch / shutdown detection (independent Defender transients; Scorpio-N untouched)
+      // Startup combustion catch / shutdown detection
       const running = drv.engineRunning && !drv.stalled && drv.fuelLiters > 0;
       if (running && !engine.wasEngineRunning) {
-        if (isOcta || isDefDiesel) playDefenderEvent(profileId, "start", true, inCabin);
+        if (isOcta || isDefDiesel || isSuv4Diesel) playDefenderEvent(profileId, "start", true, inCabin);
         else playThud(0.45);
       } else if (!running && engine.wasEngineRunning) {
-        if (isOcta || isDefDiesel) playDefenderEvent(profileId, "stop", false, inCabin);
+        if (isOcta || isDefDiesel || isSuv4Diesel) playDefenderEvent(profileId, "stop", false, inCabin);
         else playThud(0.24);
       }
       engine.wasEngineRunning = running;
@@ -679,14 +684,15 @@
         const sampleRpm = rpm * pitchMult;
 
         // Equal-power crossfade across recorded engine block RPM bands
+        // For Scorpio 2.2L mHawk & Fortuner 2.8L 1GD-FTV: mute petrol eng_* bands so pure diesel character shines without clashing!
         if (engine.sampleEngBands.length > 0) {
           const wEng = computeBandWeights(sampleRpm, engine.sampleEngBands);
           const engMix = isOcta
             ? (0.64 + 0.50 * load) * cruiseFactor
             : isDefDiesel
               ? (isDecel ? 0.46 : 0.40 + 0.42 * load) * (1 - 0.30 * idleBlend)
-              : isDiesel
-                ? (0.34 + 0.44 * load) * (1 - 0.35 * idleBlend)
+              : isSuv4Diesel
+                ? 0
                 : (0.58 + 0.48 * load);
           for (let i = 0; i < engine.sampleEngBands.length; i++) {
             const band = engine.sampleEngBands[i];
@@ -696,11 +702,11 @@
           }
         }
 
-        // Equal-power crossfade across recorded exhaust RPM bands
+        // Equal-power crossfade across recorded exhaust RPM bands (kept very subtle & deep for 4-cyl diesel)
         if (engine.sampleExhBands.length > 0) {
-          const exhEffRpm = sampleRpm * (isOcta ? 0.74 : isDefDiesel ? 0.88 : 1.04);
+          const exhEffRpm = sampleRpm * (isOcta ? 0.74 : isDefDiesel ? 0.88 : isFortDiesel ? 0.62 : isScorpioDiesel ? 0.68 : 1.04);
           const wExh = computeBandWeights(exhEffRpm, engine.sampleExhBands);
-          const exhWeight = isOcta ? 1.05 : isDefDiesel ? (isDecel ? 0.62 : 0.48) : isDiesel ? 0.42 : 0.68;
+          const exhWeight = isOcta ? 1.05 : isDefDiesel ? (isDecel ? 0.62 : 0.48) : isFortDiesel ? 0.22 : isScorpioDiesel ? 0.18 : 0.68;
           const exhMix = exhWeight * (0.40 + 0.80 * load) * cruiseFactor * (inCabin ? 0.68 : 1.0);
           for (let i = 0; i < engine.sampleExhBands.length; i++) {
             const band = engine.sampleExhBands[i];
@@ -710,56 +716,58 @@
           }
         }
 
-        // Real Diesel Idle & Load TDI Combustion Clatter (Scorpio-N untouched; Defender I6 gets deeper cadence & zero-fuel overrun drop!)
+        // Real Diesel Idle & Load Combustion Clatter (Scorpio 2.2L mHawk vs Fortuner 2.8L 1GD-FTV vs Defender I6)
         if (engine.sampleDieselIdle && engine.sampleDieselLoad) {
-          const idleRate = M.clamp((rpm / engine.sampleDieselIdle.rpm) * (isDefDiesel ? 0.84 : 0.98), 0.52, 2.1);
-          const loadRate = M.clamp((rpm / engine.sampleDieselLoad.rpm) * (isDefDiesel ? 0.86 : 0.96), 0.45, 2.2);
+          const dIdleMult = isDefDiesel ? 0.84 : isFortDiesel ? 0.85 : isScorpioDiesel ? 0.96 : 0.98;
+          const dLoadMult = isDefDiesel ? 0.86 : isFortDiesel ? 0.84 : isScorpioDiesel ? 0.95 : 0.96;
+          const idleRate = M.clamp((rpm / engine.sampleDieselIdle.rpm) * dIdleMult, 0.50, 2.0);
+          const loadRate = M.clamp((rpm / engine.sampleDieselLoad.rpm) * dLoadMult, 0.45, 2.1);
           engine.sampleDieselIdle.src.playbackRate.setTargetAtTime(idleRate, now, 0.03);
           engine.sampleDieselLoad.src.playbackRate.setTargetAtTime(loadRate, now, 0.03);
 
-          const dieselScale = isDefDiesel ? 0.86 : isDiesel ? 1.05 : 0;
-          const clatterCut = isDefDiesel && isDecel ? 0.25 : 1.0; // Real diesel injector knock fades on overrun compression braking
-          const idleLayerG = spinAudible ? dieselScale * idleBlend * (inCabin ? 0.58 : 1.0) : 0;
-          const loadLayerG = spinAudible ? dieselScale * clatterCut * (1 - idleBlend * 0.60) * (0.34 + 0.66 * load) * (inCabin ? 0.65 : 1.0) : 0;
+          const dieselScale = isDefDiesel ? 0.86 : isFortDiesel ? 1.18 : isScorpioDiesel ? 1.12 : isDiesel ? 1.05 : 0;
+          const clatterCut = (isDefDiesel || isSuv4Diesel) && isDecel ? 0.28 : 1.0; // Real common-rail injector knock fades on overrun
+          const idleLayerG = spinAudible ? dieselScale * idleBlend * (inCabin ? 0.62 : 1.0) : 0;
+          const loadLayerG = spinAudible ? dieselScale * clatterCut * (1 - idleBlend * 0.55) * (0.38 + 0.62 * load) * (inCabin ? 0.68 : 1.0) : 0;
           engine.sampleDieselIdle.gain.gain.setTargetAtTime(idleLayerG, now, 0.04);
           engine.sampleDieselLoad.gain.gain.setTargetAtTime(loadLayerG, now, 0.04);
         }
 
-        // Induction roar under throttle load (`intake_open.wav`)
+        // Induction roar: intake_open.wav is only 0.1s long (looping it causes a 10Hz buzz on diesels!), so gate off on SUV 4-cyl diesels
         if (engine.sampleIntakeSrc && engine.sampleIntakeGain) {
           const intakeRate = M.clamp((rpm / 3200) * pitchMult, 0.42, 1.95);
-          const intakeAmt = running ? M.smoothstep(0.30, 0.95, drv.throttleEffective) * (isOcta ? 0.48 : isDefDiesel ? 0.22 : isDiesel ? 0.16 : 0.34) : 0;
+          const intakeAmt = (running && !isSuv4Diesel) ? M.smoothstep(0.30, 0.95, drv.throttleEffective) * (isOcta ? 0.48 : isDefDiesel ? 0.22 : 0.34) : 0;
           engine.sampleIntakeSrc.playbackRate.setTargetAtTime(intakeRate, now, 0.035);
           engine.sampleIntakeGain.gain.setTargetAtTime(intakeAmt, now, 0.04);
         }
 
-        // Subtle overrun exhaust warmth on high-RPM throttle lift (avoid harsh looping crackle buzz on coast-down)
+        // Overrun exhaust burble: suppressed on all diesels (diesels don't pop/crackle on lift-off)
         if (engine.sampleBurbleSrc && engine.sampleBurbleGain) {
-          const burbleScale = isOcta ? 0.07 : isDefDiesel ? 0 : isDiesel ? 0.06 : 0.24;
+          const burbleScale = isOcta ? 0.07 : isDiesel ? 0 : 0.24;
           const burbleOn = running && isDecel && rpm > 2500 ? burbleScale * (inCabin ? 0.30 : 1.0) : 0;
           engine.sampleBurbleSrc.playbackRate.setTargetAtTime(M.clamp(rpm / 2900, 0.58, 1.25), now, 0.05);
           engine.sampleBurbleGain.gain.setTargetAtTime(burbleOn, now, 0.06);
         }
 
-        // Deep V8 Chest Sub-Bass Rumble vs I6 Diesel Torque Thrum
+        // Deep Chest Sub-Bass Rumble (2.8L Fortuner deeper & heavier than 2.2L Scorpio)
         if (engine.sampleV8SubSrc && engine.sampleV8SubGain) {
-          const subRate = M.clamp((rpm / 2258) * (isOcta ? 0.43 : isDefDiesel ? 0.50 : 0.56), 0.32, 1.35);
-          const subAmt = spinAudible ? (isOcta ? (0.64 + 0.44 * load) * cruiseFactor : isDefDiesel ? 0.36 + 0.30 * load : isDiesel ? 0.34 + 0.26 * load : 0.18 + 0.20 * load) : 0;
-          engine.sampleSubFilter.frequency.setTargetAtTime(isOcta ? 145 : isDefDiesel ? 165 : 175, now, 0.04);
+          const subRate = M.clamp((rpm / 2258) * (isOcta ? 0.43 : isFortDiesel ? 0.44 : isScorpioDiesel ? 0.52 : isDefDiesel ? 0.50 : 0.56), 0.32, 1.35);
+          const subAmt = spinAudible ? (isOcta ? (0.64 + 0.44 * load) * cruiseFactor : isFortDiesel ? 0.52 + 0.36 * load : isScorpioDiesel ? 0.42 + 0.30 * load : isDefDiesel ? 0.36 + 0.30 * load : 0.18 + 0.20 * load) : 0;
+          engine.sampleSubFilter.frequency.setTargetAtTime(isOcta ? 145 : isFortDiesel ? 140 : isScorpioDiesel ? 160 : isDefDiesel ? 165 : 175, now, 0.04);
           engine.sampleV8SubSrc.playbackRate.setTargetAtTime(subRate, now, 0.035);
           engine.sampleV8SubGain.gain.setTargetAtTime(subAmt, now, 0.04);
         }
 
         if (engine.sampleResEQ) {
-          engine.sampleResEQ.frequency.setTargetAtTime(isOcta ? 165 : isDefDiesel ? 290 : 180, now, 0.04);
-          engine.sampleResEQ.gain.setTargetAtTime(isOcta ? 4.2 : isDefDiesel ? (isDecel ? 3.5 : 2.2) : 0, now, 0.04);
+          engine.sampleResEQ.frequency.setTargetAtTime(isOcta ? 165 : isFortDiesel ? 135 : isScorpioDiesel ? 210 : isDefDiesel ? 290 : 180, now, 0.04);
+          engine.sampleResEQ.gain.setTargetAtTime(isOcta ? 4.2 : isFortDiesel ? 3.5 : isScorpioDiesel ? 2.6 : isDefDiesel ? (isDecel ? 3.5 : 2.2) : 0, now, 0.04);
         }
 
-        const toneMax = isOcta ? 3900 : isDefDiesel ? 1950 : isDiesel ? 1850 : 3400;
-        const toneBase = isOcta ? 420 : isDefDiesel ? 460 : 520;
-        const decelWarm = isOcta && isDecel ? 0.65 : 1.0;
+        const toneMax = isOcta ? 3900 : isDefDiesel ? 1950 : isFortDiesel ? 1450 : isScorpioDiesel ? 1680 : 3400;
+        const toneBase = isOcta ? 420 : isFortDiesel ? 380 : isScorpioDiesel ? 440 : isDefDiesel ? 460 : 520;
+        const decelWarm = (isOcta || isSuv4Diesel) && isDecel ? 0.72 : 1.0;
         engine.sampleToneFilter.frequency.setTargetAtTime((toneBase + rpmNorm * toneMax * (0.42 + 0.58 * load) * cruiseFactor) * decelWarm, now, 0.045);
-        engine.sampleMasterGain.gain.setTargetAtTime(spinAudible ? (isOcta ? 0.68 : 0.62) * limiterMod : 0, now, 0.04);
+        engine.sampleMasterGain.gain.setTargetAtTime(spinAudible ? (isOcta ? 0.68 : 0.64) * limiterMod : 0, now, 0.04);
       }
 
       // Cross-Plane 4.4L Twin-Turbo V8 Pulsation Layer (adds unmistakable V8 burble & growl to OCTA!)
@@ -795,23 +803,23 @@
         engine.starterGain.gain.setTargetAtTime(0, now, 0.02);
       }
 
-      // Forced induction: twin-turbo spool rush + natural Defender Diesel VGT whistle (zero Scorpio-N whistle change!)
+      // Forced induction: twin-turbo spool air rush (disable synthetic sine-wave mosquito whine on Scorpio/Fortuner!)
       if (running && spec.engine.turbo && spec.engine.turbo.enabled && drv.boostBar > 0.18) {
         const boostNorm = M.clamp((drv.boostBar - 0.18) / Math.max(0.4, spec.engine.turbo.maxBoostBar - 0.18), 0, 1.0);
         const spoolAud = boostNorm * M.smoothstep(0.15, 0.55, drv.throttleEffective);
         const pitchBase = isDefDiesel ? (1250 + boostNorm * 950) : isOcta ? (920 + boostNorm * 680) : (1100 + boostNorm * 650);
-        const maxWhineGain = isDefDiesel ? 0.0032 : isOcta ? 0.0014 : 0.0018;
+        const maxWhineGain = isDefDiesel ? 0.0032 : isOcta ? 0.0014 : 0;
         engine.turboVgtOsc.frequency.setTargetAtTime(pitchBase, now, 0.04);
         engine.turboVgtGain.gain.setTargetAtTime(spoolAud * (inCabin ? maxWhineGain * 0.42 : maxWhineGain), now, 0.04);
-        engine.turboAirFilter.frequency.setTargetAtTime((isOcta ? 580 : 500) + boostNorm * 520, now, 0.04);
-        engine.turboAirGain.gain.setTargetAtTime(boostNorm * (isOcta ? 0.018 : isDefDiesel ? 0.015 : 0.014) * (inCabin ? 0.48 : 1.0), now, 0.04);
+        engine.turboAirFilter.frequency.setTargetAtTime((isOcta ? 580 : 480) + boostNorm * 480, now, 0.04);
+        engine.turboAirGain.gain.setTargetAtTime(boostNorm * (isOcta ? 0.018 : isDefDiesel ? 0.015 : 0.016) * (inCabin ? 0.48 : 1.0), now, 0.04);
       } else {
         engine.turboVgtGain.gain.setTargetAtTime(0, now, 0.05);
         engine.turboAirGain.gain.setTargetAtTime(0, now, 0.05);
       }
 
-      // Subtle wastegate/BOV flutter when lifting off under boost (suppressed on OCTA so throttle lift stays clean)
-      if (!isOcta && drv.bovTrigger > 0.35 && now - engine.lastBovTime > 0.45) {
+      // Subtle wastegate/BOV flutter (suppressed on OCTA & common-rail diesels so throttle lift stays clean)
+      if (!isOcta && !isSuv4Diesel && drv.bovTrigger > 0.35 && now - engine.lastBovTime > 0.45) {
         playClick(640, 0.042, inCabin ? 0.016 : 0.032);
         engine.lastBovTime = now;
       }
@@ -819,7 +827,7 @@
       // Gear shift acoustic transition
       if (drv.gear !== engine.lastGear) {
         const isUp = drv.gear > engine.lastGear;
-        if (isOcta || isDefDiesel) playDefenderEvent(profileId, "shift", isUp, inCabin);
+        if (isOcta || isDefDiesel || isSuv4Diesel) playDefenderEvent(profileId, "shift", isUp, inCabin);
         else playThud(0.28);
         engine.lastGear = drv.gear;
       }
