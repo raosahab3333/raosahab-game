@@ -11,8 +11,8 @@
     steerLeft: "KeyA",
     steerRight: "KeyD",
     handbrake: "Space",
-    shiftUp: "KeyZ",
-    shiftDown: "KeyX",
+    shiftUp: "KeyX",
+    shiftDown: "KeyZ",
     neutral: "KeyN",
     reverse: "KeyF",
     camera: "KeyC",
@@ -33,7 +33,13 @@
   function loadKeybinds() {
     try {
       const raw = global.localStorage.getItem(KEYBIND_STORAGE);
-      return raw ? { ...DEFAULT_KEYBINDS, ...JSON.parse(raw) } : { ...DEFAULT_KEYBINDS };
+      if (!raw) return { ...DEFAULT_KEYBINDS };
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.shiftUp === "KeyZ" && parsed.shiftDown === "KeyX") {
+        parsed.shiftUp = "KeyX";
+        parsed.shiftDown = "KeyZ";
+      }
+      return { ...DEFAULT_KEYBINDS, ...parsed };
     } catch (_) {
       return { ...DEFAULT_KEYBINDS };
     }
