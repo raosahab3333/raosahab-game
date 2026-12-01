@@ -1504,12 +1504,12 @@ button.danger {
 .mob-world-lbl { color: #e2e8f0; }
 .mob-sep { opacity: 0.35; }
 
-/* Aesthetic Glass Car Colour Button (Mobile) */
+/* Aesthetic Glass Car Colour Button (Mobile, below Toll Plaza / Road Info tab) */
 #mobile-overlay .mob-paint-btn {
   position: fixed;
-  top: calc(max(8px, env(safe-area-inset-top)) + 31px);
-  left: 50%;
-  transform: translateX(-50%);
+  top: calc(max(8px, env(safe-area-inset-top)) + 114px);
+  left: max(10px, env(safe-area-inset-left));
+  transform: none;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1528,7 +1528,7 @@ button.danger {
   z-index: 25;
 }
 #mobile-overlay .mob-paint-btn:active {
-  transform: translateX(-50%) scale(0.95);
+  transform: scale(0.95);
   background: rgba(255, 255, 255, 0.16);
 }
 .mob-paint-dot {
@@ -2747,6 +2747,10 @@ body.mobile-mode #model-loading-pill {
   body.mobile-mode .mob-road-info {
     top: 108px;
     max-width: calc(100vw - 236px);
+  }
+  body.mobile-mode #mobile-overlay .mob-paint-btn {
+    top: 150px;
+    left: max(10px, env(safe-area-inset-left));
   }
   body.mobile-mode .mob-world-lbl,
   body.mobile-mode .mob-sep { display: none; }
