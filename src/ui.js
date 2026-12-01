@@ -1830,13 +1830,14 @@
       els.btnPause.classList.toggle("active", sim.paused);
       els.pauseBanner.classList.toggle("hidden", !sim.paused);
 
+      setText(els.vehCamPill, `${sim.spec.shortName.toUpperCase()} · ${camMode.label.toUpperCase()}`);
+
       // Slow-changing / Secondary panel updates (throttled every 3 ticks + dirty-checked)
       uiFrameTick = (uiFrameTick + 1) % 3;
       if (uiFrameTick === 0 || !els.hpatternGate.classList.contains("hidden")) {
         const fuelPct = Math.round((drv.fuelLiters / sim.spec.engine.fuelTankLiters) * 100);
         const estRangeKm = Math.round((drv.fuelLiters / sim.spec.engine.fuelTankLiters) * 680);
         setText(els.zoneBadge, sim.currentZoneName.toUpperCase());
-        setText(els.vehCamPill, `${sim.spec.shortName.toUpperCase()} · ${camMode.label.toUpperCase()}`);
         setText(els.vehFuelRange, `${drv.fuelLiters.toFixed(0)} L · ~${estRangeKm} km`);
         const avgPsi = Math.round((sim.wheels[0].coldPsi + sim.wheels[1].coldPsi + sim.wheels[2].coldPsi + sim.wheels[3].coldPsi) * 0.25);
         setText(els.vehTireSummary, `${avgPsi} PSI · ${Math.round(drv.coolantTempC)}°C · ${Math.round(sim.damagePct)}% DMG`);

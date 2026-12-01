@@ -876,13 +876,22 @@
       pickInfotainmentClick,
       setCinematic(enabled) {
         const cineIdx = CAMERA_MODES.findIndex((m) => m.id === "cinematic");
+        const orbitIdx = CAMERA_MODES.findIndex((m) => m.id === "orbit");
         if (enabled && CAMERA_MODES[state.camIdx].id !== "cinematic") {
           setCameraIndex(cineIdx >= 0 ? cineIdx : 0);
-        } else if (!enabled && CAMERA_MODES[state.camIdx].id === "cinematic") {
-          const restoreIdx = CAMERA_MODES[state.cinematicPrevCamIdx] && CAMERA_MODES[state.cinematicPrevCamIdx].id !== "cinematic"
-            ? state.cinematicPrevCamIdx
-            : 0;
-          setCameraIndex(restoreIdx);
+        } else if (!enabled) {
+          if (CAMERA_MODES[state.camIdx].id === "cinematic") {
+            const prevIdx = state.cinematicPrevCamIdx;
+            // If cinematic was entered from Free Camera (orbit), exit to Third-Person Chase (0)
+            // so clicking Camera again doesn't trap the player in Free <-> Cinematic.
+            const restoreIdx = (CAMERA_MODES[prevIdx] && CAMERA_MODES[prevIdx].id !== "cinematic" && prevIdx !== orbitIdx)
+              ? prevIdx
+              : 0;
+            setCameraIndex(restoreIdx);
+          } else {
+            state.cinematic.disable();
+            state.camera.up.set(0, 1, 0);
+          }
         }
       },
       isCinematic: () => CAMERA_MODES[state.camIdx].id === "cinematic",

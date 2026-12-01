@@ -118,8 +118,12 @@
         const lbl = renderer.nextCinematicShot();
         cineShotLbl.textContent = "CINEMATIC · " + lbl;
       }
+      btnCineNext.blur();
     });
-    if (btnCineExit) btnCineExit.addEventListener("click", () => toggleCinematic(true));
+    if (btnCineExit) btnCineExit.addEventListener("click", () => {
+      toggleCinematic(true);
+      btnCineExit.blur();
+    });
     /* ─────────────────────────────────────────────────────────────── */
 
     function selectVehicle(vehicleId) {
