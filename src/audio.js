@@ -726,11 +726,12 @@
       if (useSuvDieselField) {
         const rpmSpan = M.clamp((rpm - 750) / 3750, 0, 1);
         const pitchMultSuv = isFortDiesel ? 0.92 : 1.0;
-        const rate = (0.68 + 0.82 * Math.pow(rpmSpan, 0.82)) * pitchMultSuv;
-        engine.scorpioOptSrc.playbackRate.setTargetAtTime(rate, now, 0.025);
-        const toneFreq = (2100 + rpmNorm * 3600 * (0.45 + 0.55 * load)) * (isDecel ? 0.82 : 1.0) * cruiseFactor;
-        engine.scorpioToneFilter.frequency.setTargetAtTime(toneFreq, now, 0.035);
-        const bodyGain = M.lerp(0.62, 0.85 + 0.35 * load, 1 - idleBlend);
+        // True RPM-proportional cadence & pitch progression (0.58x idle -> 2.35x redline)
+        const rate = (0.58 + 1.77 * Math.pow(rpmSpan, 0.92)) * pitchMultSuv;
+        engine.scorpioOptSrc.playbackRate.setTargetAtTime(rate, now, 0.022);
+        const toneFreq = (1600 + rpmNorm * 4800 * (0.45 + 0.55 * load)) * (isDecel ? 0.80 : 1.0) * cruiseFactor;
+        engine.scorpioToneFilter.frequency.setTargetAtTime(toneFreq, now, 0.03);
+        const bodyGain = M.lerp(0.56, 0.86 + 0.36 * load, 1 - idleBlend);
         const masterOut = spinAudible ? bodyGain * cruiseFactor * limiterMod : 0;
         engine.scorpioMasterGain.gain.setTargetAtTime(masterOut, now, 0.025);
       } else if (engine.scorpioMasterGain) {
