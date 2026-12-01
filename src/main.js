@@ -155,6 +155,10 @@
       onSelectVehicle(vehicleId) {
         selectVehicle(vehicleId);
       },
+      onScorpioSoundChange(preset) {
+        audio.init();
+        if (audio.setScorpioPreset) audio.setScorpioPreset(preset);
+      },
       onZoneChange(zid) {
         currentZoneId = zid;
         ui.els.zoneSelect.value = zid;
