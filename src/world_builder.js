@@ -9,25 +9,141 @@
     c.width = 512;
     c.height = 512;
     const ctx = c.getContext("2d");
-    ctx.fillStyle = isDark ? "#4a4f57" : "#585e68";
+    ctx.fillStyle = isDark ? "#434850" : "#555b65";
     ctx.fillRect(0, 0, 512, 512);
-    // Longitudinal roller/tyre wear subtle variations
+    // Longitudinal roller & tyre-track wear bands
     for (let s = 0; s < 32; s++) {
       const yBand = (s / 32) * 512;
-      ctx.fillStyle = s % 2 === 0 ? "rgba(255,255,255,0.032)" : "rgba(0,0,0,0.042)";
+      ctx.fillStyle = s % 2 === 0 ? "rgba(255,255,255,0.028)" : "rgba(0,0,0,0.045)";
       ctx.fillRect(0, yBand, 512, 8 + (s % 5));
     }
+    // Subtle dark tyre-polish strips
+    for (const tx of [96, 176, 336, 416]) {
+      const g = ctx.createLinearGradient(tx - 24, 0, tx + 24, 0);
+      g.addColorStop(0, "rgba(0,0,0,0)");
+      g.addColorStop(0.5, "rgba(18,22,28,0.14)");
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(tx - 24, 0, 48, 512);
+    }
     // Mineral stone aggregate flecks (visible cleanly across mip levels)
-    for (let i = 0; i < 14000; i++) {
-      const v = (isDark ? 48 : 62) + Math.floor(Math.random() * 68);
-      const sz = i % 5 === 0 ? 4 : 3;
-      ctx.fillStyle = `rgb(${v},${v + 2},${v + 4})`;
+    for (let i = 0; i < 18000; i++) {
+      const v = (isDark ? 44 : 58) + Math.floor(Math.random() * 72);
+      const sz = i % 6 === 0 ? 3 : 2;
+      ctx.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
       ctx.fillRect(Math.random() * 512, Math.random() * 512, sz, sz);
+    }
+    // Subtle hairline bitumen seams
+    ctx.strokeStyle = "rgba(22,24,28,0.22)";
+    ctx.lineWidth = 1;
+    for (let k = 0; k < 10; k++) {
+      ctx.beginPath();
+      let x = Math.random() * 512;
+      let y = Math.random() * 512;
+      ctx.moveTo(x, y);
+      for (let seg = 0; seg < 4; seg++) {
+        x += (Math.random() - 0.5) * 46;
+        y += 14 + Math.random() * 24;
+        ctx.lineTo(x, y);
+      }
+      ctx.stroke();
     }
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(7, 7);
     tex.anisotropy = 4;
+    return tex;
+  }
+
+  function makeTerrainTexture(repX = 18, repY = 18) {
+    const c = document.createElement("canvas");
+    c.width = 512;
+    c.height = 512;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#889674";
+    ctx.fillRect(0, 0, 512, 512);
+    // Soft soil & grass patches
+    for (let i = 0; i < 140; i++) {
+      const x = Math.random() * 512;
+      const y = Math.random() * 512;
+      const r = 18 + Math.random() * 44;
+      const g = ctx.createRadialGradient(x, y, 2, x, y, r);
+      const warm = i % 3 === 0;
+      g.addColorStop(0, warm ? "rgba(138,128,88,0.22)" : "rgba(74,104,58,0.22)");
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Fine grass blades & soil grain
+    for (let i = 0; i < 14000; i++) {
+      const x = Math.random() * 512;
+      const y = Math.random() * 512;
+      const v = 105 + Math.floor(Math.random() * 68);
+      ctx.fillStyle = i % 4 === 0 ? `rgba(${v + 12},${v},${v - 28},0.35)` : `rgba(${v - 18},${v + 14},${v - 32},0.35)`;
+      ctx.fillRect(x, y, 2, 4);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repX, repY);
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  function makeShoulderTexture() {
+    const c = document.createElement("canvas");
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#b9b09f";
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 7500; i++) {
+      const v = 115 + Math.floor(Math.random() * 95);
+      ctx.fillStyle = `rgb(${v},${v - 4},${v - 12})`;
+      ctx.fillRect(Math.random() * 256, Math.random() * 256, i % 3 === 0 ? 3 : 2, 2);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  function makeBarkTexture() {
+    const c = document.createElement("canvas");
+    c.width = 128;
+    c.height = 256;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#5a4232";
+    ctx.fillRect(0, 0, 128, 256);
+    for (let i = 0; i < 220; i++) {
+      const v = 45 + Math.floor(Math.random() * 48);
+      ctx.fillStyle = `rgb(${v + 16},${v + 4},${v - 4})`;
+      ctx.fillRect(Math.random() * 128, Math.random() * 256, 2 + (i % 3), 16 + (i % 24));
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+
+  function makeFoliageTexture() {
+    const c = document.createElement("canvas");
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#3c7a34";
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 2600; i++) {
+      const g = 75 + Math.floor(Math.random() * 75);
+      const r = Math.floor(g * 0.55);
+      const b = Math.floor(g * 0.42);
+      ctx.fillStyle = `rgb(${r},${g},${b})`;
+      ctx.beginPath();
+      ctx.arc(Math.random() * 256, Math.random() * 256, 2 + (i % 4), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     return tex;
   }
 
@@ -202,6 +318,11 @@
     const asphaltTex = makeAsphaltTexture(false);
     const darkAsphaltTex = makeAsphaltTexture(true);
     const plasterTex = makePlasterTexture();
+    const terrainTex = makeTerrainTexture(1, 1);
+    const farTerrainTex = makeTerrainTexture(95, 95);
+    const shoulderTex = makeShoulderTexture();
+    const barkTex = makeBarkTexture();
+    const foliageTex = makeFoliageTexture();
 
     const vegInstancedMeshes = [];
     const shadowCasterGroups = [];
@@ -214,6 +335,7 @@
     const gx = 64, gy = 64;
     const tPos = new Float32Array((gx + 1) * (gy + 1) * 3);
     const tCol = new Float32Array((gx + 1) * (gy + 1) * 3);
+    const tUv = new Float32Array((gx + 1) * (gy + 1) * 2);
     const tNorm = new Float32Array((gx + 1) * (gy + 1) * 3);
     const tIdx = new Uint16Array(gx * gy * 6);
     const tRow = gy + 1;
@@ -227,9 +349,12 @@
         const drop = isRoadOrYard ? -0.20 : 0;
         const p3 = M.isoVecToThree({ x: isoX, y: isoY, z: s.z + drop });
         const o = (ix * tRow + iy) * 3;
+        const uo = (ix * tRow + iy) * 2;
         tPos[o] = p3.x;
         tPos[o + 1] = p3.y;
         tPos[o + 2] = p3.z;
+        tUv[uo] = isoX * 0.045;
+        tUv[uo + 1] = isoY * 0.045;
         tNorm[o] = 0; tNorm[o + 1] = 1; tNorm[o + 2] = 0;
 
         // Multi-crop agricultural palette surrounding the compound
@@ -252,10 +377,11 @@
     const hubTerrainGeo = new THREE.BufferGeometry();
     hubTerrainGeo.setAttribute("position", new THREE.BufferAttribute(tPos, 3));
     hubTerrainGeo.setAttribute("color", new THREE.BufferAttribute(tCol, 3));
+    hubTerrainGeo.setAttribute("uv", new THREE.BufferAttribute(tUv, 2));
     hubTerrainGeo.setAttribute("normal", new THREE.BufferAttribute(tNorm, 3));
     hubTerrainGeo.setIndex(new THREE.BufferAttribute(tIdx, 1));
     hubTerrainGeo.computeVertexNormals();
-    const hubTerrainMesh = new THREE.Mesh(hubTerrainGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0.0 }));
+    const hubTerrainMesh = new THREE.Mesh(hubTerrainGeo, new THREE.MeshStandardMaterial({ map: terrainTex, vertexColors: true, roughness: 0.96, metalness: 0.0 }));
     hubTerrainMesh.receiveShadow = true;
     scene.add(hubTerrainMesh);
 
@@ -263,7 +389,7 @@
     // Kept safely below deepest road valley (-3.31m) & drainage toe (-3.70m) so horizon plane never cuts road
     const farGround = new THREE.Mesh(
       new THREE.PlaneGeometry(7800, 7800),
-      new THREE.MeshStandardMaterial({ color: 0x3b5830, roughness: 0.98 })
+      new THREE.MeshStandardMaterial({ map: farTerrainTex, color: 0x5c7349, roughness: 0.98 })
     );
     farGround.rotation.x = -Math.PI / 2;
     farGround.position.y = -6.5;
@@ -271,13 +397,15 @@
     scene.add(farGround);
 
     const ridgeN = 72;
-    const rPos = [], rIdx = [];
+    const rPos = [], rCol = [], rIdx = [];
     for (let i = 0; i <= ridgeN; i++) {
       const a = (i / ridgeN) * Math.PI * 2;
       const rad = 2900;
       const h = 42 + 24 * Math.sin(a * 5) + 12 * Math.cos(a * 11);
       rPos.push(Math.cos(a) * rad, -14, Math.sin(a) * rad);
+      rCol.push(0.46, 0.54, 0.48);
       rPos.push(Math.cos(a) * rad, h, Math.sin(a) * rad);
+      rCol.push(0.58, 0.70, 0.80);
     }
     for (let i = 0; i < ridgeN; i++) {
       const b0 = i * 2, t0 = b0 + 1, b1 = b0 + 2, t1 = b0 + 3;
@@ -285,9 +413,10 @@
     }
     const ridgeGeo = new THREE.BufferGeometry();
     ridgeGeo.setAttribute("position", new THREE.Float32BufferAttribute(rPos, 3));
+    ridgeGeo.setAttribute("color", new THREE.Float32BufferAttribute(rCol, 3));
     ridgeGeo.setIndex(rIdx);
     ridgeGeo.computeVertexNormals();
-    const horizonRidge = new THREE.Mesh(ridgeGeo, new THREE.MeshStandardMaterial({ color: 0x5c758a, roughness: 1.0, side: THREE.DoubleSide }));
+    const horizonRidge = new THREE.Mesh(ridgeGeo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
     scene.add(horizonRidge);
 
     // 2. Build Starting House Compound & Private Access Driveway -> Km 0 Taper
@@ -307,6 +436,10 @@
       vegInstancedMeshes,
       reflectiveMaterials,
       shadowCasterGroups,
+      terrainTex,
+      shoulderTex,
+      barkTex,
+      foliageTex,
     });
 
     let lastCullTick = 999;
@@ -698,9 +831,9 @@
 
     // Shared GPU Materials & Unit Geometries (zero per-chunk shader churn!)
     const expMat = new THREE.MeshStandardMaterial({ map: darkAsphaltTex, vertexColors: true, roughness: 0.86, metalness: 0.02 });
-    const shoulderMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0.0 });
+    const shoulderMat = new THREE.MeshStandardMaterial({ map: reg.shoulderTex || null, vertexColors: true, roughness: 0.94, metalness: 0.0 });
     const turnMat = new THREE.MeshStandardMaterial({ map: darkAsphaltTex, color: 0x6e737c, roughness: 0.86, metalness: 0.02 });
-    const skirtMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0.0 });
+    const skirtMat = new THREE.MeshStandardMaterial({ map: reg.terrainTex || null, vertexColors: true, roughness: 0.96, metalness: 0.0 });
 
     const dashGeo = new THREE.BoxGeometry(0.18, 0.025, 3.2);
     const dashMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
@@ -713,7 +846,7 @@
     const medianCurbGeo = new THREE.BoxGeometry(1.9, 0.24, 1.03);
     const medianCurbMat = new THREE.MeshStandardMaterial({ color: 0x4b5c43, roughness: 0.92 });
     const medianWallGeo = new THREE.BoxGeometry(0.42, 0.78, 1.03);
-    const medianWallMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.78 });
+    const medianWallMat = new THREE.MeshStandardMaterial({ map: plasterTex, color: 0xcbd5e1, roughness: 0.82 });
 
     const barrierGeo = new THREE.BoxGeometry(0.18, 0.38, 1.03);
     const barrierMat = new THREE.MeshStandardMaterial({ color: 0xd1d7e0, metalness: 0.44, roughness: 0.38 });
@@ -722,18 +855,22 @@
     const barrierRefGeo = new THREE.BoxGeometry(0.22, 0.09, 0.16);
     const barrierRefMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.48, roughness: 0.35 });
 
-    const shrubGeo = new THREE.DodecahedronGeometry(0.62, 0);
-    const shrubMat = new THREE.MeshStandardMaterial({ color: 0x2f7a32, roughness: 0.85 });
+    const shrubGeo = new THREE.IcosahedronGeometry(0.62, 1);
+    const shrubMat = new THREE.MeshStandardMaterial({ map: reg.foliageTex || null, color: 0x3b843e, roughness: 0.88 });
     const poleMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.68, roughness: 0.32 });
     const poleGeo = new THREE.CylinderGeometry(0.11, 0.16, 8.5, 6);
     const armGeo = new THREE.BoxGeometry(4.6, 0.14, 0.16);
     const fencePostGeo = new THREE.BoxGeometry(0.12, 1.45, 0.12);
     const fenceRailGeo = new THREE.BoxGeometry(0.06, 0.08, 12.0);
     const fenceMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.7 });
-    const treeTrunkGeo = new THREE.CylinderGeometry(0.24, 0.38, 3.1, 6);
-    const treeTrunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.95 });
-    const treeCrownGeo = new THREE.DodecahedronGeometry(2.6, 0);
-    const treeCrownMat = new THREE.MeshStandardMaterial({ color: 0x2f682b, roughness: 0.88 });
+    const treeTrunkGeo = new THREE.CylinderGeometry(0.22, 0.40, 3.2, 7);
+    const treeTrunkMat = new THREE.MeshStandardMaterial({ map: reg.barkTex || null, color: 0x8b735b, roughness: 0.95 });
+    const treeCrownGeo = mergeEntries([
+      { geo: new THREE.IcosahedronGeometry(2.15, 1), matrix: new THREE.Matrix4().makeTranslation(0, 0.25, 0) },
+      { geo: new THREE.IcosahedronGeometry(1.65, 1), matrix: new THREE.Matrix4().makeTranslation(-1.15, -0.35, 0.55) },
+      { geo: new THREE.IcosahedronGeometry(1.55, 1), matrix: new THREE.Matrix4().makeTranslation(1.05, -0.25, -0.65) },
+    ], false);
+    const treeCrownMat = new THREE.MeshStandardMaterial({ map: reg.foliageTex || null, color: 0x457d3d, roughness: 0.88 });
     const pylonBodyGeo = new THREE.CylinderGeometry(0.35, 1.6, 26, 4);
     const pylonArmGeo = new THREE.BoxGeometry(10.5, 0.45, 0.6);
     const pylonMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.65, roughness: 0.42 });
@@ -1123,6 +1260,7 @@
       const shRowW = 6; // Right 3 stops + Left 3 stops (2 disjoint strips)
       const shPos = new Float32Array((nSteps + 1) * shRowW * 3);
       const shCol = new Float32Array((nSteps + 1) * shRowW * 3);
+      const shUv = new Float32Array((nSteps + 1) * shRowW * 2);
       const shNorm = new Float32Array((nSteps + 1) * shRowW * 3);
       const shIdx = new Uint16Array(nSteps * 4 * 6);
 
@@ -1130,6 +1268,7 @@
       const skRowW = 6; // Right 3 stops [-620, -160, -drainToe] + Left 3 stops [+drainToe, +160, +620]
       const skPos = new Float32Array((nSteps + 1) * skRowW * 3);
       const skCol = new Float32Array((nSteps + 1) * skRowW * 3);
+      const skUv = new Float32Array((nSteps + 1) * skRowW * 2);
       const skNorm = new Float32Array((nSteps + 1) * skRowW * 3);
       const skIdx = new Uint16Array(nSteps * 4 * 6);
 
@@ -1169,7 +1308,9 @@
           const zVal = isDrain ? Math.min(pt.z * 0.4, pt.z) - 0.38 : pt.z + shZOff[k];
           const p3 = M.isoVecToThree({ x: pt.x + pt.nx * lat, y: pt.y + pt.ny * lat, z: zVal });
           const vo = (i * shRowW + k) * 3;
+          const uo = (i * shRowW + k) * 2;
           shPos[vo] = p3.x; shPos[vo + 1] = p3.y; shPos[vo + 2] = p3.z;
+          shUv[uo] = lat * 0.16; shUv[uo + 1] = s * 0.16;
           shNorm[vo + 1] = 1;
           if (isDrain) { shCol[vo] = 0.28; shCol[vo + 1] = 0.37; shCol[vo + 2] = 0.21; }
           else { shCol[vo] = 0.52; shCol[vo + 1] = 0.48; shCol[vo + 2] = 0.41; }
@@ -1185,7 +1326,9 @@
           const zSkirt = computeSkirtZ(s, pt, prof, lat);
           const p3 = M.isoVecToThree({ x: pt.x + pt.nx * lat, y: pt.y + pt.ny * lat, z: zSkirt });
           const vo = (i * skRowW + k) * 3;
+          const uo = (i * skRowW + k) * 2;
           skPos[vo] = p3.x; skPos[vo + 1] = p3.y; skPos[vo + 2] = p3.z;
+          skUv[uo] = lat * 0.035; skUv[uo + 1] = s * 0.035;
           skNorm[vo + 1] = 1;
           // Alternating green paddy & warm mustard/wheat field coloration
           const altField = (k < 3 ? cropBand : -cropBand) > 0.25;
@@ -1206,6 +1349,7 @@
       const shGeo = new THREE.BufferGeometry();
       shGeo.setAttribute("position", new THREE.BufferAttribute(shPos, 3));
       shGeo.setAttribute("color", new THREE.BufferAttribute(shCol, 3));
+      shGeo.setAttribute("uv", new THREE.BufferAttribute(shUv, 2));
       shGeo.setAttribute("normal", new THREE.BufferAttribute(shNorm, 3));
       shGeo.setIndex(new THREE.BufferAttribute(shIdx, 1));
       shGeo.computeVertexNormals();
@@ -1226,6 +1370,7 @@
         const skGeo = new THREE.BufferGeometry();
         skGeo.setAttribute("position", new THREE.BufferAttribute(skPos, 3));
         skGeo.setAttribute("color", new THREE.BufferAttribute(skCol, 3));
+        skGeo.setAttribute("uv", new THREE.BufferAttribute(skUv, 2));
         skGeo.setAttribute("normal", new THREE.BufferAttribute(skNorm, 3));
         skGeo.setIndex(new THREE.BufferAttribute(skIdx, 1));
         skGeo.computeVertexNormals();

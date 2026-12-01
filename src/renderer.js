@@ -78,33 +78,48 @@
 
   function makeSkyEnvTexture() {
     const c = document.createElement("canvas");
-    c.width = 512;
-    c.height = 256;
+    c.width = 1024;
+    c.height = 512;
     const ctx = c.getContext("2d");
 
-    const grad = ctx.createLinearGradient(0, 0, 0, 256);
-    grad.addColorStop(0.0, "#1e4b8f");
-    grad.addColorStop(0.28, "#4e91cf");
-    grad.addColorStop(0.47, "#d2e7f7");
-    grad.addColorStop(0.50, "#faf2e3");
-    grad.addColorStop(0.54, "#586b4f");
-    grad.addColorStop(1.0, "#354236");
+    const grad = ctx.createLinearGradient(0, 0, 0, 512);
+    grad.addColorStop(0.0, "#163d78");
+    grad.addColorStop(0.20, "#2f6bb5");
+    grad.addColorStop(0.36, "#7ab3e3");
+    grad.addColorStop(0.47, "#d6e8f6");
+    grad.addColorStop(0.50, "#faf1e0");
+    grad.addColorStop(0.54, "#617253");
+    grad.addColorStop(1.0, "#354235");
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 512, 256);
+    ctx.fillRect(0, 0, 1024, 512);
 
-    ctx.fillStyle = "rgba(255,255,255,0.22)";
-    for (let i = 0; i < 20; i++) {
+    // Soft layered cumulus & cirrus cloud wisps
+    for (let i = 0; i < 42; i++) {
+      const cx = (i * 113 + 37) % 1024;
+      const cy = 92 + ((i * 47) % 118);
+      const rx = 46 + (i % 5) * 18;
+      const ry = 10 + (i % 4) * 5;
+      const cg = ctx.createRadialGradient(cx, cy, 2, cx, cy, rx);
+      cg.addColorStop(0, "rgba(255,255,255,0.34)");
+      cg.addColorStop(0.6, "rgba(255,252,245,0.14)");
+      cg.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = cg;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(1, ry / rx);
       ctx.beginPath();
-      ctx.ellipse((i * 57) % 512, 54 + ((i * 29) % 48), 44, 10, 0, 0, Math.PI * 2);
+      ctx.arc(0, 0, rx, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
     }
 
-    const sunGrad = ctx.createRadialGradient(340, 96, 2, 340, 96, 56);
-    sunGrad.addColorStop(0, "rgba(255,250,235,1.0)");
-    sunGrad.addColorStop(0.3, "rgba(255,232,185,0.55)");
-    sunGrad.addColorStop(1, "rgba(255,232,185,0.0)");
+    const sunGrad = ctx.createRadialGradient(680, 192, 4, 680, 192, 120);
+    sunGrad.addColorStop(0, "rgba(255,252,240,1.0)");
+    sunGrad.addColorStop(0.22, "rgba(255,236,192,0.65)");
+    sunGrad.addColorStop(0.6, "rgba(255,220,168,0.18)");
+    sunGrad.addColorStop(1, "rgba(255,220,168,0.0)");
     ctx.fillStyle = sunGrad;
-    ctx.fillRect(280, 36, 120, 120);
+    ctx.fillRect(550, 62, 260, 260);
 
     const tex = new THREE.CanvasTexture(c);
     tex.mapping = THREE.EquirectangularReflectionMapping;
@@ -208,14 +223,14 @@
     // reflective materials receive envRT.texture selectively.
     scene.environment = null;
     scene.background = skyTex;
-    scene.fog = new THREE.FogExp2(0xb6d4ee, 0.00054);
+    scene.fog = new THREE.FogExp2(0xc4ddf0, 0.00046);
 
     const camera = new THREE.PerspectiveCamera(56, (canvas.clientWidth || 1280) / (canvas.clientHeight || 720), 0.15, 1200);
 
-    const hemi = new THREE.HemisphereLight(0xeef6ff, 0x5c6e50, 0.84);
+    const hemi = new THREE.HemisphereLight(0xe8f3ff, 0x4e5f43, 0.80);
     scene.add(hemi);
 
-    const sun = new THREE.DirectionalLight(0xfff7e8, 1.56);
+    const sun = new THREE.DirectionalLight(0xfff3de, 1.62);
     sun.position.set(48, 44, 32);
     sun.castShadow = true;
     sun.shadow.mapSize.width = 1024;
