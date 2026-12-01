@@ -438,7 +438,7 @@
       const tireFilter = ctx.createBiquadFilter();
       tireFilter.type = "bandpass";
       tireFilter.frequency.value = 1050;
-      tireFilter.Q.value = 4.5;
+      tireFilter.Q.value = 1.6;
       const tireGain = ctx.createGain();
       tireGain.gain.value = 0;
       tireNoise.connect(tireFilter).connect(tireGain).connect(worldBus);
@@ -516,15 +516,18 @@
       if (!engine.enabled || !engine.ctx || engine.muted) return;
       const now = engine.ctx.currentTime;
       const osc = engine.ctx.createOscillator();
+      const flt = engine.ctx.createBiquadFilter();
       const g = engine.ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(95 + strength * 45, now);
-      osc.frequency.exponentialRampToValueAtTime(34, now + 0.14);
-      g.gain.setValueAtTime(M.clamp(strength * 0.25, 0.02, 0.35), now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
-      osc.connect(g).connect(engine.masterGain);
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(58 + strength * 16, now);
+      osc.frequency.exponentialRampToValueAtTime(26, now + 0.11);
+      flt.type = "lowpass";
+      flt.frequency.setValueAtTime(115, now);
+      g.gain.setValueAtTime(M.clamp(strength * 0.16, 0.02, 0.22), now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      osc.connect(flt).connect(g).connect(engine.masterGain);
       osc.start(now);
-      osc.stop(now + 0.17);
+      osc.stop(now + 0.14);
     }
 
     // Distinct acoustic startup, shutdown, and gear-change transients per Defender powertrain
@@ -702,11 +705,11 @@
           }
         }
 
-        // Equal-power crossfade across recorded exhaust RPM bands (kept very subtle & deep for 4-cyl diesel)
+        // Equal-power crossfade across recorded exhaust RPM bands (muted on 4-cyl SUV diesels so no petrol exhaust leaks in)
         if (engine.sampleExhBands.length > 0) {
-          const exhEffRpm = sampleRpm * (isOcta ? 0.74 : isDefDiesel ? 0.88 : isFortDiesel ? 0.62 : isScorpioDiesel ? 0.68 : 1.04);
+          const exhEffRpm = sampleRpm * (isOcta ? 0.74 : isDefDiesel ? 0.88 : 1.04);
           const wExh = computeBandWeights(exhEffRpm, engine.sampleExhBands);
-          const exhWeight = isOcta ? 1.05 : isDefDiesel ? (isDecel ? 0.62 : 0.48) : isFortDiesel ? 0.22 : isScorpioDiesel ? 0.18 : 0.68;
+          const exhWeight = isOcta ? 1.05 : isDefDiesel ? (isDecel ? 0.62 : 0.48) : isSuv4Diesel ? 0 : 0.68;
           const exhMix = exhWeight * (0.40 + 0.80 * load) * cruiseFactor * (inCabin ? 0.68 : 1.0);
           for (let i = 0; i < engine.sampleExhBands.length; i++) {
             const band = engine.sampleExhBands[i];
@@ -824,11 +827,11 @@
         engine.lastBovTime = now;
       }
 
-      // Gear shift acoustic transition
+      // Gear shift acoustic transition (SUV 4-cyl diesels rely on natural RPM drop without synthetic shift boop)
       if (drv.gear !== engine.lastGear) {
         const isUp = drv.gear > engine.lastGear;
-        if (isOcta || isDefDiesel || isSuv4Diesel) playDefenderEvent(profileId, "shift", isUp, inCabin);
-        else playThud(0.28);
+        if (isOcta || isDefDiesel) playDefenderEvent(profileId, "shift", isUp, inCabin);
+        else if (!isSuv4Diesel) playThud(0.28);
         engine.lastGear = drv.gear;
       }
 
@@ -847,12 +850,12 @@
           wetAmt += 0.25;
         }
       }
-      if (maxPulse > 0.22 && now - engine.lastImpactTime > 0.12) {
-        playThud(M.clamp(maxPulse * 0.85, 0.15, 0.9));
+      if (maxPulse > 0.48 && now - engine.lastImpactTime > 0.18) {
+        playThud(M.clamp(maxPulse * 0.7, 0.12, 0.75));
         engine.lastImpactTime = now;
       }
-      if (sim.lastImpactImpulse > 2.8 && now - engine.lastImpactTime > 0.12) {
-        playThud(0.95);
+      if (sim.lastImpactImpulse > 3.2 && now - engine.lastImpactTime > 0.18) {
+        playThud(0.8);
         engine.lastImpactTime = now;
       }
 
@@ -860,11 +863,12 @@
       engine.roadRumbleFilter.frequency.setTargetAtTime(95 + speedNorm * (wetAmt > 0 ? 220 : 120), now, 0.05);
       engine.roadRumbleGain.gain.setTargetAtTime((inCabin ? 0.062 : 0.030) * M.clamp(sim.speedKmh / 90, 0, 1) * (1 + wetAmt * 0.65), now, 0.05);
 
-      // Tire screech on asphalt/concrete + gravel/dirt rumble off-road
-      const slipInt = M.clamp(Math.sqrt(totalSlipW / 28000), 0, 1);
-      const brakeSqueal = sim.controls.brake > 0.35 && sim.speedMps > 2.5 ? 0.035 : 0;
-      engine.tireFilter.frequency.setTargetAtTime(M.lerp(880, 1360, slipInt), now, 0.03);
-      engine.tireGain.gain.setTargetAtTime(slipInt * (1 - 0.7 * offroadAmt) * (1 - 0.35 * wetAmt) * 0.15 + brakeSqueal, now, 0.03);
+      // Tire scrub on asphalt/concrete (gated below 0.12 slip so normal driving never whistles)
+      const rawSlip = M.clamp(Math.sqrt(totalSlipW / 28000), 0, 1);
+      const slipInt = rawSlip > 0.12 ? (rawSlip - 0.12) / 0.88 : 0;
+      const brakeSqueal = sim.controls.brake > 0.5 && sim.speedMps > 4.0 ? 0.025 : 0;
+      engine.tireFilter.frequency.setTargetAtTime(M.lerp(820, 1240, slipInt), now, 0.03);
+      engine.tireGain.gain.setTargetAtTime(slipInt * (1 - 0.7 * offroadAmt) * (1 - 0.35 * wetAmt) * 0.14 + brakeSqueal, now, 0.03);
 
       engine.gravelFilter.frequency.setTargetAtTime(320 + speedNorm * 580, now, 0.04);
       engine.gravelGain.gain.setTargetAtTime((offroadAmt + wetAmt * 0.45) * M.clamp(sim.speedKmh / 65, 0, 1) * 0.18, now, 0.04);
