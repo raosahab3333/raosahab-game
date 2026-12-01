@@ -1149,12 +1149,59 @@
         }
       }
     }
-    // 5. Madhwa Mafi Temple, Gateway & Village Building Colliders
+    // 5. Milak Madhwa Temple, Gateway & Village Building Colliders + Roadside Guardrails
     const mCols = MADHWA_DATA.colliders;
     for (let ci = 0; ci < mCols.length; ci++) {
       const bc = mCols[ci];
       if (Math.abs(sim.pos.x - bc.x) < bc.rx + 2.2 && Math.abs(sim.pos.y - bc.y) < bc.ry + 2.2) {
         pushOutLocalBox(sim, bc.x, bc.y, 1, 0, 0, 1, -bc.rx, bc.rx, -bc.ry, bc.ry, 0.25);
+      }
+    }
+
+    if (sim.pos.x >= MADHWA_DATA.minX && sim.pos.x <= MADHWA_DATA.maxX &&
+        sim.pos.y >= MADHWA_DATA.minY && sim.pos.y <= MADHWA_DATA.maxY) {
+      const hw = sim.spec.chassis.width ? sim.spec.chassis.width * 0.48 : sim.spec.style.width * 0.46;
+      const hl = sim.spec.style.length * 0.46;
+      const rSide = Math.max(hw, 0.96);
+      const fwd = M.quatRotateVec(sim.quat, { x: 1, y: 0, z: 0 });
+      const offs = [-hl * 0.55, 0, hl * 0.55];
+      for (let oi = 0; oi < offs.length; oi++) {
+        const sx = sim.pos.x + fwd.x * offs[oi];
+        const sy = sim.pos.y + fwd.y * offs[oi];
+        let bestSeg = null;
+        for (let i = 0; i < MADHWA_DATA.segs.length; i++) {
+          const seg = MADHWA_DATA.segs[i];
+          if (sx < Math.min(seg.a.x, seg.b.x) - 10 || sx > Math.max(seg.a.x, seg.b.x) + 10 ||
+              sy < Math.min(seg.a.y, seg.b.y) - 10 || sy > Math.max(seg.a.y, seg.b.y) + 10) continue;
+          const pr = segProj(sx, sy, seg.a.x, seg.a.y, seg.b.x, seg.b.y);
+          if (!bestSeg || pr.dist < bestSeg.dist) {
+            bestSeg = { dist: pr.dist, signedLat: pr.signedLat, d: M.lerp(seg.dStart, seg.dEnd, pr.t), nx: seg.nx, ny: seg.ny };
+          }
+        }
+        if (!bestSeg || bestSeg.d < 40 || bestSeg.d > 490) continue;
+        const sideSign = bestSeg.signedLat >= 0 ? 1 : -1;
+        if (sideSign < 0 && bestSeg.d >= 80 && bestSeg.d <= 120) continue; // Temple courtyard opening
+        const absLat = Math.abs(bestSeg.signedLat);
+        const railLat = 5.2;
+        if (absLat > railLat - rSide && absLat < railLat + 4.5) {
+          const pen = absLat - (railLat - rSide);
+          const inX = -sideSign * bestSeg.nx;
+          const inY = -sideSign * bestSeg.ny;
+          sim.pos.x += inX * pen;
+          sim.pos.y += inY * pen;
+          const vn = sim.vel.x * inX + sim.vel.y * inY;
+          if (vn < 0) {
+            const impulse = -vn * 1.18;
+            sim.vel.x -= vn * 1.18 * inX;
+            sim.vel.y -= vn * 1.18 * inY;
+            sim.vel.x *= 0.95;
+            sim.vel.y *= 0.95;
+            if (impulse > 2.5) {
+              sim.lastImpactImpulse = Math.max(sim.lastImpactImpulse, impulse);
+              sim.damagePct = M.clamp(sim.damagePct + (impulse - 2.5) * 0.55, 0, 100);
+            }
+          }
+        }
       }
     }
   }
