@@ -1503,6 +1503,43 @@ button.danger {
 }
 .mob-world-lbl { color: #e2e8f0; }
 .mob-sep { opacity: 0.35; }
+
+/* Aesthetic Glass Car Colour Button (Mobile) */
+#mobile-overlay .mob-paint-btn {
+  position: fixed;
+  top: calc(max(8px, env(safe-area-inset-top)) + 31px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(15, 20, 30, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #f8fafc;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  pointer-events: auto;
+  z-index: 25;
+}
+#mobile-overlay .mob-paint-btn:active {
+  transform: translateX(-50%) scale(0.95);
+  background: rgba(255, 255, 255, 0.16);
+}
+.mob-paint-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.82);
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.35);
+  background: #121419;
+  flex-shrink: 0;
+}
 .mob-veh-name { color: #fb923c; overflow: hidden; text-overflow: ellipsis; }
 
 /* Top-Right Drive Mode, Utility, 2x4 Grid & Radio */
@@ -2884,6 +2921,7 @@ body.cinematic-active #mob-left-info,
 body.cinematic-active #mob-road-info,
 body.cinematic-active #mob-top-center,
 body.cinematic-active #mob-top-right,
+body.cinematic-active #mob-paint-btn,
 body.cinematic-active #mob-cluster { display: none !important; }
 
 /* Cinematic overlay – fixed bottom-centre strip */

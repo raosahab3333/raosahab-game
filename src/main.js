@@ -397,6 +397,15 @@
         renderer.applyCustomization(sim.setup, sim);
         refreshHUD();
       },
+      onCyclePaint() {
+        const swatches = ["#121419", "#dfe5ed", "#1e3226", "#6d1a1a", "#9e8560", "#2f3d52"];
+        const cur = ((sim.setup && sim.setup.paintColor) || sim.spec.color || "#121419").toLowerCase();
+        const idx = swatches.findIndex((c) => c.toLowerCase() === cur);
+        const next = swatches[(idx + 1) % swatches.length];
+        ApexSim.Physics.applySetupToSpec(sim, { paintColor: next });
+        renderer.applyCustomization(sim.setup, sim);
+        refreshHUD();
+      },
       onSetAbs(enabled) {
         ApexSim.Physics.setAbsEnabled(sim, enabled);
         ui.buildSetupControls(sim);

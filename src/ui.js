@@ -854,6 +854,7 @@
     };
     bindTap("mob-gear-up", () => callbacks.onShiftUp());
     bindTap("mob-gear-down", () => callbacks.onShiftDown());
+    bindTap("mob-paint-btn", () => callbacks.onCyclePaint && callbacks.onCyclePaint());
     bindTap("mob-engine", () => callbacks.onToggleEngine());
     bindTap("mob-drive-mode", () => { if (callbacks.onCycleEcoSportMode) callbacks.onCycleEcoSportMode(); });
     bindTap("mob-act-tcs", () => callbacks.onToggleTcs());
@@ -1831,6 +1832,10 @@
       els.pauseBanner.classList.toggle("hidden", !sim.paused);
 
       setText(els.vehCamPill, `${sim.spec.shortName.toUpperCase()} · ${camMode.label.toUpperCase()}`);
+      const mobPaintDot = document.getElementById("mob-paint-dot");
+      if (mobPaintDot) {
+        mobPaintDot.style.background = (sim.setup && sim.setup.paintColor) || sim.spec.color || "#121419";
+      }
 
       // Slow-changing / Secondary panel updates (throttled every 3 ticks + dirty-checked)
       uiFrameTick = (uiFrameTick + 1) % 3;
