@@ -51,7 +51,7 @@
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(7, 7);
-    tex.anisotropy = 4;
+    tex.anisotropy = 2;
     return tex;
   }
 
@@ -87,7 +87,7 @@
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(repX, repY);
-    tex.anisotropy = 4;
+    tex.anisotropy = 2;
     return tex;
   }
 
@@ -105,7 +105,7 @@
     }
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.anisotropy = 4;
+    tex.anisotropy = 2;
     return tex;
   }
 
@@ -393,7 +393,7 @@
     );
     farGround.rotation.x = -Math.PI / 2;
     farGround.position.y = -6.5;
-    farGround.receiveShadow = true;
+    farGround.receiveShadow = false;
     scene.add(farGround);
 
     const ridgeN = 72;
@@ -855,7 +855,7 @@
     const barrierRefGeo = new THREE.BoxGeometry(0.22, 0.09, 0.16);
     const barrierRefMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.48, roughness: 0.35 });
 
-    const shrubGeo = new THREE.IcosahedronGeometry(0.62, 1);
+    const shrubGeo = new THREE.IcosahedronGeometry(0.62, 0);
     const shrubMat = new THREE.MeshStandardMaterial({ map: reg.foliageTex || null, color: 0x3b843e, roughness: 0.88 });
     const poleMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.68, roughness: 0.32 });
     const poleGeo = new THREE.CylinderGeometry(0.11, 0.16, 8.5, 6);
@@ -863,12 +863,12 @@
     const fencePostGeo = new THREE.BoxGeometry(0.12, 1.45, 0.12);
     const fenceRailGeo = new THREE.BoxGeometry(0.06, 0.08, 12.0);
     const fenceMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.7 });
-    const treeTrunkGeo = new THREE.CylinderGeometry(0.22, 0.40, 3.2, 7);
+    const treeTrunkGeo = new THREE.CylinderGeometry(0.22, 0.40, 3.2, 6);
     const treeTrunkMat = new THREE.MeshStandardMaterial({ map: reg.barkTex || null, color: 0x8b735b, roughness: 0.95 });
     const treeCrownGeo = mergeEntries([
-      { geo: new THREE.IcosahedronGeometry(2.15, 1), matrix: new THREE.Matrix4().makeTranslation(0, 0.25, 0) },
-      { geo: new THREE.IcosahedronGeometry(1.65, 1), matrix: new THREE.Matrix4().makeTranslation(-1.15, -0.35, 0.55) },
-      { geo: new THREE.IcosahedronGeometry(1.55, 1), matrix: new THREE.Matrix4().makeTranslation(1.05, -0.25, -0.65) },
+      { geo: new THREE.IcosahedronGeometry(2.15, 0), matrix: new THREE.Matrix4().makeTranslation(0, 0.25, 0) },
+      { geo: new THREE.IcosahedronGeometry(1.65, 0), matrix: new THREE.Matrix4().makeTranslation(-1.15, -0.35, 0.55) },
+      { geo: new THREE.IcosahedronGeometry(1.55, 0), matrix: new THREE.Matrix4().makeTranslation(1.05, -0.25, -0.65) },
     ], false);
     const treeCrownMat = new THREE.MeshStandardMaterial({ map: reg.foliageTex || null, color: 0x457d3d, roughness: 0.88 });
     const pylonBodyGeo = new THREE.CylinderGeometry(0.35, 1.6, 26, 4);

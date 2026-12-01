@@ -365,7 +365,8 @@
       const shRes = shQual === "low" ? 512 : shQual === "high" ? 2048 : 1024;
       const useEnv = gs.preset !== "low" && (gs.envDetail || preset.envDetail) !== "low";
 
-      const maxDpr = document.body && document.body.classList.contains("mobile-mode") ? 3.0 : 2.0;
+      const isMob = !!(document.body && document.body.classList.contains("mobile-mode"));
+      const maxDpr = gs.preset === "ultra" ? 2.0 : isMob ? 1.65 : 1.75;
       renderer.setPixelRatio(Math.min((global.devicePixelRatio || 1) * scale, maxDpr));
       renderer.shadowMap.enabled = shEnabled;
       sun.castShadow = shEnabled;
@@ -528,7 +529,8 @@
       const w = canvas.clientWidth || global.innerWidth;
       const h = canvas.clientHeight || global.innerHeight;
       if (w <= 0 || h <= 0) return;
-      const maxDpr = document.body && document.body.classList.contains("mobile-mode") ? 3.0 : 2.0;
+      const isMob = !!(document.body && document.body.classList.contains("mobile-mode"));
+      const maxDpr = (state.graphicsSettings && state.graphicsSettings.preset === "ultra") ? 2.0 : isMob ? 1.65 : 1.75;
       const scale = (state.gfxSettings && state.gfxSettings.renderScale) || 1.0;
       renderer.setPixelRatio(Math.min((global.devicePixelRatio || 1) * scale, maxDpr));
       renderer.setSize(w, h, false);
