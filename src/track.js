@@ -401,8 +401,8 @@
     const pt2k = getPointAtS(2000);
     const pts = [];
     const segs = [];
-    const STEP = 10; // 10m step for smooth 2.44km route
-    const TOTAL_D = 2440; // 0..2000m off-road approach, 2000..2440m Madhwa Mafi village main road
+    const STEP = 10;
+    const TOTAL_D = 520; // Minimal 500m Milak Madhwa pakka road
     let cx = pt2k.x + pt2k.nx * 14.5;
     let cy = pt2k.y + pt2k.ny * 14.5;
     let cyaw = pt2k.yaw;
@@ -412,17 +412,11 @@
     for (let i = 1; i <= steps; i++) {
       const dMid = (i - 0.5) * STEP;
       const dEnd = i * STEP;
-      // Smoothly turn ~83 deg LEFT (+Y) over 85m, then gentle curves to Milak Madhwa
       let curv = 0;
       if (dMid < 85) curv = 0.0268 * Math.sin((dMid / 85) * Math.PI);
-      else if (dMid >= 240 && dMid < 620) curv = -0.0014 * Math.sin(((dMid - 240) / 380) * Math.PI);
-      else if (dMid >= 760 && dMid < 1220) curv = 0.0016 * Math.sin(((dMid - 760) / 460) * Math.PI);
-      else if (dMid >= 1380 && dMid < 1760) curv = -0.0013 * Math.sin(((dMid - 1380) / 380) * Math.PI);
-
       cyaw += curv * STEP;
       cx += Math.cos(cyaw) * STEP;
       cy += Math.sin(cyaw) * STEP;
-      // Smoothly grade from expressway height down to level village plain over 140m (pakka road)
       const zBase = dEnd < 140 ? pt2k.z * (1 - M.smoothstep(0, 140, dEnd)) : 0;
       pts.push({ x: cx, y: cy, z: zBase, yaw: cyaw, d: dEnd });
     }
@@ -466,33 +460,16 @@
       roadX: tPt.x, roadY: tPt.y,
     };
 
-    // Village Gateway at d = 2000m
-    const gPt = getPointAtD(2000);
+    // Village Gateway at d = 400m & center at d = 470m
+    const gPt = getPointAtD(400);
     const gatewayPose = { ...gPt };
-
-    // Village center at d = 2220m
-    const vPt = getPointAtD(2220);
+    const vPt = getPointAtD(470);
     const villageCenter = { ...vPt };
-
-    // Two looping residential side lanes in Madhwa Mafi (left & right loops off main street)
     const lanes = [];
-    const addLaneLoop = (dA, dB, sideSign, offsetM) => {
-      const pA = getPointAtD(dA);
-      const pB = getPointAtD(dB);
-      const cA = { x: pA.x + pA.nx * (sideSign * offsetM), y: pA.y + pA.ny * (sideSign * offsetM) };
-      const cB = { x: pB.x + pB.nx * (sideSign * offsetM), y: pB.y + pB.ny * (sideSign * offsetM) };
-      lanes.push({ ax: pA.x, ay: pA.y, bx: cA.x, by: cA.y, halfW: 2.3, z: pA.z });
-      lanes.push({ ax: cA.x, ay: cA.y, bx: cB.x, by: cB.y, halfW: 2.3, z: (pA.z + pB.z) * 0.5 });
-      lanes.push({ ax: cB.x, ay: cB.y, bx: pB.x, by: pB.y, halfW: 2.3, z: pB.z });
-    };
-    addLaneLoop(2080, 2240, 1, 52);
-    addLaneLoop(2130, 2330, -1, 56);
 
-    // Simple AABB/circle colliders for temple, gateway pillars & village buildings
+    // Simple colliders for temple & gateway pillars
     const colliders = [];
-    // Temple main hall box
     colliders.push({ x: templePose.x - tPt.nx * 3.5, y: templePose.y - tPt.ny * 3.5, rx: 7.5, ry: 7.5 });
-    // Gateway pillars (left & right of 8m wide arch)
     colliders.push({ x: gPt.x + gPt.nx * 4.8, y: gPt.y + gPt.ny * 4.8, rx: 1.1, ry: 1.1 });
     colliders.push({ x: gPt.x - gPt.nx * 4.8, y: gPt.y - gPt.ny * 4.8, rx: 1.1, ry: 1.1 });
 
@@ -533,16 +510,16 @@
     if (best) {
       const d = best.d;
       const absLat = Math.abs(best.signedLat);
-      const isVillage = d >= 2000;
+      const isVillage = d >= 400;
       const bellMouth = d < 40 ? M.lerp(11.5, 4.4, d / 40) : 4.4;
       const halfRoad = isVillage ? 4.4 : bellMouth;
       const halfEdge = halfRoad + 1.8;
 
       if (absLat <= halfEdge) {
-        let z = best.z;
+        const z = best.z;
         let surf = absLat <= halfRoad ? "asphalt" : "gravel";
-        if (isVillage && d > 2400 && absLat <= 12) surf = "asphalt";
-        const zoneName = d < 75 ? "Km 2 · Milak Madhwa Exit" : d < 2000 ? "Milak Madhwa Road" : "Milak Madhwa Village";
+        if (d > 485 && absLat <= 11) surf = "asphalt";
+        const zoneName = d < 75 ? "Km 2 · Milak Madhwa Exit" : d < 400 ? "Milak Madhwa Road" : "Milak Madhwa Village";
         return { z, surfaceType: surf, ...SURFACES[surf], roadType: isVillage ? "madhwa_village" : "madhwa_pakka", zoneName };
       }
     }
@@ -600,14 +577,14 @@
       };
     })(),
     madhwa_village: (() => {
-      const p = MADHWA_DATA.getPointAtD(1965);
+      const p = MADHWA_DATA.getPointAtD(365);
       return {
         id: "madhwa_village",
         name: "Milak Madhwa · Village Gate",
         x: p.x,
         y: p.y,
         yawDeg: p.yaw * M.RAD2DEG,
-        description: "Entrance gateway of Milak Madhwa village after the 2 km off-road trail",
+        description: "Entrance gateway of Milak Madhwa village (500m pakka road)",
       };
     })(),
     km10: (() => {
