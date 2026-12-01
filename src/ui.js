@@ -35,8 +35,6 @@
       zoneBadge: document.getElementById("zone-badge"),
       vehCamPill: document.getElementById("veh-cam-pill"),
       zoneSelect: document.getElementById("zone-select"),
-      scorpioSoundPill: document.getElementById("scorpio-sound-pill"),
-      scorpioSoundSelect: document.getElementById("scorpio-sound-select"),
       vehStatusCard: document.getElementById("vehicle-status-card"),
       vehFuelRange: document.getElementById("veh-fuel-range"),
       vehTireSummary: document.getElementById("veh-tire-summary"),
@@ -466,12 +464,6 @@
 
     // Wire Primary HUD Buttons
     els.zoneSelect.addEventListener("change", (e) => callbacks.onZoneChange(e.target.value));
-    if (els.scorpioSoundSelect) {
-      els.scorpioSoundSelect.addEventListener("change", (e) => {
-        if (callbacks.onScorpioSoundChange) callbacks.onScorpioSoundChange(e.target.value);
-        e.target.blur();
-      });
-    }
     els.btnMenu.addEventListener("click", () => toggleMenu());
     els.btnStartDriving.addEventListener("click", () => {
       callbacks.onStartDriving();
@@ -1845,10 +1837,6 @@
         const estRangeKm = Math.round((drv.fuelLiters / sim.spec.engine.fuelTankLiters) * 680);
         setText(els.zoneBadge, sim.currentZoneName.toUpperCase());
         setText(els.vehCamPill, `${sim.spec.shortName.toUpperCase()} · ${camMode.label.toUpperCase()}`);
-        if (els.scorpioSoundPill) {
-          const isScorpio = !!(sim.spec && sim.spec.id && sim.spec.id.includes("scorpio"));
-          els.scorpioSoundPill.classList.toggle("hidden", !isScorpio);
-        }
         setText(els.vehFuelRange, `${drv.fuelLiters.toFixed(0)} L · ~${estRangeKm} km`);
         const avgPsi = Math.round((sim.wheels[0].coldPsi + sim.wheels[1].coldPsi + sim.wheels[2].coldPsi + sim.wheels[3].coldPsi) * 0.25);
         setText(els.vehTireSummary, `${avgPsi} PSI · ${Math.round(drv.coolantTempC)}°C · ${Math.round(sim.damagePct)}% DMG`);

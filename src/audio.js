@@ -18,12 +18,7 @@
     { key: "exh_burble", url: "assets/audio/exh_burble.ogg", group: "burble", rpm: 2600 },
     { key: "diesel_idle", url: "assets/audio/diesel_idle.mp3", group: "diesel", rpm: 780 },
     { key: "diesel_tdi", url: "assets/audio/diesel_tdi.mp3", group: "diesel", rpm: 1850 },
-    { key: "scorpio_opt1", url: "assets/audio/scorpio_opt1.mp3", group: "scorpio_opt", rpm: 780 },
-    { key: "scorpio_opt2", url: "assets/audio/scorpio_opt2.mp3", group: "scorpio_opt", rpm: 780 },
-    { key: "scorpio_opt3", url: "assets/audio/scorpio_opt3.mp3", group: "scorpio_opt", rpm: 780 },
-    { key: "scorpio_opt4", url: "assets/audio/scorpio_opt4.mp3", group: "scorpio_opt", rpm: 780 },
-    { key: "scorpio_opt5", url: "assets/audio/scorpio_opt5.mp3", group: "scorpio_opt", rpm: 780 },
-    { key: "scorpio_opt6", url: "assets/audio/scorpio_opt6.mp3", group: "scorpio_opt", rpm: 780 },
+    { key: "diesel_field", url: "assets/audio/diesel_field.mp3", group: "suv_diesel", rpm: 780 },
   ];
 
   function computeBandWeights(effRpm, bands) {
@@ -215,8 +210,16 @@
           } else if (entry.group === "exh") {
             const node = spawnLoop(d.buf, sampleToneFilter);
             exhBands.push({ key: entry.key, rpm: entry.rpm, src: node.src, gain: node.gain });
-          } else if (entry.group === "scorpio_opt") {
-            engine.scorpioOptBuffers[entry.key.replace("scorpio_", "")] = d.buf;
+          } else if (entry.group === "suv_diesel") {
+            if (engine.scorpioOptSrc) {
+              try { engine.scorpioOptSrc.stop(); engine.scorpioOptSrc.disconnect(); } catch (_) {}
+            }
+            const src = ctx.createBufferSource();
+            src.buffer = d.buf;
+            src.loop = true;
+            src.connect(scorpioToneFilter);
+            src.start();
+            engine.scorpioOptSrc = src;
           } else if (entry.key === "intake_open") {
             const node = spawnLoop(d.buf, sampleToneFilter);
             engine.sampleIntakeSrc = node.src;
@@ -247,26 +250,8 @@
 
         engine.sampleEngBands = engBands.sort((a, b) => a.rpm - b.rpm);
         engine.sampleExhBands = exhBands.sort((a, b) => a.rpm - b.rpm);
-        engine.samplesReady = engine.sampleEngBands.length > 0 || !!engine.sampleDieselIdle;
-        if (engine.scorpioPreset !== "off") setScorpioPreset(engine.scorpioPreset);
+        engine.samplesReady = engine.sampleEngBands.length > 0 || !!engine.sampleDieselIdle || !!engine.scorpioOptSrc;
       });
-    }
-
-    function setScorpioPreset(preset) {
-      engine.scorpioPreset = preset || "off";
-      if (engine.scorpioOptSrc) {
-        try { engine.scorpioOptSrc.stop(); engine.scorpioOptSrc.disconnect(); } catch (_) {}
-        engine.scorpioOptSrc = null;
-      }
-      if (engine.scorpioPreset === "off" || !engine.ctx || !engine.scorpioToneFilter) return;
-      const buf = engine.scorpioOptBuffers[engine.scorpioPreset];
-      if (!buf) return;
-      const src = engine.ctx.createBufferSource();
-      src.buffer = buf;
-      src.loop = true;
-      src.connect(engine.scorpioToneFilter);
-      src.start();
-      engine.scorpioOptSrc = src;
     }
 
     function init() {
@@ -705,16 +690,16 @@
       // Startup combustion catch / shutdown detection
       const running = drv.engineRunning && !drv.stalled && drv.fuelLiters > 0;
       if (running && !engine.wasEngineRunning) {
-        if (!isScorpioDiesel) {
-          if (isOcta || isDefDiesel || isFortDiesel) {
+        if (!isSuv4Diesel) {
+          if (isOcta || isDefDiesel) {
             playDefenderEvent(profileId, "start", true, inCabin);
           } else {
             playThud(0.45);
           }
         }
       } else if (!running && engine.wasEngineRunning) {
-        if (!isScorpioDiesel) {
-          if (isOcta || isDefDiesel || isFortDiesel) {
+        if (!isSuv4Diesel) {
+          if (isOcta || isDefDiesel) {
             playDefenderEvent(profileId, "stop", false, inCabin);
           } else {
             playThud(0.24);
@@ -733,26 +718,27 @@
       // Cruise refinement factor: calm steady highway resonance at low throttle (< 0.30)
       const cruiseFactor = running && !isDecel && drv.throttleEffective < 0.32 && rpm > 1500 ? 0.78 : 1.0;
 
-      // Scorpio-N selectable diesel sound tester (PC mode dropdown)
-      const useScorpioPreset = isScorpioDiesel && engine.scorpioPreset !== "off" && !!engine.scorpioOptSrc && !!engine.scorpioMasterGain;
-      if (useScorpioPreset) {
+      // Default Diesel Engine Field sound for both Scorpio-N and Fortuner
+      const useSuvDieselField = isSuv4Diesel && !!engine.scorpioOptSrc && !!engine.scorpioMasterGain;
+      if (useSuvDieselField) {
         const rpmSpan = M.clamp((rpm - 750) / 3750, 0, 1);
-        const rate = 0.68 + 0.77 * Math.pow(rpmSpan, 0.85);
+        const pitchMultSuv = isFortDiesel ? 0.92 : 1.0;
+        const rate = (0.68 + 0.77 * Math.pow(rpmSpan, 0.85)) * pitchMultSuv;
         engine.scorpioOptSrc.playbackRate.setTargetAtTime(rate, now, 0.035);
-        const toneFreq = (1800 + rpmNorm * 3400 * (0.45 + 0.55 * load)) * (isDecel ? 0.80 : 1.0) * cruiseFactor;
+        const toneFreq = (1900 + rpmNorm * 3400 * (0.45 + 0.55 * load)) * (isDecel ? 0.80 : 1.0) * cruiseFactor;
         engine.scorpioToneFilter.frequency.setTargetAtTime(toneFreq, now, 0.045);
-        const bodyGain = M.lerp(0.22, 0.30 + 0.18 * load, 1 - idleBlend);
+        const bodyGain = M.lerp(0.34, 0.46 + 0.24 * load, 1 - idleBlend);
         const masterOut = running ? bodyGain * cruiseFactor * limiterMod : 0;
         engine.scorpioMasterGain.gain.setTargetAtTime(masterOut, now, 0.04);
       } else if (engine.scorpioMasterGain) {
         engine.scorpioMasterGain.gain.setTargetAtTime(0, now, 0.03);
       }
-      if (isScorpioDiesel && engine.sampleMasterGain) {
+      if (isSuv4Diesel && engine.sampleMasterGain) {
         engine.sampleMasterGain.gain.setTargetAtTime(0, now, 0.03);
       }
 
-      // Real Sampled Multi-RPM Engine + Exhaust + Diesel Playback (Fortuner, Defender, Generic)
-      if (!isScorpioDiesel && engine.samplesReady && engine.sampleMasterGain) {
+      // Real Sampled Multi-RPM Engine + Exhaust + Diesel Playback (Defender, Generic)
+      if (!isSuv4Diesel && engine.samplesReady && engine.sampleMasterGain) {
         const pitchMult = isOcta
           ? 0.76
           : isDefDiesel
@@ -859,8 +845,8 @@
         engine.v8PulseGain.gain.setTargetAtTime(v8PulseAmt, now, 0.035);
       }
 
-      // Legacy synth fallback (muted cleanly to 0 once sample loops finish decoding, and always 0 for Scorpio-N)
-      const synthGate = (engine.samplesReady || isScorpioDiesel) ? 0 : 1;
+      // Legacy synth fallback (muted cleanly to 0 once sample loops finish decoding, and always 0 for Scorpio-N & Fortuner)
+      const synthGate = (engine.samplesReady || isSuv4Diesel) ? 0 : 1;
       const fireHz = (rpm / 60) * (cyl * 0.5);
       engine.idleOsc.frequency.setTargetAtTime(isV8 ? fireHz * 0.75 : fireHz * 2.0, now, 0.025);
       engine.oscSub.frequency.setTargetAtTime(isV8 ? fireHz * 0.5 : fireHz, now, 0.025);
@@ -875,15 +861,15 @@
       engine.dieselClatterGain.gain.setTargetAtTime(0, now, 0.04);
 
       // Starter cranking pulse (rhythmic compression cadence)
-      if (!isScorpioDiesel && drv.cranking) {
+      if (!isSuv4Diesel && drv.cranking) {
         const crankMod = 0.45 + 0.55 * Math.sin(now * 34);
         engine.starterGain.gain.setTargetAtTime(0.11 * crankMod, now, 0.015);
       } else {
         engine.starterGain.gain.setTargetAtTime(0, now, 0.02);
       }
 
-      // Forced induction: twin-turbo spool air rush (suppressed on Scorpio-N)
-      if (!isScorpioDiesel && running && spec.engine.turbo && spec.engine.turbo.enabled && drv.boostBar > 0.18) {
+      // Forced induction: twin-turbo spool air rush (suppressed on Scorpio-N & Fortuner)
+      if (!isSuv4Diesel && running && spec.engine.turbo && spec.engine.turbo.enabled && drv.boostBar > 0.18) {
         const boostNorm = M.clamp((drv.boostBar - 0.18) / Math.max(0.4, spec.engine.turbo.maxBoostBar - 0.18), 0, 1.0);
         const spoolAud = boostNorm * M.smoothstep(0.15, 0.55, drv.throttleEffective);
         const pitchBase = isDefDiesel ? (1250 + boostNorm * 950) : isOcta ? (920 + boostNorm * 680) : (1050 + boostNorm * 620);
@@ -968,8 +954,6 @@
     return {
       init,
       setMuted,
-      setScorpioPreset,
-      getScorpioPreset: () => engine.scorpioPreset,
       update,
       isMuted: () => engine.muted,
       isEnabled: () => engine.enabled,
@@ -986,7 +970,7 @@
         burbleGain: engine.sampleBurbleGain ? Number(engine.sampleBurbleGain.gain.value.toFixed(4)) : 0,
         turboWhineGain: engine.turboVgtGain ? Number(engine.turboVgtGain.gain.value.toFixed(5)) : 0,
         sampleMasterGain: engine.sampleMasterGain ? Number(engine.sampleMasterGain.gain.value.toFixed(4)) : 0,
-        scorpioPreset: engine.scorpioPreset,
+        scorpioPreset: "diesel_field",
         scorpioMasterGain: engine.scorpioMasterGain ? Number(engine.scorpioMasterGain.gain.value.toFixed(4)) : 0,
         scorpioHasPrimary: !!engine.scorpioOptSrc,
         outputRms: (() => {
