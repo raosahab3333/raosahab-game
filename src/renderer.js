@@ -728,12 +728,17 @@
         }
       }
 
-      const baseFov = state.cinematic.isActive()
+      const isReel = state.cinematic.isActive() && state.cinematic.isAutoCycle && state.cinematic.isAutoCycle();
+      const baseFov = isReel
+        ? M.lerp(39, 50, M.clamp(Math.abs(sim.speedKmh) / 140, 0, 1))
+        : state.cinematic.isActive()
         ? M.lerp(48, 58, M.clamp(Math.abs(sim.speedKmh) / 140, 0, 1))
         : isCockpit
         ? M.clamp((seatState.fovDeg || 68) + (state.cockpitZoomOffset || 0), 34, 88)
         : M.lerp(54, 65, M.clamp(sim.speedKmh / 180, 0, 1));
-      const portraitBoost = camera.aspect < 1 ? M.clamp((1 - camera.aspect) * 32, 0, 24) : 0;
+      const portraitBoost = camera.aspect < 1
+        ? (isReel ? M.clamp((1 - camera.aspect) * 18, 0, 12) : M.clamp((1 - camera.aspect) * 32, 0, 24))
+        : 0;
       const ultrawideTrim = camera.aspect > 1.9 ? M.clamp((camera.aspect - 1.9) * 10, 0, 6) : 0;
       const targetFov = M.clamp(baseFov + portraitBoost - ultrawideTrim, 34, 96);
       if (Math.abs(camera.fov - targetFov) > 0.08) {
