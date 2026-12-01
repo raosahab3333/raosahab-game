@@ -441,6 +441,7 @@
       barkTex,
       foliageTex,
     });
+    const madhwaCtrl = ApexSim.MadhwaMafi ? ApexSim.MadhwaMafi.buildMadhwaMafiWorld(scene) : null;
 
     let lastCullTick = 999;
     let currentVegMult = 1.0;
@@ -512,6 +513,7 @@
           d.group.visible = (dx * dx + dz * dz) <= maxD * maxD;
         }
       }
+      if (madhwaCtrl) madhwaCtrl.update(camPos3, gs ? gs.drawDistance : 1200);
     }
 
     return {
@@ -1287,6 +1289,10 @@
         }
         const undulate = 1.9 * Math.sin(s * 0.0014 + lat * 0.016) + 0.9 * Math.cos(s * 0.0031);
         let midZ = Math.min(pt.z * 0.35, -0.35) + undulate;
+        // Keep ground skirts safely beneath Km 2 Madhwa Mafi Exit & Temple off-road
+        if (s >= 1860 && s <= 2320 && lat < -prof.rightShoulder) {
+          midZ = Math.min(midZ, -1.2);
+        }
         // Keep ground skirts safely beneath Km 25 & Km 50 interchange/service roads (at z = 0.02)
         if (Math.abs(s - 25000) < 340 || Math.abs(s - 50000) < 260) {
           midZ = Math.min(midZ, -0.28);

@@ -221,6 +221,14 @@
       extraTag = "emergency_bay";
     }
 
+    // Km 2 Madhwa Mafi Village Exit deceleration taper
+    if (s >= 1940 && s <= 2035) {
+      const f = s < 1995 ? M.smoothstep(1940, 1995, s) : (1 - M.smoothstep(2005, 2035, s));
+      rightRoad += 4.2 * f;
+      rightShoulder += 4.5 * f;
+      if (!extraTag) extraTag = "madhwa_exit";
+    }
+
     // Km 18 Toll Plaza 1 & Km 38 Toll Plaza 2 (clean flare to 34.75m for 6 lanes each side)
     const d18 = Math.abs(s - 18000);
     const d38 = Math.abs(s - 38000);
@@ -271,6 +279,7 @@
   // Outer shoulder guardrail openings (House driveway junction, Km 25 Flyover ramps, Km 50 Exit/Entry ramps)
   function isExpresswayRailOpen(s, sideSign) {
     if (s < 28) return true; // Connects house driveway apron cleanly into Km 0
+    if (sideSign < 0 && s >= 1975 && s <= 2030) return true; // Km 2 Madhwa Mafi Village Exit
     if (sideSign < 0 && ((s >= 24690 && s <= 24770) || (s >= 25230 && s <= 25310))) return true; // Km 25 Flyover ramps
     if (sideSign < 0 && ((s >= 49810 && s <= 49870) || (s >= 50130 && s <= 50190))) return true; // Km 50 Exit/Entry ramps
     return false;
@@ -386,7 +395,221 @@
     islandRadius: 9,
   };
 
-  // Focused Spawn & Fast-Travel Zones: ONLY Our House + Expressway Milestones
+  // ==================== MADHWA MAFI VILLAGE EXPANSION (KM 2 EXIT + 2 KM OFF-ROAD + VILLAGE) ====================
+  const MADHWA_DATA = (() => {
+    const pt2k = getPointAtS(2000);
+    const pts = [];
+    const segs = [];
+    const STEP = 10; // 10m step for smooth 2.44km route
+    const TOTAL_D = 2440; // 0..2000m off-road approach, 2000..2440m Madhwa Mafi village main road
+    let cx = pt2k.x + pt2k.nx * (-17.5);
+    let cy = pt2k.y + pt2k.ny * (-17.5);
+    let cyaw = pt2k.yaw;
+    pts.push({ x: cx, y: cy, z: pt2k.z, yaw: cyaw, d: 0 });
+
+    const steps = Math.round(TOTAL_D / STEP);
+    for (let i = 1; i <= steps; i++) {
+      const dMid = (i - 0.5) * STEP;
+      const dEnd = i * STEP;
+      // Turn ~83 deg right (-Y) over first 65m, then gentle rural S-bends, straight through village (d >= 1960)
+      let curv = 0;
+      if (dMid < 65) curv = -0.035 * Math.sin((dMid / 65) * Math.PI);
+      else if (dMid >= 240 && dMid < 620) curv = 0.0014 * Math.sin(((dMid - 240) / 380) * Math.PI);
+      else if (dMid >= 760 && dMid < 1220) curv = -0.0016 * Math.sin(((dMid - 760) / 460) * Math.PI);
+      else if (dMid >= 1380 && dMid < 1760) curv = 0.0013 * Math.sin(((dMid - 1380) / 380) * Math.PI);
+
+      cyaw += curv * STEP;
+      cx += Math.cos(cyaw) * STEP;
+      cy += Math.sin(cyaw) * STEP;
+      // Smoothly drop from expressway z to rural ground (~0m) over first 35m, with gentle rural dips
+      let zBase = dEnd < 35 ? pt2k.z * (1 - M.smoothstep(0, 35, dEnd)) : 0;
+      if (dEnd >= 200 && dEnd <= 1940) {
+        const env = M.smoothstep(200, 320, dEnd) * (1 - M.smoothstep(1820, 1940, dEnd));
+        zBase += env * (0.45 * Math.sin(dEnd * 0.011) - 0.25 * Math.cos(dEnd * 0.023));
+        // Muddy low-lying dip (750..1200m)
+        if (dEnd > 750 && dEnd < 1200) {
+          zBase -= 0.35 * Math.sin(((dEnd - 750) / 450) * Math.PI);
+        }
+        // Small culvert humps at 640m and 1360m
+        if (Math.abs(dEnd - 640) < 12) zBase += 0.22 * (1 - Math.abs(dEnd - 640) / 12);
+        if (Math.abs(dEnd - 1360) < 12) zBase += 0.24 * (1 - Math.abs(dEnd - 1360) / 12);
+      }
+      pts.push({ x: cx, y: cy, z: zBase, yaw: cyaw, d: dEnd });
+    }
+
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1];
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = -dy / len, ny = dx / len;
+      const s = { a, b, nx, ny, len, yaw: Math.atan2(dy, dx), dStart: a.d, dEnd: b.d };
+      segs.push(s);
+      minX = Math.min(minX, a.x, b.x); maxX = Math.max(maxX, a.x, b.x);
+      minY = Math.min(minY, a.y, b.y); maxY = Math.max(maxY, a.y, b.y);
+    }
+
+    function getPointAtD(targetD) {
+      const dc = M.clamp(targetD, 0, TOTAL_D);
+      const idx = M.clamp(Math.floor(dc / STEP), 0, segs.length - 1);
+      const seg = segs[idx];
+      const f = M.clamp((dc - seg.dStart) / STEP, 0, 1);
+      return {
+        x: M.lerp(seg.a.x, seg.b.x, f),
+        y: M.lerp(seg.a.y, seg.b.y, f),
+        z: M.lerp(seg.a.z, seg.b.z, f),
+        nx: seg.nx, ny: seg.ny, tx: seg.ny, ty: -seg.nx, yaw: seg.yaw, d: dc,
+      };
+    }
+
+    // Deterministic potholes along the 2km off-road (water-filled & dry)
+    const potholes = [];
+    for (let d = 175; d <= 1920; d += 34) {
+      const p = getPointAtD(d);
+      const lat = ((d * 17) % 32 - 16) * 0.12; // -1.9m .. +1.9m
+      const rad = 0.75 + ((d * 7) % 5) * 0.18;
+      const depth = (d >= 740 && d <= 1220) ? (0.16 + ((d * 3) % 4) * 0.025) : (0.09 + ((d * 5) % 4) * 0.022);
+      const wet = (d >= 720 && d <= 1240) || ((d * 13) % 7 < 2);
+      potholes.push({
+        x: p.x + p.nx * lat,
+        y: p.y + p.ny * lat,
+        z: p.z,
+        d, lat, rad, depth, wet,
+      });
+    }
+
+    // Temple at d = 100m on the RIGHT side (lat = -16.5m)
+    const tPt = getPointAtD(100);
+    const templePose = {
+      x: tPt.x + tPt.nx * (-16.5),
+      y: tPt.y + tPt.ny * (-16.5),
+      z: tPt.z,
+      yaw: tPt.yaw + Math.PI * 0.5, // Front faces the village road (+nx)
+      nx: tPt.nx, ny: tPt.ny,
+      roadX: tPt.x, roadY: tPt.y,
+    };
+
+    // Village Gateway at d = 2000m
+    const gPt = getPointAtD(2000);
+    const gatewayPose = { ...gPt };
+
+    // Village center at d = 2220m
+    const vPt = getPointAtD(2220);
+    const villageCenter = { ...vPt };
+
+    // Two looping residential side lanes in Madhwa Mafi (left & right loops off main street)
+    const lanes = [];
+    const addLaneLoop = (dA, dB, sideSign, offsetM) => {
+      const pA = getPointAtD(dA);
+      const pB = getPointAtD(dB);
+      const cA = { x: pA.x + pA.nx * (sideSign * offsetM), y: pA.y + pA.ny * (sideSign * offsetM) };
+      const cB = { x: pB.x + pB.nx * (sideSign * offsetM), y: pB.y + pB.ny * (sideSign * offsetM) };
+      lanes.push({ ax: pA.x, ay: pA.y, bx: cA.x, by: cA.y, halfW: 2.3, z: pA.z });
+      lanes.push({ ax: cA.x, ay: cA.y, bx: cB.x, by: cB.y, halfW: 2.3, z: (pA.z + pB.z) * 0.5 });
+      lanes.push({ ax: cB.x, ay: cB.y, bx: pB.x, by: pB.y, halfW: 2.3, z: pB.z });
+    };
+    addLaneLoop(2080, 2240, 1, 52);
+    addLaneLoop(2130, 2330, -1, 56);
+
+    // Simple AABB/circle colliders for temple, gateway pillars & village buildings
+    const colliders = [];
+    // Temple main hall box
+    colliders.push({ x: templePose.x - tPt.nx * 3.5, y: templePose.y - tPt.ny * 3.5, rx: 7.5, ry: 7.5 });
+    // Gateway pillars (left & right of 8m wide arch)
+    colliders.push({ x: gPt.x + gPt.nx * 4.8, y: gPt.y + gPt.ny * 4.8, rx: 1.1, ry: 1.1 });
+    colliders.push({ x: gPt.x - gPt.nx * 4.8, y: gPt.y - gPt.ny * 4.8, rx: 1.1, ry: 1.1 });
+
+    return {
+      pts, segs, TOTAL_D, STEP,
+      minX: minX - 180, maxX: maxX + 180, minY: minY - 180, maxY: maxY + 180,
+      getPointAtD, potholes, templePose, gatewayPose, villageCenter, lanes, colliders,
+    };
+  })();
+
+  function sampleMadhwaTrack(x, y) {
+    const M_D = MADHWA_DATA;
+    if (x < M_D.minX || x > M_D.maxX || y < M_D.minY || y > M_D.maxY) return null;
+
+    // 1. Temple courtyard (d = 100m, right side)
+    const tp = M_D.templePose;
+    const tDist = Math.hypot(x - tp.roadX, y - tp.roadY);
+    if (tDist < 26) {
+      const dxT = x - tp.x, dyT = y - tp.y;
+      if (Math.hypot(dxT, dyT) < 16.5) {
+        return { z: tp.z + 0.02, surfaceType: "concrete", ...SURFACES.concrete, roadType: "madhwa_temple", zoneName: "Madhwa Mafi Temple" };
+      }
+    }
+
+    // 2. Main 2 km off-road + village street projection
+    let best = null;
+    for (let i = 0; i < M_D.segs.length; i++) {
+      const seg = M_D.segs[i];
+      const bx0 = Math.min(seg.a.x, seg.b.x) - 18, bx1 = Math.max(seg.a.x, seg.b.x) + 18;
+      const by0 = Math.min(seg.a.y, seg.b.y) - 18, by1 = Math.max(seg.a.y, seg.b.y) + 18;
+      if (x < bx0 || x > bx1 || y < by0 || y > by1) continue;
+      const pr = segProj(x, y, seg.a.x, seg.a.y, seg.b.x, seg.b.y);
+      if (!best || pr.dist < best.dist) {
+        best = { dist: pr.dist, signedLat: pr.signedLat, z: M.lerp(seg.a.z, seg.b.z, pr.t), d: M.lerp(seg.dStart, seg.dEnd, pr.t) };
+      }
+    }
+
+    if (best) {
+      const d = best.d;
+      const absLat = Math.abs(best.signedLat);
+      const isVillage = d >= 2000;
+      const halfRoad = isVillage ? 4.2 : 2.8;
+      const halfEdge = isVillage ? 6.2 : 4.6;
+
+      if (absLat <= halfEdge) {
+        let z = best.z;
+        let surf = "dirt";
+        if (isVillage) {
+          surf = absLat <= 3.6 ? "broken_asphalt" : "dirt";
+          if (d > 2400 && absLat <= 12) surf = "broken_asphalt"; // Village square turnaround
+        } else {
+          // Challenging off-road: wheel ruts + surface variation + potholes
+          const rut = -0.055 * Math.exp(-Math.pow((absLat - 0.88) / 0.36, 2));
+          const micro = 0.028 * Math.sin(d * 0.85) * Math.cos(best.signedLat * 1.9);
+          z += rut + micro;
+          if (d < 55) surf = "gravel";
+          else if (d >= 740 && d <= 1220) surf = "mud";
+          else if (d > 1220 && d <= 1650) surf = absLat < 2.2 ? "gravel" : "dirt";
+          else surf = absLat < 2.1 ? "dirt" : "gravel";
+
+          // Check nearby potholes
+          for (let pi = 0; pi < M_D.potholes.length; pi++) {
+            const ph = M_D.potholes[pi];
+            if (Math.abs(ph.d - d) > 3.0) continue;
+            const pd = Math.hypot(x - ph.x, y - ph.y);
+            if (pd < ph.rad) {
+              const bowl = Math.cos((pd / ph.rad) * Math.PI * 0.5);
+              z -= ph.depth * bowl;
+              if (ph.wet) surf = "mud";
+            }
+          }
+          if (absLat > halfRoad) {
+            z -= 0.14 * ((absLat - halfRoad) / (halfEdge - halfRoad));
+            surf = "grass";
+          }
+        }
+        const zoneName = d < 65 ? "Km 2 · Madhwa Mafi Exit" : d < 2000 ? "Madhwa Mafi Off-Road" : "Madhwa Mafi Village";
+        return { z, surfaceType: surf, ...SURFACES[surf], roadType: isVillage ? "madhwa_village" : "madhwa_offroad", zoneName };
+      }
+    }
+
+    // 3. Village residential side lanes
+    for (let li = 0; li < M_D.lanes.length; li++) {
+      const ln = M_D.lanes[li];
+      const pr = segProj(x, y, ln.ax, ln.ay, ln.bx, ln.by);
+      if (pr.dist <= ln.halfW + 1.2) {
+        const surf = pr.dist <= ln.halfW ? "dirt" : "grass";
+        return { z: ln.z, surfaceType: surf, ...SURFACES[surf], roadType: "madhwa_lane", zoneName: "Madhwa Mafi Village" };
+      }
+    }
+    return null;
+  }
+
+  // Focused Spawn & Fast-Travel Zones: ONLY Our House + Expressway Milestones + Madhwa Mafi
   const SPAWN_ZONES = {
     house: {
       id: "house",
@@ -404,6 +627,39 @@
       yawDeg: 0,
       description: "55.0 km divided 8-lane Bharat Expressway starting gate (Km 0 -> Km 55)",
     },
+    madhwa_exit: (() => {
+      const p = getPointAtS(1780);
+      return {
+        id: "madhwa_exit",
+        name: "Km 2 · Madhwa Mafi Exit",
+        x: p.x + p.nx * (-10.5),
+        y: p.y + p.ny * (-10.5),
+        yawDeg: p.yaw * M.RAD2DEG,
+        description: "Approaching Km 2 green MADHWA MAFI exit signboard & off-road turnoff",
+      };
+    })(),
+    madhwa_temple: (() => {
+      const p = MADHWA_DATA.getPointAtD(75);
+      return {
+        id: "madhwa_temple",
+        name: "Madhwa Mafi · Temple",
+        x: p.x,
+        y: p.y,
+        yawDeg: p.yaw * M.RAD2DEG,
+        description: "Approaching the orange & turquoise Madhwa Mafi Temple (100m into off-road)",
+      };
+    })(),
+    madhwa_village: (() => {
+      const p = MADHWA_DATA.getPointAtD(1965);
+      return {
+        id: "madhwa_village",
+        name: "Madhwa Mafi · Village Gate",
+        x: p.x,
+        y: p.y,
+        yawDeg: p.yaw * M.RAD2DEG,
+        description: "Entrance gateway of Madhwa Mafi village after the 2 km off-road trail",
+      };
+    })(),
     km10: (() => {
       const p = getPointAtS(9860);
       return {
@@ -504,10 +760,10 @@
     if (p.y + 450 > _wMaxY) _wMaxY = p.y + 450;
   }
   const WORLD_BOUNDS = {
-    minX: _wMinX,
-    maxX: _wMaxX,
-    minY: _wMinY,
-    maxY: _wMaxY,
+    minX: Math.min(_wMinX, MADHWA_DATA.minX - 150),
+    maxX: Math.max(_wMaxX, MADHWA_DATA.maxX + 150),
+    minY: Math.min(_wMinY, MADHWA_DATA.minY - 150),
+    maxY: Math.max(_wMaxY, MADHWA_DATA.maxY + 150),
   };
 
   // Connector Roads: ONLY Private House Driveway -> Km 0 + Km 25 Flyover Ramps + Km 50 Exit Ramps
@@ -714,10 +970,14 @@
     const underFlyover = zHint !== undefined && zHint < 3.4 && Math.hypot(x - pt25.x, y - pt25.y) < 34;
     if (!underFlyover) {
       const exp = sampleExpressway(x, y);
-      if (exp) {
+      if (exp && (exp.roadType !== "field" || x < 1940 || x > 2060)) {
         return { ...exp, ...SURFACES[exp.surfaceType] };
       }
     }
+
+    // 3b. Madhwa Mafi 2 km Off-Road Route, Temple Courtyard & Village Road Network
+    const madhwa = sampleMadhwaTrack(x, y);
+    if (madhwa) return madhwa;
 
     // 4. House Access Road, Km 25 Flyover Underpass & Km 50 Service Loop segments
     let bestRoad = null;
@@ -958,6 +1218,14 @@
         }
       }
     }
+    // 5. Madhwa Mafi Temple, Gateway & Village Building Colliders
+    const mCols = MADHWA_DATA.colliders;
+    for (let ci = 0; ci < mCols.length; ci++) {
+      const bc = mCols[ci];
+      if (Math.abs(sim.pos.x - bc.x) < bc.rx + 2.2 && Math.abs(sim.pos.y - bc.y) < bc.ry + 2.2) {
+        pushOutLocalBox(sim, bc.x, bc.y, 1, 0, 0, 1, -bc.rx, bc.rx, -bc.ry, bc.ry, 0.25);
+      }
+    }
   }
 
   ApexSim.Track = {
@@ -974,6 +1242,7 @@
     TURNAROUND,
     ROAD_SEGMENTS,
     COLLIDERS,
+    MADHWA_DATA,
     getPointAtS,
     getExpresswayProfileAtS,
     isMedianOpenAtS,
