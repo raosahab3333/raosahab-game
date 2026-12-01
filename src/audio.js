@@ -19,7 +19,7 @@
     { key: "diesel_idle", url: "assets/audio/diesel_idle.mp3", group: "diesel", rpm: 780 },
     { key: "diesel_tdi", url: "assets/audio/diesel_tdi.mp3", group: "diesel", rpm: 1850 },
     // Dedicated Scorpio-N 2.2L mHawk CRDi single-source diesel asset (zero overlapping multi-band echo)
-    { key: "scorpio_mhawk", url: "assets/audio/scorpio_mhawk.mp3", group: "scorpio_primary", rpm: 1850 },
+    { key: "scorpio_mhawk", url: "assets/audio/scorpio_mhawk.wav", group: "scorpio_primary", rpm: 780 },
     { key: "scorpio_start", url: "assets/audio/scorpio_start.wav", group: "scorpio_oneshot", rpm: 0 },
     { key: "scorpio_stop", url: "assets/audio/scorpio_stop.wav", group: "scorpio_oneshot", rpm: 0 },
   ];
@@ -297,6 +297,13 @@
       master.gain.value = engine.muted ? 0 : 0.36;
       master.connect(ctx.destination);
       engine.masterGain = master;
+      if (ctx.createAnalyser) {
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 1024;
+        master.connect(analyser);
+        engine.analyser = analyser;
+        engine.analyserBuf = new Float32Array(analyser.fftSize);
+      }
 
       // Cabin vs Exterior Acoustic Bus (lowpass acoustic windshield damping in cockpit + distance attenuation outside)
       const worldBus = ctx.createGain();
@@ -777,21 +784,21 @@
         const sinceStart = engine.scorpioStartTime >= 0 ? (now - engine.scorpioStartTime) : 99;
         const startFade = sinceStart < 0.50 ? 0.0 : M.clamp((sinceStart - 0.50) / 0.25, 0, 1);
 
-        // Restrained 2.2L mHawk diesel pitch curve (0.54x deep idle rumble -> 1.46x redline clatter, never petrol screaming)
+        // Restrained 2.2L mHawk diesel pitch curve (0.96x natural idle -> 1.98x redline clatter, never petrol screaming)
         const rpmSpan = M.clamp((rpm - 750) / 3750, 0, 1);
-        const dieselRate = 0.54 + 0.92 * Math.pow(rpmSpan, 0.88);
+        const dieselRate = 0.96 + 1.02 * Math.pow(rpmSpan, 0.85);
         engine.scorpioPrimarySrc.playbackRate.setTargetAtTime(dieselRate, now, 0.035);
 
-        // Dynamic diesel clatter & tone shaping (stronger mid-clatter under load, quiet warm idle, soft decel)
-        const clatterDb = isDecel ? 0.0 : (1.2 + 4.3 * load * M.clamp(0.4 + 0.6 * rpmNorm, 0, 1));
+        // Dynamic diesel clatter & tone shaping (stronger mid-clatter under load, steady warm idle, soft decel)
+        const clatterDb = isDecel ? 0.5 : (1.5 + 4.5 * load * M.clamp(0.4 + 0.6 * rpmNorm, 0, 1));
         engine.scorpioClatterEQ.gain.setTargetAtTime(clatterDb, now, 0.05);
         engine.scorpioSubEQ.gain.setTargetAtTime(inCabin ? 1.5 : 3.2, now, 0.05);
 
-        const toneFreq = (310 + rpmNorm * 980 * (0.40 + 0.60 * load)) * (isDecel ? 0.72 : 1.0) * cruiseFactor;
+        const toneFreq = (650 + rpmNorm * 1450 * (0.45 + 0.55 * load)) * (isDecel ? 0.72 : 1.0) * cruiseFactor;
         engine.scorpioToneFilter.frequency.setTargetAtTime(toneFreq, now, 0.045);
 
-        const idleGain = 0.36;
-        const loadGain = 0.42 + 0.34 * load;
+        const idleGain = 0.45;
+        const loadGain = 0.56 + 0.36 * load;
         const bodyGain = M.lerp(idleGain, loadGain, 1 - idleBlend);
         const masterOut = running ? bodyGain * startFade * shiftDip * cruiseFactor * limiterMod : 0;
         engine.scorpioMasterGain.gain.setTargetAtTime(masterOut, now, 0.04);
@@ -1041,6 +1048,13 @@
         sampleMasterGain: engine.sampleMasterGain ? Number(engine.sampleMasterGain.gain.value.toFixed(4)) : 0,
         scorpioMasterGain: engine.scorpioMasterGain ? Number(engine.scorpioMasterGain.gain.value.toFixed(4)) : 0,
         scorpioHasPrimary: !!engine.scorpioPrimarySrc,
+        outputRms: (() => {
+          if (!engine.analyser || !engine.analyserBuf) return 0;
+          engine.analyser.getFloatTimeDomainData(engine.analyserBuf);
+          let s = 0;
+          for (let i = 0; i < engine.analyserBuf.length; i++) s += engine.analyserBuf[i] * engine.analyserBuf[i];
+          return Number(Math.sqrt(s / engine.analyserBuf.length).toFixed(4));
+        })(),
       }),
     };
   }
