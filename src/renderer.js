@@ -583,29 +583,12 @@
 
       // Headlights (0 = off, 1 = low beam, 2 = high beam), DRL & Fog Lamps
       const hlMode = sim.lighting.headlights;
-      const isPowered = !!(sim.drivetrain.engineRunning || sim.controls.ignition || hlMode > 0 || sim.lighting.fog);
-      const drlOn = (sim.lighting.drl !== false) && isPowered;
+      const drlOn = sim.lighting.drl !== false;
       const fogOn = !!sim.lighting.fog;
       const auxBar = !!sim.lighting.auxLightBar;
       const hlHex = sim.setup && sim.setup.headlightStyle === "ice_led" ? 0xdbeafe : sim.setup && sim.setup.headlightStyle === "warm_rally" ? 0xfef3c7 : 0xfff6e8;
-      const isDefOcta = !!(parts.custom && parts.custom.isDefenderDisplay);
       setEmissive(parts.headMat, hlMode === 2 ? 3.8 : hlMode === 1 ? 2.1 : 0.12);
-      setEmissive(parts.drlMat, isDefOcta
-        ? (fogOn ? 4.4 : (drlOn ? (hlMode > 0 ? 3.8 : 3.2) : 0.04))
-        : (fogOn ? 3.2 : (drlOn ? (hlMode > 0 ? 2.2 : 1.5) : 0.05)));
-      if (parts.custom && parts.custom.drlHalos) {
-        const halos = parts.custom.drlHalos;
-        const blinkOnNow = sim.lighting.indicatorPhase < 0.5;
-        const leftInd = (sim.lighting.leftIndicator || sim.lighting.hazards) && blinkOnNow;
-        const rightInd = (sim.lighting.rightIndicator || sim.lighting.hazards) && blinkOnNow;
-        const baseOp = fogOn ? 0.50 : hlMode === 2 ? 0.48 : hlMode === 1 ? 0.40 : 0.30;
-        halos[0].visible = drlOn;
-        halos[1].visible = drlOn;
-        if (drlOn) {
-          halos[0].material.opacity = leftInd ? 0.10 : baseOp;
-          halos[1].material.opacity = rightInd ? 0.10 : baseOp;
-        }
-      }
+      setEmissive(parts.drlMat, fogOn ? 3.2 : (drlOn ? (hlMode > 0 ? 2.2 : 1.5) : 0.05));
       const spotInt = (hlMode === 2 ? 5.2 : hlMode === 1 ? 2.6 : 0) + (fogOn ? 1.2 : 0) + (auxBar && sim.setup && sim.setup.roofLightBar ? 2.8 : 0);
       headSpot.visible = spotInt > 0;
       if (headSpot.visible) {
