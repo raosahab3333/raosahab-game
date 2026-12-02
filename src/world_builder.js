@@ -9,40 +9,52 @@
     c.width = 512;
     c.height = 512;
     const ctx = c.getContext("2d");
-    ctx.fillStyle = isDark ? "#434850" : "#555b65";
+    ctx.fillStyle = isDark ? "#3f444c" : "#505660";
     ctx.fillRect(0, 0, 512, 512);
     // Longitudinal roller & tyre-track wear bands
     for (let s = 0; s < 32; s++) {
       const yBand = (s / 32) * 512;
-      ctx.fillStyle = s % 2 === 0 ? "rgba(255,255,255,0.028)" : "rgba(0,0,0,0.045)";
+      ctx.fillStyle = s % 2 === 0 ? "rgba(255,255,255,0.025)" : "rgba(0,0,0,0.048)";
       ctx.fillRect(0, yBand, 512, 8 + (s % 5));
+    }
+    // Realistic bitumen repaired patches & worn edge strips
+    for (let p = 0; p < 7; p++) {
+      const px = (p * 79 + 24) % 440;
+      const py = (p * 113 + 18) % 440;
+      const pw = 28 + (p % 3) * 22;
+      const ph = 42 + (p % 4) * 26;
+      ctx.fillStyle = p % 2 === 0 ? "rgba(26,29,34,0.28)" : "rgba(58,62,68,0.24)";
+      ctx.fillRect(px, py, pw, ph);
+      ctx.strokeStyle = "rgba(18,20,24,0.36)";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(px, py, pw, ph);
     }
     // Subtle dark tyre-polish strips
     for (const tx of [96, 176, 336, 416]) {
-      const g = ctx.createLinearGradient(tx - 24, 0, tx + 24, 0);
+      const g = ctx.createLinearGradient(tx - 26, 0, tx + 26, 0);
       g.addColorStop(0, "rgba(0,0,0,0)");
-      g.addColorStop(0.5, "rgba(18,22,28,0.14)");
+      g.addColorStop(0.5, "rgba(16,19,24,0.18)");
       g.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = g;
-      ctx.fillRect(tx - 24, 0, 48, 512);
+      ctx.fillRect(tx - 26, 0, 52, 512);
     }
     // Mineral stone aggregate flecks (visible cleanly across mip levels)
-    for (let i = 0; i < 18000; i++) {
-      const v = (isDark ? 44 : 58) + Math.floor(Math.random() * 72);
+    for (let i = 0; i < 20000; i++) {
+      const v = (isDark ? 42 : 55) + Math.floor(Math.random() * 76);
       const sz = i % 6 === 0 ? 3 : 2;
-      ctx.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
+      ctx.fillStyle = `rgb(${v},${v + 2},${v + 4})`;
       ctx.fillRect(Math.random() * 512, Math.random() * 512, sz, sz);
     }
-    // Subtle hairline bitumen seams
-    ctx.strokeStyle = "rgba(22,24,28,0.22)";
-    ctx.lineWidth = 1;
-    for (let k = 0; k < 10; k++) {
+    // Subtle hairline bitumen cracks & tar seams
+    ctx.strokeStyle = "rgba(18,20,24,0.28)";
+    ctx.lineWidth = 1.2;
+    for (let k = 0; k < 14; k++) {
       ctx.beginPath();
       let x = Math.random() * 512;
       let y = Math.random() * 512;
       ctx.moveTo(x, y);
       for (let seg = 0; seg < 4; seg++) {
-        x += (Math.random() - 0.5) * 46;
+        x += (Math.random() - 0.5) * 48;
         y += 14 + Math.random() * 24;
         ctx.lineTo(x, y);
       }
@@ -51,7 +63,7 @@
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(7, 7);
-    tex.anisotropy = 2;
+    tex.anisotropy = 4;
     return tex;
   }
 
@@ -60,34 +72,39 @@
     c.width = 512;
     c.height = 512;
     const ctx = c.getContext("2d");
-    ctx.fillStyle = "#889674";
+    ctx.fillStyle = "#7d8b66";
     ctx.fillRect(0, 0, 512, 512);
-    // Soft soil & grass patches
-    for (let i = 0; i < 140; i++) {
+    // Cultivated Western UP field plough furrows & crop tone bands
+    for (let f = 0; f < 64; f++) {
+      ctx.fillStyle = f % 2 === 0 ? "rgba(62,78,42,0.12)" : "rgba(148,136,84,0.10)";
+      ctx.fillRect(0, f * 8, 512, 4);
+    }
+    // Soft soil, mustard-ochre & grass patches
+    for (let i = 0; i < 160; i++) {
       const x = Math.random() * 512;
       const y = Math.random() * 512;
-      const r = 18 + Math.random() * 44;
+      const r = 18 + Math.random() * 46;
       const g = ctx.createRadialGradient(x, y, 2, x, y, r);
       const warm = i % 3 === 0;
-      g.addColorStop(0, warm ? "rgba(138,128,88,0.22)" : "rgba(74,104,58,0.22)");
+      g.addColorStop(0, warm ? "rgba(142,124,78,0.26)" : "rgba(66,94,48,0.24)");
       g.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = g;
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
     }
-    // Fine grass blades & soil grain
-    for (let i = 0; i < 14000; i++) {
+    // Fine grass blades & dry soil grain
+    for (let i = 0; i < 15000; i++) {
       const x = Math.random() * 512;
       const y = Math.random() * 512;
-      const v = 105 + Math.floor(Math.random() * 68);
-      ctx.fillStyle = i % 4 === 0 ? `rgba(${v + 12},${v},${v - 28},0.35)` : `rgba(${v - 18},${v + 14},${v - 32},0.35)`;
+      const v = 96 + Math.floor(Math.random() * 68);
+      ctx.fillStyle = i % 4 === 0 ? `rgba(${v + 16},${v + 2},${v - 28},0.36)` : `rgba(${v - 16},${v + 10},${v - 30},0.36)`;
       ctx.fillRect(x, y, 2, 4);
     }
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(repX, repY);
-    tex.anisotropy = 2;
+    tex.anisotropy = 4;
     return tex;
   }
 
@@ -96,16 +113,26 @@
     c.width = 256;
     c.height = 256;
     const ctx = c.getContext("2d");
-    ctx.fillStyle = "#b9b09f";
+    ctx.fillStyle = "#a39782";
     ctx.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 7500; i++) {
-      const v = 115 + Math.floor(Math.random() * 95);
-      ctx.fillStyle = `rgb(${v},${v - 4},${v - 12})`;
-      ctx.fillRect(Math.random() * 256, Math.random() * 256, i % 3 === 0 ? 3 : 2, 2);
+    // Longitudinal dirt wheel ruts & dusty gravel bands
+    for (const rx of [68, 184]) {
+      const g = ctx.createLinearGradient(rx - 28, 0, rx + 28, 0);
+      g.addColorStop(0, "rgba(0,0,0,0)");
+      g.addColorStop(0.5, "rgba(74,64,50,0.26)");
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(rx - 28, 0, 56, 256);
+    }
+    // Loose stones & gravel flecks
+    for (let i = 0; i < 9000; i++) {
+      const v = 96 + Math.floor(Math.random() * 102);
+      ctx.fillStyle = `rgb(${v},${v - 6},${v - 16})`;
+      ctx.fillRect(Math.random() * 256, Math.random() * 256, i % 4 === 0 ? 4 : 2, i % 5 === 0 ? 3 : 2);
     }
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.anisotropy = 2;
+    tex.anisotropy = 4;
     return tex;
   }
 
@@ -114,12 +141,12 @@
     c.width = 128;
     c.height = 256;
     const ctx = c.getContext("2d");
-    ctx.fillStyle = "#5a4232";
+    ctx.fillStyle = "#513b2c";
     ctx.fillRect(0, 0, 128, 256);
-    for (let i = 0; i < 220; i++) {
-      const v = 45 + Math.floor(Math.random() * 48);
-      ctx.fillStyle = `rgb(${v + 16},${v + 4},${v - 4})`;
-      ctx.fillRect(Math.random() * 128, Math.random() * 256, 2 + (i % 3), 16 + (i % 24));
+    for (let i = 0; i < 280; i++) {
+      const v = 38 + Math.floor(Math.random() * 52);
+      ctx.fillStyle = i % 5 === 0 ? `rgb(${v + 12},${v + 14},${v})` : `rgb(${v + 16},${v + 4},${v - 4})`;
+      ctx.fillRect(Math.random() * 128, Math.random() * 256, 2 + (i % 3), 16 + (i % 26));
     }
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
@@ -131,12 +158,12 @@
     c.width = 256;
     c.height = 256;
     const ctx = c.getContext("2d");
-    ctx.fillStyle = "#3c7a34";
+    ctx.fillStyle = "#35682e";
     ctx.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 2600; i++) {
-      const g = 75 + Math.floor(Math.random() * 75);
-      const r = Math.floor(g * 0.55);
-      const b = Math.floor(g * 0.42);
+    for (let i = 0; i < 3200; i++) {
+      const g = 66 + Math.floor(Math.random() * 72);
+      const r = Math.floor(g * (i % 7 === 0 ? 0.72 : 0.56));
+      const b = Math.floor(g * 0.40);
       ctx.fillStyle = `rgb(${r},${g},${b})`;
       ctx.beginPath();
       ctx.arc(Math.random() * 256, Math.random() * 256, 2 + (i % 4), 0, Math.PI * 2);
@@ -1119,12 +1146,12 @@
     const skirtMat = new THREE.MeshStandardMaterial({ map: reg.terrainTex || null, vertexColors: true, roughness: 0.96, metalness: 0.0 });
 
     const dashGeo = new THREE.BoxGeometry(0.18, 0.025, 3.2);
-    const dashMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+    const dashMat = new THREE.MeshBasicMaterial({ color: 0xe8edf2 });
     const lineWhiteGeo = new THREE.BoxGeometry(0.18, 0.022, 1.03);
     const lineYellowGeo = new THREE.BoxGeometry(0.16, 0.022, 1.03);
-    const lineYellowMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    const lineYellowMat = new THREE.MeshBasicMaterial({ color: 0xeab308 });
     const studGeo = new THREE.BoxGeometry(0.14, 0.03, 0.14);
-    const studMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 1.25 });
+    const studMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 1.1 });
 
     const medianCurbGeo = new THREE.BoxGeometry(1.9, 0.24, 1.03);
     const medianCurbMat = new THREE.MeshStandardMaterial({ color: 0x4b5c43, roughness: 0.92 });
@@ -1132,14 +1159,14 @@
     const medianWallMat = new THREE.MeshStandardMaterial({ map: plasterTex, color: 0xcbd5e1, roughness: 0.82 });
 
     const barrierGeo = new THREE.BoxGeometry(0.18, 0.38, 1.03);
-    const barrierMat = new THREE.MeshStandardMaterial({ color: 0xd1d7e0, metalness: 0.44, roughness: 0.38 });
+    const barrierMat = new THREE.MeshStandardMaterial({ color: 0xbec6d0, metalness: 0.52, roughness: 0.44 });
     const barrierPostGeo = new THREE.BoxGeometry(0.12, 0.88, 0.14);
     const barrierPostMat = new THREE.MeshStandardMaterial({ color: 0x7c8591, metalness: 0.55, roughness: 0.42 });
     const barrierRefGeo = new THREE.BoxGeometry(0.22, 0.09, 0.16);
     const barrierRefMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.48, roughness: 0.35 });
 
     const shrubGeo = new THREE.IcosahedronGeometry(0.62, 0);
-    const shrubMat = new THREE.MeshStandardMaterial({ map: reg.foliageTex || null, color: 0xffffff, roughness: 0.88 });
+    const shrubMat = new THREE.MeshStandardMaterial({ map: reg.foliageTex || null, color: 0xdde8d2, roughness: 0.90 });
     const poleMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.68, roughness: 0.32 });
     const poleGeo = new THREE.CylinderGeometry(0.11, 0.16, 8.5, 6);
     const armGeo = new THREE.BoxGeometry(4.6, 0.14, 0.16);
@@ -1159,7 +1186,7 @@
       { geo: new THREE.IcosahedronGeometry(1.40, 0), matrix: new THREE.Matrix4().makeTranslation(0.55, 0.25, 1.15) },
       { geo: new THREE.IcosahedronGeometry(1.35, 0), matrix: new THREE.Matrix4().makeTranslation(-0.65, 0.15, -1.05) },
     ], false);
-    const treeCrownMat = new THREE.MeshStandardMaterial({ map: reg.foliageTex || null, color: 0xffffff, roughness: 0.88 });
+    const treeCrownMat = new THREE.MeshStandardMaterial({ map: reg.foliageTex || null, color: 0xdde8d2, roughness: 0.90 });
     const pylonBodyGeo = new THREE.CylinderGeometry(0.35, 1.6, 26, 4);
     const pylonArmGeo = new THREE.BoxGeometry(10.5, 0.45, 0.6);
     const pylonMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.65, roughness: 0.42 });

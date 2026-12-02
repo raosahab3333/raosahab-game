@@ -258,8 +258,9 @@
       const board = new THREE.Mesh(
         new THREE.BoxGeometry(6.2, 2.0, 0.16),
         new THREE.MeshStandardMaterial({
-          map: makeHindiSignTex("← MILAK MADHWA", "LEFT EXIT · 140 M AHEAD", "#15803d", "#ffffff", 512, 160),
-          roughness: 0.45,
+          map: makeHindiSignTex("MILAK MADHWA →", "EXIT AHEAD · 140 M", "#15803d", "#ffffff", 512, 160),
+          roughness: 0.34,
+          metalness: 0.22,
         })
       );
       board.position.set(0, 4.4, 0);
