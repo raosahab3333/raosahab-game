@@ -3228,6 +3228,19 @@ body.cinematic-active #mob-top-right,
 body.cinematic-active #mob-paint-btn,
 body.cinematic-active #mob-cluster { display: none !important; }
 
+/* In FPP (Cockpit) mode: hide all telemetry/info overlays, keep only driving & vehicle controls */
+body.fpp-active #left-hud,
+body.fpp-active #bottom-hud,
+body.fpp-active #fps-counter,
+body.fpp-active #perf-monitor,
+body.fpp-active #journey-hud,
+body.fpp-active #mob-left-info,
+body.fpp-active #mob-road-info,
+body.fpp-active #mob-top-center,
+body.fpp-active #mob-paint-btn,
+body.fpp-active #mob-cluster,
+body.fpp-active .mob-radio-strip { display: none !important; }
+
 /* Cinematic overlay – fixed bottom-centre strip */
 .cinematic-overlay {
   position: fixed;

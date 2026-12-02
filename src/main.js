@@ -87,7 +87,11 @@
     let smoothThrottle = 0;
     let smoothBrake = 0;
 
-    const refreshHUD = () => ui.updateHUD(sim, renderer.getCameraMode());
+    const refreshHUD = () => {
+      const cm = renderer.getCameraMode ? renderer.getCameraMode() : null;
+      document.body.classList.toggle("fpp-active", !!(cm && cm.id === "cockpit"));
+      ui.updateHUD(sim, cm);
+    };
 
     /* ── Cinematic Camera Sync (Integrated in Camera Switch) ──────── */
     let cinematicActive = false;
@@ -100,9 +104,11 @@
     function syncCinematicUI() {
       const cineOn = !!(renderer.isCinematic && renderer.isCinematic());
       const shootOn = !!(renderer.isCinematicShoot && renderer.isCinematicShoot());
+      const camNow = renderer.getCameraMode ? renderer.getCameraMode() : null;
       cinematicActive = cineOn || shootOn;
       document.body.classList.toggle("cinematic-active", cinematicActive);
       document.body.classList.toggle("cinematic-shoot-active", shootOn);
+      document.body.classList.toggle("fpp-active", !!(camNow && camNow.id === "cockpit"));
       if (cineOverlay) cineOverlay.classList.toggle("hidden", !cinematicActive);
       if (btnCineExit) btnCineExit.textContent = shootOn ? "EXIT MODE" : "✕ EXIT";
     }
