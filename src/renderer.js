@@ -94,15 +94,15 @@
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 1024, 512);
 
-    // Soft layered cumulus & cirrus cloud wisps
-    for (let i = 0; i < 42; i++) {
-      const cx = (i * 113 + 37) % 1024;
-      const cy = 92 + ((i * 47) % 118);
-      const rx = 46 + (i % 5) * 18;
-      const ry = 10 + (i % 4) * 5;
+    // High-altitude dreamy cirrus streaks
+    for (let i = 0; i < 36; i++) {
+      const cx = (i * 139 + 29) % 1024;
+      const cy = 48 + ((i * 31) % 105);
+      const rx = 74 + (i % 5) * 26;
+      const ry = 8 + (i % 3) * 4;
       const cg = ctx.createRadialGradient(cx, cy, 2, cx, cy, rx);
-      cg.addColorStop(0, "rgba(255,255,255,0.34)");
-      cg.addColorStop(0.6, "rgba(255,252,245,0.14)");
+      cg.addColorStop(0, "rgba(255,253,249,0.44)");
+      cg.addColorStop(0.55, "rgba(244,248,255,0.20)");
       cg.addColorStop(1, "rgba(255,255,255,0)");
       ctx.fillStyle = cg;
       ctx.save();
@@ -112,6 +112,49 @@
       ctx.arc(0, 0, rx, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
+    }
+
+    // Dreamy billowing cumulus cloud banks down to the horizon (y = 120..244)
+    for (let cIdx = 0; cIdx < 28; cIdx++) {
+      const baseX = (cIdx * 157 + 44) % 1024;
+      const baseY = 128 + ((cIdx * 37) % 110);
+      const puffs = 5 + (cIdx % 4);
+      // Soft cool cloud underside shadow
+      for (let p = 0; p < puffs; p++) {
+        const ox = baseX + (p - puffs * 0.5) * 22;
+        const oy = baseY + 6 + (p % 2) * 3;
+        const r = 24 + ((cIdx + p) % 4) * 9;
+        const sg = ctx.createRadialGradient(ox, oy, 2, ox, oy, r);
+        sg.addColorStop(0, "rgba(186,204,228,0.42)");
+        sg.addColorStop(0.65, "rgba(196,212,234,0.16)");
+        sg.addColorStop(1, "rgba(196,212,234,0)");
+        ctx.fillStyle = sg;
+        ctx.save();
+        ctx.translate(ox, oy);
+        ctx.scale(1.35, 0.52);
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      // Sunlit fluffy white-cream tops
+      for (let p = 0; p < puffs; p++) {
+        const ox = baseX + (p - puffs * 0.5) * 20;
+        const oy = baseY - Math.sin((p / Math.max(1, puffs - 1)) * Math.PI) * 14;
+        const r = 22 + ((cIdx * 3 + p) % 4) * 10;
+        const wg = ctx.createRadialGradient(ox, oy - r * 0.15, 2, ox, oy, r);
+        wg.addColorStop(0, "rgba(255,254,250,0.74)");
+        wg.addColorStop(0.52, "rgba(255,252,246,0.38)");
+        wg.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = wg;
+        ctx.save();
+        ctx.translate(ox, oy);
+        ctx.scale(1.25, 0.62);
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
     }
 
     const sunGrad = ctx.createRadialGradient(680, 192, 4, 680, 192, 120);
