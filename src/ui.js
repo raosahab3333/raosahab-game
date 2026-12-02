@@ -753,17 +753,24 @@
     const modeButtons = Array.from(document.querySelectorAll("[data-devmode]"));
     let rotateDismissed = false;
     let currentDeviceMode = "pc";
+    let preferredOrient = "landscape";
 
     // ── Fullscreen helpers ──────────────────────────────────────────────
+    function lockPreferredOrientation() {
+      if (currentDeviceMode === "mobile" && screen.orientation && screen.orientation.lock) {
+        screen.orientation.lock(preferredOrient).catch(() => {});
+      }
+    }
     function tryRequestFullscreen() {
       const el = document.documentElement;
       const req = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen;
-      if (!req) return;
+      if (!req) {
+        lockPreferredOrientation();
+        return;
+      }
       try {
         Promise.resolve(req.call(el)).then(() => {
-          if (currentDeviceMode === "mobile" && screen.orientation && screen.orientation.lock) {
-            screen.orientation.lock("landscape").catch(() => {});
-          }
+          lockPreferredOrientation();
         }).catch(() => {});
       } catch (_) {}
     }
@@ -793,10 +800,31 @@
       document.addEventListener("webkitfullscreenchange", updateFsIcon);
     }
 
+    // Portrait / Landscape orientation toggle button (mobile fullscreen)
+    const btnMobOrient = document.getElementById("mob-orient");
+    if (btnMobOrient) {
+      const syncOrientBtn = () => {
+        const isPort = preferredOrient === "portrait";
+        btnMobOrient.textContent = isPort ? "↻ LAND" : "↻ PORT";
+        btnMobOrient.classList.toggle("active", isPort);
+      };
+      btnMobOrient.addEventListener("click", () => {
+        preferredOrient = preferredOrient === "portrait" ? "landscape" : "portrait";
+        syncOrientBtn();
+        if (preferredOrient === "portrait" && rotateBanner) {
+          rotateDismissed = true;
+          rotateBanner.classList.add("hidden");
+        }
+        if (isFullscreen()) lockPreferredOrientation();
+        else tryRequestFullscreen();
+      });
+      syncOrientBtn();
+    }
+
     function updateRotateSuggestion() {
       if (!rotateBanner) return;
       const isPortrait = global.innerHeight > global.innerWidth;
-      const shouldShow = currentDeviceMode === "mobile" && isPortrait && !rotateDismissed;
+      const shouldShow = currentDeviceMode === "mobile" && isPortrait && !rotateDismissed && preferredOrient !== "portrait";
       rotateBanner.classList.toggle("hidden", !shouldShow);
       checkAutoFullscreen();
     }
