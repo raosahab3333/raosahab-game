@@ -1065,7 +1065,7 @@
         inertiaKgM2: 1.85,
       },
       rear: {
-        radiusM: 0.760,
+        radiusM: 0.775,
         widthM: 0.305,
         verticalStiffnessNPerM: 215000,
         verticalDamping: 520,

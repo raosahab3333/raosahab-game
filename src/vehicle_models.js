@@ -2964,6 +2964,7 @@
           // Mount Front Left & Front Right wheels (1.16x rugged off-road stance, centered 100% at spinGroup 0,0,0)
           const invCar = new THREE.Matrix4().copy(carRoot.matrixWorld).invert();
           const TYRE_BOOST = 1.08;
+          let frontVisDiam = 0;
           const mountWheelGroup = (wNode, cornerIdx) => {
             if (!wNode) return;
             const c = corners[cornerIdx];
@@ -2981,6 +2982,7 @@
             if (wNode.parent) wNode.parent.remove(wNode);
             c.spinGroup.updateMatrixWorld(true);
             const mBox = new THREE.Box3().setFromObject(mount);
+            if (!frontVisDiam && !mBox.isEmpty()) frontVisDiam = mBox.max.y - mBox.min.y;
             const mCenterW = mBox.getCenter(new THREE.Vector3());
             const spinPosW = c.spinGroup.getWorldPosition(new THREE.Vector3());
             const offL = c.spinGroup.worldToLocal(spinPosW.clone()).sub(c.spinGroup.worldToLocal(mCenterW.clone()));
@@ -3010,8 +3012,14 @@
                 grp.add(split);
               });
               c.spinGroup.updateMatrixWorld(true);
-              const mBox = new THREE.Box3().setFromObject(grp);
+              let mBox = new THREE.Box3().setFromObject(grp);
               if (!mBox.isEmpty()) {
+                const rearVisDiam = mBox.max.y - mBox.min.y;
+                if (frontVisDiam > 0.2 && rearVisDiam > 0.2) {
+                  grp.scale.multiplyScalar(frontVisDiam / rearVisDiam);
+                  c.spinGroup.updateMatrixWorld(true);
+                  mBox = new THREE.Box3().setFromObject(grp);
+                }
                 const mCenterW = mBox.getCenter(new THREE.Vector3());
                 const spinPosW = c.spinGroup.getWorldPosition(new THREE.Vector3());
                 const offL = c.spinGroup.worldToLocal(spinPosW.clone()).sub(c.spinGroup.worldToLocal(mCenterW.clone()));
