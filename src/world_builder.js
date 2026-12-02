@@ -783,21 +783,21 @@
     // Grand Entrance Steps, Landing & Luxury Double-Leaf Teak Main Door with Sidelights & Sconces
     pushBox(stoneBuckets, hb.cx, frontY - 0.50, 0.10, 5.2, 1.3, 0.20);
     pushBox(stoneBuckets, hb.cx, frontY - 0.28, 0.28, 4.5, 0.9, 0.18);
-    // Charcoal architectural portal surround + warm overhead lintel accent
-    pushBox(slateBuckets, hb.cx, frontY - 0.16, 1.92, 4.10, 0.24, 3.12);
-    pushBox(glowBuckets, hb.cx, frontY - 0.29, 3.36, 3.80, 0.08, 0.06);
+    // Charcoal architectural portal surround + warm overhead lintel accent (non-coplanar offsets prevent Z-fighting)
+    pushBox(slateBuckets, hb.cx, frontY - 0.16, 1.92, 4.10, 0.20, 3.12);
+    pushBox(glowBuckets, hb.cx, frontY - 0.29, 3.36, 3.80, 0.06, 0.06);
     // Double-leaf teakwood entrance door + decorative brass strips & vertical pull handles
-    pushBox(woodBuckets, hb.cx - 0.66, frontY - 0.20, 1.82, 1.24, 0.16, 2.86);
-    pushBox(woodBuckets, hb.cx + 0.66, frontY - 0.20, 1.82, 1.24, 0.16, 2.86);
+    pushBox(woodBuckets, hb.cx - 0.66, frontY - 0.23, 1.82, 1.24, 0.14, 2.86);
+    pushBox(woodBuckets, hb.cx + 0.66, frontY - 0.23, 1.82, 1.24, 0.14, 2.86);
     for (const hz of [0.95, 1.82, 2.68]) {
-      pushBox(brassBuckets, hb.cx - 0.66, frontY - 0.29, hz, 1.04, 0.03, 0.04);
-      pushBox(brassBuckets, hb.cx + 0.66, frontY - 0.29, hz, 1.04, 0.03, 0.04);
+      pushBox(brassBuckets, hb.cx - 0.66, frontY - 0.315, hz, 1.04, 0.03, 0.04);
+      pushBox(brassBuckets, hb.cx + 0.66, frontY - 0.315, hz, 1.04, 0.03, 0.04);
     }
-    pushBox(brassBuckets, hb.cx - 0.14, frontY - 0.30, 1.68, 0.06, 0.08, 1.05);
-    pushBox(brassBuckets, hb.cx + 0.14, frontY - 0.30, 1.68, 0.06, 0.08, 1.05);
+    pushBox(brassBuckets, hb.cx - 0.14, frontY - 0.34, 1.68, 0.06, 0.06, 1.05);
+    pushBox(brassBuckets, hb.cx + 0.14, frontY - 0.34, 1.68, 0.06, 0.06, 1.05);
     // Flanking tinted sidelight glass panels + warm exterior wall sconces
     for (const sx of [-1.62, 1.62]) {
-      pushBox(glassBuckets, hb.cx + sx, frontY - 0.20, 1.82, 0.48, 0.10, 2.82);
+      pushBox(glassBuckets, hb.cx + sx, frontY - 0.25, 1.82, 0.48, 0.06, 2.82);
     }
     for (const wx of [-2.45, 2.45]) {
       pushBox(slateBuckets, hb.cx + wx, frontY - 0.20, 2.15, 0.18, 0.14, 0.44);
