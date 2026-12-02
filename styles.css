@@ -2910,6 +2910,160 @@ body.mobile-mode .menu-actions button {
 
 
 /* ═══════════════════════════════════════════════════════════════════════════
+   MINIMAL BLACK LUXURY SHOWROOM & VEHICLE SELECTION
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+body.showroom-active #left-hud,
+body.showroom-active #top-right-toolbar,
+body.showroom-active #upper-right-stack,
+body.showroom-active #cluster-panel,
+body.showroom-active #dash-settings-panel,
+body.showroom-active #journey-hud,
+body.showroom-active #mobile-overlay,
+body.showroom-active #rotate-suggestion,
+body.showroom-active #bottom-hud,
+body.showroom-active #fps-counter {
+  display: none !important;
+}
+body.showroom-active #model-loading-pill { bottom: 96px; }
+
+.luxury-showroom-ui {
+  position: fixed;
+  inset: 0;
+  z-index: 26;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+}
+.luxury-showroom-ui.hidden { display: none !important; }
+
+.lux-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: max(20px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+  pointer-events: none;
+}
+.lux-stage.hidden { display: none !important; }
+
+.lux-top-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+.lux-brand {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.24em;
+  color: rgba(255, 255, 255, 0.92);
+}
+.lux-brand span { color: rgba(255, 255, 255, 0.50); font-weight: 600; }
+
+.lux-veh-head { display: flex; flex-direction: column; gap: 4px; }
+.lux-veh-name {
+  margin-top: 8px;
+  font-size: clamp(18px, 2.4vw, 26px);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #ffffff;
+}
+.lux-veh-specs {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: rgba(255, 255, 255, 0.58);
+}
+
+.lux-top-actions { display: flex; gap: 8px; pointer-events: auto; }
+.lux-glass-pill {
+  pointer-events: auto;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(14, 16, 20, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+.lux-glass-pill:hover { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.28); }
+
+.lux-hero-footer,
+.lux-bottom-dock {
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: rgba(10, 12, 16, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  pointer-events: auto;
+}
+
+.lux-mode-switch,
+.lux-veh-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.lux-mode-pill,
+.lux-veh-pill {
+  padding: 9px 14px;
+  border-radius: 10px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: rgba(255, 255, 255, 0.60);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.lux-mode-pill.active,
+.lux-veh-pill.active {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.26);
+  color: #ffffff;
+}
+
+.lux-drive-btn {
+  padding: 10px 24px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid #ffffff;
+  color: #090b0f;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  cursor: pointer;
+  transition: transform 0.14s ease, background 0.18s ease;
+}
+.lux-drive-btn:hover { background: #ffffff; }
+.lux-drive-btn:active { transform: scale(0.97); }
+
+@media (max-width: 680px) {
+  .lux-stage { padding: max(14px, env(safe-area-inset-top)) 14px max(16px, env(safe-area-inset-bottom)) 14px; }
+  .lux-bottom-dock, .lux-hero-footer {
+    width: 100%;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+  }
+  .lux-veh-pills { width: 100%; justify-content: space-between; }
+  .lux-veh-pill { flex: 1; padding: 9px 6px; font-size: 10px; text-align: center; }
+  .lux-drive-btn { width: 100%; padding: 12px; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
    CINEMATIC CAMERA  –  HUD hiding, overlay, exit button, shot label
    ═══════════════════════════════════════════════════════════════════════════ */
 

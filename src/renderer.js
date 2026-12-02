@@ -246,6 +246,23 @@
     scene.add(sun);
     scene.add(sun.target);
 
+    // Minimal Black Studio elements (only visible during Vehicle Selection showroom)
+    const studioBg = new THREE.Color(0x040507);
+    const studioFloor = new THREE.Mesh(
+      new THREE.CircleGeometry(14, 48),
+      new THREE.MeshStandardMaterial({ color: 0x07080b, roughness: 0.44, metalness: 0.22 })
+    );
+    studioFloor.rotation.x = -Math.PI / 2;
+    studioFloor.receiveShadow = true;
+    studioFloor.visible = false;
+    scene.add(studioFloor);
+
+    const studioRimLight = new THREE.DirectionalLight(0xe4eeff, 0.85);
+    studioRimLight.castShadow = false;
+    studioRimLight.visible = false;
+    scene.add(studioRimLight);
+    scene.add(studioRimLight.target);
+
     // Build complete Indian Open-World Map with spatial chunking & LOD controller
     const worldCtrl = ApexSim.WorldBuilder.buildWorld(scene);
 
@@ -335,6 +352,7 @@
       orbitYaw: 0.72,
       orbitPitch: 0.24,
       orbitDist: 6.4,
+      showroomMode: false,
       skidPool: createSkidPool(scene),
       smokePool: createSmokePool(scene),
       lastSkidPos: [null, null, null, null],
@@ -398,7 +416,8 @@
         state.worldCtrl.update(camera.position, gs, true);
       }
 
-      scene.fog.density = preset.fogDensity;
+      if (scene.fog) scene.fog.density = preset.fogDensity;
+      else if (state._savedFog) state._savedFog.density = preset.fogDensity;
       camera.far = dist;
       camera.updateProjectionMatrix();
       resize();
@@ -563,8 +582,16 @@
       carRoot.position.set(px3, py3, pz3);
       carRoot.quaternion.set(-poseQuat.y, poseQuat.z, -poseQuat.x, poseQuat.w);
 
-      sun.position.set(px3 + 48, py3 + 44, pz3 + 32);
-      sun.target.position.set(px3, py3, pz3);
+      if (state.showroomMode) {
+        studioFloor.position.set(px3, py3 - (sim.derived ? sim.derived.cgH : 0.92) + 0.015, pz3);
+        sun.position.set(px3 + 5, py3 + 8.5, pz3 + 6);
+        sun.target.position.set(px3, py3, pz3);
+        studioRimLight.position.set(px3 - 6, py3 + 4.5, pz3 - 6);
+        studioRimLight.target.position.set(px3, py3, pz3);
+      } else {
+        sun.position.set(px3 + 48, py3 + 44, pz3 + 32);
+        sun.target.position.set(px3, py3, pz3);
+      }
 
       const setEmissive = (matOrList, val) => {
         if (!matOrList) return;
@@ -787,9 +814,9 @@
         updateForceVectorVisuals(state.forceLines, sim);
       }
 
-      updateSkidAndSmoke(state, sim, frameDt);
+      if (!state.showroomMode) updateSkidAndSmoke(state, sim, frameDt);
       updateCamera(state, sim, frameDt);
-      if (state.worldCtrl) {
+      if (state.worldCtrl && !state.showroomMode) {
         camera.updateMatrixWorld();
         _projScreenMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
         _frustum.setFromProjectionMatrix(_projScreenMatrix);
@@ -928,6 +955,61 @@
       isCinematic: () => CAMERA_MODES[state.camIdx].id === "cinematic",
       getCinematicLabel: () => state.cinematic.getShotLabel(),
       nextCinematicShot: () => state.cinematic.nextShot(),
+      isShowroomMode: () => !!state.showroomMode,
+      setShowroomMode(enabled) {
+        const next = !!enabled;
+        if (state.showroomMode === next) return;
+        state.showroomMode = next;
+        if (next) {
+          state._savedBg = scene.background;
+          state._savedFog = scene.fog;
+          state._savedSunCol = sun.color.getHex();
+          state._savedSunInt = sun.intensity;
+          state._savedHemiSky = hemi.color.getHex();
+          state._savedHemiGnd = hemi.groundColor.getHex();
+          state._savedHemiInt = hemi.intensity;
+          scene.background = studioBg;
+          scene.fog = null;
+          sun.color.setHex(0xfffcf8);
+          sun.intensity = 1.65;
+          hemi.color.setHex(0xf1f5ff);
+          hemi.groundColor.setHex(0x090b0f);
+          hemi.intensity = 0.88;
+          const keep = new Set([carRoot, sun, sun.target, hemi, headSpot, studioFloor, studioRimLight, studioRimLight.target]);
+          state._hiddenForShowroom = [];
+          for (let i = 0; i < scene.children.length; i++) {
+            const ch = scene.children[i];
+            if (!keep.has(ch) && ch.visible) {
+              state._hiddenForShowroom.push(ch);
+              ch.visible = false;
+            }
+          }
+          studioFloor.visible = true;
+          studioRimLight.visible = true;
+          state.orbitYaw = 2.48;
+          state.orbitPitch = 0.20;
+          state.orbitDist = 6.2;
+        } else {
+          if (state._savedBg !== undefined) scene.background = state._savedBg;
+          if (state._savedFog !== undefined) scene.fog = state._savedFog;
+          if (state._savedSunCol !== undefined) sun.color.setHex(state._savedSunCol);
+          if (state._savedSunInt !== undefined) sun.intensity = state._savedSunInt;
+          if (state._savedHemiSky !== undefined) hemi.color.setHex(state._savedHemiSky);
+          if (state._savedHemiGnd !== undefined) hemi.groundColor.setHex(state._savedHemiGnd);
+          if (state._savedHemiInt !== undefined) hemi.intensity = state._savedHemiInt;
+          if (state._hiddenForShowroom) {
+            for (let i = 0; i < state._hiddenForShowroom.length; i++) {
+              state._hiddenForShowroom[i].visible = true;
+            }
+            state._hiddenForShowroom = null;
+          }
+          studioFloor.visible = false;
+          studioRimLight.visible = false;
+          state.orbitYaw = 0.72;
+          state.orbitPitch = 0.24;
+          state.orbitDist = 6.4;
+        }
+      },
     };
   }
 
@@ -1131,6 +1213,18 @@
     const upWorldIso = M.quatRotateVec(poseQuat, { x: 0, y: 0, z: 1 });
     const fwd3 = M.isoVecToThree(fwdWorldIso);
     const up3 = M.isoVecToThree(upWorldIso);
+
+    if (state.showroomMode) {
+      state.orbitYaw += dt * 0.20;
+      const r = state.camera.aspect < 1 ? state.orbitDist * 1.48 : state.orbitDist;
+      const cx = carPos3.x + r * Math.cos(state.orbitPitch) * Math.sin(state.orbitYaw);
+      const cy = carPos3.y + r * Math.sin(state.orbitPitch);
+      const cz = carPos3.z + r * Math.cos(state.orbitPitch) * Math.cos(state.orbitYaw);
+      state.camera.position.set(cx, Math.max(0.45, cy), cz);
+      state.camera.up.set(0, 1, 0);
+      state.camera.lookAt(carPos3.x, carPos3.y + 0.15, carPos3.z);
+      return;
+    }
 
     /* ── Cinematic camera override ─────────────────────────── */
     if (state.cinematic.isActive()) {

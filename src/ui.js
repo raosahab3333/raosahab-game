@@ -273,11 +273,39 @@
 
     // Populate Vehicle Catalog dynamically (grouped by model family so Defender shows all 7 factory engines cleanly)
     let currentCatalogVehicleId = "scorpio_n_z8l_4wd";
+    const luxVehName = document.getElementById("lux-veh-name");
+    const luxVehSpecs = document.getElementById("lux-veh-specs");
+    const luxVehPills = document.getElementById("lux-veh-pills");
     function renderVehicleCatalog(activeVehicleId) {
       if (activeVehicleId) currentCatalogVehicleId = activeVehicleId;
       const activeSpec = ApexSim.VEHICLES[currentCatalogVehicleId] || ApexSim.VEHICLES.scorpio_n_z8l_4wd;
       if (els.menuActiveVehName && activeSpec) els.menuActiveVehName.textContent = `Active Vehicle: ${activeSpec.name}`;
       if (els.menuActiveVehSub && activeSpec) els.menuActiveVehSub.textContent = activeSpec.subtitle;
+      if (luxVehName && activeSpec) luxVehName.textContent = activeSpec.shortName.toUpperCase();
+      if (luxVehSpecs && activeSpec) luxVehSpecs.textContent = activeSpec.subtitle;
+      if (luxVehPills) {
+        luxVehPills.innerHTML = "";
+        const allIds = ApexSim.getVehicleIds();
+        const defId = ApexSim.VEHICLES.defender_110_octa ? "defender_110_octa" : (allIds.find((id) => id.startsWith("defender_110_")) || "defender_110_d300");
+        const fortId = ApexSim.VEHICLES.fortuner_2021 ? "fortuner_2021" : (allIds.find((id) => id.includes("fortuner")) || "");
+        const choices = [
+          { id: "scorpio_n_z8l_4wd", label: "SCORPIO-N" },
+          ...(fortId ? [{ id: fortId, label: "FORTUNER" }] : []),
+          ...(ApexSim.VEHICLES[defId] ? [{ id: defId, label: "DEFENDER OCTA" }] : []),
+        ];
+        for (const ch of choices) {
+          if (!ApexSim.VEHICLES[ch.id]) continue;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          const isCur = currentCatalogVehicleId === ch.id || (ch.label === "DEFENDER OCTA" && currentCatalogVehicleId.startsWith("defender_110_"));
+          btn.className = `lux-veh-pill ${isCur ? "active" : ""}`;
+          btn.textContent = ch.label;
+          btn.addEventListener("click", () => {
+            if (callbacks.onSelectVehicle) callbacks.onSelectVehicle(ch.id);
+          });
+          luxVehPills.appendChild(btn);
+        }
+      }
       if (!els.vehicleCatalog) return;
 
       els.vehicleCatalog.innerHTML = "";
@@ -465,7 +493,62 @@
     // Wire Primary HUD Buttons
     els.zoneSelect.addEventListener("change", (e) => callbacks.onZoneChange(e.target.value));
     els.btnMenu.addEventListener("click", () => toggleMenu());
+    const luxShowroomUi = document.getElementById("luxury-showroom-ui");
+    const luxMainMenu = document.getElementById("lux-main-menu");
+    const luxVehSelect = document.getElementById("lux-veh-select");
+    const btnLuxPlay = document.getElementById("btn-lux-play");
+    const btnLuxGarage = document.getElementById("btn-lux-garage");
+    const btnLuxSettings = document.getElementById("btn-lux-settings");
+    const btnLuxSettingsMain = document.getElementById("btn-lux-settings-main");
+    const btnLuxPc = document.getElementById("btn-lux-pc");
+    const btnLuxMob = document.getElementById("btn-lux-mobile");
+    const btnCloseMainMenu = document.getElementById("btn-close-main-menu");
+    const btnMenuResume = document.getElementById("btn-menu-resume");
+
+    if (btnLuxPlay) {
+      btnLuxPlay.addEventListener("click", () => {
+        if (luxMainMenu) luxMainMenu.classList.add("hidden");
+        if (luxVehSelect) luxVehSelect.classList.remove("hidden");
+      });
+    }
+    const openShowroomSettings = () => {
+      toggleMenu(true);
+      const setTab = document.querySelector(".menu-tab[data-tab='settings']");
+      if (setTab) setTab.click();
+    };
+    if (btnLuxSettings) btnLuxSettings.addEventListener("click", openShowroomSettings);
+    if (btnLuxSettingsMain) btnLuxSettingsMain.addEventListener("click", openShowroomSettings);
+    if (btnCloseMainMenu) btnCloseMainMenu.addEventListener("click", () => toggleMenu(false));
+    if (btnMenuResume) btnMenuResume.addEventListener("click", () => {
+      if (luxShowroomUi) luxShowroomUi.classList.add("hidden");
+      callbacks.onStartDriving();
+      toggleMenu(false);
+    });
+    if (btnLuxGarage) {
+      btnLuxGarage.addEventListener("click", () => {
+        const wsBtn = document.getElementById("btn-custom");
+        if (wsBtn) wsBtn.click();
+      });
+    }
+    if (btnLuxPc && btnLuxMob) {
+      const syncLuxMode = (isMob) => {
+        btnLuxPc.classList.toggle("active", !isMob);
+        btnLuxMob.classList.toggle("active", isMob);
+      };
+      btnLuxPc.addEventListener("click", () => {
+        const pcBtn = document.getElementById("btn-mode-pc");
+        if (pcBtn) pcBtn.click();
+        syncLuxMode(false);
+      });
+      btnLuxMob.addEventListener("click", () => {
+        const mobBtn = document.getElementById("btn-mode-mobile");
+        if (mobBtn) mobBtn.click();
+        syncLuxMode(true);
+      });
+    }
+
     els.btnStartDriving.addEventListener("click", () => {
+      if (luxShowroomUi) luxShowroomUi.classList.add("hidden");
       callbacks.onStartDriving();
       toggleMenu(false);
     });

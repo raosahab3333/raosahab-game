@@ -161,6 +161,9 @@
     const ui = ApexSim.UI.createUI({
       onStartDriving() {
         audio.init();
+        document.body.classList.remove("showroom-active");
+        if (renderer.setShowroomMode) renderer.setShowroomMode(false);
+        refreshHUD();
       },
       onSelectVehicle(vehicleId) {
         selectVehicle(vehicleId);
@@ -833,6 +836,8 @@
 
     global.addEventListener("resize", () => renderer.resize());
     renderer.resize();
+    document.body.classList.add("showroom-active");
+    if (renderer.setShowroomMode) renderer.setShowroomMode(true);
 
     function readRawInputs() {
       let rawThrottle = keys[keybinds.throttle] || keys["ArrowUp"] || touchState.throttle ? 1 : 0;
@@ -913,27 +918,32 @@
         fpsAccumSec = 0;
       }
 
-      readRawInputs();
-      ApexSim.Physics.stepFrame(sim, dt);
-      if (traffic) {
-        traffic.resolvePlayerCollisions(sim);
-        const camObj = renderer.getCamera ? renderer.getCamera() : null;
-        traffic.update(dt, sim, camObj ? camObj.position : null);
+      const inShowroom = !!(renderer.isShowroomMode && renderer.isShowroomMode());
+      if (!inShowroom) {
+        readRawInputs();
+        ApexSim.Physics.stepFrame(sim, dt);
+        if (traffic) {
+          traffic.resolvePlayerCollisions(sim);
+          const camObj = renderer.getCamera ? renderer.getCamera() : null;
+          traffic.update(dt, sim, camObj ? camObj.position : null);
+        }
       }
       renderer.update(sim, dt);
-      const camNow = renderer.getCameraMode();
-      audio.update(sim, camNow ? camNow.id : "chase", renderer.getOrbitDist ? renderer.getOrbitDist() : 6.4);
+      if (!inShowroom) {
+        const camNow = renderer.getCameraMode();
+        audio.update(sim, camNow ? camNow.id : "chase", renderer.getOrbitDist ? renderer.getOrbitDist() : 6.4);
 
-      /* Update cinematic shot label */
-      if (cinematicActive && cineShotLbl) {
-        const lbl = renderer.getCinematicLabel ? renderer.getCinematicLabel() : "";
-        cineShotLbl.textContent = "CINEMATIC · " + (lbl || "Showcase");
+        /* Update cinematic shot label */
+        if (cinematicActive && cineShotLbl) {
+          const lbl = renderer.getCinematicLabel ? renderer.getCinematicLabel() : "";
+          cineShotLbl.textContent = "CINEMATIC · " + (lbl || "Showcase");
+        }
+
+        const perfData = ui.isPerfMonitorOpen()
+          ? { ...renderer.getPerfStats(), frameMs: frameMsSmoothed }
+          : null;
+        ui.updateHUD(sim, renderer.getCameraMode(), fpsSmoothed || (1 / realDt), perfData);
       }
-
-      const perfData = ui.isPerfMonitorOpen()
-        ? { ...renderer.getPerfStats(), frameMs: frameMsSmoothed }
-        : null;
-      ui.updateHUD(sim, renderer.getCameraMode(), fpsSmoothed || (1 / realDt), perfData);
 
       requestAnimationFrame(loop);
     }
