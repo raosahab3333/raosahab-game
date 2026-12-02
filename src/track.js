@@ -357,11 +357,11 @@
   const HOUSE_COMPOUND = {
     centerX: -68,
     centerY: 0,
-    yardBounds: { minX: -94, maxX: -32, minY: -15, maxY: 11 },
-    houseBox: { cx: -86, cy: 14, w: 18, d: 16, h: 7.4 },
+    yardBounds: { minX: -96, maxX: -32, minY: -15.5, maxY: 10 },
+    houseBox: { cx: -86, cy: 15.5, w: 18, d: 22, h: 8.6 },
     wallBounds: { minX: -102, maxX: -32, minY: -24, maxY: 28 },
     gateX: -32,
-    gateHalfWidth: 5.5, // Wide 11m open gate straight onto private access road
+    gateHalfWidth: 5.5, // Wide 11m open automatic-style gate straight onto private access road
   };
 
   const pt25 = getPointAtS(25000);
@@ -774,8 +774,11 @@
   const hb = HOUSE_COMPOUND.houseBox;
   const wb = HOUSE_COMPOUND.wallBounds;
   const COLLIDERS = [
-    // Main 2-Storey Residence Building
+    // Main Double-Storey Luxury Kothi Building
     { minX: hb.cx - hb.d * 0.5, maxX: hb.cx + hb.d * 0.5, minY: hb.cy - hb.w * 0.5, maxY: hb.cy + hb.w * 0.5, maxZ: hb.h + 1.5 },
+    // Covered Showcase Porch front corner pillars (leaving wide drive-through bay clear)
+    { minX: hb.cx - 6.6, maxX: hb.cx - 5.6, minY: 1.0, maxY: 2.0, maxZ: 4.4 },
+    { minX: hb.cx + 5.6, maxX: hb.cx + 6.6, minY: 1.0, maxY: 2.0, maxZ: 4.4 },
     // Compound West Back Wall, North Wall & South Wall
     { minX: wb.minX - 0.6, maxX: wb.minX + 0.6, minY: wb.minY, maxY: wb.maxY, maxZ: 2.6 },
     { minX: wb.minX, maxX: wb.maxX, minY: wb.maxY - 0.6, maxY: wb.maxY + 0.6, maxZ: 2.6 },
