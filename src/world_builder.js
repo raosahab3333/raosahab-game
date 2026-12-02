@@ -544,6 +544,8 @@
     const glassBuckets = [];
     const woodBuckets = [];
     const ironBuckets = [];
+    const brassBuckets = [];
+    const curtainBuckets = [];
     const glowBuckets = [];
 
     const pushBox = (list, isoX, isoY, isoZ, sxIso, syIso, hZ, rotZ = 0, col = null) => {
@@ -555,31 +557,111 @@
       list.push({ geo: unitBox, matrix: dummy.matrix.clone(), color: col });
     };
 
-    // Procedural Marble / Travertine Courtyard Paving Texture (zero external assets)
-    const mCan = document.createElement("canvas");
-    mCan.width = 256; mCan.height = 256;
-    const mCtx = mCan.getContext("2d");
-    mCtx.fillStyle = "#cfc6b6";
-    mCtx.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 40; i++) {
-      mCtx.strokeStyle = i % 2 === 0 ? "rgba(255,252,244,0.22)" : "rgba(120,108,92,0.12)";
-      mCtx.lineWidth = 1 + (i % 3);
-      mCtx.beginPath();
-      const y0 = (i * 19) % 256;
-      mCtx.moveTo(0, y0);
-      mCtx.bezierCurveTo(85, y0 + ((i % 5) - 2) * 8, 170, y0 - ((i % 4) - 1) * 7, 256, (y0 + 14) % 256);
-      mCtx.stroke();
-    }
-    mCtx.strokeStyle = "rgba(75,70,64,0.34)";
-    mCtx.lineWidth = 2;
-    for (let g = 0; g <= 256; g += 64) {
-      mCtx.beginPath(); mCtx.moveTo(g, 0); mCtx.lineTo(g, 256); mCtx.stroke();
-      mCtx.beginPath(); mCtx.moveTo(0, g); mCtx.lineTo(256, g); mCtx.stroke();
-    }
-    const marbleTex = new THREE.CanvasTexture(mCan);
-    marbleTex.wrapS = marbleTex.wrapT = THREE.RepeatWrapping;
-    marbleTex.repeat.set(16, 28);
-    marbleTex.anisotropy = 4;
+    // Helper: Framed Aluminium Window with Sills, Lintels, Mullions, Recessed Glass & Curtains
+    const addFramedWindow = (cx, cy, cz, spanW, hgt, facingAxis, withCurtain = true) => {
+      // facingAxis: "Y" (front/rear walls along X) or "X" (side walls along Y)
+      const isY = facingAxis === "Y";
+      const sx = isY ? spanW : 0.14;
+      const sy = isY ? 0.14 : spanW;
+      // Outer charcoal aluminium frame (top, bottom, left, right, center mullion)
+      pushBox(slateBuckets, cx, cy, cz + hgt * 0.5 - 0.04, sx, sy, 0.08);
+      pushBox(slateBuckets, cx, cy, cz - hgt * 0.5 + 0.04, sx, sy, 0.08);
+      if (isY) {
+        pushBox(slateBuckets, cx - spanW * 0.5 + 0.04, cy, cz, 0.08, 0.14, hgt);
+        pushBox(slateBuckets, cx + spanW * 0.5 - 0.04, cy, cz, 0.08, 0.14, hgt);
+        pushBox(slateBuckets, cx, cy, cz, 0.06, 0.12, hgt - 0.08);
+        // Projecting travertine sill & charcoal lintel
+        pushBox(stoneBuckets, cx, cy - 0.06, cz - hgt * 0.5 - 0.04, spanW + 0.24, 0.24, 0.08);
+        pushBox(slateBuckets, cx, cy - 0.04, cz + hgt * 0.5 + 0.04, spanW + 0.20, 0.20, 0.08);
+        pushBox(glassBuckets, cx, cy + 0.02, cz, spanW - 0.14, 0.04, hgt - 0.14);
+        if (withCurtain) {
+          pushBox(curtainBuckets, cx - spanW * 0.34, cy + 0.10, cz, spanW * 0.24, 0.04, hgt - 0.16);
+          pushBox(curtainBuckets, cx + spanW * 0.34, cy + 0.10, cz, spanW * 0.24, 0.04, hgt - 0.16);
+        }
+      } else {
+        pushBox(slateBuckets, cx, cy - spanW * 0.5 + 0.04, cz, 0.14, 0.08, hgt);
+        pushBox(slateBuckets, cx, cy + spanW * 0.5 - 0.04, cz, 0.14, 0.08, hgt);
+        pushBox(slateBuckets, cx, cy, cz, 0.12, 0.06, hgt - 0.08);
+        pushBox(stoneBuckets, cx, cy, cz - hgt * 0.5 - 0.04, 0.24, spanW + 0.24, 0.08);
+        pushBox(slateBuckets, cx, cy, cz + hgt * 0.5 + 0.04, 0.20, spanW + 0.20, 0.08);
+        pushBox(glassBuckets, cx, cy, cz, 0.04, spanW - 0.14, hgt - 0.14);
+      }
+    };
+
+    // Procedural PBR Canvas Textures (256x256, zero external image requests)
+    const mkCanvasTex = (drawFn, repX, repY) => {
+      const c = document.createElement("canvas");
+      c.width = 256; c.height = 256;
+      drawFn(c.getContext("2d"));
+      const t = new THREE.CanvasTexture(c);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(repX, repY);
+      t.anisotropy = 4;
+      return t;
+    };
+
+    const marbleTex = mkCanvasTex((ctx) => {
+      ctx.fillStyle = "#d2cab9";
+      ctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 48; i++) {
+        ctx.fillStyle = i % 2 === 0 ? "rgba(255,252,245,0.08)" : "rgba(110,98,84,0.06)";
+        ctx.fillRect((i * 53) % 256, (i * 37) % 256, 42, 42);
+        ctx.strokeStyle = i % 2 === 0 ? "rgba(255,252,244,0.20)" : "rgba(120,108,92,0.12)";
+        ctx.lineWidth = 1 + (i % 2);
+        ctx.beginPath();
+        const y0 = (i * 19) % 256;
+        ctx.moveTo(0, y0);
+        ctx.bezierCurveTo(85, y0 + ((i % 5) - 2) * 8, 170, y0 - ((i % 4) - 1) * 7, 256, (y0 + 14) % 256);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = "rgba(68,62,56,0.34)";
+      ctx.lineWidth = 2;
+      for (let g = 0; g <= 256; g += 64) {
+        ctx.beginPath(); ctx.moveTo(g, 0); ctx.lineTo(g, 256); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, g); ctx.lineTo(256, g); ctx.stroke();
+      }
+    }, 16, 28);
+
+    const stoneTex = mkCanvasTex((ctx) => {
+      ctx.fillStyle = "#d8c9b4";
+      ctx.fillRect(0, 0, 256, 256);
+      for (let row = 0; row < 8; row++) {
+        const y = row * 32;
+        for (let col = 0; col < 4; col++) {
+          const x = (col * 64 + (row % 2) * 32) % 256;
+          const shade = 205 + ((row * 7 + col * 11) % 22);
+          ctx.fillStyle = `rgb(${shade + 8}, ${shade - 4}, ${shade - 22})`;
+          ctx.fillRect(x, y, 62, 30);
+        }
+        ctx.fillStyle = "rgba(95,84,70,0.28)";
+        ctx.fillRect(0, y + 30, 256, 2);
+      }
+    }, 4, 4);
+
+    const woodTex = mkCanvasTex((ctx) => {
+      ctx.fillStyle = "#7a4926";
+      ctx.fillRect(0, 0, 256, 256);
+      for (let p = 0; p < 16; p++) {
+        const y = p * 16;
+        ctx.fillStyle = p % 2 === 0 ? "rgba(55,28,12,0.16)" : "rgba(155,102,62,0.14)";
+        ctx.fillRect(0, y, 256, 15);
+        ctx.fillStyle = "rgba(40,20,8,0.32)";
+        ctx.fillRect(0, y + 15, 256, 1);
+      }
+    }, 2, 2);
+
+    const lawnTex = mkCanvasTex((ctx) => {
+      ctx.fillStyle = "#356e28";
+      ctx.fillRect(0, 0, 256, 256);
+      for (let s = 0; s < 8; s++) {
+        ctx.fillStyle = s % 2 === 0 ? "rgba(72,138,52,0.22)" : "rgba(38,84,28,0.20)";
+        ctx.fillRect(s * 32, 0, 32, 256);
+      }
+      for (let i = 0; i < 180; i++) {
+        ctx.fillStyle = i % 2 === 0 ? "rgba(110,168,72,0.16)" : "rgba(25,58,20,0.16)";
+        ctx.fillRect((i * 37) % 256, (i * 61) % 256, 3, 5);
+      }
+    }, 10, 10);
 
     // 1. Spacious Marble / Travertine SUV Showcase Courtyard
     const yb = hc.yardBounds;
@@ -588,7 +670,7 @@
     const yardPos = M.isoVecToThree({ x: (yb.minX + yb.maxX) * 0.5, y: (yb.minY + yb.maxY) * 0.5, z: 0.016 });
     const yardMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(yardW, yardD),
-      new THREE.MeshStandardMaterial({ map: marbleTex, roughness: 0.52, metalness: 0.08 })
+      new THREE.MeshStandardMaterial({ map: marbleTex, roughness: 0.50, metalness: 0.06 })
     );
     yardMesh.rotation.x = -Math.PI / 2;
     yardMesh.position.set(yardPos.x, yardPos.y, yardPos.z);
@@ -601,7 +683,6 @@
       pushBox(slateBuckets, bx - 2.8, -10.6, 0.022, 0.12, 5.6, 0.02);
       pushBox(slateBuckets, bx + 2.8, -10.6, 0.022, 0.12, 5.6, 0.02);
     }
-    // VIP Covered Porch Showcase Bay inlay at (-86, 3.8)
     pushBox(stoneBuckets, -86, 1.4, 0.022, 6.2, 0.14, 0.02);
     pushBox(stoneBuckets, -89.1, 3.9, 0.022, 0.14, 5.0, 0.02);
     pushBox(stoneBuckets, -82.9, 3.9, 0.022, 0.14, 5.0, 0.02);
@@ -639,7 +720,6 @@
     drMesh.receiveShadow = true;
     grp.add(drMesh);
 
-    // Driveway white edge markings
     const edgeMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
     for (const ey of [-4.6, 4.6]) {
       const ep = M.isoVecToThree({ x: -18, y: ey, z: 0.032 });
@@ -649,8 +729,8 @@
       grp.add(em);
     }
 
-    // 2. Landscaped Lawns, Stone Pathways & Water Feature
-    const lawnMat = new THREE.MeshStandardMaterial({ color: 0x357429, roughness: 0.92 });
+    // 2. Manicured Lawns, Travertine Pathways & Reflection Fountain
+    const lawnMat = new THREE.MeshStandardMaterial({ map: lawnTex, roughness: 0.92 });
     for (const [lx, ly, lw, ld] of [
       [-65.5, -19.6, 7.6, 65],
       [-53.0, 17.8, 19.6, 40],
@@ -663,64 +743,84 @@
       grp.add(lm);
     }
     // Stone stepping-stone garden pathway leading from Kothi front to North-East Water Feature
-    for (let px = -72; px <= -44; px += 2.2) {
-      pushBox(stoneBuckets, px, 11.2, 0.06, 1.3, 1.6, 0.06);
+    for (let px = -72; px <= -44; px += 2.1) {
+      pushBox(stoneBuckets, px, 11.2, 0.06, 1.35, 1.65, 0.06);
     }
     // Modern Reflection Fountain / Water Feature on North-East Lawn (-56, 17.5)
-    pushBox(slateBuckets, -56, 17.5, 0.24, 6.6, 4.4, 0.48);
-    pushBox(stoneBuckets, -56, 17.5, 0.72, 1.4, 1.4, 0.92);
-    pushBox(stoneBuckets, -56, 17.5, 1.28, 0.75, 0.75, 0.45);
+    pushBox(slateBuckets, -56, 17.5, 0.22, 6.8, 4.6, 0.44);
+    pushBox(stoneBuckets, -56, 17.5, 0.46, 7.0, 4.8, 0.08);
+    pushBox(stoneBuckets, -56, 17.5, 0.85, 1.5, 1.5, 1.05);
+    pushBox(stoneBuckets, -56, 17.5, 1.48, 0.85, 0.85, 0.42);
+    pushBox(glowBuckets, -56, 17.5, 0.45, 5.4, 3.2, 0.02);
     const poolWater = new THREE.Mesh(
       unitBox,
-      new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0284c7, emissiveIntensity: 0.45, roughness: 0.14, metalness: 0.55 })
+      new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0369a1, emissiveIntensity: 0.35, roughness: 0.12, metalness: 0.58, transparent: true, opacity: 0.86 })
     );
-    const pw3 = M.isoVecToThree({ x: -56, y: 17.5, z: 0.42 });
-    poolWater.scale.set(3.8, 0.08, 6.0);
+    const pw3 = M.isoVecToThree({ x: -56, y: 17.5, z: 0.44 });
+    poolWater.scale.set(3.9, 0.06, 6.1);
     poolWater.position.set(pw3.x, pw3.y, pw3.z);
     grp.add(poolWater);
 
-    // 3. Grand Double-Storey Luxury Indian Kothi at (-86, +15.5)
+    // 3. Photorealistic Double-Storey Luxury Indian Kothi at (-86, +15.5)
     const hb = hc.houseBox;
-    const cream = new THREE.Color("#f5efe4");
-    const pureWhite = new THREE.Color("#f8fafc");
-    const sandStone = new THREE.Color("#d9c8b0");
-    const frontY = hb.cy - hb.w * 0.5; // y = 6.5 (facing South courtyard)
+    const cream = new THREE.Color("#f3ede1");
+    const pureWhite = new THREE.Color("#f7f6f2");
+    const warmTaupe = new THREE.Color("#e6dccb");
+    const frontY = hb.cy - hb.w * 0.5; // 6.5
+    const rearY  = hb.cy + hb.w * 0.5; // 24.5
 
-    // Natural Stone Cladding Plinth Base (0..0.95m)
-    pushBox(stoneBuckets, hb.cx, hb.cy, 0.48, hb.d + 0.4, hb.w + 0.4, 0.96);
+    // Stepped Natural Stone Plinth Base (0..0.95m)
+    pushBox(stoneBuckets, hb.cx, hb.cy, 0.48, hb.d + 0.5, hb.w + 0.5, 0.96);
+    pushBox(slateBuckets, hb.cx, hb.cy, 0.98, hb.d + 0.56, hb.w + 0.56, 0.06);
 
-    // Ground Floor Left & Right Wings (leaving central double-height glass foyer recessed at x in [-89, -81])
-    pushBox(plasterBuckets, hb.cx - 7.5, hb.cy, 2.35, 7.0, hb.w, 3.7, 0, cream);
-    pushBox(plasterBuckets, hb.cx + 7.5, hb.cy, 2.35, 7.0, hb.w, 3.7, 0, cream);
-    // Recessed Foyer Back & Side Walls (creates visible modern living area behind glass!)
-    pushBox(plasterBuckets, hb.cx, hb.cy + 2.8, 4.1, 8.4, hb.w - 5.6, 7.2, 0, cream);
-    pushBox(plasterBuckets, hb.cx - 4.1, frontY + 2.6, 4.1, 0.4, 5.2, 7.2, 0, sandStone);
-    pushBox(plasterBuckets, hb.cx + 4.1, frontY + 2.6, 4.1, 0.4, 5.2, 7.2, 0, sandStone);
+    // Ground Floor Left & Right Wings + Stone Cladding Feature Bays
+    pushBox(plasterBuckets, hb.cx - 7.5, hb.cy, 2.55, 7.0, hb.w, 3.2, 0, cream);
+    pushBox(plasterBuckets, hb.cx + 7.5, hb.cy, 2.55, 7.0, hb.w, 3.2, 0, cream);
+    // Natural stone cladding piers flanking the central glass foyer
+    pushBox(stoneBuckets, hb.cx - 4.4, frontY - 0.12, 4.35, 1.4, 0.45, 7.8);
+    pushBox(stoneBuckets, hb.cx + 4.4, frontY - 0.12, 4.35, 1.4, 0.45, 7.8);
 
-    // Visible Modern Living Room Interior (marble floor, floating teak stairs, sofa, warm chandelier)
+    // Recessed Double-Height Foyer & Visible Modern Living Area
+    pushBox(plasterBuckets, hb.cx, hb.cy + 2.8, 4.1, 8.4, hb.w - 5.6, 7.2, 0, warmTaupe);
+    pushBox(stoneBuckets, hb.cx - 4.0, frontY + 2.6, 4.1, 0.45, 5.2, 7.2);
+    pushBox(stoneBuckets, hb.cx + 4.0, frontY + 2.6, 4.1, 0.45, 5.2, 7.2);
     pushBox(stoneBuckets, hb.cx, frontY + 2.5, 0.18, 7.8, 4.8, 0.16);
     for (let st = 0; st < 7; st++) {
       pushBox(woodBuckets, hb.cx - 2.6 + st * 0.75, frontY + 4.4, 0.75 + st * 0.55, 0.85, 1.1, 0.14);
     }
-    pushBox(slateBuckets, hb.cx + 1.1, frontY + 3.1, 0.62, 3.2, 1.1, 0.58); // Modern sofa
-    pushBox(woodBuckets, hb.cx + 1.1, frontY + 1.8, 0.48, 1.6, 0.8, 0.30);  // Coffee table
-    pushBox(glowBuckets, hb.cx, frontY + 2.4, 6.5, 1.5, 1.5, 0.16);         // Warm foyer chandelier
+    pushBox(slateBuckets, hb.cx + 1.1, frontY + 3.1, 0.62, 3.2, 1.1, 0.58);
+    pushBox(woodBuckets, hb.cx + 1.1, frontY + 1.8, 0.48, 1.6, 0.8, 0.30);
+    pushBox(glowBuckets, hb.cx, frontY + 2.4, 6.5, 1.4, 1.4, 0.14);
 
-    // Upper Storey Cantilevered Luxury Volumes & Balconies
+    // Grand Entrance Steps, Landing & Double-Leaf Teak Main Door with Brass Handles
+    pushBox(stoneBuckets, hb.cx, frontY - 0.35, 0.10, 4.2, 1.2, 0.20);
+    pushBox(stoneBuckets, hb.cx, frontY - 0.18, 0.26, 3.6, 0.8, 0.16);
+    pushBox(slateBuckets, hb.cx, frontY + 0.04, 1.55, 2.75, 0.22, 2.85); // Charcoal door frame
+    pushBox(woodBuckets, hb.cx - 0.64, frontY + 0.06, 1.50, 1.24, 0.14, 2.68);
+    pushBox(woodBuckets, hb.cx + 0.64, frontY + 0.06, 1.50, 1.24, 0.14, 2.68);
+    pushBox(brassBuckets, hb.cx - 0.14, frontY - 0.02, 1.45, 0.06, 0.08, 0.85); // Brass pull handles
+    pushBox(brassBuckets, hb.cx + 0.14, frontY - 0.02, 1.45, 0.06, 0.08, 0.85);
+
+    // Upper Storey Cantilevered Volumes, Horizontal Reveal Joints & Teak Soffits
     pushBox(plasterBuckets, hb.cx - 6.8, hb.cy + 0.6, 6.25, 8.2, hb.w - 1.2, 3.7, 0, pureWhite);
     pushBox(plasterBuckets, hb.cx + 6.8, hb.cy + 0.6, 6.25, 8.2, hb.w - 1.2, 3.7, 0, pureWhite);
-    // Floating Horizontal Architectural Slabs (1st floor & roof)
-    pushBox(plasterBuckets, hb.cx, hb.cy - 0.6, 4.28, hb.d + 1.8, hb.w + 2.0, 0.34, 0, pureWhite);
-    pushBox(plasterBuckets, hb.cx, hb.cy + 0.2, 8.25, hb.d + 1.4, hb.w + 0.8, 0.36, 0, pureWhite);
-    // Charcoal Coping & Vertical Architectural Fins framing the Grand Elevation
-    pushBox(slateBuckets, hb.cx, hb.cy + 0.2, 8.48, hb.d + 1.5, hb.w + 0.9, 0.12);
-    for (const fx of [hb.cx - 10.6, hb.cx - 4.3, hb.cx + 4.3, hb.cx + 10.6]) {
+    // Floating 1st-floor & Roof Slabs with Charcoal Drip-Edge Trims
+    pushBox(plasterBuckets, hb.cx, hb.cy - 0.6, 4.28, hb.d + 1.9, hb.w + 2.1, 0.34, 0, pureWhite);
+    pushBox(slateBuckets, hb.cx, hb.cy - 0.6, 4.10, hb.d + 1.94, hb.w + 2.14, 0.06);
+    pushBox(plasterBuckets, hb.cx, hb.cy + 0.2, 8.25, hb.d + 1.5, hb.w + 0.9, 0.36, 0, pureWhite);
+    pushBox(slateBuckets, hb.cx, hb.cy + 0.2, 8.48, hb.d + 1.56, hb.w + 0.96, 0.12);
+    // Vertical Architectural Fins + Subtle Warm Wall-Washer Cove Lights
+    for (const fx of [hb.cx - 10.6, hb.cx + 10.6]) {
       pushBox(slateBuckets, fx, frontY - 0.25, 4.25, 0.55, 0.75, 8.3);
-      pushBox(glowBuckets, fx, frontY - 0.65, 4.25, 0.12, 0.08, 7.4); // Warm vertical architectural cove light
+      pushBox(glowBuckets, fx, frontY - 0.64, 4.25, 0.08, 0.06, 7.2);
     }
-    // Rooftop Parapet Walls & Modern Pergola Louver Terrace
+    // Rooftop Parapet Walls, Concealed Drainage Scuppers & Rainwater Downpipes
     for (const sx of [-1, 1]) pushBox(plasterBuckets, hb.cx + sx * (hb.d * 0.5 + 0.4), hb.cy + 0.2, 8.85, 0.28, hb.w + 0.4, 0.78, 0, pureWhite);
     for (const sy of [-1, 1]) pushBox(plasterBuckets, hb.cx, hb.cy + 0.2 + sy * (hb.w * 0.5 + 0.2), 8.85, hb.d + 0.8, 0.28, 0.78, 0, pureWhite);
+    for (const dx of [hb.cx - 10.8, hb.cx + 10.8]) {
+      pushBox(slateBuckets, dx, rearY + 0.18, 4.2, 0.12, 0.12, 8.2); // Rear corner rainwater downpipes
+    }
+    // Rooftop Pergola Louver Terrace
     pushBox(slateBuckets, hb.cx, hb.cy - 1.5, 9.65, 11.2, 5.2, 0.18);
     for (const px of [hb.cx - 5.2, hb.cx + 5.2]) {
       pushBox(slateBuckets, px, hb.cy - 3.8, 9.0, 0.32, 0.32, 1.3);
@@ -730,72 +830,106 @@
       pushBox(woodBuckets, hb.cx + li * 1.15, hb.cy - 1.5, 9.78, 0.16, 4.8, 0.10);
     }
 
-    // Grand Covered Showcase Porch / Porte-Cochere (x in [-92.1, -79.9], y in [1.5, 6.5], clear height 4.15m)
+    // Grand Covered Showcase Porch / Porte-Cochere with Detailed Columns & Coffered Downlights
     const porchY = frontY - 2.6; // 3.9
     pushBox(plasterBuckets, hb.cx, porchY, 4.28, 12.8, 5.2, 0.32, 0, pureWhite);
-    pushBox(woodBuckets, hb.cx, porchY, 4.08, 12.2, 4.6, 0.10); // Warm teak ceiling soffit
-    pushBox(glowBuckets, hb.cx, porchY, 4.00, 9.6, 0.22, 0.06);  // Recessed porch showcase LED strip
+    pushBox(slateBuckets, hb.cx, porchY, 4.46, 12.86, 5.26, 0.08);
+    pushBox(woodBuckets, hb.cx, porchY, 4.08, 12.2, 4.6, 0.10);
+    for (const lx of [hb.cx - 4.2, hb.cx - 1.4, hb.cx + 1.4, hb.cx + 4.2]) {
+      pushBox(glowBuckets, lx, porchY, 4.01, 0.32, 0.32, 0.04); // 4 recessed porch ceiling downlights
+    }
     for (const px of [hb.cx - 6.1, hb.cx + 6.1]) {
-      pushBox(stoneBuckets, px, 1.5, 2.1, 0.68, 0.68, 4.2);
-      pushBox(slateBuckets, px, 1.5, 2.1, 0.74, 0.74, 0.35);
+      pushBox(slateBuckets, px, 1.5, 0.25, 0.86, 0.86, 0.50);   // Stepped column plinth base
+      pushBox(stoneBuckets, px, 1.5, 2.25, 0.66, 0.66, 3.55);   // Travertine column shaft
+      pushBox(slateBuckets, px, 1.5, 4.02, 0.82, 0.82, 0.18);   // Charcoal column capital
     }
 
-    // Large Glazed Doors, Windows & Upper Balcony Glass Railings
-    pushBox(glassBuckets, hb.cx, frontY + 0.05, 3.85, 7.6, 0.12, 7.1); // Double-height foyer glass
+    // Framed Windows & Balcony Sliding Doors on ALL Elevations (Front, Left, Right, Rear)
+    // Front double-height foyer mullioned curtain-wall
+    addFramedWindow(hb.cx, frontY + 0.04, 5.35, 7.2, 3.3, "Y", true);
+    // Front wing windows (ground + upper balcony sliding doors)
     for (const wx of [hb.cx - 7.5, hb.cx + 7.5]) {
-      pushBox(glassBuckets, wx, frontY - 0.04, 2.25, 4.0, 0.12, 2.3);
-      pushBox(glassBuckets, wx, frontY - 0.04, 6.25, 4.4, 0.12, 2.2);
-      pushBox(slateBuckets, wx, frontY - 0.08, 3.45, 4.3, 0.16, 0.10);
-      pushBox(slateBuckets, wx, frontY - 0.08, 7.40, 4.7, 0.16, 0.10);
+      addFramedWindow(wx, frontY - 0.02, 2.35, 4.0, 2.2, "Y", true);
+      addFramedWindow(wx, frontY - 0.02, 6.20, 4.4, 2.4, "Y", true);
     }
-    // Upper Balcony Glass Balustrade + Charcoal Handrail
-    pushBox(glassBuckets, hb.cx, frontY - 1.25, 4.92, 21.2, 0.08, 0.92);
-    pushBox(slateBuckets, hb.cx, frontY - 1.25, 5.40, 21.3, 0.14, 0.08);
+    // Left (West) & Right (East) side windows
+    for (const sx of [hb.cx - hb.d * 0.5 - 0.02, hb.cx + hb.d * 0.5 + 0.02]) {
+      addFramedWindow(sx, hb.cy - 3.0, 2.35, 3.2, 1.9, "X", false);
+      addFramedWindow(sx, hb.cy + 3.5, 2.35, 3.2, 1.9, "X", false);
+      addFramedWindow(sx, hb.cy - 2.5, 6.20, 3.4, 2.0, "X", false);
+      addFramedWindow(sx, hb.cy + 3.8, 6.20, 3.4, 2.0, "X", false);
+    }
+    // Rear (North) windows
+    for (const rx of [hb.cx - 6.5, hb.cx, hb.cx + 6.5]) {
+      addFramedWindow(rx, rearY + 0.02, 2.35, 3.2, 1.9, "Y", false);
+      addFramedWindow(rx, rearY + 0.02, 6.20, 3.2, 1.9, "Y", false);
+    }
 
-    // Lightweight Non-Shadow Warm Showcase Light under Covered Porch (illuminates parked SUV at dusk/night)
+    // Upper Balcony Glass Balustrade, Stainless Handrail, Posts & Balcony Drainage Scuppers
+    pushBox(glassBuckets, hb.cx, frontY - 1.25, 4.92, 21.2, 0.06, 0.92);
+    pushBox(slateBuckets, hb.cx, frontY - 1.25, 5.40, 21.3, 0.12, 0.08);
+    for (let bx = hb.cx - 10.4; bx <= hb.cx + 10.4; bx += 2.6) {
+      pushBox(slateBuckets, bx, frontY - 1.25, 4.92, 0.06, 0.08, 0.94);
+    }
+    for (const sx of [hb.cx - 9.0, hb.cx + 9.0]) {
+      pushBox(slateBuckets, sx, frontY - 1.52, 4.22, 0.14, 0.22, 0.08); // Balcony drainage scuppers
+    }
+
+    // Lightweight Non-Shadow Warm Showcase Light under Covered Porch
     const porchLight = new THREE.PointLight(0xffd699, 1.15, 22, 1.6);
     const pl3 = M.isoVecToThree({ x: hb.cx, y: porchY, z: 3.7 });
     porchLight.position.set(pl3.x, pl3.y, pl3.z);
     detailGrp.add(porchLight);
 
-    // 4. Grand Boundary Walls & Automatic-Style Sliding Main Gate (x = -32, y in [-5.5, +5.5] OPEN)
+    // 4. Architectural Boundary Walls, Stone Pilasters & Automatic-Style Sliding Gate
     const wb = hc.wallBounds;
-    const wCol = new THREE.Color("#efe9dc");
-    // West back wall
+    const wCol = new THREE.Color("#efe8da");
     pushBox(plasterBuckets, wb.minX, (wb.minY + wb.maxY) * 0.5, 1.15, 0.42, wb.maxY - wb.minY, 2.3, 0, wCol);
-    // North & South side walls
     pushBox(plasterBuckets, (wb.minX + wb.maxX) * 0.5, wb.maxY, 1.15, wb.maxX - wb.minX, 0.42, 2.3, 0, wCol);
     pushBox(plasterBuckets, (wb.minX + wb.maxX) * 0.5, wb.minY, 1.15, wb.maxX - wb.minX, 0.42, 2.3, 0, wCol);
-    // Front East walls split cleanly around wide 11m open entrance gate + stone coping
     const gh = hc.gateHalfWidth;
     pushBox(plasterBuckets, wb.maxX, (gh + wb.maxY) * 0.5, 1.15, 0.46, wb.maxY - gh, 2.3, 0, wCol);
     pushBox(plasterBuckets, wb.maxX, (wb.minY - gh) * 0.5, 1.15, 0.46, wb.maxY - gh, 2.3, 0, wCol);
     pushBox(slateBuckets, wb.maxX, (gh + wb.maxY) * 0.5, 2.34, 0.58, wb.maxY - gh, 0.12);
     pushBox(slateBuckets, wb.maxX, (wb.minY - gh) * 0.5, 2.34, 0.58, wb.maxY - gh, 0.12);
-
-    // Grand Stone & Charcoal Gate Pillars + Integrated LED Strips + Automatic Sliding Gate Leaf (parked open)
-    for (const gy of [-gh - 0.4, gh + 0.4]) {
-      pushBox(stoneBuckets, wb.maxX, gy, 1.65, 1.15, 1.15, 3.3);
-      pushBox(slateBuckets, wb.maxX, gy, 3.36, 1.30, 1.30, 0.18);
-      pushBox(glowBuckets, wb.maxX + 0.59, gy, 1.75, 0.06, 0.14, 2.6); // Front vertical LED accent
-      pushBox(glowBuckets, wb.maxX, gy, 3.58, 0.48, 0.48, 0.28);        // Top pillar lantern
+    // Stone-clad boundary pilasters & warm recessed wall lights along front wall
+    for (const py of [-18, -11.5, 11.5, 19.5]) {
+      pushBox(stoneBuckets, wb.maxX + 0.08, py, 1.22, 0.62, 0.90, 2.44);
+      pushBox(slateBuckets, wb.maxX + 0.08, py, 2.48, 0.72, 1.00, 0.10);
+      pushBox(glowBuckets, wb.maxX + 0.40, py, 1.65, 0.04, 0.22, 0.22);
     }
-    // Sliding Gate Ground Track + Motorized Open Gate Leaf along North Wall
+
+    // Grand Stone & Charcoal Gate Pillars + Integrated LED Strips + Automatic Sliding Gate Leaf
+    for (const gy of [-gh - 0.4, gh + 0.4]) {
+      pushBox(stoneBuckets, wb.maxX, gy, 1.65, 1.18, 1.18, 3.3);
+      pushBox(slateBuckets, wb.maxX, gy, 3.36, 1.32, 1.32, 0.18);
+      pushBox(glowBuckets, wb.maxX + 0.60, gy, 1.75, 0.05, 0.12, 2.5);
+      pushBox(glowBuckets, wb.maxX, gy, 3.58, 0.46, 0.46, 0.26);
+    }
     pushBox(ironBuckets, wb.maxX, 0, 0.03, 0.16, 11.4, 0.04);
     pushBox(ironBuckets, wb.maxX - 0.38, gh + 5.3, 1.10, 0.14, 9.6, 2.05);
     for (let sl = 0; sl < 5; sl++) {
       pushBox(woodBuckets, wb.maxX - 0.38, gh + 5.3, 0.45 + sl * 0.34, 0.16, 9.2, 0.14);
     }
 
-    // Kothi Materials (semi-transparent architectural glass reveals visible interior)
+    // Tasteful Illuminated Architectural Nameplate: "RAOSAHAB RESIDENCE"
+    const nameSign = createSignboard("RAOSAHAB RESIDENCE", "PRIVATE KOTHI", "#1f242d", "#f5d076", 3.6, 0.95);
+    const ns3 = M.isoVecToThree({ x: wb.maxX + 0.36, y: 8.6, z: 1.45 });
+    nameSign.position.set(ns3.x, ns3.y, ns3.z);
+    nameSign.rotation.y = Math.PI * 0.5;
+    detailGrp.add(nameSign);
+
+    // Kothi PBR Materials
     const solarMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, metalness: 0.72, roughness: 0.18 });
-    const plasterMat = new THREE.MeshStandardMaterial({ map: plasterTex, vertexColors: true, roughness: 0.84 });
-    const stoneMat = new THREE.MeshStandardMaterial({ color: 0xd8c6ae, roughness: 0.72, metalness: 0.04 });
-    const slateMat = new THREE.MeshStandardMaterial({ color: 0x2a303a, roughness: 0.48, metalness: 0.32 });
-    const glassMat = new THREE.MeshStandardMaterial({ color: 0x60a5fa, roughness: 0.10, metalness: 0.78, transparent: true, opacity: 0.38 });
-    const woodMat = new THREE.MeshStandardMaterial({ color: 0x7c4a26, roughness: 0.74 });
-    const ironMat = new THREE.MeshStandardMaterial({ color: 0x1e242d, metalness: 0.70, roughness: 0.36 });
-    const glowMat = new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffcf70, emissiveIntensity: 1.15, roughness: 0.25 });
+    const plasterMat = new THREE.MeshStandardMaterial({ map: plasterTex, vertexColors: true, roughness: 0.86, metalness: 0.02 });
+    const stoneMat = new THREE.MeshStandardMaterial({ map: stoneTex, roughness: 0.74, metalness: 0.04 });
+    const slateMat = new THREE.MeshStandardMaterial({ color: 0x262b34, roughness: 0.44, metalness: 0.42 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x67a9d8, roughness: 0.08, metalness: 0.82, transparent: true, opacity: 0.42 });
+    const woodMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.68, metalness: 0.04 });
+    const ironMat = new THREE.MeshStandardMaterial({ color: 0x1b2028, metalness: 0.72, roughness: 0.36 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.85, roughness: 0.25 });
+    const curtainMat = new THREE.MeshStandardMaterial({ color: 0xf4ece0, roughness: 0.92 });
+    const glowMat = new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffcf70, emissiveIntensity: 1.05, roughness: 0.25 });
     reg.reflectiveMaterials.push(glassMat, solarMat);
 
     const addBatched = (parent, entries, mat, withCol, castShadow) => {
@@ -815,6 +949,8 @@
     addBatched(grp, glassBuckets, glassMat, false, false);
     addBatched(grp, woodBuckets, woodMat, false, false);
     addBatched(grp, ironBuckets, ironMat, false, false);
+    addBatched(grp, brassBuckets, brassMat, false, false);
+    addBatched(grp, curtainBuckets, curtainMat, false, false);
     addBatched(grp, glowBuckets, glowMat, false, false);
 
     // Concealed Rooftop Solar Array
@@ -825,59 +961,65 @@
     solarMesh.rotation.z = 0.22;
     detailGrp.add(solarMesh);
 
-    // Grand Kothi Nameplate & Gate Sign
-    const homeSign = createSignboard("RAOSAHAB KOTHI", "LUXURY RESIDENCE -> BHARAT EXPRESSWAY", "#1e293b", "#fde047", 5.6, 1.5);
-    const hs3 = M.isoVecToThree({ x: wb.maxX + 1.5, y: 8.8, z: 0 });
-    homeSign.position.set(hs3.x, 0, hs3.z);
-    homeSign.rotation.y = Math.PI * 0.5;
-    detailGrp.add(homeSign);
-
-    // 5. Instanced Palm Trees, Ornamental Topiary Bushes & Modern Garden Bollard Lights
+    // 5. Realistic Instanced Palm Trees, Layered Hedges, Ornamental Shrubs & Garden Bollards
     const palmSpots = [
-      [-98, -20, 1.15], [-76, -21, 1.1], [-52, -21, 1.15], [-36, -19, 1.1],
-      [-36, 12, 1.15], [-36, 23, 1.2], [-66, 24, 1.15], [-98, 24, 1.2],
-      [-22, -13, 1.05], [-22, 13, 1.05],
+      [-98, -20, 1.15], [-76, -21, 1.08], [-52, -21, 1.18], [-36, -19, 1.05],
+      [-36, 12, 1.12], [-36, 23, 1.22], [-66, 24, 1.14], [-98, 24, 1.20],
+      [-22, -13, 1.04], [-22, 13, 1.06],
     ];
-    const pTrunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.15, 0.28, 5.4, 7), new THREE.MeshStandardMaterial({ color: 0x6b5344, roughness: 0.92 }), palmSpots.length);
-    // Build a single merged 8-frond drooping palm crown geometry (1 draw call for all palms)
+    const pTrunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.14, 0.30, 5.5, 8), new THREE.MeshStandardMaterial({ color: 0x675040, roughness: 0.94 }), palmSpots.length);
+    // 12-frond arching multi-segment palm crown (1 InstancedMesh draw call)
     const frondEntries = [];
-    for (let f = 0; f < 8; f++) {
-      const ang = (f / 8) * Math.PI * 2;
+    for (let f = 0; f < 12; f++) {
+      const ang = (f / 12) * Math.PI * 2;
       const ca = Math.cos(ang), sa = Math.sin(ang);
-      for (let seg = 0; seg < 2; seg++) {
-        const r = seg === 0 ? 1.05 : 2.15;
-        const yOff = seg === 0 ? 0.12 : -0.34;
-        const pitch = seg === 0 ? 0.16 : 0.48;
+      const tierLift = f % 2 === 0 ? 0.15 : -0.05;
+      for (let seg = 0; seg < 3; seg++) {
+        const r = 0.65 + seg * 0.85;
+        const yOff = tierLift + (seg === 0 ? 0.16 : seg === 1 ? -0.08 : -0.56);
+        const pitch = seg === 0 ? 0.08 : seg === 1 ? 0.34 : 0.68;
         dummy.position.set(ca * r, yOff, sa * r);
         dummy.rotation.set(0, -ang, -pitch);
-        dummy.scale.set(1.35, 0.08, 0.42 - seg * 0.10);
+        dummy.scale.set(0.95, 0.06, 0.38 - seg * 0.08);
         dummy.updateMatrix();
         frondEntries.push({ geo: unitBox, matrix: dummy.matrix.clone() });
       }
     }
-    const pCrown = new THREE.InstancedMesh(mergeEntries(frondEntries, false), new THREE.MeshStandardMaterial({ color: 0x2f7d32, roughness: 0.80 }), palmSpots.length);
+    const pCrown = new THREE.InstancedMesh(mergeEntries(frondEntries, false), new THREE.MeshStandardMaterial({ color: 0x2d7830, roughness: 0.78 }), palmSpots.length);
     for (let i = 0; i < palmSpots.length; i++) {
       const [px, py, sc] = palmSpots[i];
       const p3 = M.isoVecToThree({ x: px, y: py, z: 0 });
-      dummy.position.set(p3.x, 2.7 * sc, p3.z); dummy.rotation.set(0, i * 0.7, 0); dummy.scale.set(sc, sc, sc); dummy.updateMatrix();
+      dummy.position.set(p3.x, 2.75 * sc, p3.z); dummy.rotation.set(0.03 * ((i % 3) - 1), i * 0.7, 0); dummy.scale.set(sc, sc, sc); dummy.updateMatrix();
       pTrunk.setMatrixAt(i, dummy.matrix);
-      dummy.position.set(p3.x, 5.42 * sc, p3.z); dummy.rotation.set(0, i * 0.7, 0); dummy.scale.set(sc, sc, sc); dummy.updateMatrix();
+      dummy.position.set(p3.x, 5.45 * sc, p3.z); dummy.rotation.set(0, i * 0.7, 0); dummy.scale.set(sc, sc, sc); dummy.updateMatrix();
       pCrown.setMatrixAt(i, dummy.matrix);
     }
     grp.add(pTrunk, pCrown);
     reg.vegInstancedMeshes.push({ mesh: pTrunk, baseCount: palmSpots.length });
     reg.vegInstancedMeshes.push({ mesh: pCrown, baseCount: palmSpots.length });
 
-    // Ornamental Topiary Bushes & Flower Accents along Lawns & Entrance
+    // Multi-cluster Organic Ornamental Shrubs & Hedges (replaces plain spheres)
+    const shrubClusterEntries = [];
+    for (const [ox, oy, oz, sc] of [
+      [0, 0, 0, 0.42], [0.28, 0.16, 0.12, 0.34], [-0.26, 0.14, -0.14, 0.36], [0.06, 0.24, -0.22, 0.32],
+    ]) {
+      dummy.position.set(ox, oz + 0.35, oy);
+      dummy.rotation.set(ox, oy, 0);
+      dummy.scale.set(sc * 1.2, sc * 0.85, sc * 1.2);
+      dummy.updateMatrix();
+      shrubClusterEntries.push({ geo: unitBox, matrix: dummy.matrix.clone() });
+    }
+    const shrubGeo = mergeEntries(shrubClusterEntries, false);
     const bushSpots = [
-      [-34, -8.5], [-34, -12.0], [-34, 8.5], [-34, 12.0],
-      [-46, -16.8], [-58, -16.8], [-70, -16.8], [-82, -16.8],
-      [-68, 8.2], [-58, 8.2], [-48, 8.2],
+      [-34, -8.5, 1.1], [-34, -12.0, 0.95], [-34, 8.5, 1.1], [-34, 12.0, 0.95],
+      [-46, -16.8, 1.05], [-58, -16.8, 1.15], [-70, -16.8, 1.0], [-82, -16.8, 1.1],
+      [-68, 8.2, 1.0], [-58, 8.2, 1.1], [-48, 8.2, 0.95], [-75, 1.5, 0.9], [-96, 1.5, 0.9],
     ];
-    const bushInst = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.68, 1), new THREE.MeshStandardMaterial({ color: 0x226828, roughness: 0.85 }), bushSpots.length);
+    const bushInst = new THREE.InstancedMesh(shrubGeo, new THREE.MeshStandardMaterial({ color: 0x266c2b, roughness: 0.86 }), bushSpots.length);
     for (let i = 0; i < bushSpots.length; i++) {
-      const p3 = M.isoVecToThree({ x: bushSpots[i][0], y: bushSpots[i][1], z: 0.45 });
-      dummy.position.set(p3.x, p3.y, p3.z); dummy.rotation.set(0, i * 0.5, 0); dummy.scale.set(1.1, 0.85, 1.1); dummy.updateMatrix();
+      const [bx, by, sc] = bushSpots[i];
+      const p3 = M.isoVecToThree({ x: bx, y: by, z: 0.05 });
+      dummy.position.set(p3.x, p3.y, p3.z); dummy.rotation.set(0, i * 0.9, 0); dummy.scale.set(sc, sc, sc); dummy.updateMatrix();
       bushInst.setMatrixAt(i, dummy.matrix);
     }
     grp.add(bushInst);
