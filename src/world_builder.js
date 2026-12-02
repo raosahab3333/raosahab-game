@@ -1338,19 +1338,24 @@
         arr.push({ geo: uBox, matrix: m });
       };
 
-      const pw = spec.w + 26;
+      const pw = spec.w + 28;
       const roadReach = Math.max(12, lat - (prof.leftRoad + 0.15));
       const backZ = -(spec.d * 0.5 + 4.5);
       const apronDepth = roadReach - backZ;
       const apronCenterZ = (roadReach + backZ) * 0.5;
-      // Wide open paved forecourt flush-connected directly to expressway edge (no guardrails)
-      pushBox(commAsphaltMat, pw, 0.14, apronDepth, 0, 0.05, apronCenterZ);
-      // Subtle parking bay striping / concrete sidewalk curb in front of building
-      pushBox(commConcreteMat, pw - 2, 0.18, 2.2, 0, 0.08, spec.d * 0.5 - 0.5);
-      // Low perimeter boundary wall on back & sides only (front completely open to expressway)
-      pushBox(commWallMat, pw, 1.25, 0.35, 0, 0.62, backZ);
-      pushBox(commWallMat, 0.35, 1.25, spec.d + 6, -pw * 0.5 + 0.2, 0.62, backZ + (spec.d + 6) * 0.5);
-      pushBox(commWallMat, 0.35, 1.25, spec.d + 6, pw * 0.5 - 0.2, 0.62, backZ + (spec.d + 6) * 0.5);
+      // Solid sub-base + paved forecourt flush-connected to expressway edge (extends -0.75m deep so zero hollow gaps on sides)
+      pushBox(commAsphaltMat, pw, 0.84, apronDepth, 0, -0.34, apronCenterZ);
+      // Raised concrete kerbs & developed side shoulders along both sides of the connecting road
+      pushBox(commConcreteMat, 0.65, 0.92, apronDepth, -pw * 0.5 + 0.32, -0.32, apronCenterZ);
+      pushBox(commConcreteMat, 0.65, 0.92, apronDepth, pw * 0.5 - 0.32, -0.32, apronCenterZ);
+      // Subtle parking bay sidewalk & concrete apron in front of building
+      pushBox(commConcreteMat, pw - 2, 0.24, 2.6, 0, 0.08, spec.d * 0.5 - 0.3);
+      // White painted entry/exit lane dividers on connector road
+      pushBox(commConcreteMat, 0.22, 0.04, Math.max(4, roadReach - spec.d * 0.5 - 1.5), 0, 0.09, (roadReach + spec.d * 0.5 + 1.5) * 0.5);
+      // Low perimeter boundary wall on back & rear sides only (front completely open to expressway)
+      pushBox(commWallMat, pw, 1.35, 0.4, 0, 0.66, backZ);
+      pushBox(commWallMat, 0.4, 1.35, spec.d + 6, -pw * 0.5 + 0.2, 0.66, backZ + (spec.d + 6) * 0.5);
+      pushBox(commWallMat, 0.4, 1.35, spec.d + 6, pw * 0.5 - 0.2, 0.66, backZ + (spec.d + 6) * 0.5);
 
       if (spec.kind === "fuel") {
         // Canopy + fascia + 4 columns
@@ -1807,6 +1812,7 @@
         const shEdge = (lat < 0 ? prof.rightShoulder : prof.leftShoulder) + 2.5;
         const zDrain = Math.min(pt.z * 0.4, pt.z) - 0.38;
         if (absLat <= shEdge + 0.25) {
+          if (lat > 0 && isLeftCommercialOpen(s, 36)) return pt.z - 0.02;
           return s < 265 ? zDrain - 0.35 * (1 - M.smoothstep(230, 265, s)) : zDrain;
         }
         const undulate = 1.9 * Math.sin(s * 0.0014 + lat * 0.016) + 0.9 * Math.cos(s * 0.0031);
@@ -1842,9 +1848,10 @@
         const shZOff = [-0.38, 0.012, 0.018, 0.018, 0.012, -0.38];
         for (let k = 0; k < shRowW; k++) {
           const lat = shStops[k];
-          const isDrain = k === 0 || k === 5;
+          const isCommOpen = k >= 3 && isLeftCommercialOpen(s, 36);
+          const isDrain = (k === 0 || k === 5) && !isCommOpen;
           const isLeftExitCut = s >= 1960 && s <= 2040 && k >= 3;
-          const zVal = isLeftExitCut ? (pt.z - 0.85) : (isDrain ? Math.min(pt.z * 0.4, pt.z) - 0.38 : pt.z + shZOff[k]);
+          const zVal = isLeftExitCut ? (pt.z - 0.85) : (isDrain ? Math.min(pt.z * 0.4, pt.z) - 0.38 : (isCommOpen && k === 5 ? pt.z + 0.01 : pt.z + shZOff[k]));
           const p3 = M.isoVecToThree({ x: pt.x + pt.nx * lat, y: pt.y + pt.ny * lat, z: zVal });
           const vo = (i * shRowW + k) * 3;
           const uo = (i * shRowW + k) * 2;
