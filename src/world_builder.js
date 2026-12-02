@@ -988,42 +988,50 @@
     solarMesh.rotation.z = 0.22;
     detailGrp.add(solarMesh);
 
-    // 5. Realistic Instanced Palm Trees, Layered Hedges, Ornamental Shrubs & Garden Bollards
+    // 5. Realistic Instanced Palm Trees (GLB InstancedMesh = 2 draw calls total, zero perf impact)
     const palmSpots = [
       [-98, -20, 1.15], [-76, -21, 1.08], [-52, -21, 1.18], [-36, -19, 1.05],
       [-36, 12, 1.12], [-36, 23, 1.22], [-66, 24, 1.14], [-98, 24, 1.20],
       [-22, -13, 1.04], [-22, 13, 1.06],
     ];
-    const pTrunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.14, 0.30, 5.5, 8), new THREE.MeshStandardMaterial({ color: 0x675040, roughness: 0.94 }), palmSpots.length);
-    // 12-frond arching multi-segment palm crown (1 InstancedMesh draw call)
-    const frondEntries = [];
-    for (let f = 0; f < 12; f++) {
-      const ang = (f / 12) * Math.PI * 2;
-      const ca = Math.cos(ang), sa = Math.sin(ang);
-      const tierLift = f % 2 === 0 ? 0.15 : -0.05;
-      for (let seg = 0; seg < 3; seg++) {
-        const r = 0.65 + seg * 0.85;
-        const yOff = tierLift + (seg === 0 ? 0.16 : seg === 1 ? -0.08 : -0.56);
-        const pitch = seg === 0 ? 0.08 : seg === 1 ? 0.34 : 0.68;
-        dummy.position.set(ca * r, yOff, sa * r);
-        dummy.rotation.set(0, -ang, -pitch);
-        dummy.scale.set(0.95, 0.06, 0.38 - seg * 0.08);
-        dummy.updateMatrix();
-        frondEntries.push({ geo: unitBox, matrix: dummy.matrix.clone() });
-      }
+    if (THREE.GLTFLoader) {
+      new THREE.GLTFLoader().load("assets/env/residence_palm.glb", (gltf) => {
+        const root = gltf.scene;
+        root.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(root);
+        const baseScale = 6.8 / Math.max(0.1, box.max.y - box.min.y);
+        const baseY = -box.min.y * baseScale;
+        const mList = [];
+        root.traverse((o) => { if (o.isMesh && o.geometry) mList.push(o); });
+        for (const src of mList) {
+          const g = src.geometry.clone();
+          g.applyMatrix4(src.matrixWorld);
+          const mat = src.material;
+          if (mat && mat.transparent) {
+            mat.alphaTest = 0.42;
+            mat.transparent = false;
+            mat.depthWrite = true;
+            mat.side = THREE.DoubleSide;
+          }
+          const im = new THREE.InstancedMesh(g, mat, palmSpots.length);
+          im.castShadow = false;
+          im.receiveShadow = false;
+          for (let i = 0; i < palmSpots.length; i++) {
+            const [px, py, sc] = palmSpots[i];
+            const p3 = M.isoVecToThree({ x: px, y: py, z: 0 });
+            const s = baseScale * sc;
+            dummy.position.set(p3.x, baseY * sc, p3.z);
+            dummy.rotation.set(0.02 * ((i % 3) - 1), i * 1.1, 0);
+            dummy.scale.set(s, s, s);
+            dummy.updateMatrix();
+            im.setMatrixAt(i, dummy.matrix);
+          }
+          im.instanceMatrix.needsUpdate = true;
+          grp.add(im);
+          reg.vegInstancedMeshes.push({ mesh: im, baseCount: palmSpots.length });
+        }
+      });
     }
-    const pCrown = new THREE.InstancedMesh(mergeEntries(frondEntries, false), new THREE.MeshStandardMaterial({ color: 0x2d7830, roughness: 0.78 }), palmSpots.length);
-    for (let i = 0; i < palmSpots.length; i++) {
-      const [px, py, sc] = palmSpots[i];
-      const p3 = M.isoVecToThree({ x: px, y: py, z: 0 });
-      dummy.position.set(p3.x, 2.75 * sc, p3.z); dummy.rotation.set(0.03 * ((i % 3) - 1), i * 0.7, 0); dummy.scale.set(sc, sc, sc); dummy.updateMatrix();
-      pTrunk.setMatrixAt(i, dummy.matrix);
-      dummy.position.set(p3.x, 5.45 * sc, p3.z); dummy.rotation.set(0, i * 0.7, 0); dummy.scale.set(sc, sc, sc); dummy.updateMatrix();
-      pCrown.setMatrixAt(i, dummy.matrix);
-    }
-    grp.add(pTrunk, pCrown);
-    reg.vegInstancedMeshes.push({ mesh: pTrunk, baseCount: palmSpots.length });
-    reg.vegInstancedMeshes.push({ mesh: pCrown, baseCount: palmSpots.length });
 
     // Multi-cluster Organic Ornamental Shrubs & Hedges (replaces plain spheres)
     const shrubClusterEntries = [];

@@ -1,5 +1,5 @@
 // BharatDrive / Bharat Simulator — Service Worker (Network-first for code so all devices auto-refresh)
-const CACHE = "bharatdrive-v75";
+const CACHE = "bharatdrive-v76";
 const PRECACHE = [
   "./",
   "./index.html",
