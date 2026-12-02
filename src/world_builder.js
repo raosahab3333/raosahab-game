@@ -1304,55 +1304,8 @@
       return res;
     }
 
-    // Distance-based non-uniform schedule strictly on driver's LEFT (+sp.nx, +sp.ny)
-    // Cluster 1 (~3 km), Cluster 2 (~6 km), Cluster 3 (~8 km), plus varied scattered zones up to 52.4 km
-    const LEFT_COMMERCIAL_PLOTS = [
-      // ~3 km Cluster
-      { s: 2940, id: "mcdonalds", latOff: 16 },
-      { s: 3060, id: "indianoil", latOff: 17 },
-      { s: 3180, id: "dhaba", latOff: 16 },
-      { s: 3290, id: "jio", latOff: 15 },
-      // ~6 km Cluster
-      { s: 5890, id: "bpcl", latOff: 17 },
-      { s: 6020, id: "kfc", latOff: 16 },
-      { s: 6150, id: "dominos", latOff: 15 },
-      { s: 6275, id: "tyre", latOff: 16 },
-      // ~8 km Cluster
-      { s: 7930, id: "burgerking", latOff: 16 },
-      { s: 8060, id: "subway", latOff: 15 },
-      { s: 8190, id: "jiobp", latOff: 17 },
-      { s: 8320, id: "reliancesmart", latOff: 17 },
-      // Varied scattered & mid-highway clusters (avoiding Km12 bay, Tolls 18/38, Flyover 25, Rest 30, Interchange 50)
-      { s: 10450, id: "dhaba", latOff: 16 },
-      { s: 13200, id: "hpcl", latOff: 17 },
-      { s: 13340, id: "motel", latOff: 17 },
-      { s: 15800, id: "cng", latOff: 16 },
-      { s: 16400, id: "agri", latOff: 18 },
-      { s: 20400, id: "mcdonalds", latOff: 16 },
-      { s: 20530, id: "reliance", latOff: 17 },
-      { s: 22600, id: "truckrest", latOff: 19 },
-      { s: 26850, id: "kfc", latOff: 16 },
-      { s: 26980, id: "indianoil", latOff: 17 },
-      { s: 27110, id: "dominos", latOff: 15 },
-      { s: 32400, id: "dhaba", latOff: 16 },
-      { s: 34800, id: "bpcl", latOff: 17 },
-      { s: 34940, id: "burgerking", latOff: 16 },
-      { s: 40600, id: "jiobp", latOff: 17 },
-      { s: 40740, id: "motel", latOff: 17 },
-      { s: 43200, id: "agri", latOff: 18 },
-      { s: 45800, id: "hpcl", latOff: 17 },
-      { s: 45930, id: "subway", latOff: 15 },
-      { s: 46060, id: "tyre", latOff: 16 },
-      { s: 52100, id: "truckrest", latOff: 19 },
-      { s: 52260, id: "indianoil", latOff: 17 }
-    ];
-
-    function isLeftCommercialOpen(s, pad = 30) {
-      for (let i = 0; i < LEFT_COMMERCIAL_PLOTS.length; i++) {
-        if (Math.abs(s - LEFT_COMMERCIAL_PLOTS[i].s) <= pad) return true;
-      }
-      return false;
-    }
+    const LEFT_COMMERCIAL_PLOTS = T.LEFT_COMMERCIAL_PLOTS;
+    const isLeftCommercialOpen = T.isLeftCommercialOpen;
 
     function buildLeftCommercialPlot(grp, disposables, plot, sp, prof, gz) {
       const spec = brandCatalog[plot.id];
@@ -1866,6 +1819,10 @@
         if (Math.abs(s - 25000) < 340 || Math.abs(s - 50000) < 260) {
           midZ = Math.min(midZ, -0.28);
         }
+        // Keep ground skirts safely beneath left-side commercial forecourts
+        if (lat > prof.leftRoad && isLeftCommercialOpen(s, 38)) {
+          midZ = Math.min(midZ, pt.z - 0.35);
+        }
         let zVal;
         if (absLat <= 160) {
           zVal = M.lerp(zDrain, midZ, M.smoothstep(shEdge, 160, absLat));
@@ -2266,8 +2223,7 @@
         if (plot.s >= s0 && plot.s < s1) {
           const spPlot = T.getPointAtS(plot.s);
           const profPlot = T.getExpresswayProfileAtS(plot.s);
-          const gzPlot = computeSkirtZ(plot.s, spPlot, profPlot, profPlot.leftShoulder + plot.latOff);
-          buildLeftCommercialPlot(grp, disposables, plot, spPlot, profPlot, gzPlot);
+          buildLeftCommercialPlot(grp, disposables, plot, spPlot, profPlot, spPlot.z);
         }
       }
 
