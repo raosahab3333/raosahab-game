@@ -292,6 +292,7 @@
           { id: "scorpio_n_z8l_4wd", label: "SCORPIO-N" },
           ...(fortId ? [{ id: fortId, label: "FORTUNER" }] : []),
           ...(ApexSim.VEHICLES[defId] ? [{ id: defId, label: "DEFENDER OCTA" }] : []),
+          ...(ApexSim.VEHICLES.mahindra_bolero ? [{ id: "mahindra_bolero", label: "MAHINDRA BOLERO" }] : []),
         ];
         for (const ch of choices) {
           if (!ApexSim.VEHICLES[ch.id]) continue;
@@ -382,6 +383,26 @@
         `;
         card.querySelector("button").addEventListener("click", () => {
           if (callbacks.onSelectVehicle) callbacks.onSelectVehicle(fortuner.id);
+        });
+        els.vehicleCatalog.appendChild(card);
+      }
+
+      // 4. Mahindra Bolero Card
+      const bolero = ApexSim.VEHICLES.mahindra_bolero;
+      if (bolero) {
+        const isActive = currentCatalogVehicleId === bolero.id;
+        const card = document.createElement("div");
+        card.className = `veh-card ${isActive ? "active" : ""}`;
+        card.innerHTML = `
+          <div class="veh-card-head">
+            <strong>${bolero.name}</strong>
+            <button class="veh-eng-btn ${isActive ? "active" : ""}" data-vid="${bolero.id}">${isActive ? "ACTIVE" : "SELECT & DRIVE"}</button>
+          </div>
+          <div class="veh-card-sub">${bolero.subtitle}</div>
+          <div class="veh-card-meta">Length ${bolero.dimensions.lengthMm} mm · Wheelbase ${bolero.dimensions.wheelbaseMm} mm · Mass ${bolero.chassis.massKg} kg · 5-Spd MT · RHD Cockpit</div>
+        `;
+        card.querySelector("button").addEventListener("click", () => {
+          if (callbacks.onSelectVehicle) callbacks.onSelectVehicle(bolero.id);
         });
         els.vehicleCatalog.appendChild(card);
       }

@@ -31,3 +31,6 @@ tests/
 *.bak
 *.orig
 *.tmp
+
+# Uncompressed large GLB kept local only (compressed .glb.gz is deployed)
+assets/vehicles/mahindra_bolero.glb
