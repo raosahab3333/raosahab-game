@@ -1832,9 +1832,13 @@
       els.pauseBanner.classList.toggle("hidden", !sim.paused);
 
       setText(els.vehCamPill, `${sim.spec.shortName.toUpperCase()} · ${camMode.label.toUpperCase()}`);
-      const mobPaintDot = document.getElementById("mob-paint-dot");
-      if (mobPaintDot) {
-        mobPaintDot.style.background = (sim.setup && sim.setup.paintColor) || sim.spec.color || "#121419";
+      if (mobEls.paintDot === undefined) mobEls.paintDot = document.getElementById("mob-paint-dot") || null;
+      if (mobEls.paintDot) {
+        const pCol = (sim.setup && sim.setup.paintColor) || sim.spec.color || "#121419";
+        if (mobEls.paintDot._pBg !== pCol) {
+          mobEls.paintDot._pBg = pCol;
+          mobEls.paintDot.style.background = pCol;
+        }
       }
 
       // Slow-changing / Secondary panel updates (throttled every 3 ticks + dirty-checked)
@@ -1997,31 +2001,38 @@
         }
       }
 
-      drawTachometer(sim);
-      drawTorqueDial(sim);
+      const isMobMode = !!(els.mobileOverlay && !els.mobileOverlay.classList.contains("hidden"));
+      const isCineHidden = document.body.classList.contains("cinematic-active");
+      if (!isMobMode && !isCineHidden) {
+        drawTachometer(sim);
+        drawTorqueDial(sim);
+      }
       latestSimRef = sim;
 
       // Sync Mobile HUD when active
-      if (els.mobileOverlay && !els.mobileOverlay.classList.contains("hidden")) {
+      if (isMobMode) {
+        const hideMobCluster = camMode.id === "cockpit" || isCineHidden;
         if (mobEls.cluster) {
-          mobEls.cluster.classList.toggle("hidden", camMode.id === "cockpit");
+          mobEls.cluster.classList.toggle("hidden", hideMobCluster);
         }
-        const isManMob = sim.controls.gearboxMode === "manual";
-        const gPrefMob = isManMob ? "M" : "D";
-        const gearText = drv.shiftTimer > 0 ? "-" : drv.gear === -1 ? "R" : drv.gear === 0 ? "N" : `${gPrefMob}${drv.gear}`;
-        setText(mobEls.speed, String(Math.round(sim.speedKmh)));
-        setText(mobEls.gear, gearText);
-        setText(mobEls.rpmVal, `${Math.round(drv.rpm)} RPM`);
-        setText(mobEls.torqueVal, `${Math.round(drv.engineTorqueNm)} Nm`);
-        setWidth(mobEls.barThr, `${Math.round(drv.throttleEffective * 100)}%`);
-        setWidth(mobEls.barBrk, `${Math.round(sim.controls.brake * 100)}%`);
-        if (mobEls.rpmArc) {
-          const redline = sim.spec.engine.redlineRpm || 5000;
-          const frac = M.clamp(drv.rpm / redline, 0, 1);
-          const dashOff = (126 - 126 * frac).toFixed(1);
-          if (mobEls.rpmArc._pOff !== dashOff) {
-            mobEls.rpmArc._pOff = dashOff;
-            mobEls.rpmArc.style.strokeDashoffset = dashOff;
+        if (!hideMobCluster) {
+          const isManMob = sim.controls.gearboxMode === "manual";
+          const gPrefMob = isManMob ? "M" : "D";
+          const gearText = drv.shiftTimer > 0 ? "-" : drv.gear === -1 ? "R" : drv.gear === 0 ? "N" : `${gPrefMob}${drv.gear}`;
+          setText(mobEls.speed, String(Math.round(sim.speedKmh)));
+          setText(mobEls.gear, gearText);
+          setText(mobEls.rpmVal, `${Math.round(drv.rpm)} RPM`);
+          setText(mobEls.torqueVal, `${Math.round(drv.engineTorqueNm)} Nm`);
+          setWidth(mobEls.barThr, `${Math.round(drv.throttleEffective * 100)}%`);
+          setWidth(mobEls.barBrk, `${Math.round(sim.controls.brake * 100)}%`);
+          if (mobEls.rpmArc) {
+            const redline = sim.spec.engine.redlineRpm || 5000;
+            const frac = M.clamp(drv.rpm / redline, 0, 1);
+            const dashOff = (126 - 126 * frac).toFixed(1);
+            if (mobEls.rpmArc._pOff !== dashOff) {
+              mobEls.rpmArc._pOff = dashOff;
+              mobEls.rpmArc.style.strokeDashoffset = dashOff;
+            }
           }
         }
 
@@ -2076,7 +2087,7 @@
         }
       }
       if (uiFrameTick === 0) {
-        drawWorldMap(els.minimapCanvas, sim, true);
+        if (!isMobMode && !isCineHidden) drawWorldMap(els.minimapCanvas, sim, true);
         if (!els.mapOverlay.classList.contains("hidden")) {
           drawWorldMap(els.fullMapCanvas, sim, false);
         }

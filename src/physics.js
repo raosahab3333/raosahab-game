@@ -627,7 +627,11 @@
         impactPulse: 0,
         omega: 0,
         spinAngle: 0,
+        prevSpinAngle: 0,
+        renderSpinAngle: 0,
         steerAngle: 0,
+        prevSteerAngle: 0,
+        renderSteerAngle: 0,
         camberBodyRad: 0,
         camberRoadRad: 0,
         tireDefl: 0,
@@ -1752,9 +1756,14 @@
 
   function stepFixed(sim, fixedDt = FIXED_DT) {
     conditionInputs(sim, fixedDt);
-    sim.prevPos = { ...sim.pos };
-    sim.prevQuat = { ...sim.quat };
-    for (let i = 0; i < 4; i++) sim.wheels[i].prevU = sim.wheels[i].u;
+    sim.prevPos.x = sim.pos.x; sim.prevPos.y = sim.pos.y; sim.prevPos.z = sim.pos.z;
+    sim.prevQuat.x = sim.quat.x; sim.prevQuat.y = sim.quat.y; sim.prevQuat.z = sim.quat.z; sim.prevQuat.w = sim.quat.w;
+    for (let i = 0; i < 4; i++) {
+      const w = sim.wheels[i];
+      w.prevU = w.u;
+      w.prevSpinAngle = w.spinAngle;
+      w.prevSteerAngle = w.steerAngle;
+    }
 
     const subDt = fixedDt / INTERNAL_SUBSTEPS;
     for (let s = 0; s < INTERNAL_SUBSTEPS; s++) {
@@ -1775,10 +1784,16 @@
       sim.accumulator -= FIXED_DT;
     }
     const alpha = sim.accumulator / FIXED_DT;
-    sim.renderPos = M.vec3Lerp(sim.prevPos, sim.pos, alpha);
+    const rp = sim.renderPos || (sim.renderPos = { x: 0, y: 0, z: 0 });
+    rp.x = sim.prevPos.x + (sim.pos.x - sim.prevPos.x) * alpha;
+    rp.y = sim.prevPos.y + (sim.pos.y - sim.prevPos.y) * alpha;
+    rp.z = sim.prevPos.z + (sim.pos.z - sim.prevPos.z) * alpha;
     sim.renderQuat = M.quatSlerp(sim.prevQuat, sim.quat, alpha);
     for (let i = 0; i < 4; i++) {
-      sim.wheels[i].renderU = M.lerp(sim.wheels[i].prevU, sim.wheels[i].u, alpha);
+      const w = sim.wheels[i];
+      w.renderU = M.lerp(w.prevU, w.u, alpha);
+      w.renderSpinAngle = M.lerp(w.prevSpinAngle, w.spinAngle, alpha);
+      w.renderSteerAngle = M.lerp(w.prevSteerAngle, w.steerAngle, alpha);
     }
   }
 

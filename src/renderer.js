@@ -365,8 +365,9 @@
       const shRes = shQual === "low" ? 512 : shQual === "high" ? 2048 : 1024;
       const useEnv = gs.preset !== "low" && (gs.envDetail || preset.envDetail) !== "low";
 
-      const isMob = !!(document.body && document.body.classList.contains("mobile-mode"));
-      const maxDpr = gs.preset === "ultra" ? 2.0 : isMob ? 1.65 : 1.75;
+      const isMobHw = (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0 && Math.min(global.screen ? global.screen.width : 1280, global.screen ? global.screen.height : 720) <= 900);
+      const isMob = isMobHw || !!(document.body && document.body.classList.contains("mobile-mode"));
+      const maxDpr = gs.preset === "ultra" ? 2.0 : isMob ? 1.25 : 1.75;
       renderer.setPixelRatio(Math.min((global.devicePixelRatio || 1) * scale, maxDpr));
       renderer.shadowMap.enabled = shEnabled;
       sun.castShadow = shEnabled;
@@ -529,9 +530,11 @@
       const w = canvas.clientWidth || global.innerWidth;
       const h = canvas.clientHeight || global.innerHeight;
       if (w <= 0 || h <= 0) return;
-      const isMob = !!(document.body && document.body.classList.contains("mobile-mode"));
-      const maxDpr = (state.graphicsSettings && state.graphicsSettings.preset === "ultra") ? 2.0 : isMob ? 1.65 : 1.75;
-      const scale = (state.gfxSettings && state.gfxSettings.renderScale) || 1.0;
+      const isMobHw = (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0 && Math.min(global.screen ? global.screen.width : 1280, global.screen ? global.screen.height : 720) <= 900);
+      const isMob = isMobHw || !!(document.body && document.body.classList.contains("mobile-mode"));
+      const gs = state.graphicsSettings;
+      const maxDpr = (gs && gs.preset === "ultra") ? 2.0 : isMob ? 1.25 : 1.75;
+      const scale = (gs && gs.renderScale) || (isMob ? 0.80 : 0.90);
       renderer.setPixelRatio(Math.min((global.devicePixelRatio || 1) * scale, maxDpr));
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
@@ -548,16 +551,15 @@
         resize();
       }
 
-      // Use visually interpolated pose between 120 Hz physics steps
+      // Use visually interpolated pose between 120 Hz physics steps (zero per-frame object allocations)
       const posePos = sim.renderPos || sim.pos;
       const poseQuat = sim.renderQuat || sim.quat;
-      const p3 = M.isoVecToThree(posePos);
-      const q3 = M.isoQuatToThree(poseQuat);
-      carRoot.position.set(p3.x, p3.y, p3.z);
-      carRoot.quaternion.set(q3.x, q3.y, q3.z, q3.w);
+      const px3 = -posePos.y, py3 = posePos.z, pz3 = -posePos.x;
+      carRoot.position.set(px3, py3, pz3);
+      carRoot.quaternion.set(-poseQuat.y, poseQuat.z, -poseQuat.x, poseQuat.w);
 
-      sun.position.set(p3.x + 48, p3.y + 44, p3.z + 32);
-      sun.target.position.set(p3.x, p3.y, p3.z);
+      sun.position.set(px3 + 48, py3 + 44, pz3 + 32);
+      sun.target.position.set(px3, py3, pz3);
 
       const setEmissive = (matOrList, val) => {
         if (!matOrList) return;
@@ -752,9 +754,9 @@
         _tmpHubThree.z = -w.mountX;
 
         cp.hubGroup.position.set(_tmpHubThree.x, _tmpHubThree.y, _tmpHubThree.z);
-        cp.knuckleYaw.rotation.y = w.steerAngle;
+        cp.knuckleYaw.rotation.y = w.renderSteerAngle !== undefined ? w.renderSteerAngle : w.steerAngle;
         cp.knuckleCamber.rotation.z = w.camberBodyRad;
-        cp.spinGroup.rotation.x = -w.spinAngle;
+        cp.spinGroup.rotation.x = -(w.renderSpinAngle !== undefined ? w.renderSpinAngle : w.spinAngle);
 
         if (w.rotorTempC > 280) {
           const heatNorm = M.clamp((w.rotorTempC - 280) / 560, 0, 1);
@@ -792,7 +794,15 @@
       renderer.render(scene, camera);
     }
 
-    applyGraphicsSettings({ preset: "medium", renderScale: 0.9, shadowQuality: "medium", drawDistance: 1200, vegetationDensity: "medium", envDetail: "medium" });
+    const initMobHw = (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0 && Math.min(global.screen ? global.screen.width : 1280, global.screen ? global.screen.height : 720) <= 900);
+    applyGraphicsSettings({
+      preset: "medium",
+      renderScale: initMobHw ? 0.80 : 0.9,
+      shadowQuality: initMobHw ? "low" : "medium",
+      drawDistance: initMobHw ? 950 : 1200,
+      vegetationDensity: "medium",
+      envDetail: "medium",
+    });
 
     function getSeatPrefs() {
       return { ...seatState, vehicleId: activeSeatVehicleId };
