@@ -637,11 +637,11 @@
           <span id="mob-drive-mode-lbl" class="mob-dm-val">NORMAL</span>
         </button>
         <div class="mob-util-row">
-          <button id="mob-engine" class="mob-util-btn" title="Engine Start/Stop">ENG</button>
-          <button id="mob-orient" class="mob-util-btn" title="Rotate Portrait / Landscape">↻ PORT</button>
-          <button id="mob-fullscreen" class="mob-util-btn" title="Toggle Fullscreen">⛶</button>
-          <button id="mob-install" class="mob-util-btn hidden" title="Install App" onclick="window._triggerPwaInstall()">⬇APP</button>
-          <button id="mob-menu" class="mob-util-btn mob-util-menu" title="Menu &amp; Pause">MENU</button>
+          <button id="mob-orient" class="mob-util-btn mob-glass-btn" title="Rotate Portrait / Landscape" aria-label="Rotate Screen">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+          </button>
+          <button id="mob-install" class="mob-util-btn mob-glass-btn hidden" title="Install App" onclick="window._triggerPwaInstall()">⬇</button>
+          <button id="mob-menu" class="mob-util-btn mob-util-menu mob-glass-btn" title="Menu &amp; Pause">MENU</button>
         </div>
       </div>
 
@@ -747,19 +747,19 @@
         </div>
       </div>
 
-      <!-- Bottom-Right Pedals & Handbrake -->
+      <!-- Bottom-Right Key, Handbrake & Glass Pedals -->
       <div class="mob-pedals">
+        <button id="mob-engine" class="mob-key-btn" title="Engine Start / Stop" aria-label="Engine Ignition Key">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="mob-ctrl-ico"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.8 12.2L20 3"/><path d="M16.5 6.5l2.5 2.5"/><path d="M14 9l2 2"/></svg>
+        </button>
         <button id="mob-handbrake" class="mob-hbk-btn" aria-label="Handbrake">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mob-ctrl-ico"><circle cx="12" cy="12" r="7"/><path d="M5 7a9 9 0 0 0 0 10M19 7a9 9 0 0 1 0 10"/><text x="12" y="15" text-anchor="middle" font-size="8" fill="currentColor" stroke="none" font-weight="800">P</text></svg>
-          <span class="mob-ctrl-lbl">HBK</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" class="mob-ctrl-ico"><circle cx="12" cy="12" r="6.2"/><path d="M4.5 7a9.5 9.5 0 0 0 0 10M19.5 7a9.5 9.5 0 0 1 0 10"/><line x1="12" y1="9.2" x2="12" y2="12.4"/><circle cx="12" cy="14.9" r="0.9" fill="currentColor" stroke="none"/></svg>
         </button>
         <button id="mob-brake" class="mob-brake-btn" aria-label="Brake / Reverse">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" class="mob-ctrl-ico"><rect x="6" y="4" width="12" height="16" rx="3"/><line x1="9" y1="9" x2="15" y2="9"/><line x1="9" y1="13" x2="15" y2="13"/></svg>
-          <span class="mob-ctrl-lbl">BRAKE</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" class="mob-ctrl-ico"><rect x="6" y="4" width="12" height="16" rx="3"/><line x1="9" y1="9" x2="15" y2="9"/><line x1="9" y1="12.5" x2="15" y2="12.5"/><line x1="9" y1="16" x2="15" y2="16"/></svg>
         </button>
         <button id="mob-throttle" class="mob-gas-btn" aria-label="Accelerator">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" class="mob-ctrl-ico"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
-          <span class="mob-ctrl-lbl">GAS</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mob-ctrl-ico"><polyline points="7 15 12 10 17 15"/><polyline points="7 10 12 5 17 10"/><line x1="8" y1="19" x2="16" y2="19"/></svg>
         </button>
       </div>
     </div>

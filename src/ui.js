@@ -805,7 +805,7 @@
     if (btnMobOrient) {
       const syncOrientBtn = () => {
         const isPort = preferredOrient === "portrait";
-        btnMobOrient.textContent = isPort ? "↻ LAND" : "↻ PORT";
+        btnMobOrient.title = isPort ? "Switch to Landscape" : "Switch to Portrait";
         btnMobOrient.classList.toggle("active", isPort);
       };
       btnMobOrient.addEventListener("click", () => {
