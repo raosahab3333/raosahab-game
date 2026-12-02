@@ -2684,23 +2684,50 @@
       const g = srcMesh.geometry;
       if (!g || !g.attributes.position) return null;
       const pos = g.attributes.position;
+      const norm = g.attributes.normal;
+      const uv = g.attributes.uv;
       const idxAttr = g.index;
       const triCount = idxAttr ? idxAttr.count / 3 : pos.count / 3;
-      const keepIndices = [];
       const relCar = new THREE.Matrix4().multiplyMatrices(invCar, srcMesh.matrixWorld);
       const tmpV = new THREE.Vector3();
+      const keptTris = [];
       for (let t = 0; t < triCount; t++) {
         const i0 = idxAttr ? idxAttr.getX(t * 3) : t * 3;
+        const i1 = idxAttr ? idxAttr.getX(t * 3 + 1) : t * 3 + 1;
+        const i2 = idxAttr ? idxAttr.getX(t * 3 + 2) : t * 3 + 2;
         tmpV.fromBufferAttribute(pos, i0).applyMatrix4(relCar);
         if ((keepPositive && tmpV.x >= 0) || (!keepPositive && tmpV.x < 0)) {
-          keepIndices.push(i0, idxAttr ? idxAttr.getX(t * 3 + 1) : t * 3 + 1, idxAttr ? idxAttr.getX(t * 3 + 2) : t * 3 + 2);
+          keptTris.push(i0, i1, i2);
         }
       }
-      if (!keepIndices.length) return null;
-      const cloned = new THREE.Mesh(g.clone(), srcMesh.material);
-      cloned.geometry.setIndex(keepIndices);
-      cloned.geometry.computeBoundingSphere();
-      return cloned;
+      if (!keptTris.length) return null;
+      // Build compact BufferGeometry with ONLY kept vertices so Box3 is exact for this single wheel
+      const remap = new Map();
+      const newPos = [];
+      const newNorm = norm ? [] : null;
+      const newUv = uv ? [] : null;
+      const newIdx = new (keptTris.length > 65535 ? Uint32Array : Uint16Array)(keptTris.length);
+      let nextV = 0;
+      for (let k = 0; k < keptTris.length; k++) {
+        const oldI = keptTris[k];
+        let ni = remap.get(oldI);
+        if (ni === undefined) {
+          ni = nextV++;
+          remap.set(oldI, ni);
+          newPos.push(pos.getX(oldI), pos.getY(oldI), pos.getZ(oldI));
+          if (newNorm) newNorm.push(norm.getX(oldI), norm.getY(oldI), norm.getZ(oldI));
+          if (newUv) newUv.push(uv.getX(oldI), uv.getY(oldI));
+        }
+        newIdx[k] = ni;
+      }
+      const ng = new THREE.BufferGeometry();
+      ng.setAttribute("position", new THREE.Float32BufferAttribute(newPos, 3));
+      if (newNorm) ng.setAttribute("normal", new THREE.Float32BufferAttribute(newNorm, 3));
+      if (newUv) ng.setAttribute("uv", new THREE.Float32BufferAttribute(newUv, 2));
+      ng.setIndex(new THREE.BufferAttribute(newIdx, 1));
+      ng.computeBoundingBox();
+      ng.computeBoundingSphere();
+      return new THREE.Mesh(ng, srcMesh.material);
     };
 
     const loader = new THREE.GLTFLoader();
@@ -2934,9 +2961,11 @@
             shellMeshes.push(mm);
           }
 
-          // Mount Front Left & Front Right wheels (scaled 1.20x for rugged off-road stance, centered at spinGroup 0,0,0)
+          // Mount Front Left & Front Right wheels (scaled 1.15x, centered at spinGroup 0,0,0, bottom flush with physics radius)
           const invCar = new THREE.Matrix4().copy(carRoot.matrixWorld).invert();
-          const TYRE_BOOST = 1.20;
+          const TYRE_BOOST = 1.15;
+          const specFrontRad = (spec.tires && spec.tires.front && spec.tires.front.radiusM) || 0.467;
+          const specRearRad = (spec.tires && spec.tires.rear && spec.tires.rear.radiusM) || 0.467;
           const mountWheelGroup = (wNode, cornerIdx) => {
             if (!wNode) return;
             const c = corners[cornerIdx];
@@ -2957,6 +2986,8 @@
             const mCenterW = mBox.getCenter(new THREE.Vector3());
             const spinPosW = c.spinGroup.getWorldPosition(new THREE.Vector3());
             const offL = c.spinGroup.worldToLocal(spinPosW.clone()).sub(c.spinGroup.worldToLocal(mCenterW.clone()));
+            const visRad = (mBox.max.y - mBox.min.y) * 0.5;
+            offL.y += (visRad - specFrontRad);
             mount.position.add(offL);
           };
 
@@ -2988,6 +3019,8 @@
                 const mCenterW = mBox.getCenter(new THREE.Vector3());
                 const spinPosW = c.spinGroup.getWorldPosition(new THREE.Vector3());
                 const offL = c.spinGroup.worldToLocal(spinPosW.clone()).sub(c.spinGroup.worldToLocal(mCenterW.clone()));
+                const visRad = (mBox.max.y - mBox.min.y) * 0.5;
+                offL.y += (visRad - specRearRad);
                 grp.position.add(offL);
               }
             };

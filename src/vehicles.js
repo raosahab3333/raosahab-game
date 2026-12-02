@@ -1057,7 +1057,7 @@
     tires: {
       compound: "all_terrain",
       front: {
-        radiusM: 0.455,
+        radiusM: 0.467,
         widthM: 0.255,
         verticalStiffnessNPerM: 215000,
         verticalDamping: 520,
@@ -1065,7 +1065,7 @@
         inertiaKgM2: 1.55,
       },
       rear: {
-        radiusM: 0.455,
+        radiusM: 0.467,
         widthM: 0.255,
         verticalStiffnessNPerM: 215000,
         verticalDamping: 520,
