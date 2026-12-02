@@ -926,7 +926,7 @@
       trackFront: 1.485,
       trackRear: 1.485,
       frontWeightBias: 0.53,
-      cgHeight: 0.79,
+      cgHeight: 0.96,
     },
     aero: {
       cd: 0.44,
@@ -1057,16 +1057,16 @@
     tires: {
       compound: "all_terrain",
       front: {
-        radiusM: 0.467,
-        widthM: 0.255,
+        radiusM: 0.775,
+        widthM: 0.305,
         verticalStiffnessNPerM: 215000,
         verticalDamping: 520,
         coldPsi: 32,
-        inertiaKgM2: 1.55,
+        inertiaKgM2: 1.85,
       },
       rear: {
-        radiusM: 0.467,
-        widthM: 0.255,
+        radiusM: 0.760,
+        widthM: 0.305,
         verticalStiffnessNPerM: 215000,
         verticalDamping: 520,
         coldPsi: 32,

@@ -2789,7 +2789,7 @@
 
           const pivot = new THREE.Group();
           pivot.add(rotWrap);
-          pivot.position.set(-centerX, -boxScaled.min.y - cgH, dZ);
+          pivot.position.set(-centerX, -boxScaled.min.y - cgH + 0.02, dZ);
           carRoot.add(pivot);
           carRoot.updateMatrixWorld(true);
 
@@ -2961,11 +2961,9 @@
             shellMeshes.push(mm);
           }
 
-          // Mount Front Left & Front Right wheels (centered 100% at spinGroup 0,0,0 so zero spin wobble, sized to specRad - 0.015)
+          // Mount Front Left & Front Right wheels (1.16x rugged off-road stance, centered 100% at spinGroup 0,0,0)
           const invCar = new THREE.Matrix4().copy(carRoot.matrixWorld).invert();
-          const TYRE_BOOST = 1.15;
-          const specFrontRad = (spec.tires && spec.tires.front && spec.tires.front.radiusM) || 0.467;
-          const specRearRad = (spec.tires && spec.tires.rear && spec.tires.rear.radiusM) || 0.467;
+          const TYRE_BOOST = 1.08;
           const mountWheelGroup = (wNode, cornerIdx) => {
             if (!wNode) return;
             const c = corners[cornerIdx];
@@ -2982,12 +2980,7 @@
             for (const ch of chList) mount.add(ch);
             if (wNode.parent) wNode.parent.remove(wNode);
             c.spinGroup.updateMatrixWorld(true);
-            let mBox = new THREE.Box3().setFromObject(mount);
-            const visRad = Math.max(0.1, (mBox.max.y - mBox.min.y) * 0.5);
-            const targetVisRad = specFrontRad - 0.015;
-            mount.scale.multiplyScalar(targetVisRad / visRad);
-            c.spinGroup.updateMatrixWorld(true);
-            mBox = new THREE.Box3().setFromObject(mount);
+            const mBox = new THREE.Box3().setFromObject(mount);
             const mCenterW = mBox.getCenter(new THREE.Vector3());
             const spinPosW = c.spinGroup.getWorldPosition(new THREE.Vector3());
             const offL = c.spinGroup.worldToLocal(spinPosW.clone()).sub(c.spinGroup.worldToLocal(mCenterW.clone()));
@@ -3017,13 +3010,8 @@
                 grp.add(split);
               });
               c.spinGroup.updateMatrixWorld(true);
-              let mBox = new THREE.Box3().setFromObject(grp);
+              const mBox = new THREE.Box3().setFromObject(grp);
               if (!mBox.isEmpty()) {
-                const visRad = Math.max(0.1, (mBox.max.y - mBox.min.y) * 0.5);
-                const targetVisRad = specRearRad - 0.015;
-                grp.scale.multiplyScalar(targetVisRad / visRad);
-                c.spinGroup.updateMatrixWorld(true);
-                mBox = new THREE.Box3().setFromObject(grp);
                 const mCenterW = mBox.getCenter(new THREE.Vector3());
                 const spinPosW = c.spinGroup.getWorldPosition(new THREE.Vector3());
                 const offL = c.spinGroup.worldToLocal(spinPosW.clone()).sub(c.spinGroup.worldToLocal(mCenterW.clone()));
