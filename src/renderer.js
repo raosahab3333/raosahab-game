@@ -15,7 +15,7 @@
 
   const GRAPHICS_PRESETS = {
     low: {
-      pixelRatioScale: 0.75,
+      pixelRatioScale: 0.70,
       shadowQuality: "off",
       shadows: false,
       shadowRes: 512,
@@ -27,7 +27,7 @@
       antialias: false,
     },
     medium: {
-      pixelRatioScale: 0.9,
+      pixelRatioScale: 1.0,
       shadowQuality: "medium",
       shadows: true,
       shadowRes: 1024,
@@ -367,8 +367,11 @@
 
       const isMobHw = (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0 && Math.min(global.screen ? global.screen.width : 1280, global.screen ? global.screen.height : 720) <= 900);
       const isMob = isMobHw || !!(document.body && document.body.classList.contains("mobile-mode"));
-      const maxDpr = gs.preset === "ultra" ? 2.0 : isMob ? 1.25 : 1.75;
+      const maxDpr = (gs.preset === "ultra" || scale > 1.0) ? 3.0 : isMob ? 2.25 : 2.0;
       renderer.setPixelRatio(Math.min((global.devicePixelRatio || 1) * scale, maxDpr));
+      const cw = canvas.clientWidth || global.innerWidth;
+      const ch = canvas.clientHeight || global.innerHeight;
+      if (cw > 0 && ch > 0) renderer.setSize(cw, ch, false);
       renderer.shadowMap.enabled = shEnabled;
       sun.castShadow = shEnabled;
       if (shEnabled && sun.shadow.mapSize.width !== shRes) {
@@ -533,8 +536,8 @@
       const isMobHw = (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0 && Math.min(global.screen ? global.screen.width : 1280, global.screen ? global.screen.height : 720) <= 900);
       const isMob = isMobHw || !!(document.body && document.body.classList.contains("mobile-mode"));
       const gs = state.graphicsSettings;
-      const maxDpr = (gs && gs.preset === "ultra") ? 2.0 : isMob ? 1.25 : 1.75;
-      const scale = (gs && gs.renderScale) || (isMob ? 0.80 : 0.90);
+      const scale = (gs && gs.renderScale) || 1.0;
+      const maxDpr = ((gs && gs.preset === "ultra") || scale > 1.0) ? 3.0 : isMob ? 2.25 : 2.0;
       renderer.setPixelRatio(Math.min((global.devicePixelRatio || 1) * scale, maxDpr));
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
@@ -794,12 +797,11 @@
       renderer.render(scene, camera);
     }
 
-    const initMobHw = (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0 && Math.min(global.screen ? global.screen.width : 1280, global.screen ? global.screen.height : 720) <= 900);
     applyGraphicsSettings({
       preset: "medium",
-      renderScale: initMobHw ? 0.80 : 0.9,
-      shadowQuality: initMobHw ? "low" : "medium",
-      drawDistance: initMobHw ? 950 : 1200,
+      renderScale: 1.0,
+      shadowQuality: "medium",
+      drawDistance: 1200,
       vegetationDensity: "medium",
       envDetail: "medium",
     });
