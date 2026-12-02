@@ -2679,7 +2679,7 @@
       custom: {},
     };
 
-    const splitMeshByWorldX = (srcMesh, keepPositive) => {
+    const splitMeshByCarX = (srcMesh, invCar, keepPositive) => {
       srcMesh.updateMatrixWorld(true);
       const g = srcMesh.geometry;
       if (!g || !g.attributes.position) return null;
@@ -2687,10 +2687,11 @@
       const idxAttr = g.index;
       const triCount = idxAttr ? idxAttr.count / 3 : pos.count / 3;
       const keepIndices = [];
+      const relCar = new THREE.Matrix4().multiplyMatrices(invCar, srcMesh.matrixWorld);
       const tmpV = new THREE.Vector3();
       for (let t = 0; t < triCount; t++) {
         const i0 = idxAttr ? idxAttr.getX(t * 3) : t * 3;
-        tmpV.fromBufferAttribute(pos, i0).applyMatrix4(srcMesh.matrixWorld);
+        tmpV.fromBufferAttribute(pos, i0).applyMatrix4(relCar);
         if ((keepPositive && tmpV.x >= 0) || (!keepPositive && tmpV.x < 0)) {
           keepIndices.push(i0, idxAttr ? idxAttr.getX(t * 3 + 1) : t * 3 + 1, idxAttr ? idxAttr.getX(t * 3 + 2) : t * 3 + 2);
         }
@@ -2743,16 +2744,18 @@
           rotWrap.updateMatrixWorld(true);
 
           const boxRaw = new THREE.Box3().setFromObject(rotWrap);
+          const preFL = wLF ? new THREE.Box3().setFromObject(wLF).getCenter(new THREE.Vector3()) : null;
+          const preBk = wBk ? new THREE.Box3().setFromObject(wBk).getCenter(new THREE.Vector3()) : null;
+          const rawAxleSpan = (preFL && preBk) ? Math.abs(preFL.z - preBk.z) : 0;
           const sizeRaw = new THREE.Vector3(); boxRaw.getSize(sizeRaw);
           const targetH = (spec.style && spec.style.height) || 1.88;
-          const scale = targetH / Math.max(0.1, sizeRaw.y);
+          const scale = rawAxleSpan > 0.5 ? (wb / rawAxleSpan) : (targetH / Math.max(0.1, sizeRaw.y));
           rotWrap.scale.setScalar(scale);
           rotWrap.updateMatrixWorld(true);
 
           const boxScaled = new THREE.Box3().setFromObject(rotWrap);
-          const pLF = new THREE.Vector3(), pRF = new THREE.Vector3();
-          if (wLF) wLF.getWorldPosition(pLF);
-          if (wRF) wRF.getWorldPosition(pRF);
+          const pLF = wLF ? new THREE.Box3().setFromObject(wLF).getCenter(new THREE.Vector3()) : new THREE.Vector3();
+          const pRF = wRF ? new THREE.Box3().setFromObject(wRF).getCenter(new THREE.Vector3()) : new THREE.Vector3();
           const centerX = (wLF && wRF) ? (pLF.x + pRF.x) * 0.5 : (boxScaled.min.x + boxScaled.max.x) * 0.5;
           const fAxleZ = wLF ? pLF.z : (boxScaled.min.z + 0.85);
           const dZ = -a - fAxleZ;
@@ -2786,8 +2789,22 @@
             depthWrite: false,
             side: THREE.FrontSide,
           });
+          const tireBlackMat = new THREE.MeshStandardMaterial({
+            color: 0x15171b,
+            roughness: 0.86,
+            metalness: 0.04,
+            side: THREE.FrontSide,
+          });
+          const rimBlackMat = new THREE.MeshStandardMaterial({
+            color: 0x101216,
+            roughness: 0.32,
+            metalness: 0.68,
+            envMap: envTex,
+            envMapIntensity: 1.1,
+            side: THREE.FrontSide,
+          });
           parts.bodyPaintMat = stealthMat;
-          parts.custom = { stealthMat, clearGlassMat, envReflectiveMats: [stealthMat, clearGlassMat], interiorMats: [] };
+          parts.custom = { stealthMat, clearGlassMat, envReflectiveMats: [stealthMat, clearGlassMat, rimBlackMat], interiorMats: [] };
 
           const makeLightClone = (mat, hex) => {
             const cm = mat.clone();
@@ -2814,6 +2831,10 @@
 
             if (mName === "body") {
               obj.material = stealthMat;
+            } else if (mName === "tir" || mName.startsWith("tir.")) {
+              obj.material = tireBlackMat;
+            } else if (mName === "rim" || mName.startsWith("rim.")) {
+              obj.material = rimBlackMat;
             } else if (mName.startsWith("glass")) {
               obj.material = clearGlassMat;
               obj.userData.baseGlassOpacity = clearGlassMat.opacity;
@@ -2913,26 +2934,21 @@
             shellMeshes.push(mm);
           }
 
-          // Mount Front Left & Front Right wheels aligned to their exact GLB wheel-arch centers
+          // Mount Front Left & Front Right wheels (scaled 1.20x for rugged off-road stance, centered at spinGroup 0,0,0)
           const invCar = new THREE.Matrix4().copy(carRoot.matrixWorld).invert();
+          const TYRE_BOOST = 1.20;
           const mountWheelGroup = (wNode, cornerIdx) => {
             if (!wNode) return;
             const c = corners[cornerIdx];
-            wNode.updateMatrixWorld(true);
-            const preBox = new THREE.Box3().setFromObject(wNode);
-            if (!preBox.isEmpty()) {
-              const wCenterLocal = preBox.getCenter(new THREE.Vector3()).applyMatrix4(invCar);
-              c.hubGroup.position.x = wCenterLocal.x;
-              c.hubGroup.position.z = wCenterLocal.z;
-            }
             const mount = new THREE.Group();
             c.spinGroup.add(mount);
+            wNode.updateMatrixWorld(true);
             const wQuat = new THREE.Quaternion();
             const wScale = new THREE.Vector3();
             wNode.getWorldQuaternion(wQuat);
             wNode.getWorldScale(wScale);
             mount.quaternion.copy(wQuat);
-            mount.scale.copy(wScale);
+            mount.scale.copy(wScale).multiplyScalar(TYRE_BOOST);
             const chList = wNode.children.slice();
             for (const ch of chList) mount.add(ch);
             if (wNode.parent) wNode.parent.remove(wNode);
@@ -2948,26 +2964,24 @@
           mountWheelGroup(wLF, 0);
           mountWheelGroup(wRF, 1);
 
-          // Split combined Rear Axle wheel node (DEF-Wheel.Bk.L_372) into Rear Left (idx 2, X < 0) & Rear Right (idx 3, X > 0)
+          // Split combined Rear Axle wheel node (DEF-Wheel.Bk.L_372) cleanly in spinGroup local space and center via grp.position
           if (wBk) {
             wBk.updateMatrixWorld(true);
-            const buildRearHalf = (cornerIdx, keepPosWorldX) => {
+            const buildRearHalf = (cornerIdx, keepPosCarX) => {
               const c = corners[cornerIdx];
+              c.spinGroup.updateMatrixWorld(true);
+              const invSpin = new THREE.Matrix4().copy(c.spinGroup.matrixWorld).invert();
               const grp = new THREE.Group();
+              grp.scale.setScalar(TYRE_BOOST);
+              c.spinGroup.add(grp);
               wBk.traverse((sub) => {
                 if (!sub.isMesh) return;
-                const split = splitMeshByWorldX(sub, keepPosWorldX);
+                const split = splitMeshByCarX(sub, invCar, keepPosCarX);
                 if (!split) return;
-                split.applyMatrix4(sub.matrixWorld);
+                const relMat = new THREE.Matrix4().multiplyMatrices(invSpin, sub.matrixWorld);
+                split.applyMatrix4(relMat);
                 grp.add(split);
               });
-              const rBox = new THREE.Box3().setFromObject(grp);
-              if (!rBox.isEmpty()) {
-                const rCenterLocal = rBox.getCenter(new THREE.Vector3()).applyMatrix4(invCar);
-                c.hubGroup.position.x = rCenterLocal.x;
-                c.hubGroup.position.z = rCenterLocal.z;
-              }
-              c.spinGroup.add(grp);
               c.spinGroup.updateMatrixWorld(true);
               const mBox = new THREE.Box3().setFromObject(grp);
               if (!mBox.isEmpty()) {
@@ -2977,8 +2991,8 @@
                 grp.position.add(offL);
               }
             };
-            buildRearHalf(2, false); // Rear Left (-X in Three.js)
-            buildRearHalf(3, true);  // Rear Right (+X in Three.js)
+            buildRearHalf(2, false); // Rear Left (-X in carRoot space)
+            buildRearHalf(3, true);  // Rear Right (+X in carRoot space)
             if (wBk.parent) wBk.parent.remove(wBk);
           }
 
