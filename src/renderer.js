@@ -368,7 +368,8 @@
       const isMobHw = (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0 && Math.min(global.screen ? global.screen.width : 1280, global.screen ? global.screen.height : 720) <= 900);
       const isMob = isMobHw || !!(document.body && document.body.classList.contains("mobile-mode"));
       const maxDpr = (gs.preset === "ultra" || scale > 1.0) ? 3.0 : isMob ? 2.25 : 2.0;
-      renderer.setPixelRatio(Math.min((global.devicePixelRatio || 1) * scale, maxDpr));
+      const baseDpr = Math.min(global.devicePixelRatio || 1, maxDpr);
+      renderer.setPixelRatio(Math.max(0.35, baseDpr * scale));
       const cw = canvas.clientWidth || global.innerWidth;
       const ch = canvas.clientHeight || global.innerHeight;
       if (cw > 0 && ch > 0) renderer.setSize(cw, ch, false);
@@ -538,7 +539,8 @@
       const gs = state.graphicsSettings;
       const scale = (gs && gs.renderScale) || 1.0;
       const maxDpr = ((gs && gs.preset === "ultra") || scale > 1.0) ? 3.0 : isMob ? 2.25 : 2.0;
-      renderer.setPixelRatio(Math.min((global.devicePixelRatio || 1) * scale, maxDpr));
+      const baseDpr = Math.min(global.devicePixelRatio || 1, maxDpr);
+      renderer.setPixelRatio(Math.max(0.35, baseDpr * scale));
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
