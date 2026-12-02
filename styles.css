@@ -3111,6 +3111,14 @@ body.showroom-active #model-loading-pill { bottom: 96px; }
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
 }
+#main-menu .menu-tabs,
+#main-menu #tab-start,
+#main-menu #tab-vehicle,
+#main-menu #tab-controls,
+#main-menu .settings-dm-row {
+  display: none !important;
+}
+#main-menu #tab-settings { display: block !important; }
 #main-menu .menu-modal,
 #workshop-overlay .ws-shell {
   background: rgba(12, 14, 18, 0.76) !important;

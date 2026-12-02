@@ -940,23 +940,22 @@
     </div>
   </div>
 
-  <!-- Main Menu & Settings Modal [Esc] -->
+  <!-- Settings Modal -->
   <div id="main-menu" class="modal-overlay hidden">
     <div class="modal-card menu-modal">
       <div class="menu-brand" style="display:flex;justify-content:space-between;align-items:center">
-        <div>BHARAT<span> SIMULATOR</span><div class="menu-brand-sub">by Vishal Yadav</div></div>
+        <div>SETTINGS</div>
         <button id="btn-close-main-menu" class="lux-glass-pill" type="button">CLOSE</button>
       </div>
-      <p class="menu-sub">Realistic Indian Open-World Off-Road & Performance Simulator</p>
 
-      <div class="menu-tabs">
+      <div class="menu-tabs hidden">
         <button class="menu-tab active" data-tab="start">Drive</button>
         <button class="menu-tab" data-tab="vehicle">Vehicles</button>
         <button class="menu-tab" data-tab="settings">Settings</button>
         <button class="menu-tab" data-tab="controls">Controls & Bindings</button>
       </div>
 
-      <div id="tab-start" class="menu-body">
+      <div id="tab-start" class="menu-body hidden">
         <div id="mobile-detect-banner" class="mobile-detect-banner hidden">
           <span>Mobile device detected — switch to Mobile Mode for touch controls?</span>
           <div class="mdb-actions">
@@ -995,7 +994,7 @@
         </div>
       </div>
 
-      <div id="tab-settings" class="menu-body hidden">
+      <div id="tab-settings" class="menu-body">
         <div class="device-mode-row settings-dm-row" role="group" aria-label="Device Mode Settings">
           <span class="dm-title">DEVICE MODE</span>
           <div class="dm-switch">
