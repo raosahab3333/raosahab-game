@@ -492,7 +492,35 @@
 
     // Wire Primary HUD Buttons
     els.zoneSelect.addEventListener("change", (e) => callbacks.onZoneChange(e.target.value));
-    els.btnMenu.addEventListener("click", () => toggleMenu());
+    const ingameGlassMenu = document.getElementById("ingame-glass-menu");
+    const btnIgmResume = document.getElementById("btn-igm-resume");
+    const btnIgmSettings = document.getElementById("btn-igm-settings");
+    const btnIgmHome = document.getElementById("btn-igm-home");
+    const toggleIngameMenu = (force) => {
+      if (!ingameGlassMenu) { toggleMenu(force); return; }
+      const open = force !== undefined ? force : ingameGlassMenu.classList.contains("hidden");
+      ingameGlassMenu.classList.toggle("hidden", !open);
+    };
+    els.btnMenu.addEventListener("click", () => toggleIngameMenu());
+    if (btnIgmResume) btnIgmResume.addEventListener("click", () => toggleIngameMenu(false));
+    if (btnIgmSettings) {
+      btnIgmSettings.addEventListener("click", () => {
+        toggleIngameMenu(false);
+        toggleMenu(true);
+        const setTab = document.querySelector(".menu-tab[data-tab='settings']");
+        if (setTab) setTab.click();
+      });
+    }
+    if (btnIgmHome) {
+      btnIgmHome.addEventListener("click", () => {
+        toggleIngameMenu(false);
+        toggleMenu(false);
+        if (luxShowroomUi) luxShowroomUi.classList.remove("hidden");
+        if (luxMainMenu) luxMainMenu.classList.add("hidden");
+        if (luxVehSelect) luxVehSelect.classList.remove("hidden");
+        if (callbacks.onReturnHome) callbacks.onReturnHome();
+      });
+    }
     const luxShowroomUi = document.getElementById("luxury-showroom-ui");
     const luxMainMenu = document.getElementById("lux-main-menu");
     const luxVehSelect = document.getElementById("lux-veh-select");
@@ -814,7 +842,7 @@
       if (isTouchDevice && detectBanner) {
         detectBanner.classList.remove("hidden");
       }
-      setDeviceMode("pc", false);
+      setDeviceMode(isTouchDevice ? "mobile" : "pc", false);
     }
     if (btnAcceptMobile) {
       btnAcceptMobile.addEventListener("click", () => {
@@ -959,7 +987,7 @@
     bindTap("mob-radio-next", () => { if (callbacks.onRadioNext) callbacks.onRadioNext(); });
     bindTap("mob-menu", () => {
       releaseAllTouchInputs();
-      toggleMenu(true);
+      toggleIngameMenu(true);
     });
 
     els.setMobileOverlay.addEventListener("change", (e) => {

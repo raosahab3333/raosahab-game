@@ -3063,6 +3063,93 @@ body.showroom-active #model-loading-pill { bottom: 96px; }
   .lux-drive-btn { width: 100%; padding: 12px; }
 }
 
+/* Minimal Glass In-Game Menu & Redesigned Glass Modals */
+.ingame-glass-menu {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 5, 8, 0.52);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.ingame-glass-menu.hidden { display: none !important; }
+.igm-card {
+  width: min(320px, 88vw);
+  padding: 24px 20px;
+  border-radius: 18px;
+  background: rgba(12, 14, 18, 0.74);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+}
+.igm-actions {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.igm-actions .lux-drive-btn,
+.igm-btn {
+  width: 100%;
+  padding: 12px 16px;
+  text-align: center;
+  border-radius: 10px;
+}
+
+/* Unified Minimal Charcoal Glass Redesign for Old Menu, Settings & Garage */
+#main-menu.modal-overlay,
+#workshop-overlay.modal-overlay {
+  background: rgba(4, 5, 8, 0.62);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+#main-menu .menu-modal,
+#workshop-overlay .ws-shell {
+  background: rgba(12, 14, 18, 0.76) !important;
+  border: 1px solid rgba(255, 255, 255, 0.13) !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.60);
+  border-radius: 18px;
+}
+#main-menu .menu-brand span {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+#main-menu .menu-tab {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  color: rgba(255, 255, 255, 0.65);
+  border-radius: 10px;
+}
+#main-menu .menu-tab.active {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.30);
+  color: #ffffff;
+}
+#main-menu .veh-card,
+#main-menu .vehicle-highlight,
+#main-menu .device-mode-row,
+#main-menu .settings-grid label {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 12px;
+}
+#main-menu .menu-actions .primary-btn {
+  background: rgba(255, 255, 255, 0.94);
+  color: #090b0f;
+  border: 1px solid #ffffff;
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
    CINEMATIC CAMERA  –  HUD hiding, overlay, exit button, shot label
    ═══════════════════════════════════════════════════════════════════════════ */

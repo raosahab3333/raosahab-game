@@ -165,6 +165,11 @@
         if (renderer.setShowroomMode) renderer.setShowroomMode(false);
         refreshHUD();
       },
+      onReturnHome() {
+        if (cinematicActive) toggleCinematic(true);
+        document.body.classList.add("showroom-active");
+        if (renderer.setShowroomMode) renderer.setShowroomMode(true);
+      },
       onSelectVehicle(vehicleId) {
         selectVehicle(vehicleId);
       },
