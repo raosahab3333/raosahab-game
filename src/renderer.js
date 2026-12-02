@@ -211,6 +211,8 @@
     });
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.14;
 
@@ -387,7 +389,7 @@
 
       const isMobHw = (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0 && Math.min(global.screen ? global.screen.width : 1280, global.screen ? global.screen.height : 720) <= 900);
       const isMob = isMobHw || !!(document.body && document.body.classList.contains("mobile-mode"));
-      const maxDpr = (gs.preset === "ultra" || scale > 1.0) ? 3.0 : isMob ? 2.25 : 2.0;
+      const maxDpr = (gs.preset === "ultra" || scale > 1.0) ? 3.0 : gs.preset === "high" ? 2.0 : gs.preset === "low" ? 1.25 : (isMob ? 1.65 : 1.5);
       const baseDpr = Math.min(global.devicePixelRatio || 1, maxDpr);
       renderer.setPixelRatio(Math.max(0.35, baseDpr * scale));
       const cw = canvas.clientWidth || global.innerWidth;
@@ -566,7 +568,7 @@
       const isMob = isMobHw || !!(document.body && document.body.classList.contains("mobile-mode"));
       const gs = state.graphicsSettings;
       const scale = (gs && gs.renderScale) || 1.0;
-      const maxDpr = ((gs && gs.preset === "ultra") || scale > 1.0) ? 3.0 : isMob ? 2.25 : 2.0;
+      const maxDpr = ((gs && gs.preset === "ultra") || scale > 1.0) ? 3.0 : (gs && gs.preset === "high") ? 2.0 : (gs && gs.preset === "low") ? 1.25 : (isMob ? 1.65 : 1.5);
       const baseDpr = Math.min(global.devicePixelRatio || 1, maxDpr);
       renderer.setPixelRatio(Math.max(0.35, baseDpr * scale));
       renderer.setSize(w, h, false);
@@ -751,34 +753,33 @@
         }
         state.screenFrameCounter++;
         if (parts.custom && parts.custom.isScorpioDisplay && ApexSim.ScorpioDisplays) {
-          // Smooth night-time backlight tuning when headlights are active
           const hlOn = sim.lighting && sim.lighting.headlights > 0;
           if (parts.custom.clusterMat) parts.custom.clusterMat.emissiveIntensity = hlOn ? 1.05 : 0.92;
           if (parts.custom.infoMat) parts.custom.infoMat.emissiveIntensity = hlOn ? 1.02 : 0.92;
-          if (state.screenFrameCounter % 2 === 0) {
+          if (state.screenFrameCounter % 4 === 0) {
             ApexSim.ScorpioDisplays.renderCluster(parts, sim);
           }
-          if (state.screenFrameCounter % 8 === 1) {
+          if (state.screenFrameCounter % 12 === 1) {
             ApexSim.ScorpioDisplays.renderInfotainment(parts, sim);
           }
         } else if (parts.custom && parts.custom.isDefenderDisplay && ApexSim.DefenderDisplays) {
           const hlOn = sim.lighting && sim.lighting.headlights > 0;
           if (parts.custom.clusterMat) parts.custom.clusterMat.emissiveIntensity = hlOn ? 1.05 : 0.92;
           if (parts.custom.infoMat) parts.custom.infoMat.emissiveIntensity = hlOn ? 1.02 : 0.92;
-          if (state.screenFrameCounter % 2 === 0) {
+          if (state.screenFrameCounter % 4 === 0) {
             ApexSim.DefenderDisplays.renderCluster(parts, sim);
           }
-          if (state.screenFrameCounter % 6 === 1) {
+          if (state.screenFrameCounter % 12 === 1) {
             ApexSim.DefenderDisplays.renderInfotainment(parts, sim);
           }
         } else if (parts.custom && parts.custom.isFortunerDisplay && ApexSim.FortunerDisplays) {
-          if (state.screenFrameCounter % 3 === 0) {
+          if (state.screenFrameCounter % 4 === 0) {
             ApexSim.FortunerDisplays.renderMid(parts, sim);
           }
-          if (state.screenFrameCounter % 6 === 1) {
+          if (state.screenFrameCounter % 12 === 1) {
             ApexSim.FortunerDisplays.renderInfotainment(parts, sim);
           }
-        } else if (state.screenFrameCounter % 3 === 0) {
+        } else if (state.screenFrameCounter % 4 === 0) {
           ApexSim.VehicleModels.updateInteriorScreens(parts, sim);
         }
       }
@@ -844,6 +845,12 @@
         state.worldCtrl.update(camera.position, state.graphicsSettings, false, sim, _frustum);
       }
 
+      if (renderer.shadowMap.enabled) {
+        state._shadowSkip = (state._shadowSkip || 0) + 1;
+        if ((state._shadowSkip & 1) === 0 || state.showroomMode) {
+          renderer.shadowMap.needsUpdate = true;
+        }
+      }
       renderer.render(scene, camera);
     }
 

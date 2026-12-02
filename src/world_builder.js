@@ -63,7 +63,7 @@
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(7, 7);
-    tex.anisotropy = 4;
+    tex.anisotropy = 2;
     return tex;
   }
 
@@ -104,7 +104,7 @@
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(repX, repY);
-    tex.anisotropy = 4;
+    tex.anisotropy = 2;
     return tex;
   }
 
@@ -132,7 +132,7 @@
     }
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.anisotropy = 4;
+    tex.anisotropy = 2;
     return tex;
   }
 
@@ -1217,10 +1217,10 @@
     const poleConcreteMat = new THREE.MeshStandardMaterial({ color: 0xa1a1aa, roughness: 0.88 });
     const poleCrossArmMat = new THREE.MeshStandardMaterial({ color: 0x52525b, roughness: 0.5, metalness: 0.7 });
     const poleWireMat = new THREE.MeshBasicMaterial({ color: 0x18181b });
-    const poleColGeo = new THREE.CylinderGeometry(0.11, 0.15, 7.2, 6);
+    const poleColGeo = new THREE.CylinderGeometry(0.11, 0.15, 7.2, 4);
     poleColGeo.translate(0, 3.6, 0);
     const poleArmGeo = new THREE.BoxGeometry(0.1, 0.1, 1.5);
-    const poleWireGeo = new THREE.BoxGeometry(0.03, 0.03, 50);
+    const poleWireGeo = new THREE.BoxGeometry(0.03, 0.03, 75);
 
     function makeBrandTex(title, sub, bgHex, fgHex, accentHex, badgeTxt) {
       const c = document.createElement("canvas");
@@ -1402,7 +1402,7 @@
       for (const [mat, list] of buckets.entries()) {
         const merged = mergeEntries(list, false);
         const mesh = new THREE.Mesh(merged, mat);
-        mesh.receiveShadow = true;
+        mesh.receiveShadow = (mat === commAsphaltMat || mat === commConcreteMat);
         mesh.castShadow = false;
         root.add(mesh);
         disposables.push(merged);
@@ -2234,9 +2234,9 @@
         }
       }
 
-      // Roadside electric utility poles & wires along left shoulder (every 50 m, skip open forecourts)
+      // Roadside electric utility poles & wires along left shoulder (every 75 m, skip open forecourts)
       const poleColM = [], poleArmM = [], poleWireM = [];
-      for (let ps = s0 + 25; ps < s1; ps += 50) {
+      for (let ps = s0 + 25; ps < s1; ps += 75) {
         if (isLeftCommercialOpen(ps, 28)) continue;
         const spP = T.getPointAtS(ps);
         const profP = T.getExpresswayProfileAtS(ps);
