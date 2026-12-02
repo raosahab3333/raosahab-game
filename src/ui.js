@@ -538,6 +538,7 @@
         tryRequestFullscreen();
         if (luxMainMenu) luxMainMenu.classList.add("hidden");
         if (luxVehSelect) luxVehSelect.classList.remove("hidden");
+        if (callbacks.onEnterGarage) callbacks.onEnterGarage();
       });
     }
     // Auto-enter fullscreen on first user tap anywhere on the page (browser requires 1st gesture)

@@ -161,6 +161,9 @@
         if (renderer.setShowroomMode) renderer.setShowroomMode(false);
         refreshHUD();
       },
+      onEnterGarage() {
+        if (renderer.setShowroomMode) renderer.setShowroomMode(true);
+      },
       onReturnHome() {
         if (cinematicActive) toggleCinematic(true);
         document.body.classList.add("showroom-active");
@@ -838,7 +841,7 @@
     global.addEventListener("resize", () => renderer.resize());
     renderer.resize();
     document.body.classList.add("showroom-active");
-    if (renderer.setShowroomMode) renderer.setShowroomMode(true);
+    if (renderer.setShowroomMode) renderer.setShowroomMode(false);
 
     function readRawInputs() {
       let rawThrottle = keys[keybinds.throttle] || keys["ArrowUp"] || touchState.throttle ? 1 : 0;
@@ -920,8 +923,9 @@
       }
 
       const inShowroom = !!(renderer.isShowroomMode && renderer.isShowroomMode());
+      const inMenuOverlay = document.body.classList.contains("showroom-active");
       if (!inShowroom) {
-        readRawInputs();
+        if (!inMenuOverlay) readRawInputs();
         ApexSim.Physics.stepFrame(sim, dt);
         if (traffic) {
           traffic.resolvePlayerCollisions(sim);
@@ -930,7 +934,7 @@
         }
       }
       renderer.update(sim, dt);
-      if (!inShowroom) {
+      if (!inShowroom && !inMenuOverlay) {
         const camNow = renderer.getCameraMode();
         audio.update(sim, camNow ? camNow.id : "chase", renderer.getOrbitDist ? renderer.getOrbitDist() : 6.4);
 
