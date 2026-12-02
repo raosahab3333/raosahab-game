@@ -1993,10 +1993,29 @@
             return lm;
           };
           const headMat = makeLightClone(0xeef6ff, 0xeef6ff, 0.25); headMats.push(headMat);
-          const drlMat = makeLightClone(0xf8fafc, 0xf8fafc, 1.4); drlMats.push(drlMat);
+          const drlMat = makeLightClone(0xffffff, 0xeaf4ff, 3.2);
+          drlMat.roughness = 0.06;
+          drlMat.metalness = 0.05;
+          drlMats.push(drlMat);
           const brakeMat = makeLightClone(0xdc2626, 0xff1e1e, 0.6); brakeMats.push(brakeMat);
           const tailMat = makeLightClone(0xb91c1c, 0xff1c1c, 0.7); tailMats.push(tailMat);
           const revMat = makeLightClone(0xe2e8f0, 0xffffff, 0.05); revMats.push(revMat);
+
+          // Lightweight optical LED diffusion halo texture (shared by Left & Right OCTA DRL sprites)
+          const createDrlHaloTex = () => {
+            const c = document.createElement("canvas");
+            c.width = 64; c.height = 64;
+            const ctx = c.getContext("2d");
+            const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 32);
+            g.addColorStop(0.0, "rgba(255,255,255,1.0)");
+            g.addColorStop(0.28, "rgba(232,244,255,0.72)");
+            g.addColorStop(0.62, "rgba(205,230,255,0.22)");
+            g.addColorStop(1.0, "rgba(205,230,255,0.0)");
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, 64, 64);
+            return new THREE.CanvasTexture(c);
+          };
+          const drlHaloPositions = { lx: 0, ly: 0, lz: 0, lc: 0, rx: 0, ry: 0, rz: 0, rc: 0 };
 
           rawScene.traverse((obj) => {
             if (!obj.isMesh || !obj.geometry || !obj.material) return;
@@ -2046,6 +2065,21 @@
               cloned.material = mName === "2020red_bump" ? brakeMat : tailMat;
             } else if (mName === "2020glass_bump") {
               cloned.material = drlMat;
+              const pa = cloned.geometry.attributes.position;
+              if (pa) {
+                cloned.updateMatrixWorld(true);
+                const _vh = new THREE.Vector3();
+                for (let vi = 0; vi < pa.count; vi++) {
+                  _vh.fromBufferAttribute(pa, vi).applyMatrix4(cloned.matrixWorld);
+                  if (_vh.z < -1.75) {
+                    if (_vh.x > 0.35) {
+                      drlHaloPositions.lx += _vh.x; drlHaloPositions.ly += _vh.y; drlHaloPositions.lz += _vh.z; drlHaloPositions.lc++;
+                    } else if (_vh.x < -0.35) {
+                      drlHaloPositions.rx += _vh.x; drlHaloPositions.ry += _vh.y; drlHaloPositions.rz += _vh.z; drlHaloPositions.rc++;
+                    }
+                  }
+                }
+              }
             } else if (mName === "2020r_glass_bump") {
               cloned.material = revMat;
             } else if (mName === "2020interior") {
@@ -2055,6 +2089,30 @@
             carRoot.add(cloned);
             shellMeshes.push(cloned);
           });
+
+          if (drlHaloPositions.lc > 0 && drlHaloPositions.rc > 0) {
+            const haloTex = createDrlHaloTex();
+            const mkHalo = (x, y, z) => {
+              const sm = new THREE.SpriteMaterial({
+                map: haloTex,
+                color: 0xeaf4ff,
+                transparent: true,
+                opacity: 0.32,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+                depthTest: true,
+              });
+              const sp = new THREE.Sprite(sm);
+              sp.position.set(x, y, z - 0.04);
+              sp.scale.set(0.52, 0.38, 1);
+              carRoot.add(sp);
+              return sp;
+            };
+            parts.custom.drlHalos = [
+              mkHalo(drlHaloPositions.lx / drlHaloPositions.lc, drlHaloPositions.ly / drlHaloPositions.lc, drlHaloPositions.lz / drlHaloPositions.lc),
+              mkHalo(drlHaloPositions.rx / drlHaloPositions.rc, drlHaloPositions.ry / drlHaloPositions.rc, drlHaloPositions.rz / drlHaloPositions.rc),
+            ];
+          }
 
           if (typeof onReady === "function") onReady(parts);
           resolve(parts);
