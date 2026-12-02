@@ -1205,6 +1205,257 @@
     const cableMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.8, roughness: 0.25 });
     const concreteDeckMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.8 });
 
+    // --- LEFT-SIDE COMMERCIAL BUILDINGS & HIGHWAY INFRASTRUCTURE ---
+    const commConcreteMat = new THREE.MeshStandardMaterial({ color: 0xd6d3cd, roughness: 0.88 });
+    const commAsphaltMat = new THREE.MeshStandardMaterial({ color: 0x33373d, roughness: 0.92 });
+    const commGlassMat = new THREE.MeshStandardMaterial({ color: 0x1e3a4c, roughness: 0.16, metalness: 0.45, emissive: 0x1a3040, emissiveIntensity: 0.28 });
+    const commDarkMetalMat = new THREE.MeshStandardMaterial({ color: 0x26292e, roughness: 0.45, metalness: 0.65 });
+    const commWallMat = new THREE.MeshStandardMaterial({ color: 0xb8b2a6, roughness: 0.9 });
+    const commWarmInteriorMat = new THREE.MeshStandardMaterial({ color: 0xffe4b5, roughness: 0.5, emissive: 0xffb347, emissiveIntensity: 0.42 });
+    const commEvGreenMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.4, metalness: 0.2, emissive: 0x15803d, emissiveIntensity: 0.25 });
+
+    const poleConcreteMat = new THREE.MeshStandardMaterial({ color: 0xa1a1aa, roughness: 0.88 });
+    const poleCrossArmMat = new THREE.MeshStandardMaterial({ color: 0x52525b, roughness: 0.5, metalness: 0.7 });
+    const poleWireMat = new THREE.MeshBasicMaterial({ color: 0x18181b });
+    const poleColGeo = new THREE.CylinderGeometry(0.11, 0.15, 7.2, 6);
+    poleColGeo.translate(0, 3.6, 0);
+    const poleArmGeo = new THREE.BoxGeometry(0.1, 0.1, 1.5);
+    const poleWireGeo = new THREE.BoxGeometry(0.03, 0.03, 50);
+
+    function makeBrandTex(title, sub, bgHex, fgHex, accentHex, badgeTxt) {
+      const c = document.createElement("canvas");
+      c.width = 512; c.height = 192;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = bgHex;
+      ctx.fillRect(0, 0, 512, 192);
+      ctx.fillStyle = accentHex;
+      ctx.fillRect(0, 0, 512, 18);
+      ctx.fillRect(0, 174, 512, 18);
+      if (badgeTxt) {
+        ctx.fillStyle = accentHex;
+        ctx.fillRect(22, 40, 96, 112);
+        ctx.fillStyle = bgHex;
+        ctx.font = "900 54px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(badgeTxt, 70, 98);
+      }
+      ctx.fillStyle = fgHex;
+      ctx.textAlign = badgeTxt ? "left" : "center";
+      ctx.textBaseline = "middle";
+      const tx = badgeTxt ? 138 : 256;
+      ctx.font = "900 52px sans-serif";
+      ctx.fillText(title, tx, sub ? 78 : 96, badgeTxt ? 350 : 472);
+      if (sub) {
+        ctx.font = "700 24px sans-serif";
+        ctx.fillStyle = accentHex;
+        ctx.fillText(sub, tx, 134, badgeTxt ? 350 : 472);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    const brandCatalog = {
+      mcdonalds: { kind: "restaurant", body: 0x3b261d, accent: 0xda291c, trim: 0xffc72c, w: 18, d: 13, h: 5.2, tex: makeBrandTex("McDonald's", "DRIVE-THRU • McCAFE", "#da291c", "#ffffff", "#ffc72c", "M") },
+      burgerking: { kind: "restaurant", body: 0x5c3a21, accent: 0xd62300, trim: 0xff8732, w: 17, d: 12, h: 5.0, tex: makeBrandTex("BURGER KING", "HOME OF THE WHOPPER", "#502314", "#f5ebdc", "#ff8732", "BK") },
+      kfc: { kind: "restaurant", body: 0xf4f4f5, accent: 0xe4002b, trim: 0x18181b, w: 17, d: 12, h: 5.1, tex: makeBrandTex("KFC", "FINGER LICKIN' GOOD", "#e4002b", "#ffffff", "#18181b", "KFC") },
+      dominos: { kind: "restaurant", body: 0xe5e7eb, accent: 0x006491, trim: 0xe31837, w: 15, d: 11, h: 4.6, tex: makeBrandTex("Domino's", "PIZZA • TAKEAWAY", "#006491", "#ffffff", "#e31837", "D") },
+      subway: { kind: "restaurant", body: 0x1f2937, accent: 0x008c15, trim: 0xffc600, w: 14, d: 10, h: 4.4, tex: makeBrandTex("SUBWAY", "EAT FRESH", "#008c15", "#ffffff", "#ffc600", "S") },
+      dhaba: { kind: "dhaba", body: 0xd97706, accent: 0xb91c1c, trim: 0xfef3c7, w: 22, d: 14, h: 4.5, tex: makeBrandTex("SHER-E-PUNJAB DHABA", "24x7 TANDOOR • CHAI • PARATHA", "#9a3412", "#fef3c7", "#f59e0b", "") },
+      indianoil: { kind: "fuel", canopy: 0xf37021, fascia: 0x00338d, pillar: 0xf8fafc, w: 24, d: 16, ev: true, tex: makeBrandTex("IndianOil", "XP95 • DIESEL • EV", "#00338d", "#ffffff", "#f37021", "IO") },
+      bpcl: { kind: "fuel", canopy: 0x00529b, fascia: 0xffd100, pillar: 0xf8fafc, w: 24, d: 16, ev: true, tex: makeBrandTex("Bharat Petroleum", "PURE FOR SURE • SPEED", "#00529b", "#ffffff", "#ffd100", "BP") },
+      hpcl: { kind: "fuel", canopy: 0x002f6c, fascia: 0xe31837, pillar: 0xf8fafc, w: 24, d: 16, ev: false, tex: makeBrandTex("HP", "HP PETROL • POWER", "#002f6c", "#ffffff", "#e31837", "HP") },
+      jiobp: { kind: "fuel", canopy: 0x008542, fascia: 0xffd100, pillar: 0xf1f5f9, w: 25, d: 17, ev: true, tex: makeBrandTex("Jio-bp", "ACTIVE FUEL • PULSE EV", "#008542", "#ffffff", "#ffd100", "Jio") },
+      reliance: { kind: "fuel", canopy: 0x0f4c81, fascia: 0xd92b2b, pillar: 0xf8fafc, w: 24, d: 16, ev: false, tex: makeBrandTex("Reliance", "PETROLEUM • HIGHWAY", "#0f4c81", "#ffffff", "#d92b2b", "R") },
+      cng: { kind: "fuel", canopy: 0x15803d, fascia: 0x86efac, pillar: 0xf1f5f9, w: 20, d: 14, ev: false, tex: makeBrandTex("IGL CNG", "GREEN FUEL STATION", "#14532d", "#ffffff", "#4ade80", "CNG") },
+      jio: { kind: "retail", body: 0xf1f5f9, accent: 0x1d4ed8, trim: 0xef4444, w: 14, d: 10, h: 4.5, tex: makeBrandTex("JioDigitalLife", "SMARTPHONES • FIBER", "#1e3a8a", "#ffffff", "#ef4444", "Jio") },
+      reliancesmart: { kind: "retail", body: 0xe2e8f0, accent: 0xb91c1c, trim: 0x1e3a8a, w: 22, d: 15, h: 5.6, tex: makeBrandTex("Reliance SMART", "SUPERMARKET • FOOD", "#b91c1c", "#ffffff", "#fbbf24", "R") },
+      tyre: { kind: "service", body: 0x475569, accent: 0xeab308, trim: 0x18181b, w: 18, d: 12, h: 5.0, tex: makeBrandTex("MRF TYRES & SERVICE", "ALIGNMENT • PUNCTURE • OIL", "#18181b", "#facc15", "#dc2626", "MRF") },
+      motel: { kind: "motel", body: 0xe7e5e4, accent: 0x0f766e, trim: 0x78350f, w: 24, d: 14, h: 7.4, tex: makeBrandTex("HIGHWAY INN MOTEL", "AC ROOMS • FAMILY DINING", "#0f766e", "#ffffff", "#fbbf24", "") },
+      agri: { kind: "warehouse", body: 0x9ca3af, accent: 0x166534, trim: 0x4b5563, w: 26, d: 16, h: 6.8, tex: makeBrandTex("KISAN AGRO WAREHOUSE", "GRAIN STORAGE • LOGISTICS", "#166534", "#ffffff", "#a3e635", "") },
+      truckrest: { kind: "truckrest", body: 0x78716c, accent: 0x0369a1, trim: 0xfbbf24, w: 28, d: 18, h: 4.4, tex: makeBrandTex("UP EXPRESSWAY TRUCK PLAZA", "PARKING • TEA • BATH", "#0369a1", "#ffffff", "#fbbf24", "") },
+    };
+
+    const brandMatCache = {};
+    function getBrandMats(id) {
+      if (brandMatCache[id]) return brandMatCache[id];
+      const spec = brandCatalog[id];
+      const signMat = new THREE.MeshStandardMaterial({
+        map: spec.tex,
+        roughness: 0.35,
+        metalness: 0.1,
+        emissiveMap: spec.tex,
+        emissive: 0xffffff,
+        emissiveIntensity: 0.36
+      });
+      const res = { signMat };
+      if (spec.kind === "fuel") {
+        res.canopyMat = new THREE.MeshStandardMaterial({ color: spec.canopy, roughness: 0.4, metalness: 0.25 });
+        res.fasciaMat = new THREE.MeshStandardMaterial({ color: spec.fascia, roughness: 0.38, metalness: 0.2 });
+        res.pillarMat = new THREE.MeshStandardMaterial({ color: spec.pillar, roughness: 0.5, metalness: 0.15 });
+      } else {
+        res.bodyMat = new THREE.MeshStandardMaterial({ color: spec.body, roughness: 0.78 });
+        res.accentMat = new THREE.MeshStandardMaterial({ color: spec.accent, roughness: 0.45, metalness: 0.18 });
+        res.trimMat = new THREE.MeshStandardMaterial({ color: spec.trim, roughness: 0.55, metalness: 0.25 });
+      }
+      brandMatCache[id] = res;
+      return res;
+    }
+
+    // Distance-based non-uniform schedule strictly on driver's LEFT (+sp.nx, +sp.ny)
+    // Cluster 1 (~3 km), Cluster 2 (~6 km), Cluster 3 (~8 km), plus varied scattered zones up to 52.4 km
+    const LEFT_COMMERCIAL_PLOTS = [
+      // ~3 km Cluster
+      { s: 2940, id: "mcdonalds", latOff: 16 },
+      { s: 3060, id: "indianoil", latOff: 17 },
+      { s: 3180, id: "dhaba", latOff: 16 },
+      { s: 3290, id: "jio", latOff: 15 },
+      // ~6 km Cluster
+      { s: 5890, id: "bpcl", latOff: 17 },
+      { s: 6020, id: "kfc", latOff: 16 },
+      { s: 6150, id: "dominos", latOff: 15 },
+      { s: 6275, id: "tyre", latOff: 16 },
+      // ~8 km Cluster
+      { s: 7930, id: "burgerking", latOff: 16 },
+      { s: 8060, id: "subway", latOff: 15 },
+      { s: 8190, id: "jiobp", latOff: 17 },
+      { s: 8320, id: "reliancesmart", latOff: 17 },
+      // Varied scattered & mid-highway clusters (avoiding Km12 bay, Tolls 18/38, Flyover 25, Rest 30, Interchange 50)
+      { s: 10450, id: "dhaba", latOff: 16 },
+      { s: 13200, id: "hpcl", latOff: 17 },
+      { s: 13340, id: "motel", latOff: 17 },
+      { s: 15800, id: "cng", latOff: 16 },
+      { s: 16400, id: "agri", latOff: 18 },
+      { s: 20400, id: "mcdonalds", latOff: 16 },
+      { s: 20530, id: "reliance", latOff: 17 },
+      { s: 22600, id: "truckrest", latOff: 19 },
+      { s: 26850, id: "kfc", latOff: 16 },
+      { s: 26980, id: "indianoil", latOff: 17 },
+      { s: 27110, id: "dominos", latOff: 15 },
+      { s: 32400, id: "dhaba", latOff: 16 },
+      { s: 34800, id: "bpcl", latOff: 17 },
+      { s: 34940, id: "burgerking", latOff: 16 },
+      { s: 40600, id: "jiobp", latOff: 17 },
+      { s: 40740, id: "motel", latOff: 17 },
+      { s: 43200, id: "agri", latOff: 18 },
+      { s: 45800, id: "hpcl", latOff: 17 },
+      { s: 45930, id: "subway", latOff: 15 },
+      { s: 46060, id: "tyre", latOff: 16 },
+      { s: 52100, id: "truckrest", latOff: 19 },
+      { s: 52260, id: "indianoil", latOff: 17 }
+    ];
+
+    function buildLeftCommercialPlot(grp, disposables, plot, sp, prof, gz) {
+      const spec = brandCatalog[plot.id];
+      const mats = getBrandMats(plot.id);
+      if (!spec || !mats) return;
+
+      const lat = prof.leftShoulder + plot.latOff;
+      const gx = sp.x + sp.nx * lat;
+      const gy = sp.y + sp.ny * lat;
+      const center3 = M.isoVecToThree({ x: gx, y: gy, z: gz });
+
+      const root = new THREE.Group();
+      root.position.copy(center3);
+      // Local +Z faces highway (toward -sp.nx, -sp.ny); +X runs along +s
+      const fwd3 = new THREE.Vector3(-sp.ty, 0, -sp.tx).normalize();
+      const toRoad3 = new THREE.Vector3(sp.ny, 0, sp.nx).normalize();
+      const rotM = new THREE.Matrix4().makeBasis(fwd3, new THREE.Vector3(0, 1, 0), toRoad3);
+      root.quaternion.setFromRotationMatrix(rotM);
+
+      const uBox = getSharedUnitBox();
+      const buckets = new Map();
+      const pushBox = (mat, sx, sy, sz, px, py, pz) => {
+        let arr = buckets.get(mat);
+        if (!arr) { arr = []; buckets.set(mat, arr); }
+        const m = new THREE.Matrix4().compose(
+          new THREE.Vector3(px, py, pz),
+          new THREE.Quaternion(),
+          new THREE.Vector3(sx, sy, sz)
+        );
+        arr.push({ geo: uBox, matrix: m });
+      };
+
+      const pw = spec.w + 18;
+      const pd = spec.d + 14;
+      // Paved driveway apron & entry/exit ramps toward highway (+Z)
+      pushBox(commAsphaltMat, pw, 0.14, pd, 0, 0.05, 1.5);
+      pushBox(commAsphaltMat, 8.5, 0.12, 8.0, -pw * 0.36, 0.04, pd * 0.5 + 4.0);
+      pushBox(commAsphaltMat, 8.5, 0.12, 8.0, pw * 0.36, 0.04, pd * 0.5 + 4.0);
+      // Low perimeter boundary wall (left, right, back)
+      pushBox(commWallMat, pw, 1.25, 0.35, 0, 0.62, -pd * 0.5 + 1.5);
+      pushBox(commWallMat, 0.35, 1.25, pd, -pw * 0.5 + 0.2, 0.62, 1.5);
+      pushBox(commWallMat, 0.35, 1.25, pd, pw * 0.5 - 0.2, 0.62, 1.5);
+
+      if (spec.kind === "fuel") {
+        // Canopy + fascia + 4 columns
+        const cw = spec.w * 0.78, cd = spec.d * 0.62, ch = 5.6;
+        pushBox(mats.canopyMat, cw, 0.65, cd, 0, ch, 2.2);
+        pushBox(mats.fasciaMat, cw + 0.3, 0.55, cd + 0.3, 0, ch + 0.55, 2.2);
+        for (const cx of [-cw * 0.36, cw * 0.36]) {
+          for (const cz of [2.2 - cd * 0.32, 2.2 + cd * 0.32]) {
+            pushBox(mats.pillarMat, 0.55, ch, 0.55, cx, ch * 0.5, cz);
+          }
+        }
+        // Fuel islands & dispensers
+        for (const ix of [-cw * 0.24, 0, cw * 0.24]) {
+          pushBox(commConcreteMat, 2.2, 0.22, 4.4, ix, 0.18, 2.2);
+          pushBox(mats.fasciaMat, 0.95, 1.85, 0.65, ix, 1.12, 1.2);
+          pushBox(mats.canopyMat, 0.95, 1.85, 0.65, ix, 1.12, 3.2);
+        }
+        // Convenience store at back
+        pushBox(commConcreteMat, 11.5, 4.0, 6.2, -3.5, 2.0, -pd * 0.3 + 2.4);
+        pushBox(commGlassMat, 7.6, 2.7, 0.25, -3.5, 1.45, -pd * 0.3 + 5.55);
+        pushBox(mats.canopyMat, 11.9, 0.45, 6.6, -3.5, 4.2, -pd * 0.3 + 2.4);
+        // Tall price totem near entry
+        pushBox(commDarkMetalMat, 0.45, 7.2, 0.45, pw * 0.36, 3.6, pd * 0.38);
+        pushBox(mats.fasciaMat, 2.6, 3.6, 0.45, pw * 0.36, 5.4, pd * 0.38);
+        // Optional EV fast chargers
+        if (spec.ev) {
+          pushBox(commEvGreenMat, 0.85, 1.9, 0.6, cw * 0.52, 0.95, -1.5);
+          pushBox(commEvGreenMat, 0.85, 1.9, 0.6, cw * 0.52 + 1.8, 0.95, -1.5);
+        }
+      } else {
+        // Main commercial building
+        const bw = spec.w, bd = spec.d, bh = spec.h;
+        pushBox(commConcreteMat, bw + 2.4, 0.25, bd + 2.2, 0, 0.14, -1.0);
+        pushBox(mats.bodyMat, bw, bh, bd, 0, bh * 0.5 + 0.25, -1.4);
+        pushBox(mats.accentMat, bw + 0.4, 0.7, bd + 0.4, 0, bh + 0.5, -1.4);
+        pushBox(mats.trimMat, bw + 0.6, 0.25, 2.4, 0, 3.1, bd * 0.5 - 0.3);
+        // Glass storefront + warm interior backing
+        pushBox(commWarmInteriorMat, bw * 0.68, 2.5, 0.35, 0, 1.55, bd * 0.5 - 1.55);
+        pushBox(commGlassMat, bw * 0.7, 2.65, 0.18, 0, 1.6, bd * 0.5 - 1.32);
+        // Roadside pylon sign
+        pushBox(commDarkMetalMat, 0.35, 6.4, 0.35, -pw * 0.36, 3.2, pd * 0.35);
+      }
+
+      for (const [mat, list] of buckets.entries()) {
+        const merged = mergeEntries(list, false);
+        const mesh = new THREE.Mesh(merged, mat);
+        mesh.receiveShadow = true;
+        mesh.castShadow = false;
+        root.add(mesh);
+        disposables.push(merged);
+      }
+
+      // Branded fascia signboard facing highway (+Z)
+      const signW = spec.kind === "fuel" ? 9.5 : Math.min(11.5, spec.w * 0.72);
+      const signH = signW * 0.36;
+      const signGeo = new THREE.PlaneGeometry(signW, signH);
+      const signMesh = new THREE.Mesh(signGeo, mats.signMat);
+      if (spec.kind === "fuel") {
+        signMesh.position.set(0, 6.15, 2.2 + spec.d * 0.31 + 0.22);
+      } else {
+        signMesh.position.set(0, spec.h + 0.55, spec.d * 0.5 - 1.15);
+      }
+      root.add(signMesh);
+      disposables.push(signGeo);
+
+      grp.add(root);
+    }
+
     const arrCan = document.createElement("canvas");
     arrCan.width = 64; arrCan.height = 128;
     const actx = arrCan.getContext("2d");
@@ -1995,6 +2246,31 @@
         }
       }
 
+      // Left-side commercial developments (strictly on driver's LEFT: +sp.nx, +sp.ny)
+      for (let pi = 0; pi < LEFT_COMMERCIAL_PLOTS.length; pi++) {
+        const plot = LEFT_COMMERCIAL_PLOTS[pi];
+        if (plot.s >= s0 && plot.s < s1) {
+          const spPlot = T.getPointAtS(plot.s);
+          const profPlot = T.getExpresswayProfileAtS(plot.s);
+          const gzPlot = computeSkirtZ(plot.s, spPlot, profPlot, profPlot.leftShoulder + plot.latOff);
+          buildLeftCommercialPlot(grp, disposables, plot, spPlot, profPlot, gzPlot);
+        }
+      }
+
+      // Roadside electric utility poles & wires along left shoulder (every 50 m)
+      const poleColM = [], poleArmM = [], poleWireM = [];
+      for (let ps = s0 + 25; ps < s1; ps += 50) {
+        const spP = T.getPointAtS(ps);
+        const profP = T.getExpresswayProfileAtS(ps);
+        const pLat = profP.leftShoulder + 6.5;
+        const pz = computeSkirtZ(ps, spP, profP, pLat);
+        const p3 = M.isoVecToThree({ x: spP.x + spP.nx * pLat, y: spP.y + spP.ny * pLat, z: pz });
+        const qP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), spP.yaw);
+        poleColM.push(new THREE.Matrix4().compose(p3, qP, new THREE.Vector3(1, 1, 1)));
+        poleArmM.push(new THREE.Matrix4().compose(new THREE.Vector3(p3.x, p3.y + 6.85, p3.z), qP, new THREE.Vector3(1, 1, 1)));
+        poleWireM.push(new THREE.Matrix4().compose(new THREE.Vector3(p3.x, p3.y + 6.95, p3.z), qP, new THREE.Vector3(1, 1, 1)));
+      }
+
       // Km 12 Emergency Bay Props & SOS Box
       if (s0 <= 12000 && s1 >= 12000) {
         const sp12 = T.getPointAtS(12000);
@@ -2134,6 +2410,9 @@
       addInst(treeCrownGeo, treeCrownMat, crownM, true, true);
       addInst(pylonBodyGeo, pylonMat, pylonBM);
       addInst(pylonArmGeo, pylonMat, pylonAM);
+      addInst(poleColGeo, poleConcreteMat, poleColM);
+      addInst(poleArmGeo, poleCrossArmMat, poleArmM);
+      addInst(poleWireGeo, poleWireMat, poleWireM);
 
       rootGrp.add(grp);
       return { chunkIdx, group: grp, center3: M.isoVecToThree(T.getPointAtS((s0 + s1) * 0.5)), disposables, localVeg, lastUsed: 0 };
