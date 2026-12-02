@@ -2011,12 +2011,12 @@
 
       // Sync Mobile HUD when active
       if (isMobMode) {
+        const isManMob = sim.controls.gearboxMode === "manual";
         const hideMobCluster = camMode.id === "cockpit" || isCineHidden;
         if (mobEls.cluster) {
           mobEls.cluster.classList.toggle("hidden", hideMobCluster);
         }
         if (!hideMobCluster) {
-          const isManMob = sim.controls.gearboxMode === "manual";
           const gPrefMob = isManMob ? "M" : "D";
           const gearText = drv.shiftTimer > 0 ? "-" : drv.gear === -1 ? "R" : drv.gear === 0 ? "N" : `${gPrefMob}${drv.gear}`;
           setText(mobEls.speed, String(Math.round(sim.speedKmh)));
