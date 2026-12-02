@@ -221,5 +221,187 @@
     return { enable, disable, isActive, update, getMode, getShotLabel, nextShot };
   }
 
-  ApexSim.CinematicCamera = { create: create };
+  /* ── Autonomous Cinematic Shoot Director (10 curated automotive shots) ── */
+  function createShoot() {
+    const SHOOT_SEQ = [
+      { id: "low_front_3q_left",     dur: 4.2, cut: true  },
+      { id: "headlight_drl_closeup", dur: 3.4, cut: false },
+      { id: "grille_bonnet_shot",    dur: 3.6, cut: false },
+      { id: "side_profile_sweep",    dur: 4.4, cut: true  },
+      { id: "wheel_alloy_closeup",   dur: 3.4, cut: false },
+      { id: "low_front_3q_right",    dur: 4.0, cut: true  },
+      { id: "rear_3q_shot",          dur: 4.2, cut: false },
+      { id: "taillight_closeup",     dur: 3.4, cut: false },
+      { id: "low_rear_track",        dur: 4.2, cut: true  },
+      { id: "wide_cinematic_hero",   dur: 4.6, cut: true  },
+    ];
+
+    let active = false;
+    let idx = 0;
+    let elapsed = 0;
+    let cutSnap = true;
+    let cx = 0, cy = 2, cz = 6;
+    let lx = 0, ly = 0.8, lz = 0;
+
+    function enable(camera, carPos) {
+      active = true;
+      idx = 0;
+      elapsed = 0;
+      cutSnap = true;
+      cx = camera.position.x;
+      cy = camera.position.y;
+      cz = camera.position.z;
+      lx = carPos.x;
+      ly = carPos.y + 0.5;
+      lz = carPos.z;
+    }
+
+    function disable() { active = false; }
+    function isActive() { return active; }
+    function getShotLabel() { return formatShotName(SHOOT_SEQ[idx].id); }
+
+    function update(camera, carPos, fwd3, specStyle, dt, aspect) {
+      if (!active) return;
+
+      elapsed += dt;
+      if (elapsed >= SHOOT_SEQ[idx].dur) {
+        elapsed = 0;
+        idx = (idx + 1) % SHOOT_SEQ.length;
+        if (SHOOT_SEQ[idx].cut) cutSnap = true;
+      }
+
+      const shot = SHOOT_SEQ[idx];
+      const u = M.clamp(elapsed / shot.dur, 0, 1);
+      // Smooth cubic ease-in-out progress for natural camera motion
+      const ease = u * u * (3 - 2 * u);
+      const portrait = aspect < 1;
+      const dScale = portrait ? M.clamp(0.88 / Math.max(aspect, 0.42), 1.28, 1.72) : 1.0;
+
+      const L = (specStyle && specStyle.length) || 4.7;
+      const W = (specStyle && specStyle.width) || 1.92;
+      const H = (specStyle && specStyle.height) || 1.85;
+
+      const fLen = Math.hypot(fwd3.x, fwd3.z) || 1;
+      const fnx = fwd3.x / fLen, fnz = fwd3.z / fLen;
+      const rnx = fnz, rnz = -fnx; // Right vector on XZ
+
+      // Local-to-world helper: fwdOff (+ahead), rightOff (+right), upOff (+above carPos.y)
+      let cf = 0, cr = 0, cu = H * 0.5;
+      let lf = 0, lr = 0, lu = H * 0.35;
+
+      switch (shot.id) {
+        case "low_front_3q_left": {
+          const ang = 2.38 + (ease - 0.5) * 0.32;
+          const dist = L * 1.42 * dScale;
+          cf = -Math.cos(ang) * dist;
+          cr = Math.sin(ang) * dist;
+          cu = H * (0.24 + ease * 0.14);
+          lf = L * 0.10; lr = 0; lu = H * 0.32;
+          break;
+        }
+        case "headlight_drl_closeup": {
+          const dist = (L * 0.5 + 1.38) + (1 - ease) * 0.35;
+          cf = dist;
+          cr = -(W * 0.42 + ease * 0.25);
+          cu = H * 0.34;
+          lf = L * 0.42; lr = -W * 0.32; lu = H * 0.34;
+          break;
+        }
+        case "grille_bonnet_shot": {
+          cf = L * 0.5 + 1.85 - ease * 0.35;
+          cr = (ease - 0.5) * W * 0.55;
+          cu = H * (0.32 + ease * 0.32);
+          lf = L * 0.30; lr = 0; lu = H * 0.38;
+          break;
+        }
+        case "side_profile_sweep": {
+          const dist = L * 1.08 * dScale;
+          cf = (0.42 - ease * 0.84) * L;
+          cr = -dist;
+          cu = H * 0.48;
+          lf = (0.18 - ease * 0.36) * L; lr = 0; lu = H * 0.38;
+          break;
+        }
+        case "wheel_alloy_closeup": {
+          cf = L * (0.34 - ease * 0.14);
+          cr = -(W * 0.5 + 1.25 * (portrait ? 1.25 : 1.0));
+          cu = H * 0.18;
+          lf = L * 0.30; lr = -W * 0.45; lu = H * 0.16;
+          break;
+        }
+        case "low_front_3q_right": {
+          const ang = -2.38 - (ease - 0.5) * 0.30;
+          const dist = L * 1.44 * dScale;
+          cf = -Math.cos(ang) * dist;
+          cr = Math.sin(ang) * dist;
+          cu = H * (0.25 + ease * 0.12);
+          lf = L * 0.08; lr = 0; lu = H * 0.32;
+          break;
+        }
+        case "rear_3q_shot": {
+          const ang = 0.58 + (ease - 0.5) * 0.34;
+          const dist = L * 1.45 * dScale;
+          cf = -Math.cos(ang) * dist;
+          cr = Math.sin(ang) * dist;
+          cu = H * (0.48 + ease * 0.20);
+          lf = -L * 0.08; lr = 0; lu = H * 0.36;
+          break;
+        }
+        case "taillight_closeup": {
+          cf = -(L * 0.5 + 1.35 + (1 - ease) * 0.30);
+          cr = W * 0.42 + ease * 0.22;
+          cu = H * 0.44;
+          lf = -L * 0.42; lr = W * 0.32; lu = H * 0.42;
+          break;
+        }
+        case "low_rear_track": {
+          cf = -(L * 1.12 * dScale);
+          cr = (ease - 0.5) * W * 0.65;
+          cu = H * 0.24;
+          lf = L * 0.15; lr = 0; lu = H * 0.34;
+          break;
+        }
+        default: { // wide_cinematic_hero
+          const ang = -0.85 + ease * 1.45;
+          const dist = L * 2.25 * dScale;
+          cf = -Math.cos(ang) * dist;
+          cr = Math.sin(ang) * dist;
+          cu = H * (1.25 + Math.sin(ease * Math.PI) * 0.35);
+          lf = 0; lr = 0; lu = H * 0.36;
+          break;
+        }
+      }
+
+      const tx = carPos.x + fnx * cf + rnx * cr;
+      const ty = carPos.y + cu;
+      const tz = carPos.z + fnz * cf + rnz * cr;
+      const tlx = carPos.x + fnx * lf + rnx * lr;
+      const tly = carPos.y + lu + (portrait ? 0.08 : 0);
+      const tlz = carPos.z + fnz * lf + rnz * lr;
+
+      if (cutSnap) {
+        cx = tx; cy = ty; cz = tz;
+        lx = tlx; ly = tly; lz = tlz;
+        cutSnap = false;
+      } else {
+        const pa = 1 - Math.exp(-5.2 * dt);
+        const la = 1 - Math.exp(-7.5 * dt);
+        cx += (tx - cx) * pa;
+        cy += (ty - cy) * pa;
+        cz += (tz - cz) * pa;
+        lx += (tlx - lx) * la;
+        ly += (tly - ly) * la;
+        lz += (tlz - lz) * la;
+      }
+      cy = Math.max(0.32, cy);
+
+      camera.position.set(cx, cy, cz);
+      camera.up.set(0, 1, 0);
+      camera.lookAt(lx, ly, lz);
+    }
+
+    return { enable, disable, isActive, update, getShotLabel };
+  }
+
+  ApexSim.CinematicCamera = { create: create, createShoot: createShoot };
 })(window);

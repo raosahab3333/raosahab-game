@@ -11,6 +11,7 @@
     { id: "cockpit", label: "Cockpit (RHD)" },
     { id: "orbit", label: "Free Camera" },
     { id: "cinematic", label: "Cinematic" },
+    { id: "cinematic_shoot", label: "Cinematic Shoot" },
   ];
 
   const GRAPHICS_PRESETS = {
@@ -358,6 +359,7 @@
       lastSkidPos: [null, null, null, null],
       forceLines: createForceVectorVisuals(scene),
       cinematic: ApexSim.CinematicCamera.create(),
+      cinematicShoot: ApexSim.CinematicCamera.createShoot(),
       cinematicPrevCamIdx: 0,
       winchLine: (() => {
         const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
@@ -499,11 +501,18 @@
     function syncCinematicMode(prevIdx) {
       const prevId = CAMERA_MODES[prevIdx] ? CAMERA_MODES[prevIdx].id : "chase";
       const nextId = CAMERA_MODES[state.camIdx].id;
-      if (nextId === "cinematic" && prevId !== "cinematic") {
+      if (prevId !== "cinematic" && prevId !== "cinematic_shoot") {
         state.cinematicPrevCamIdx = prevIdx;
+      }
+      if (nextId === "cinematic") {
+        state.cinematicShoot.disable();
         state.cinematic.enable(state.camera, carRoot.position.clone());
-      } else if (nextId !== "cinematic" && prevId === "cinematic") {
+      } else if (nextId === "cinematic_shoot") {
         state.cinematic.disable();
+        state.cinematicShoot.enable(state.camera, carRoot.position.clone());
+      } else {
+        state.cinematic.disable();
+        state.cinematicShoot.disable();
         state.camera.up.set(0, 1, 0);
       }
     }
@@ -947,25 +956,33 @@
       setCinematic(enabled) {
         const cineIdx = CAMERA_MODES.findIndex((m) => m.id === "cinematic");
         const orbitIdx = CAMERA_MODES.findIndex((m) => m.id === "orbit");
-        if (enabled && CAMERA_MODES[state.camIdx].id !== "cinematic") {
+        const curId = CAMERA_MODES[state.camIdx].id;
+        if (enabled && curId !== "cinematic") {
           setCameraIndex(cineIdx >= 0 ? cineIdx : 0);
         } else if (!enabled) {
-          if (CAMERA_MODES[state.camIdx].id === "cinematic") {
+          if (curId === "cinematic" || curId === "cinematic_shoot") {
             const prevIdx = state.cinematicPrevCamIdx;
-            // If cinematic was entered from Free Camera (orbit), exit to Third-Person Chase (0)
-            // so clicking Camera again doesn't trap the player in Free <-> Cinematic.
-            const restoreIdx = (CAMERA_MODES[prevIdx] && CAMERA_MODES[prevIdx].id !== "cinematic" && prevIdx !== orbitIdx)
+            const prevId = CAMERA_MODES[prevIdx] ? CAMERA_MODES[prevIdx].id : "";
+            const restoreIdx = (prevId && prevId !== "cinematic" && prevId !== "cinematic_shoot" && prevIdx !== orbitIdx)
               ? prevIdx
               : 0;
             setCameraIndex(restoreIdx);
           } else {
             state.cinematic.disable();
+            state.cinematicShoot.disable();
             state.camera.up.set(0, 1, 0);
           }
         }
       },
       isCinematic: () => CAMERA_MODES[state.camIdx].id === "cinematic",
+      isCinematicShoot: () => CAMERA_MODES[state.camIdx].id === "cinematic_shoot",
+      setCinematicShoot(enabled) {
+        const shootIdx = CAMERA_MODES.findIndex((m) => m.id === "cinematic_shoot");
+        if (enabled && shootIdx >= 0) setCameraIndex(shootIdx);
+        else if (!enabled) this.setCinematic(false);
+      },
       getCinematicLabel: () => state.cinematic.getShotLabel(),
+      getCinematicShootLabel: () => state.cinematicShoot.getShotLabel(),
       nextCinematicShot: () => state.cinematic.nextShot(),
       isShowroomMode: () => !!state.showroomMode,
       setShowroomMode(enabled) {
@@ -1236,6 +1253,19 @@
       state.camera.position.set(cx, Math.max(0.45, cy), cz);
       state.camera.up.set(0, 1, 0);
       state.camera.lookAt(carPos3.x, carPos3.y + 0.15, carPos3.z);
+      return;
+    }
+
+    /* ── Cinematic Shoot autonomous director override ──────── */
+    if (state.cinematicShoot && state.cinematicShoot.isActive()) {
+      state.cinematicShoot.update(
+        state.camera, carPos3, fwd3,
+        sim.spec ? sim.spec.style : null, dt,
+        state.camera.aspect
+      );
+      avoidCameraCollisions(state.camera.position, carPos3);
+      state.camPosSmooth.copy(state.camera.position);
+      state.camLookSmooth.set(carPos3.x, carPos3.y + 0.5, carPos3.z);
       return;
     }
 

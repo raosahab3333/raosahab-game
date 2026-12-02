@@ -94,12 +94,17 @@
     const cineOverlay  = document.getElementById("cinematic-overlay");
     const cineShotLbl  = document.getElementById("cine-shot-label");
     const btnCineNext  = document.getElementById("btn-cine-next");
+    const btnCineShoot = document.getElementById("btn-cine-shoot");
     const btnCineExit  = document.getElementById("btn-cine-exit");
 
     function syncCinematicUI() {
-      cinematicActive = !!(renderer.isCinematic && renderer.isCinematic());
+      const cineOn = !!(renderer.isCinematic && renderer.isCinematic());
+      const shootOn = !!(renderer.isCinematicShoot && renderer.isCinematicShoot());
+      cinematicActive = cineOn || shootOn;
       document.body.classList.toggle("cinematic-active", cinematicActive);
+      document.body.classList.toggle("cinematic-shoot-active", shootOn);
       if (cineOverlay) cineOverlay.classList.toggle("hidden", !cinematicActive);
+      if (btnCineExit) btnCineExit.textContent = shootOn ? "EXIT MODE" : "✕ EXIT";
     }
 
     function toggleCinematic(forceOff) {
@@ -115,6 +120,11 @@
         cineShotLbl.textContent = "CINEMATIC · " + lbl;
       }
       btnCineNext.blur();
+    });
+    if (btnCineShoot) btnCineShoot.addEventListener("click", () => {
+      if (renderer.setCinematicShoot) renderer.setCinematicShoot(true);
+      syncCinematicUI();
+      btnCineShoot.blur();
     });
     if (btnCineExit) btnCineExit.addEventListener("click", () => {
       toggleCinematic(true);
