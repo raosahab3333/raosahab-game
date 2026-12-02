@@ -1226,9 +1226,10 @@
     const fwd3 = M.isoVecToThree(fwdWorldIso);
     const up3 = M.isoVecToThree(upWorldIso);
 
-    if (state.showroomMode) {
-      state.orbitYaw += dt * 0.20;
-      const r = state.camera.aspect < 1 ? state.orbitDist * 1.48 : state.orbitDist;
+    if (state.showroomMode || document.body.classList.contains("showroom-active")) {
+      state.orbitYaw += dt * 0.22;
+      const dist = state.orbitDist || 6.4;
+      const r = state.camera.aspect < 1 ? dist * 1.48 : dist;
       const cx = carPos3.x + r * Math.cos(state.orbitPitch) * Math.sin(state.orbitYaw);
       const cy = carPos3.y + r * Math.sin(state.orbitPitch);
       const cz = carPos3.z + r * Math.cos(state.orbitPitch) * Math.cos(state.orbitYaw);

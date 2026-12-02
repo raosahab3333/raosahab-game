@@ -162,12 +162,15 @@
         refreshHUD();
       },
       onEnterGarage() {
-        if (renderer.setShowroomMode) renderer.setShowroomMode(true);
+        if (renderer.setShowroomMode) renderer.setShowroomMode(false);
       },
       onReturnHome() {
         if (cinematicActive) toggleCinematic(true);
+        currentZoneId = "house";
+        if (ui.els.zoneSelect) ui.els.zoneSelect.value = "house";
+        ApexSim.Physics.resetToZone(sim, "house");
         document.body.classList.add("showroom-active");
-        if (renderer.setShowroomMode) renderer.setShowroomMode(true);
+        if (renderer.setShowroomMode) renderer.setShowroomMode(false);
       },
       onSelectVehicle(vehicleId) {
         selectVehicle(vehicleId);
