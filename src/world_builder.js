@@ -773,37 +773,39 @@
     pushBox(stoneBuckets, hb.cx, hb.cy, 0.48, hb.d + 0.5, hb.w + 0.5, 0.96);
     pushBox(slateBuckets, hb.cx, hb.cy, 0.98, hb.d + 0.56, hb.w + 0.56, 0.06);
 
-    // Ground Floor Left & Right Wings + Stone Cladding Feature Bays
-    pushBox(plasterBuckets, hb.cx - 7.5, hb.cy, 2.55, 7.0, hb.w, 3.2, 0, cream);
-    pushBox(plasterBuckets, hb.cx + 7.5, hb.cy, 2.55, 7.0, hb.w, 3.2, 0, cream);
-    // Natural stone cladding piers flanking the central glass foyer
+    // Solid Ground Floor Core + Stone Cladding Feature Bays (no open hollow interior)
+    pushBox(plasterBuckets, hb.cx, hb.cy, 2.55, hb.d, hb.w, 3.2, 0, cream);
+    // Natural stone cladding feature wall & piers framing the grand entrance
+    pushBox(stoneBuckets, hb.cx, frontY - 0.04, 2.55, 7.6, 0.24, 3.2);
     pushBox(stoneBuckets, hb.cx - 4.4, frontY - 0.12, 4.35, 1.4, 0.45, 7.8);
     pushBox(stoneBuckets, hb.cx + 4.4, frontY - 0.12, 4.35, 1.4, 0.45, 7.8);
 
-    // Recessed Double-Height Foyer & Visible Modern Living Area
-    pushBox(plasterBuckets, hb.cx, hb.cy + 2.8, 4.1, 8.4, hb.w - 5.6, 7.2, 0, warmTaupe);
-    pushBox(stoneBuckets, hb.cx - 4.0, frontY + 2.6, 4.1, 0.45, 5.2, 7.2);
-    pushBox(stoneBuckets, hb.cx + 4.0, frontY + 2.6, 4.1, 0.45, 5.2, 7.2);
-    pushBox(stoneBuckets, hb.cx, frontY + 2.5, 0.18, 7.8, 4.8, 0.16);
-    for (let st = 0; st < 7; st++) {
-      pushBox(woodBuckets, hb.cx - 2.6 + st * 0.75, frontY + 4.4, 0.75 + st * 0.55, 0.85, 1.1, 0.14);
+    // Grand Entrance Steps, Landing & Luxury Double-Leaf Teak Main Door with Sidelights & Sconces
+    pushBox(stoneBuckets, hb.cx, frontY - 0.50, 0.10, 5.2, 1.3, 0.20);
+    pushBox(stoneBuckets, hb.cx, frontY - 0.28, 0.28, 4.5, 0.9, 0.18);
+    // Charcoal architectural portal surround + warm overhead lintel accent
+    pushBox(slateBuckets, hb.cx, frontY - 0.16, 1.92, 4.10, 0.24, 3.12);
+    pushBox(glowBuckets, hb.cx, frontY - 0.29, 3.36, 3.80, 0.08, 0.06);
+    // Double-leaf teakwood entrance door + decorative brass strips & vertical pull handles
+    pushBox(woodBuckets, hb.cx - 0.66, frontY - 0.20, 1.82, 1.24, 0.16, 2.86);
+    pushBox(woodBuckets, hb.cx + 0.66, frontY - 0.20, 1.82, 1.24, 0.16, 2.86);
+    for (const hz of [0.95, 1.82, 2.68]) {
+      pushBox(brassBuckets, hb.cx - 0.66, frontY - 0.29, hz, 1.04, 0.03, 0.04);
+      pushBox(brassBuckets, hb.cx + 0.66, frontY - 0.29, hz, 1.04, 0.03, 0.04);
     }
-    pushBox(slateBuckets, hb.cx + 1.1, frontY + 3.1, 0.62, 3.2, 1.1, 0.58);
-    pushBox(woodBuckets, hb.cx + 1.1, frontY + 1.8, 0.48, 1.6, 0.8, 0.30);
-    pushBox(glowBuckets, hb.cx, frontY + 2.4, 6.5, 1.4, 1.4, 0.14);
+    pushBox(brassBuckets, hb.cx - 0.14, frontY - 0.30, 1.68, 0.06, 0.08, 1.05);
+    pushBox(brassBuckets, hb.cx + 0.14, frontY - 0.30, 1.68, 0.06, 0.08, 1.05);
+    // Flanking tinted sidelight glass panels + warm exterior wall sconces
+    for (const sx of [-1.62, 1.62]) {
+      pushBox(glassBuckets, hb.cx + sx, frontY - 0.20, 1.82, 0.48, 0.10, 2.82);
+    }
+    for (const wx of [-2.45, 2.45]) {
+      pushBox(slateBuckets, hb.cx + wx, frontY - 0.20, 2.15, 0.18, 0.14, 0.44);
+      pushBox(glowBuckets, hb.cx + wx, frontY - 0.24, 2.15, 0.12, 0.10, 0.32);
+    }
 
-    // Grand Entrance Steps, Landing & Double-Leaf Teak Main Door with Brass Handles
-    pushBox(stoneBuckets, hb.cx, frontY - 0.35, 0.10, 4.2, 1.2, 0.20);
-    pushBox(stoneBuckets, hb.cx, frontY - 0.18, 0.26, 3.6, 0.8, 0.16);
-    pushBox(slateBuckets, hb.cx, frontY + 0.04, 1.55, 2.75, 0.22, 2.85); // Charcoal door frame
-    pushBox(woodBuckets, hb.cx - 0.64, frontY + 0.06, 1.50, 1.24, 0.14, 2.68);
-    pushBox(woodBuckets, hb.cx + 0.64, frontY + 0.06, 1.50, 1.24, 0.14, 2.68);
-    pushBox(brassBuckets, hb.cx - 0.14, frontY - 0.02, 1.45, 0.06, 0.08, 0.85); // Brass pull handles
-    pushBox(brassBuckets, hb.cx + 0.14, frontY - 0.02, 1.45, 0.06, 0.08, 0.85);
-
-    // Upper Storey Cantilevered Volumes, Horizontal Reveal Joints & Teak Soffits
-    pushBox(plasterBuckets, hb.cx - 6.8, hb.cy + 0.6, 6.25, 8.2, hb.w - 1.2, 3.7, 0, pureWhite);
-    pushBox(plasterBuckets, hb.cx + 6.8, hb.cy + 0.6, 6.25, 8.2, hb.w - 1.2, 3.7, 0, pureWhite);
+    // Upper Storey Cantilevered Volumes (solid core behind upper foyer glass)
+    pushBox(plasterBuckets, hb.cx, hb.cy + 0.6, 6.25, hb.d - 1.4, hb.w - 1.2, 3.7, 0, pureWhite);
     // Floating 1st-floor & Roof Slabs with Charcoal Drip-Edge Trims
     pushBox(plasterBuckets, hb.cx, hb.cy - 0.6, 4.28, hb.d + 1.9, hb.w + 2.1, 0.34, 0, pureWhite);
     pushBox(slateBuckets, hb.cx, hb.cy - 0.6, 4.10, hb.d + 1.94, hb.w + 2.14, 0.06);
