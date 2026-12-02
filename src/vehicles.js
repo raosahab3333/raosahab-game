@@ -394,8 +394,8 @@
         absSupported: true,
         tcsSupported: true,
         absMode: "street",
-        tcsLevel: 2,
-        escMode: "on",
+        tcsLevel: 0,
+        escMode: "off",
       },
       cameraConfig: {
         chaseDist: 6.4,
@@ -595,8 +595,8 @@
         absSupported: true,
         tcsSupported: true,
         absMode: isV8 ? "track" : "street",
-        tcsLevel: isV8 ? 1 : 2,
-        escMode: isV8 ? "sport" : "on",
+        tcsLevel: 0,
+        escMode: "off",
       },
       cameraConfig: {
         chaseDist: 6.7,
@@ -869,8 +869,8 @@
       absSupported: true,
       tcsSupported: true,
       absMode: "street",
-      tcsLevel: 2,
-      escMode: "on",
+      tcsLevel: 0,
+      escMode: "off",
     },
     cameraConfig: {
       chaseDist: 6.4,

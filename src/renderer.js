@@ -329,7 +329,7 @@
       },
       xRayMode: false,
       showForceVectors: false,
-      camIdx: 0,
+      camIdx: 4,
       camPosSmooth: new THREE.Vector3(0, 3, 8),
       camLookSmooth: new THREE.Vector3(0, 1, 0),
       orbitYaw: 0.72,

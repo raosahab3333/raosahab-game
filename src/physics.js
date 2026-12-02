@@ -267,8 +267,8 @@
       rearDiffType: spec.drivetrain.rearDiff.type,
       frontDiffType: spec.drivetrain.frontDiff.type,
       absMode: spec.electronics.absMode,
-      tcsLevel: spec.electronics.tcsLevel,
-      escMode: spec.electronics.escMode,
+      tcsLevel: 0,
+      escMode: "off",
       // Engine
       ecuMap: "stock",
       turboBoostBar: spec.engine.turbo ? spec.engine.turbo.maxBoostBar : 0,
