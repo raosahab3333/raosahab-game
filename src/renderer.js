@@ -583,6 +583,18 @@
       carRoot.quaternion.set(-poseQuat.y, poseQuat.z, -poseQuat.x, poseQuat.w);
 
       if (state.showroomMode) {
+        if (!state._showroomKeep) {
+          state._showroomKeep = new Set([carRoot, sun, sun.target, hemi, headSpot, studioFloor, studioRimLight, studioRimLight.target]);
+        }
+        for (let i = 0; i < scene.children.length; i++) {
+          const ch = scene.children[i];
+          if (!state._showroomKeep.has(ch) && ch.visible) {
+            if (!state._hiddenForShowroom) state._hiddenForShowroom = [];
+            state._hiddenForShowroom.push(ch);
+            ch.visible = false;
+          }
+        }
+        carRoot.rotation.set(0, carRoot.rotation.y, 0);
         studioFloor.position.set(px3, py3 - (sim.derived ? sim.derived.cgH : 0.92) + 0.015, pz3);
         sun.position.set(px3 + 5, py3 + 8.5, pz3 + 6);
         sun.target.position.set(px3, py3, pz3);
@@ -779,16 +791,16 @@
       for (let i = 0; i < 4; i++) {
         const w = sim.wheels[i];
         const cp = parts.corners[i];
-        const uVis = w.renderU !== undefined ? w.renderU : w.u;
+        const uVis = state.showroomMode ? 0 : (w.renderU !== undefined ? w.renderU : w.u);
         const hubIsoZ = w.zFreeBody + uVis;
         _tmpHubThree.x = -w.mountY;
         _tmpHubThree.y = hubIsoZ;
         _tmpHubThree.z = -w.mountX;
 
         cp.hubGroup.position.set(_tmpHubThree.x, _tmpHubThree.y, _tmpHubThree.z);
-        cp.knuckleYaw.rotation.y = w.renderSteerAngle !== undefined ? w.renderSteerAngle : w.steerAngle;
-        cp.knuckleCamber.rotation.z = w.camberBodyRad;
-        cp.spinGroup.rotation.x = -(w.renderSpinAngle !== undefined ? w.renderSpinAngle : w.spinAngle);
+        cp.knuckleYaw.rotation.y = state.showroomMode ? 0 : (w.renderSteerAngle !== undefined ? w.renderSteerAngle : w.steerAngle);
+        cp.knuckleCamber.rotation.z = state.showroomMode ? 0 : w.camberBodyRad;
+        cp.spinGroup.rotation.x = state.showroomMode ? 0 : -(w.renderSpinAngle !== undefined ? w.renderSpinAngle : w.spinAngle);
 
         if (w.rotorTempC > 280) {
           const heatNorm = M.clamp((w.rotorTempC - 280) / 560, 0, 1);

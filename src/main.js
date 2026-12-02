@@ -68,10 +68,6 @@
 
     let currentVehicleId = "scorpio_n_z8l_4wd";
     let currentZoneId = "house";
-    try {
-      const savedZone = global.localStorage.getItem("bharatdrive_zone");
-      if (savedZone && ApexSim.Track.SPAWN_ZONES[savedZone]) currentZoneId = savedZone;
-    } catch (_) {}
 
     let sim = ApexSim.Physics.createSimState(currentVehicleId, currentZoneId);
     sim.infotainmentPage = "map";
