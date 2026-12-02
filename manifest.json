@@ -1,6 +1,6 @@
 {
-  "name": "Bharat Simulator by Vishal Yadav",
-  "short_name": "BharatSim",
+  "name": "Bharat by Vishal Yadav",
+  "short_name": "Bharat",
   "description": "Indian Open-World Driving Simulator by Vishal Yadav",
   "start_url": "./",
   "scope": "./",

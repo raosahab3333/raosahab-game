@@ -2955,12 +2955,19 @@ body.showroom-active #model-loading-pill { bottom: 96px; }
   gap: 14px;
 }
 .lux-brand {
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 800;
-  letter-spacing: 0.24em;
-  color: rgba(255, 255, 255, 0.92);
+  letter-spacing: 0.28em;
+  color: rgba(255, 255, 255, 0.95);
 }
-.lux-brand span { color: rgba(255, 255, 255, 0.50); font-weight: 600; }
+.lux-brand .lux-by {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  color: rgba(255, 255, 255, 0.54);
+}
 
 .lux-veh-head { display: flex; flex-direction: column; gap: 4px; }
 .lux-veh-name {
