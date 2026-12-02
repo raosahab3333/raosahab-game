@@ -132,14 +132,15 @@
     let throttleMapped = M.clamp(controls.throttle, 0, 1);
     let upshiftBias = 1.0;
     let downshiftBias = 1.0;
+    const isSport = state.driveMode === "sport";
     if (state.driveMode === "eco") {
       throttleMapped = Math.pow(throttleMapped, 1.32) * 0.80;
       upshiftBias *= 0.78;
       downshiftBias *= 0.86;
-    } else if (state.driveMode === "sport") {
-      throttleMapped = Math.pow(throttleMapped, 0.78);
-      upshiftBias *= 1.15;
-      downshiftBias *= 1.18;
+    } else if (isSport) {
+      throttleMapped = Math.pow(throttleMapped, 0.58);
+      upshiftBias *= 1.28;
+      downshiftBias *= 1.32;
     }
     if (state.terrainMode === "snow") {
       throttleMapped = Math.pow(throttleMapped, 1.45) * 0.85;
@@ -159,24 +160,29 @@
 
     if (controls.gearboxMode === "auto" && state.shiftTimer <= 0 && state.shiftCooldown <= 0) {
       if (state.gear > 0) {
-        const kickdown = throttleMapped > 0.82 ? 1.10 : 1.0;
-        const maxUpRpm = eng.fuelType === "diesel" ? eng.redlineRpm * 0.72 : eng.redlineRpm * 0.94;
-        const baseUp = eng.idleRpm + (maxUpRpm - eng.idleRpm) * (0.20 + 0.80 * throttleMapped);
-        const upshiftRpm = Math.min(eng.redlineRpm * 0.92, baseUp * upshiftBias);
+        const kickdown = throttleMapped > 0.75 ? 1.14 : 1.0;
+        const maxUpRpm = isSport
+          ? eng.redlineRpm * 0.99
+          : (eng.fuelType === "diesel" ? eng.redlineRpm * 0.80 : eng.redlineRpm * 0.95);
+        const baseUp = isSport
+          ? eng.idleRpm + (maxUpRpm - eng.idleRpm) * (0.48 + 0.52 * throttleMapped)
+          : eng.idleRpm + (maxUpRpm - eng.idleRpm) * (0.20 + 0.80 * throttleMapped);
+        const redlineCap = isSport ? eng.redlineRpm * 0.985 : eng.redlineRpm * 0.96;
+        const upshiftRpm = Math.min(redlineCap, baseUp * upshiftBias);
         // Guarantee hysteresis margin below upshiftRpm so gears never hunt/stick in 2nd or 3rd
-        const rawDown = (eng.idleRpm + (maxUpRpm - eng.idleRpm) * (0.12 + 0.18 * throttleMapped)) * downshiftBias * kickdown;
-        const downshiftRpm = Math.min(rawDown, upshiftRpm * (state.driveMode === "sport" ? 0.60 : 0.54));
+        const rawDown = (eng.idleRpm + (maxUpRpm - eng.idleRpm) * (0.12 + 0.22 * throttleMapped)) * downshiftBias * kickdown;
+        const downshiftRpm = Math.min(rawDown, upshiftRpm * (isSport ? 0.68 : 0.54));
 
         if (state.rpm > upshiftRpm && state.gear < forwardGears && throttleMapped > 0.05) {
           state.targetGear = state.gear + 1;
-          state.shiftTimer = isTCAuto ? drv.shiftTimeSec * 0.65 : drv.shiftTimeSec;
-          state.shiftCooldown = 0.35;
+          state.shiftTimer = isSport ? drv.shiftTimeSec * 0.45 : (isTCAuto ? drv.shiftTimeSec * 0.65 : drv.shiftTimeSec);
+          state.shiftCooldown = isSport ? 0.22 : 0.35;
           state.lastShiftDir = 1;
           state.shiftFlashTimer = 0.32;
         } else if (state.gear > 1 && (state.rpm < downshiftRpm || Math.abs(carSpeedMps) < 2.2)) {
           state.targetGear = state.gear - 1;
-          state.shiftTimer = isTCAuto ? drv.shiftTimeSec * 0.60 : drv.shiftTimeSec * 0.85;
-          state.shiftCooldown = 0.35;
+          state.shiftTimer = isSport ? drv.shiftTimeSec * 0.42 : (isTCAuto ? drv.shiftTimeSec * 0.60 : drv.shiftTimeSec * 0.85);
+          state.shiftCooldown = isSport ? 0.22 : 0.35;
           state.lastShiftDir = -1;
           state.shiftFlashTimer = 0.32;
         }
@@ -188,7 +194,7 @@
     if (state.shiftTimer > 0) {
       isShifting = true;
       state.shiftTimer -= dt;
-      if (state.lastShiftDir < 0 && (controls.autoBlip || isManualMode)) autoBlip = 0.45;
+      if (state.lastShiftDir < 0 && (controls.autoBlip || isManualMode || isSport)) autoBlip = isSport ? 0.55 : 0.45;
       if (state.shiftTimer <= 0) {
         const prevGear = state.gear;
         state.shiftTimer = 0;
@@ -245,10 +251,11 @@
       const spoolFactor = state.engineRunning
         ? M.smoothstep(tb.wastegateStartRpm * 0.7, tb.fullSpoolRpm, state.rpm)
         : 0;
+      const sportBoostAdd = isSport ? 0.18 : 0;
       const targetBoost = state.engineRunning && rawThrottle > 0.12
-        ? -0.15 + (tb.maxBoostBar + 0.15) * spoolFactor * Math.pow(rawThrottle, 0.8)
+        ? -0.15 + (tb.maxBoostBar + sportBoostAdd + 0.15) * spoolFactor * Math.pow(rawThrottle, 0.8)
         : (state.engineRunning ? -0.35 : 0);
-      const rate = targetBoost > state.boostBar ? tb.spoolRate * (0.45 + 0.55 * spoolFactor) : tb.spoolRate * 2.2;
+      const rate = targetBoost > state.boostBar ? tb.spoolRate * (isSport ? 1.45 : 1.0) * (0.45 + 0.55 * spoolFactor) : tb.spoolRate * 2.2;
       if (state.boostBar > 0.3 && targetBoost < 0 && rawThrottle < 0.15) {
         state.bovTrigger = M.clamp(state.boostBar / tb.maxBoostBar, 0, 1);
       }
@@ -258,7 +265,8 @@
       state.boostBar = M.lerp(-0.55, 0.0, rawThrottle);
     }
 
-    const baseWotNm = M.sampleCurve(eng.torqueCurve, state.rpm) * turboMult * (eng.powerMult || 1.0);
+    const sportTorqueMult = isSport ? 1.18 : 1.0;
+    const baseWotNm = M.sampleCurve(eng.torqueCurve, state.rpm) * turboMult * (eng.powerMult || 1.0) * sportTorqueMult;
     const frictionScale = isManualMode && rawThrottle < 0.05 ? 1.55 : 1.0;
     const frictionNm = (eng.frictionTorqueBaseNm + eng.frictionTorquePerRpm * state.rpm) * (1 + 0.45 * (1 - state.throttleEffective)) * frictionScale;
     let engineTorqueNm;
