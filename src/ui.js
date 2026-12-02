@@ -535,10 +535,15 @@
 
     if (btnLuxPlay) {
       btnLuxPlay.addEventListener("click", () => {
+        tryRequestFullscreen();
         if (luxMainMenu) luxMainMenu.classList.add("hidden");
         if (luxVehSelect) luxVehSelect.classList.remove("hidden");
       });
     }
+    // Auto-enter fullscreen on first user tap anywhere on the page (browser requires 1st gesture)
+    document.addEventListener("pointerdown", () => {
+      if (!isFullscreen()) tryRequestFullscreen();
+    }, { once: true, passive: true });
     const openShowroomSettings = () => {
       toggleMenu(true);
       const setTab = document.querySelector(".menu-tab[data-tab='settings']");
@@ -576,6 +581,7 @@
     }
 
     els.btnStartDriving.addEventListener("click", () => {
+      tryRequestFullscreen();
       if (luxShowroomUi) luxShowroomUi.classList.add("hidden");
       callbacks.onStartDriving();
       toggleMenu(false);
@@ -751,7 +757,14 @@
     function tryRequestFullscreen() {
       const el = document.documentElement;
       const req = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen;
-      if (req) req.call(el).catch(() => {});
+      if (!req) return;
+      try {
+        Promise.resolve(req.call(el)).then(() => {
+          if (currentDeviceMode === "mobile" && screen.orientation && screen.orientation.lock) {
+            screen.orientation.lock("landscape").catch(() => {});
+          }
+        }).catch(() => {});
+      } catch (_) {}
     }
     function tryExitFullscreen() {
       const ex = document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen;
