@@ -1347,6 +1347,13 @@
       { s: 52260, id: "indianoil", latOff: 17 }
     ];
 
+    function isLeftCommercialOpen(s, pad = 30) {
+      for (let i = 0; i < LEFT_COMMERCIAL_PLOTS.length; i++) {
+        if (Math.abs(s - LEFT_COMMERCIAL_PLOTS[i].s) <= pad) return true;
+      }
+      return false;
+    }
+
     function buildLeftCommercialPlot(grp, disposables, plot, sp, prof, gz) {
       const spec = brandCatalog[plot.id];
       const mats = getBrandMats(plot.id);
@@ -1378,16 +1385,19 @@
         arr.push({ geo: uBox, matrix: m });
       };
 
-      const pw = spec.w + 18;
-      const pd = spec.d + 14;
-      // Paved driveway apron & entry/exit ramps toward highway (+Z)
-      pushBox(commAsphaltMat, pw, 0.14, pd, 0, 0.05, 1.5);
-      pushBox(commAsphaltMat, 8.5, 0.12, 8.0, -pw * 0.36, 0.04, pd * 0.5 + 4.0);
-      pushBox(commAsphaltMat, 8.5, 0.12, 8.0, pw * 0.36, 0.04, pd * 0.5 + 4.0);
-      // Low perimeter boundary wall (left, right, back)
-      pushBox(commWallMat, pw, 1.25, 0.35, 0, 0.62, -pd * 0.5 + 1.5);
-      pushBox(commWallMat, 0.35, 1.25, pd, -pw * 0.5 + 0.2, 0.62, 1.5);
-      pushBox(commWallMat, 0.35, 1.25, pd, pw * 0.5 - 0.2, 0.62, 1.5);
+      const pw = spec.w + 26;
+      const roadReach = Math.max(12, lat - (prof.leftRoad + 0.15));
+      const backZ = -(spec.d * 0.5 + 4.5);
+      const apronDepth = roadReach - backZ;
+      const apronCenterZ = (roadReach + backZ) * 0.5;
+      // Wide open paved forecourt flush-connected directly to expressway edge (no guardrails)
+      pushBox(commAsphaltMat, pw, 0.14, apronDepth, 0, 0.05, apronCenterZ);
+      // Subtle parking bay striping / concrete sidewalk curb in front of building
+      pushBox(commConcreteMat, pw - 2, 0.18, 2.2, 0, 0.08, spec.d * 0.5 - 0.5);
+      // Low perimeter boundary wall on back & sides only (front completely open to expressway)
+      pushBox(commWallMat, pw, 1.25, 0.35, 0, 0.62, backZ);
+      pushBox(commWallMat, 0.35, 1.25, spec.d + 6, -pw * 0.5 + 0.2, 0.62, backZ + (spec.d + 6) * 0.5);
+      pushBox(commWallMat, 0.35, 1.25, spec.d + 6, pw * 0.5 - 0.2, 0.62, backZ + (spec.d + 6) * 0.5);
 
       if (spec.kind === "fuel") {
         // Canopy + fascia + 4 columns
@@ -1406,12 +1416,12 @@
           pushBox(mats.canopyMat, 0.95, 1.85, 0.65, ix, 1.12, 3.2);
         }
         // Convenience store at back
-        pushBox(commConcreteMat, 11.5, 4.0, 6.2, -3.5, 2.0, -pd * 0.3 + 2.4);
-        pushBox(commGlassMat, 7.6, 2.7, 0.25, -3.5, 1.45, -pd * 0.3 + 5.55);
-        pushBox(mats.canopyMat, 11.9, 0.45, 6.6, -3.5, 4.2, -pd * 0.3 + 2.4);
-        // Tall price totem near entry
-        pushBox(commDarkMetalMat, 0.45, 7.2, 0.45, pw * 0.36, 3.6, pd * 0.38);
-        pushBox(mats.fasciaMat, 2.6, 3.6, 0.45, pw * 0.36, 5.4, pd * 0.38);
+        pushBox(commConcreteMat, 11.5, 4.0, 6.2, -3.5, 2.0, -spec.d * 0.5 - 0.8);
+        pushBox(commGlassMat, 7.6, 2.7, 0.25, -3.5, 1.45, -spec.d * 0.5 + 2.35);
+        pushBox(mats.canopyMat, 11.9, 0.45, 6.6, -3.5, 4.2, -spec.d * 0.5 - 0.8);
+        // Tall price totem near open forecourt entrance
+        pushBox(commDarkMetalMat, 0.45, 7.2, 0.45, pw * 0.38, 3.6, spec.d * 0.5 + 3.5);
+        pushBox(mats.fasciaMat, 2.6, 3.6, 0.45, pw * 0.38, 5.4, spec.d * 0.5 + 3.5);
         // Optional EV fast chargers
         if (spec.ev) {
           pushBox(commEvGreenMat, 0.85, 1.9, 0.6, cw * 0.52, 0.95, -1.5);
@@ -1428,7 +1438,7 @@
         pushBox(commWarmInteriorMat, bw * 0.68, 2.5, 0.35, 0, 1.55, bd * 0.5 - 1.55);
         pushBox(commGlassMat, bw * 0.7, 2.65, 0.18, 0, 1.6, bd * 0.5 - 1.32);
         // Roadside pylon sign
-        pushBox(commDarkMetalMat, 0.35, 6.4, 0.35, -pw * 0.36, 3.2, pd * 0.35);
+        pushBox(commDarkMetalMat, 0.35, 6.4, 0.35, -pw * 0.38, 3.2, spec.d * 0.5 + 3.0);
       }
 
       for (const [mat, list] of buckets.entries()) {
@@ -2077,6 +2087,7 @@
         const taRef = T.TURNAROUND;
         for (const sideSign of [-1, 1]) {
           if (T.isExpresswayRailOpen(sSegMid, sideSign)) continue;
+          if (sideSign > 0 && isLeftCommercialOpen(sSegMid, 30)) continue;
           const latA = sideSign * ((sideSign > 0 ? prof.leftRoad : prof.rightRoad) + 0.9);
           const latB = sideSign * ((sideSign > 0 ? rB.prof.leftRoad : rB.prof.rightRoad) + 0.9);
           const wxA = pt.x + pt.nx * latA, wyA = pt.y + pt.ny * latA;
@@ -2120,6 +2131,7 @@
           const zFA = computeSkirtZ(s, pt, prof, 23.5);
           const zFB = computeSkirtZ(rB.s, rB.pt, rB.prof, 23.5);
           for (const lat of [-23.5, 23.5]) {
+            if (lat > 0 && isLeftCommercialOpen(s, 34)) continue;
             const pfA = M.isoVecToThree({ x: pt.x + pt.nx * lat, y: pt.y + pt.ny * lat, z: zFA + 0.72 });
             const nIdx = Math.min(ringPts.length - 1, i + 2);
             const rNext = ringPts[nIdx];
@@ -2145,6 +2157,7 @@
           // 1) Roadside embankment bushes & wild undergrowth (close to road edge)
           if (i % 2 === 0) {
             for (const side of [-1, 1]) {
+              if (side > 0 && isLeftCommercialOpen(s, 36)) continue;
               const latB = side * (20.2 + ((chunkIdx * 11 + i * 7) % 8));
               const bushZ = computeSkirtZ(s, pt, prof, latB);
               const bp = M.isoVecToThree({ x: pt.x + pt.nx * latB, y: pt.y + pt.ny * latB, z: bushZ });
@@ -2159,6 +2172,7 @@
           // 2) Avenue treeline (24-33m) + outer countryside treeline (36-96m)
           if (i % 3 === 1 || i % 5 === 2) {
             for (const side of [-1, 1]) {
+              if (side > 0 && isLeftCommercialOpen(s, 38)) continue;
               const isAvenue = i % 5 === 2;
               const latT = side * (isAvenue ? (24.5 + ((chunkIdx * 7 + i * 5) % 8)) : (36 + ((chunkIdx * 17 + i * 13) % 60)));
               const treeZ = computeSkirtZ(s, pt, prof, latT);
@@ -2257,9 +2271,10 @@
         }
       }
 
-      // Roadside electric utility poles & wires along left shoulder (every 50 m)
+      // Roadside electric utility poles & wires along left shoulder (every 50 m, skip open forecourts)
       const poleColM = [], poleArmM = [], poleWireM = [];
       for (let ps = s0 + 25; ps < s1; ps += 50) {
+        if (isLeftCommercialOpen(ps, 28)) continue;
         const spP = T.getPointAtS(ps);
         const profP = T.getExpresswayProfileAtS(ps);
         const pLat = profP.leftShoulder + 6.5;
