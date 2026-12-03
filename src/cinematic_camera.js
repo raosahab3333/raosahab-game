@@ -50,6 +50,8 @@
     // Smooth camera (internal)
     let cx = 0, cy = 3, cz = 8;
     let lx = 0, ly = 1, lz = 0;
+    let relX = 0, relY = 2.5, relZ = 6;
+    let lookRelX = 0, lookRelY = 0.6, lookRelZ = 0;
     let bankSmooth = 0;
 
     /* ── Manual shot cycle (button in cinematic overlay) ───── */
@@ -74,9 +76,15 @@
       cx = camera.position.x;
       cy = camera.position.y;
       cz = camera.position.z;
+      relX = cx - carPos.x;
+      relY = cy - carPos.y;
+      relZ = cz - carPos.z;
       lx = carPos.x;
       ly = carPos.y + 0.6;
       lz = carPos.z;
+      lookRelX = 0;
+      lookRelY = 0.6;
+      lookRelZ = 0;
       bankSmooth = 0;
       cutSnap = false;
       hasAnchor = false;
@@ -86,8 +94,9 @@
     function isActive() { return active; }
 
     /* ── Per-frame update ──────────────────────────────────── */
-    function update(camera, carPos, fwd3, speedKmh, steer, dt, aspect) {
+    function update(camera, carPos, fwd3, speedKmh, steer, rawDt, aspect) {
       if (!active) return;
+      const dt = Math.min(Math.max(rawDt || 0.016, 0.001), 0.05);
 
       const portrait  = aspect < 1;
       const distScale = portrait ? M.clamp(0.86 / Math.max(aspect, 0.40), 1.35, 1.85) : 1.0;
@@ -191,17 +200,44 @@
       }
 
       /* ── Snap on manual cut / re-plant, smooth follow otherwise ─ */
-      if (cutSnap) {
-        cx = tx; cy = ty; cz = tz;
-        lx = tlx; ly = tly; lz = tlz;
-        bankSmooth = targetBank;
-        cutSnap = false;
+      const isStaticWorld = (mode === "tracking" && SHOTS[shotIdx].type === "static" && !reversing);
+      if (isStaticWorld) {
+        if (cutSnap) {
+          cx = tx; cy = ty; cz = tz;
+          lx = tlx; ly = tly; lz = tlz;
+          bankSmooth = targetBank;
+          cutSnap = false;
+        } else {
+          const pa = 1 - Math.exp(-8.5 * dt);
+          const la = 1 - Math.exp(-12 * dt);
+          cx += (tx  - cx) * pa;   cy += (ty  - cy) * pa;   cz += (tz  - cz) * pa;
+          lx += (tlx - lx) * la;  ly += (tly - ly) * la;  lz += (tlz - lz) * la;
+          bankSmooth += (targetBank - bankSmooth) * Math.min(1, dt * 5);
+        }
+        relX = cx - carPos.x; relY = cy - carPos.y; relZ = cz - carPos.z;
+        lookRelX = lx - carPos.x; lookRelY = ly - carPos.y; lookRelZ = lz - carPos.z;
       } else {
-        const pa = 1 - Math.exp(-(mode === "orbit" ? 3.8 : 8.5) * dt);
-        const la = 1 - Math.exp(-12 * dt);
-        cx += (tx  - cx) * pa;   cy += (ty  - cy) * pa;   cz += (tz  - cz) * pa;
-        lx += (tlx - lx) * la;  ly += (tly - ly) * la;  lz += (tlz - lz) * la;
-        bankSmooth += (targetBank - bankSmooth) * Math.min(1, dt * 5);
+        // Smooth car-relative offsets so camera tracks carPos in lockstep without dt lag jitter
+        const tRelX = tx - carPos.x, tRelY = ty - carPos.y, tRelZ = tz - carPos.z;
+        const tLookRelX = tlx - carPos.x, tLookRelY = tly - carPos.y, tLookRelZ = tlz - carPos.z;
+        if (cutSnap) {
+          relX = tRelX; relY = tRelY; relZ = tRelZ;
+          lookRelX = tLookRelX; lookRelY = tLookRelY; lookRelZ = tLookRelZ;
+          bankSmooth = targetBank;
+          cutSnap = false;
+        } else {
+          const pa = 1 - Math.exp(-(mode === "orbit" ? 6.0 : 9.5) * dt);
+          const la = 1 - Math.exp(-12.0 * dt);
+          relX += (tRelX - relX) * pa;
+          relY += (tRelY - relY) * pa;
+          relZ += (tRelZ - relZ) * pa;
+          lookRelX += (tLookRelX - lookRelX) * la;
+          lookRelY += (tLookRelY - lookRelY) * la;
+          lookRelZ += (tLookRelZ - lookRelZ) * la;
+          bankSmooth += (targetBank - bankSmooth) * Math.min(1, dt * 5);
+        }
+        cx = carPos.x + relX; cy = carPos.y + relY; cz = carPos.z + relZ;
+        lx = carPos.x + lookRelX; ly = carPos.y + lookRelY; lz = carPos.z + lookRelZ;
       }
       cy = Math.max(0.42, cy);
 

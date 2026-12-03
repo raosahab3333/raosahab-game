@@ -4145,16 +4145,18 @@
             loader,
             "assets/vehicles/s11_alloy.glb",
             "Scorpio S11 Alloy",
-            6915112,
+            6820000,
             (alloyGltf) => {
               setModelLoadStatus(null);
               const alloyScene = alloyGltf.scene;
+              alloyScene.updateMatrixWorld(true);
+              const invAlloy = new THREE.Matrix4().copy(alloyScene.matrixWorld).invert();
+              const relM = new THREE.Matrix4(), nMatM = new THREE.Matrix3(), tv = new THREE.Vector3();
+              const byMat = new Map();
               alloyScene.traverse((o) => {
-                if (!o.isMesh) return;
-                o.castShadow = false;
-                o.receiveShadow = false;
+                if (!o.isMesh || !o.material || !o.geometry) return;
                 const m = o.material;
-                if (m) {
+                if (!byMat.has(m.uuid)) {
                   m.side = THREE.DoubleSide;
                   if (envTex) {
                     m.envMap = envTex;
@@ -4170,15 +4172,63 @@
                     m.roughness = 0.22;
                   }
                   m.needsUpdate = true;
+                  byMat.set(m.uuid, { mat: m, list: [] });
                 }
+                byMat.get(m.uuid).list.push(o);
               });
-              alloyScene.updateMatrixWorld(true);
-              const aBox = new THREE.Box3().setFromObject(alloyScene);
+              const mergedGroup = new THREE.Group();
+              byMat.forEach(({ mat, list }) => {
+                let totV = 0, totI = 0;
+                for (const m of list) {
+                  const g = m.geometry;
+                  totV += g.attributes.position.count;
+                  totI += g.index ? g.index.count : g.attributes.position.count;
+                }
+                const pos = new Float32Array(totV * 3), norm = new Float32Array(totV * 3), uv = new Float32Array(totV * 2);
+                const idx = new (totV > 65535 ? Uint32Array : Uint16Array)(totI);
+                let vo = 0, io = 0;
+                for (const m of list) {
+                  const g = m.geometry;
+                  relM.multiplyMatrices(invAlloy, m.matrixWorld);
+                  nMatM.getNormalMatrix(relM);
+                  const flip = relM.determinant() < 0;
+                  const pa = g.attributes.position, na = g.attributes.normal, ua = g.attributes.uv, gi = g.index;
+                  for (let v = 0; v < pa.count; v++) {
+                    tv.fromBufferAttribute(pa, v).applyMatrix4(relM);
+                    pos[(vo + v) * 3] = tv.x; pos[(vo + v) * 3 + 1] = tv.y; pos[(vo + v) * 3 + 2] = tv.z;
+                    if (na) {
+                      tv.fromBufferAttribute(na, v).applyMatrix3(nMatM).normalize();
+                      norm[(vo + v) * 3] = tv.x; norm[(vo + v) * 3 + 1] = tv.y; norm[(vo + v) * 3 + 2] = tv.z;
+                    }
+                    if (ua) { uv[(vo + v) * 2] = ua.getX(v); uv[(vo + v) * 2 + 1] = ua.getY(v); }
+                  }
+                  const cnt = gi ? gi.count : pa.count;
+                  for (let k = 0; k < cnt; k += 3) {
+                    const a0 = gi ? gi.getX(k) : k;
+                    const a1 = gi ? gi.getX(k + 1) : k + 1;
+                    const a2 = gi ? gi.getX(k + 2) : k + 2;
+                    idx[io++] = vo + a0;
+                    idx[io++] = vo + (flip ? a2 : a1);
+                    idx[io++] = vo + (flip ? a1 : a2);
+                  }
+                  vo += pa.count;
+                }
+                const mg = new THREE.BufferGeometry();
+                mg.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+                mg.setAttribute("normal", new THREE.BufferAttribute(norm, 3));
+                mg.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+                mg.setIndex(new THREE.BufferAttribute(idx, 1));
+                const mm = new THREE.Mesh(mg, mat);
+                mm.castShadow = false;
+                mm.receiveShadow = false;
+                mergedGroup.add(mm);
+              });
+              const aBox = new THREE.Box3().setFromObject(mergedGroup);
               const aCtr = aBox.getCenter(new THREE.Vector3());
               const aSz = aBox.getSize(new THREE.Vector3());
               const alloyUnit = new THREE.Group();
-              alloyScene.position.set(-aCtr.x, -aCtr.y, -aCtr.z);
-              alloyUnit.add(alloyScene);
+              mergedGroup.position.set(-aCtr.x, -aCtr.y, -aCtr.z);
+              alloyUnit.add(mergedGroup);
               // Rotate so +Z outer face points toward -X (outward on wheel_lf_wheel; mirrored automatically on right)
               alloyUnit.rotation.y = -Math.PI / 2;
               const radScale = aSz.x > 0 ? (0.512 / aSz.x) : 0.635;
