@@ -3286,8 +3286,108 @@
             envMapIntensity: 1.1,
             side: THREE.FrontSide,
           });
+          const clearGlassMat = new THREE.MeshPhysicalMaterial({
+            color: 0x101c26,
+            transparent: true,
+            opacity: 0.26,
+            metalness: 0.08,
+            roughness: 0.04,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.04,
+            envMap: envTex,
+            envMapIntensity: 1.45,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+          });
+          const tintedGlassMat = new THREE.MeshPhysicalMaterial({
+            color: 0x090f16,
+            transparent: true,
+            opacity: 0.52,
+            metalness: 0.10,
+            roughness: 0.05,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.04,
+            envMap: envTex,
+            envMapIntensity: 1.5,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+          });
           parts.bodyPaintMat = stealthMat;
-          parts.custom = { stealthMat, envReflectiveMats: [stealthMat, rimBlackMat], interiorMats: [] };
+          parts.custom = { stealthMat, clearGlassMat, tintedGlassMat, envReflectiveMats: [stealthMat, rimBlackMat, clearGlassMat, tintedGlassMat], interiorMats: [] };
+
+          // Restore missing alpha-BLEND automotive glass panes (windshield, side/quarter/rear windows, headlight lenses)
+          const glassGroup = new THREE.Group();
+          const addGlassQuad = (pts, mat) => {
+            const geom = new THREE.BufferGeometry();
+            const v = new Float32Array([
+              pts[0][0], pts[0][1], pts[0][2],
+              pts[1][0], pts[1][1], pts[1][2],
+              pts[2][0], pts[2][1], pts[2][2],
+              pts[0][0], pts[0][1], pts[0][2],
+              pts[2][0], pts[2][1], pts[2][2],
+              pts[3][0], pts[3][1], pts[3][2],
+            ]);
+            geom.setAttribute("position", new THREE.BufferAttribute(v, 3));
+            geom.computeVertexNormals();
+            const m = new THREE.Mesh(geom, mat);
+            m.renderOrder = 3;
+            glassGroup.add(m);
+            glassMeshes.push(m);
+          };
+          // 1. Front Windshield (lightly tinted for clear FPP cockpit visibility)
+          addGlassQuad([
+            [-1.44, 2.68, 1.13],
+            [ 1.44, 2.68, 1.13],
+            [ 1.40, 3.55, 0.72],
+            [-1.40, 3.55, 0.72],
+          ], clearGlassMat);
+          // 2. Front Door Windows (L & R, matching A-pillar slope)
+          for (const sx of [-1, 1]) {
+            const x = sx * 1.545;
+            addGlassQuad([
+              [x, 2.55, -0.66],
+              [x, 2.55,  0.83],
+              [x, 3.45,  0.55],
+              [x, 3.45, -0.66],
+            ], tintedGlassMat);
+          }
+          // 3. Rear Door Windows (L & R)
+          for (const sx of [-1, 1]) {
+            const x = sx * 1.535;
+            addGlassQuad([
+              [x, 2.58, -2.32],
+              [x, 2.58, -1.06],
+              [x, 3.46, -1.06],
+              [x, 3.46, -2.32],
+            ], tintedGlassMat);
+          }
+          // 4. Rear Quarter Hardtop Windows (L & R)
+          for (const sx of [-1, 1]) {
+            const x = sx * 1.525;
+            addGlassQuad([
+              [x, 2.62, -3.86],
+              [x, 2.62, -2.54],
+              [x, 3.46, -2.54],
+              [x, 3.46, -3.86],
+            ], tintedGlassMat);
+          }
+          // 5. Rear Tailgate Window
+          addGlassQuad([
+            [-1.26, 2.58, -3.96],
+            [ 1.26, 2.58, -3.96],
+            [ 1.26, 3.48, -3.96],
+            [-1.26, 3.48, -3.96],
+          ], tintedGlassMat);
+          // 6. Headlight Glass Lenses (L & R)
+          const hlGeom = new THREE.CircleGeometry(0.18, 24);
+          for (const sx of [-1, 1]) {
+            const hl = new THREE.Mesh(hlGeom, clearGlassMat);
+            hl.position.set(sx * 0.96, 1.96, 3.63);
+            hl.renderOrder = 3;
+            glassGroup.add(hl);
+            glassMeshes.push(hl);
+          }
+          rawScene.add(glassGroup);
 
           const makeLightClone = (mat, hex) => {
             const cm = mat.clone();
@@ -3333,7 +3433,7 @@
             }
 
             obj.material = chosenMat;
-            if (wheelSet.has(obj)) return;
+            if (wheelSet.has(obj) || chosenMat === clearGlassMat || chosenMat === tintedGlassMat) return;
 
             if (!staticBuckets.has(chosenMat)) staticBuckets.set(chosenMat, []);
             staticBuckets.get(chosenMat).push(obj);
