@@ -3420,7 +3420,7 @@
               chosenMat = makeLightClone(mat, 0xff1e1e);
               tailMats.push(chosenMat);
               brakeMats.push(chosenMat);
-            } else if (mName.includes("glass_-_red") && !oName.includes("axle")) {
+            } else if (mName.includes("glass_-_red") && oName.includes("016_24_24")) {
               chosenMat = makeLightClone(mat, 0xff1a1a);
               tailMats.push(chosenMat);
               brakeMats.push(chosenMat);
