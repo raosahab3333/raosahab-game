@@ -230,11 +230,11 @@
 
     const camera = new THREE.PerspectiveCamera(56, (canvas.clientWidth || 1280) / (canvas.clientHeight || 720), 0.15, 1200);
 
-    const hemi = new THREE.HemisphereLight(0xf2f7ff, 0x8d9688, 0.98);
+    const hemi = new THREE.HemisphereLight(0xf6f9ff, 0xa8b0a4, 1.32);
     scene.add(hemi);
 
-    const sun = new THREE.DirectionalLight(0xfff9ee, 1.52);
-    sun.position.set(12, 72, 10);
+    const sun = new THREE.DirectionalLight(0xfff9ee, 1.22);
+    sun.position.set(6, 82, 6);
     sun.castShadow = true;
     sun.shadow.mapSize.width = 1024;
     sun.shadow.mapSize.height = 1024;
@@ -265,13 +265,6 @@
     studioRimLight.visible = false;
     scene.add(studioRimLight);
     scene.add(studioRimLight.target);
-
-    // Shadow-free opposite-side noon fill light so left/right/rear sides stay evenly lit
-    const noonFillLight = new THREE.DirectionalLight(0xf0f6ff, 0.78);
-    noonFillLight.position.set(-36, 38, -28);
-    noonFillLight.castShadow = false;
-    scene.add(noonFillLight);
-    scene.add(noonFillLight.target);
 
     // Build complete Indian Open-World Map with spatial chunking & LOD controller
     const worldCtrl = ApexSim.WorldBuilder.buildWorld(scene);
@@ -602,7 +595,7 @@
 
       if (state.showroomMode) {
         if (!state._showroomKeep) {
-          state._showroomKeep = new Set([carRoot, sun, sun.target, noonFillLight, noonFillLight.target, hemi, headSpot, studioFloor, studioRimLight, studioRimLight.target]);
+          state._showroomKeep = new Set([carRoot, sun, sun.target, hemi, headSpot, studioFloor, studioRimLight, studioRimLight.target]);
         }
         for (let i = 0; i < scene.children.length; i++) {
           const ch = scene.children[i];
@@ -614,17 +607,13 @@
         }
         carRoot.rotation.set(0, carRoot.rotation.y, 0);
         studioFloor.position.set(px3, py3 - (sim.derived ? sim.derived.cgH : 0.92) + 0.015, pz3);
-        sun.position.set(px3 + 2, py3 + 14, pz3 + 2);
+        sun.position.set(px3 + 2, py3 + 16, pz3 + 2);
         sun.target.position.set(px3, py3, pz3);
-        noonFillLight.position.set(px3 - 6, py3 + 7, pz3 - 5);
-        noonFillLight.target.position.set(px3, py3, pz3);
         studioRimLight.position.set(px3 - 6, py3 + 4.5, pz3 - 6);
         studioRimLight.target.position.set(px3, py3, pz3);
       } else {
-        sun.position.set(px3 + 12, py3 + 72, pz3 + 10);
+        sun.position.set(px3 + 6, py3 + 82, pz3 + 6);
         sun.target.position.set(px3, py3, pz3);
-        noonFillLight.position.set(px3 - 36, py3 + 38, pz3 - 28);
-        noonFillLight.target.position.set(px3, py3, pz3);
       }
 
       const setEmissive = (matOrList, val) => {
@@ -1022,7 +1011,7 @@
           hemi.color.setHex(0xf1f5ff);
           hemi.groundColor.setHex(0x090b0f);
           hemi.intensity = 0.88;
-          const keep = new Set([carRoot, sun, sun.target, noonFillLight, noonFillLight.target, hemi, headSpot, studioFloor, studioRimLight, studioRimLight.target]);
+          const keep = new Set([carRoot, sun, sun.target, hemi, headSpot, studioFloor, studioRimLight, studioRimLight.target]);
           state._hiddenForShowroom = [];
           for (let i = 0; i < scene.children.length; i++) {
             const ch = scene.children[i];
