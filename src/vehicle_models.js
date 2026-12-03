@@ -403,8 +403,8 @@
       if (c.stealthMat.userData && c.stealthMat.userData.richBlackBoost) {
         const col = c.stealthMat.color;
         const lum = 0.2126 * col.r + 0.7152 * col.g + 0.0722 * col.b;
-        if (lum < 0.04) {
-          col.setHex(0x212630);
+        if (lum < 0.12) {
+          col.setHex(0x222732);
           c.stealthMat.metalness = 0.36;
           c.stealthMat.roughness = 0.24;
           c.stealthMat.clearcoat = 0.95;
