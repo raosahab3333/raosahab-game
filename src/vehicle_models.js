@@ -3836,8 +3836,16 @@
             depthWrite: false,
             side: THREE.DoubleSide,
           });
+          const grilleChromeMat = new THREE.MeshStandardMaterial({
+            color: 0xe2e8f0,
+            metalness: 0.92,
+            roughness: 0.14,
+            envMap: envTex,
+            envMapIntensity: 1.65,
+            side: THREE.DoubleSide,
+          });
           parts.bodyPaintMat = stealthMat;
-          parts.custom = { stealthMat, clearGlassMat, envReflectiveMats: [stealthMat, clearGlassMat], interiorMats: [] };
+          parts.custom = { stealthMat, clearGlassMat, grilleChromeMat, envReflectiveMats: [stealthMat, clearGlassMat, grilleChromeMat], interiorMats: [] };
 
           const makeLightClone = (mat, hex) => {
             const cm = mat.clone();
@@ -3893,10 +3901,41 @@
               return;
             }
 
+            if (nName === "misc_d_18") {
+              obj.material = grilleChromeMat;
+              shellMeshes.push(obj);
+              return;
+            }
             if (mName === "vehicle_paint1") {
               obj.material = stealthMat;
               shellMeshes.push(obj);
               return;
+            }
+            if (mName === "vehicle_badges") {
+              origMat.alphaTest = 0.15;
+              origMat.transparent = true;
+              origMat.side = THREE.DoubleSide;
+              shellMeshes.push(obj);
+              return;
+            }
+            if (mName === "spec") {
+              origMat.metalness = 0.88;
+              origMat.roughness = 0.18;
+              if (envTex) { origMat.envMap = envTex; origMat.envMapIntensity = 1.35; }
+              shellMeshes.push(obj);
+              return;
+            }
+            if (mName === "vehicle_mesh") {
+              origMat.roughness = 0.42;
+              origMat.metalness = 0.28;
+              if (envTex) { origMat.envMap = envTex; origMat.envMapIntensity = 0.85; }
+              shellMeshes.push(obj);
+              return;
+            }
+            if (mName === "vehicle_interior2") {
+              origMat.roughness = 0.48;
+              origMat.metalness = 0.14;
+              if (envTex) { origMat.envMap = envTex; origMat.envMapIntensity = 0.65; }
             }
             if (mName === "vehicle_vehglass") {
               obj.material = clearGlassMat;
