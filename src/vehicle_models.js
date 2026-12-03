@@ -3938,7 +3938,7 @@
               if (origMat.map) origMat.emissiveMap = origMat.map;
               origMat.emissive = new THREE.Color(0xffffff);
               origMat.emissiveIntensity = 0.65;
-              interiorMeshes.push(obj);
+              shellMeshes.push(obj);
               return;
             }
             if (mName === "vehicle_lightsemissive") {
@@ -3976,11 +3976,7 @@
               return;
             }
 
-            if (steerSet.has(obj) || mName === "vehicle_interior2") {
-              interiorMeshes.push(obj);
-            } else {
-              shellMeshes.push(obj);
-            }
+            shellMeshes.push(obj);
           });
 
           // Mount all 4 wheels cleanly at (0,0,0) of each corner's spinGroup
