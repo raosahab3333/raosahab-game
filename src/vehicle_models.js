@@ -3289,14 +3289,14 @@
           const zBlackGlassMat = new THREE.MeshPhysicalMaterial({
             color: 0x020204,
             transparent: true,
-            opacity: 0.96,
+            opacity: 0.98,
             metalness: 0.04,
-            roughness: 0.06,
-            clearcoat: 0.9,
-            clearcoatRoughness: 0.05,
+            roughness: 0.05,
+            clearcoat: 0.95,
+            clearcoatRoughness: 0.04,
             envMap: envTex,
             envMapIntensity: 0.55,
-            depthWrite: false,
+            depthWrite: true,
             side: THREE.DoubleSide,
           });
           const hlLensMat = new THREE.MeshPhysicalMaterial({
@@ -3335,50 +3335,50 @@
             glassGroup.add(m);
             glassMeshes.push(m);
           };
-          // 1. Front Windshield (Z-black tinted)
+          // 1. Front Windshield (Z-black tinted, tucked behind A-pillars & header/cowl)
           addGlassQuad([
-            [-1.44, 2.68, 1.13],
-            [ 1.44, 2.68, 1.13],
-            [ 1.40, 3.55, 0.72],
-            [-1.40, 3.55, 0.72],
-          ], zBlackGlassMat, 0.96);
-          // 2. Front Door Windows (L & R, matching A-pillar slope)
+            [-1.51, 2.62, 1.16],
+            [ 1.51, 2.62, 1.16],
+            [ 1.48, 3.58, 0.68],
+            [-1.48, 3.58, 0.68],
+          ], zBlackGlassMat, 0.98);
+          // 2. Front Door Windows (L & R, tucked behind A/B-pillars & door beltline)
           for (const sx of [-1, 1]) {
-            const x = sx * 1.545;
+            const x = sx * 1.56;
             addGlassQuad([
-              [x, 2.55, -0.66],
-              [x, 2.55,  0.83],
-              [x, 3.45,  0.55],
-              [x, 3.45, -0.66],
-            ], zBlackGlassMat, 0.96);
+              [x, 2.48, -0.74],
+              [x, 2.48,  0.92],
+              [x, 3.52,  0.62],
+              [x, 3.52, -0.74],
+            ], zBlackGlassMat, 0.98);
           }
-          // 3. Rear Door Windows (L & R)
+          // 3. Rear Door Windows (L & R, tucked behind B/C-pillars)
           for (const sx of [-1, 1]) {
-            const x = sx * 1.535;
+            const x = sx * 1.55;
             addGlassQuad([
-              [x, 2.58, -2.32],
-              [x, 2.58, -1.06],
-              [x, 3.46, -1.06],
-              [x, 3.46, -2.32],
-            ], zBlackGlassMat, 0.96);
+              [x, 2.50, -2.40],
+              [x, 2.50, -0.96],
+              [x, 3.52, -0.96],
+              [x, 3.52, -2.40],
+            ], zBlackGlassMat, 0.98);
           }
-          // 4. Rear Quarter Hardtop Windows (L & R)
+          // 4. Rear Quarter Hardtop Windows (L & R, tucked behind C/D-pillars)
           for (const sx of [-1, 1]) {
-            const x = sx * 1.525;
+            const x = sx * 1.54;
             addGlassQuad([
-              [x, 2.62, -3.86],
-              [x, 2.62, -2.54],
-              [x, 3.46, -2.54],
-              [x, 3.46, -3.86],
-            ], zBlackGlassMat, 0.96);
+              [x, 2.54, -3.98],
+              [x, 2.54, -2.46],
+              [x, 3.54, -2.46],
+              [x, 3.54, -3.98],
+            ], zBlackGlassMat, 0.98);
           }
-          // 5. Rear Tailgate Window
+          // 5. Rear Tailgate Window (full edge-to-edge coverage behind spare wheel)
           addGlassQuad([
-            [-1.26, 2.58, -3.96],
-            [ 1.26, 2.58, -3.96],
-            [ 1.26, 3.48, -3.96],
-            [-1.26, 3.48, -3.96],
-          ], zBlackGlassMat, 0.96);
+            [-1.44, 2.38, -3.98],
+            [ 1.44, 2.38, -3.98],
+            [ 1.44, 3.58, -3.98],
+            [-1.44, 3.58, -3.98],
+          ], zBlackGlassMat, 0.98);
           // 6. Headlight Glass Lenses (L & R)
           const hlGeom = new THREE.CircleGeometry(0.18, 24);
           for (const sx of [-1, 1]) {
@@ -3405,6 +3405,7 @@
             obj.castShadow = false;
             obj.receiveShadow = false;
             const mat = obj.material;
+            if (mat === zBlackGlassMat || mat === hlLensMat) return;
             const mName = (mat.name || "").toLowerCase();
             const oName = (obj.name || "").toLowerCase();
             let chosenMat = mat;
