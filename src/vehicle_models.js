@@ -3117,6 +3117,7 @@
     );
     aoShadow.rotation.x = -Math.PI / 2;
     aoShadow.position.y = -cgH + 0.015;
+    aoShadow.visible = false;
     carRoot.add(aoShadow);
 
     const parts = {
