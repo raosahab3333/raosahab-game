@@ -3389,6 +3389,54 @@
             glassGroup.add(hl);
             glassMeshes.push(hl);
           }
+          // Procedural Thar ROXX C-shaped LED taillight texture (replaces missing Sketchfab texture)
+          const tailCan = document.createElement("canvas");
+          tailCan.width = 256; tailCan.height = 384;
+          const tctx = tailCan.getContext("2d");
+          tctx.fillStyle = "#090a0d";
+          tctx.fillRect(0, 0, 256, 384);
+          // Inner smoked reflector housing
+          tctx.fillStyle = "#14161b";
+          tctx.fillRect(14, 14, 228, 356);
+          // Outer C-shaped LED signature (bright crimson)
+          tctx.strokeStyle = "#ff1f2d";
+          tctx.lineWidth = 22;
+          tctx.lineJoin = "round";
+          tctx.strokeRect(32, 32, 192, 320);
+          // Inner LED brake blocks
+          tctx.fillStyle = "#c8101c";
+          tctx.fillRect(58, 56, 140, 74);
+          tctx.fillRect(58, 254, 140, 74);
+          // Amber turn indicator bar
+          tctx.fillStyle = "#f59e0b";
+          tctx.fillRect(58, 148, 140, 36);
+          // White reverse LED bar
+          tctx.fillStyle = "#e5e7eb";
+          tctx.fillRect(58, 198, 140, 38);
+          const tailTex = new THREE.CanvasTexture(tailCan);
+          tailTex.encoding = THREE.sRGBEncoding;
+          const tharTailLedMat = new THREE.MeshStandardMaterial({
+            map: tailTex,
+            emissiveMap: tailTex,
+            emissive: new THREE.Color(0xff2a2a),
+            emissiveIntensity: 0.45,
+            roughness: 0.16,
+            metalness: 0.2,
+            envMap: envTex,
+            envMapIntensity: 0.9,
+            polygonOffset: true,
+            polygonOffsetFactor: -2,
+          });
+          tailMats.push(tharTailLedMat);
+          brakeMats.push(tharTailLedMat);
+          const tlGeom = new THREE.PlaneGeometry(0.31, 0.47);
+          for (const sx of [-1, 1]) {
+            const tl = new THREE.Mesh(tlGeom, tharTailLedMat);
+            tl.position.set(sx * 1.545, 1.965, -4.156);
+            tl.rotation.y = Math.PI; // face -Z (rear)
+            glassGroup.add(tl);
+          }
+
           rawScene.add(glassGroup);
 
           const makeLightClone = (mat, hex) => {
@@ -3405,7 +3453,7 @@
             obj.castShadow = false;
             obj.receiveShadow = false;
             const mat = obj.material;
-            if (mat === zBlackGlassMat || mat === hlLensMat) return;
+            if (mat === zBlackGlassMat || mat === hlLensMat || mat === tharTailLedMat) return;
             const mName = (mat.name || "").toLowerCase();
             const oName = (obj.name || "").toLowerCase();
             let chosenMat = mat;
@@ -3420,9 +3468,14 @@
               chosenMat = makeLightClone(mat, 0xfff0dd);
               headMats.push(chosenMat);
             } else if (mName.includes("bk light")) {
-              chosenMat = makeLightClone(mat, 0xff1e1e);
-              tailMats.push(chosenMat);
-              brakeMats.push(chosenMat);
+              chosenMat = new THREE.MeshStandardMaterial({
+                color: 0x0b0c10,
+                roughness: 0.15,
+                metalness: 0.25,
+                envMap: envTex,
+                envMapIntensity: 0.9,
+                side: THREE.FrontSide,
+              });
             } else if (mName.includes("glass_-_red") && oName.includes("016_24_24")) {
               chosenMat = makeLightClone(mat, 0xff1a1a);
               tailMats.push(chosenMat);
