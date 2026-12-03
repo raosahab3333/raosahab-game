@@ -276,6 +276,54 @@
     const luxVehName = document.getElementById("lux-veh-name");
     const luxVehSpecs = document.getElementById("lux-veh-specs");
     const luxVehPills = document.getElementById("lux-veh-pills");
+
+    function enableHorizontalDragScroll(el) {
+      if (!el || el.dataset.hscrollBound) return;
+      el.dataset.hscrollBound = "1";
+      el.addEventListener("wheel", (e) => {
+        if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+          el.scrollLeft += e.deltaY;
+          e.preventDefault();
+        }
+      }, { passive: false });
+      let isDown = false, startX = 0, startLeft = 0, dragged = false;
+      el.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "touch") return; // native touch pan-x is smoother
+        isDown = true;
+        dragged = false;
+        startX = e.clientX;
+        startLeft = el.scrollLeft;
+      });
+      window.addEventListener("pointermove", (e) => {
+        if (!isDown) return;
+        const dx = e.clientX - startX;
+        if (Math.abs(dx) > 6) {
+          dragged = true;
+          el.classList.add("is-dragging");
+        }
+        if (dragged) el.scrollLeft = startLeft - dx;
+      });
+      window.addEventListener("pointerup", () => {
+        if (!isDown) return;
+        isDown = false;
+        el.classList.remove("is-dragging");
+        if (dragged) {
+          el.dataset.justDragged = "1";
+          setTimeout(() => { delete el.dataset.justDragged; }, 80);
+        }
+      });
+    }
+
+    function suvThumbSvg(accent) {
+      const c = accent || "#e2e8f0";
+      return `<svg class="veh-thumb-svg" viewBox="0 0 64 28" fill="none" aria-hidden="true">
+        <path d="M8 18 L10 11 L21 7 L43 7 L54 12 L57 18 Z" fill="rgba(255,255,255,0.12)" stroke="${c}" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M22 9 L32 9 L32 13 L18 13 Z M34 9 L42 9 L48 13 L34 13 Z" fill="rgba(255,255,255,0.16)"/>
+        <circle cx="17" cy="20" r="4.5" fill="#0b0e14" stroke="${c}" stroke-width="1.6"/>
+        <circle cx="47" cy="20" r="4.5" fill="#0b0e14" stroke="${c}" stroke-width="1.6"/>
+      </svg>`;
+    }
+
     function renderVehicleCatalog(activeVehicleId) {
       if (activeVehicleId) currentCatalogVehicleId = activeVehicleId;
       const activeSpec = ApexSim.VEHICLES[currentCatalogVehicleId] || ApexSim.VEHICLES.scorpio_n_z8l_4wd;
@@ -284,30 +332,38 @@
       if (luxVehName && activeSpec) luxVehName.textContent = activeSpec.shortName.toUpperCase();
       if (luxVehSpecs && activeSpec) luxVehSpecs.textContent = activeSpec.subtitle;
       if (luxVehPills) {
+        enableHorizontalDragScroll(luxVehPills);
         luxVehPills.innerHTML = "";
         const allIds = ApexSim.getVehicleIds();
         const defId = ApexSim.VEHICLES.defender_110_octa ? "defender_110_octa" : (allIds.find((id) => id.startsWith("defender_110_")) || "defender_110_d300");
         const fortId = ApexSim.VEHICLES.fortuner_2021 ? "fortuner_2021" : (allIds.find((id) => id.includes("fortuner")) || "");
         const choices = [
-          { id: "scorpio_n_z8l_4wd", label: "SCORPIO-N" },
-          ...(fortId ? [{ id: fortId, label: "FORTUNER" }] : []),
-          ...(ApexSim.VEHICLES[defId] ? [{ id: defId, label: "DEFENDER OCTA" }] : []),
-          ...(ApexSim.VEHICLES.mahindra_bolero ? [{ id: "mahindra_bolero", label: "MAHINDRA BOLERO" }] : []),
+          { id: "scorpio_n_z8l_4wd", label: "SCORPIO-N", tag: "4WD · 175 PS" },
+          ...(fortId ? [{ id: fortId, label: "FORTUNER", tag: "4x4 · 204 PS" }] : []),
+          ...(ApexSim.VEHICLES[defId] ? [{ id: defId, label: "DEFENDER OCTA", tag: "V8 · 635 PS" }] : []),
+          ...(ApexSim.VEHICLES.mahindra_bolero ? [{ id: "mahindra_bolero", label: "MAHINDRA BOLERO", tag: "RWD · 76 PS" }] : []),
+          ...(ApexSim.VEHICLES.mahindra_thar_roxx ? [{ id: "mahindra_thar_roxx", label: "THAR ROXX 4x4", tag: "4X4 MOD · 177 PS" }] : []),
         ];
         for (const ch of choices) {
-          if (!ApexSim.VEHICLES[ch.id]) continue;
+          const vSpec = ApexSim.VEHICLES[ch.id];
+          if (!vSpec) continue;
           const btn = document.createElement("button");
           btn.type = "button";
           const isCur = currentCatalogVehicleId === ch.id || (ch.label === "DEFENDER OCTA" && currentCatalogVehicleId.startsWith("defender_110_"));
           btn.className = `lux-veh-pill ${isCur ? "active" : ""}`;
-          btn.textContent = ch.label;
+          btn.innerHTML = `${suvThumbSvg(isCur ? (vSpec.accentColor || "#ffffff") : "rgba(255,255,255,0.65)")}<span class="lux-pill-text"><span class="lux-pill-name">${ch.label}</span><span class="lux-pill-tag">${ch.tag}</span></span>`;
           btn.addEventListener("click", () => {
+            if (luxVehPills.dataset.justDragged) return;
             if (callbacks.onSelectVehicle) callbacks.onSelectVehicle(ch.id);
           });
           luxVehPills.appendChild(btn);
+          if (isCur) {
+            requestAnimationFrame(() => btn.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" }));
+          }
         }
       }
       if (!els.vehicleCatalog) return;
+      enableHorizontalDragScroll(els.vehicleCatalog);
 
       els.vehicleCatalog.innerHTML = "";
       const allIds = ApexSim.getVehicleIds();
@@ -403,6 +459,27 @@
         `;
         card.querySelector("button").addEventListener("click", () => {
           if (callbacks.onSelectVehicle) callbacks.onSelectVehicle(bolero.id);
+        });
+        els.vehicleCatalog.appendChild(card);
+      }
+
+      // 5. Mahindra Thar ROXX 4x4 Modified Card
+      const tharRoxx = ApexSim.VEHICLES.mahindra_thar_roxx;
+      if (tharRoxx) {
+        const isActive = currentCatalogVehicleId === tharRoxx.id;
+        const card = document.createElement("div");
+        card.className = `veh-card ${isActive ? "active" : ""}`;
+        card.innerHTML = `
+          <div class="veh-card-head">
+            <span class="veh-card-title-wrap">${suvThumbSvg(tharRoxx.accentColor)}<strong>${tharRoxx.name}</strong></span>
+            <button class="veh-eng-btn ${isActive ? "active" : ""}" data-vid="${tharRoxx.id}">${isActive ? "ACTIVE" : "SELECT & DRIVE"}</button>
+          </div>
+          <div class="veh-card-sub">${tharRoxx.subtitle}</div>
+          <div class="veh-card-meta">Length ${tharRoxx.dimensions.lengthMm} mm · Wheelbase ${tharRoxx.dimensions.wheelbaseMm} mm · Mass ${tharRoxx.chassis.massKg} kg · 6-Spd AT · 4XPLOR 4x4</div>
+        `;
+        card.querySelector("button").addEventListener("click", () => {
+          if (els.vehicleCatalog.dataset.justDragged) return;
+          if (callbacks.onSelectVehicle) callbacks.onSelectVehicle(tharRoxx.id);
         });
         els.vehicleCatalog.appendChild(card);
       }

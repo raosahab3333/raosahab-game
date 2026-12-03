@@ -3059,11 +3059,403 @@
     return parts;
   }
 
+  function buildTharRoxxModel(carRoot, spec, assets, onReady) {
+    const buildGen = _buildGeneration;
+    const cgH = spec.chassis ? spec.chassis.cgHeight : 0.92;
+    const wb = spec.chassis ? spec.chassis.wheelbase : 2.850;
+    const fBias = spec.chassis ? spec.chassis.frontWeightBias : 0.5038;
+    const a = wb * (1 - fBias);
+    const b = wb * fBias;
+
+    const corners = [0, 1, 2, 3].map(() => ({
+      hubGroup: new THREE.Group(),
+      knuckleYaw: new THREE.Group(),
+      knuckleCamber: new THREE.Group(),
+      spinGroup: new THREE.Group(),
+      rotorMat: new THREE.MeshStandardMaterial({ color: 0x565e69 }),
+    }));
+    const tf = (spec.chassis ? spec.chassis.trackFront : 1.852) * 0.5;
+    const tr = (spec.chassis ? spec.chassis.trackRear : 1.852) * 0.5;
+    const fRad = spec.tires ? spec.tires.front.radiusM : 0.460;
+    const rRad = spec.tires ? spec.tires.rear.radiusM : 0.460;
+    const cornerPos = [
+      { x: -tf, y: fRad - cgH, z: -a },
+      { x: tf, y: fRad - cgH, z: -a },
+      { x: -tr, y: rRad - cgH, z: b },
+      { x: tr, y: rRad - cgH, z: b },
+    ];
+    for (let i = 0; i < 4; i++) {
+      corners[i].hubGroup.position.set(cornerPos[i].x, cornerPos[i].y, cornerPos[i].z);
+      corners[i].hubGroup.add(corners[i].knuckleYaw);
+      corners[i].knuckleYaw.add(corners[i].knuckleCamber);
+      corners[i].knuckleCamber.add(corners[i].spinGroup);
+      carRoot.add(corners[i].hubGroup);
+    }
+    const mechFrameGroup = new THREE.Group();
+    mechFrameGroup.visible = false;
+    carRoot.add(mechFrameGroup);
+
+    const headMats = [];
+    const drlMats = [];
+    const brakeMats = [];
+    const tailMats = [];
+    const reverseMats = [];
+    const indLeftMats = [];
+    const indRightMats = [];
+    const shellMeshes = [];
+    const interiorMeshes = [];
+    const glassMeshes = [];
+
+    const cluster = createClusterCanvas();
+    const infotainment = createInfotainmentCanvas();
+    const attachments = createAttachmentGroup(cgH);
+    carRoot.add(attachments.group);
+
+    const aoShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(spec.style.width * 1.12, spec.style.length * 1.15),
+      new THREE.MeshBasicMaterial({ map: assets ? assets.aoBlobTex : null, transparent: true, opacity: 0.80, depthWrite: false })
+    );
+    aoShadow.rotation.x = -Math.PI / 2;
+    aoShadow.position.y = -cgH + 0.015;
+    carRoot.add(aoShadow);
+
+    const parts = {
+      corners,
+      mechFrameGroup,
+      aoShadow,
+      attachments,
+      shellMeshes,
+      glassMeshes,
+      interiorMeshes,
+      wireOverlay: null,
+      bodyPaintMat: null,
+      accentTrimMat: null,
+      headMat: headMats,
+      drlMat: drlMats,
+      brakeLightMat: brakeMats,
+      tailLightMat: tailMats,
+      reverseLightMat: reverseMats,
+      indLeftMat: indLeftMats,
+      indRightMat: indRightMats,
+      steeringWheel: null,
+      steeringAxis: "z",
+      steeringDir: -1,
+      gearStickGroup: new THREE.Group(),
+      cluster,
+      infotainment,
+      clusterPlane: null,
+      infoPlane: null,
+      forceVectorArrows: null,
+      custom: {},
+    };
+
+    const splitMeshByCarX = (srcMesh, invCar, keepPositive) => {
+      srcMesh.updateMatrixWorld(true);
+      const g = srcMesh.geometry;
+      if (!g || !g.attributes.position) return null;
+      const pos = g.attributes.position;
+      const norm = g.attributes.normal;
+      const uv = g.attributes.uv;
+      const idxAttr = g.index;
+      const triCount = idxAttr ? idxAttr.count / 3 : pos.count / 3;
+      const relCar = new THREE.Matrix4().multiplyMatrices(invCar, srcMesh.matrixWorld);
+      const tmpV = new THREE.Vector3();
+      const keptTris = [];
+      for (let t = 0; t < triCount; t++) {
+        const i0 = idxAttr ? idxAttr.getX(t * 3) : t * 3;
+        const i1 = idxAttr ? idxAttr.getX(t * 3 + 1) : t * 3 + 1;
+        const i2 = idxAttr ? idxAttr.getX(t * 3 + 2) : t * 3 + 2;
+        tmpV.fromBufferAttribute(pos, i0).applyMatrix4(relCar);
+        if ((keepPositive && tmpV.x >= 0) || (!keepPositive && tmpV.x < 0)) {
+          keptTris.push(i0, i1, i2);
+        }
+      }
+      if (!keptTris.length) return null;
+      const remap = new Map();
+      const newPos = [];
+      const newNorm = norm ? [] : null;
+      const newUv = uv ? [] : null;
+      const newIdx = new (keptTris.length > 65535 ? Uint32Array : Uint16Array)(keptTris.length);
+      let nextV = 0;
+      for (let k = 0; k < keptTris.length; k++) {
+        const oldI = keptTris[k];
+        let ni = remap.get(oldI);
+        if (ni === undefined) {
+          ni = nextV++;
+          remap.set(oldI, ni);
+          newPos.push(pos.getX(oldI), pos.getY(oldI), pos.getZ(oldI));
+          if (newNorm) newNorm.push(norm.getX(oldI), norm.getY(oldI), norm.getZ(oldI));
+          if (newUv) newUv.push(uv.getX(oldI), uv.getY(oldI));
+        }
+        newIdx[k] = ni;
+      }
+      const ng = new THREE.BufferGeometry();
+      ng.setAttribute("position", new THREE.Float32BufferAttribute(newPos, 3));
+      if (newNorm) ng.setAttribute("normal", new THREE.Float32BufferAttribute(newNorm, 3));
+      if (newUv) ng.setAttribute("uv", new THREE.Float32BufferAttribute(newUv, 2));
+      ng.setIndex(new THREE.BufferAttribute(newIdx, 1));
+      ng.computeBoundingBox();
+      ng.computeBoundingSphere();
+      return new THREE.Mesh(ng, srcMesh.material);
+    };
+
+    const loader = new THREE.GLTFLoader();
+    setModelLoadStatus("Loading Mahindra Thar ROXX 3D model: 0%", 2);
+    _readyPromise = new Promise((resolve, reject) => {
+      loadGlbResilient(
+        loader,
+        "assets/vehicles/thar_roxx.glb",
+        "Mahindra Thar ROXX 4x4 Modified",
+        49300000,
+        (gltf) => {
+          setModelLoadStatus(null);
+          if (buildGen !== _buildGeneration) {
+            resolve(parts);
+            return;
+          }
+          const rawScene = gltf.scene;
+          rawScene.updateMatrixWorld(true);
+
+          const frontWheelMeshes = [];
+          const rearWheelMeshes = [];
+          const wheelSet = new Set();
+          rawScene.traverse((o) => {
+            if (!o.isMesh) return;
+            const n = (o.name || "").toLowerCase();
+            if (n.includes("wingcustom_offroad__slod001")) {
+              frontWheelMeshes.push(o);
+              wheelSet.add(o);
+            } else if (n.includes("wingcustom_offroad__slod002")) {
+              rearWheelMeshes.push(o);
+              wheelSet.add(o);
+            }
+          });
+
+          // Raw Thar ROXX GLB faces +Z; rotate Math.PI around Y so nose faces -Z
+          const rotWrap = new THREE.Group();
+          rotWrap.rotation.y = Math.PI;
+          rotWrap.add(rawScene);
+          rotWrap.updateMatrixWorld(true);
+
+          const fBoxRaw = new THREE.Box3();
+          const rBoxRaw = new THREE.Box3();
+          for (const m of frontWheelMeshes) fBoxRaw.union(new THREE.Box3().setFromObject(m));
+          for (const m of rearWheelMeshes) rBoxRaw.union(new THREE.Box3().setFromObject(m));
+
+          const rawFrontZ = fBoxRaw.isEmpty() ? -2.7207 : fBoxRaw.getCenter(new THREE.Vector3()).z;
+          const rawRearZ = rBoxRaw.isEmpty() ? 2.6794 : rBoxRaw.getCenter(new THREE.Vector3()).z;
+          const rawAxleSpan = Math.abs(rawRearZ - rawFrontZ);
+          const scale = rawAxleSpan > 0.5 ? (wb / rawAxleSpan) : 0.527768;
+          rotWrap.scale.setScalar(scale);
+          rotWrap.updateMatrixWorld(true);
+
+          const fBoxScaled = new THREE.Box3();
+          for (const m of frontWheelMeshes) fBoxScaled.union(new THREE.Box3().setFromObject(m));
+          const minWheelY = !fBoxScaled.isEmpty() ? fBoxScaled.min.y : (-0.0471 * scale);
+          const fAxleZ = !fBoxScaled.isEmpty() ? fBoxScaled.getCenter(new THREE.Vector3()).z : (rawFrontZ * scale);
+          const dZ = -a - fAxleZ;
+
+          const pivot = new THREE.Group();
+          pivot.add(rotWrap);
+          pivot.position.set(0, -minWheelY - cgH, dZ);
+          carRoot.add(pivot);
+          carRoot.updateMatrixWorld(true);
+
+          const envTex = assets && assets.envTex ? assets.envTex : null;
+          const stealthMat = new THREE.MeshPhysicalMaterial({
+            color: new THREE.Color(spec.color || "#f4f6f8"),
+            metalness: 0.42,
+            roughness: 0.22,
+            clearcoat: 0.88,
+            clearcoatRoughness: 0.12,
+            envMap: envTex,
+            envMapIntensity: 1.15,
+            side: THREE.FrontSide,
+          });
+          const tireBlackMat = new THREE.MeshStandardMaterial({
+            color: 0x16181c,
+            roughness: 0.86,
+            metalness: 0.05,
+            side: THREE.FrontSide,
+          });
+          const rimBlackMat = new THREE.MeshStandardMaterial({
+            color: 0x111318,
+            roughness: 0.28,
+            metalness: 0.72,
+            envMap: envTex,
+            envMapIntensity: 1.1,
+            side: THREE.FrontSide,
+          });
+          parts.bodyPaintMat = stealthMat;
+          parts.custom = { stealthMat, envReflectiveMats: [stealthMat, rimBlackMat], interiorMats: [] };
+
+          const makeLightClone = (mat, hex) => {
+            const cm = mat.clone();
+            cm.emissive = new THREE.Color(hex);
+            cm.emissiveIntensity = 0;
+            cm.side = THREE.FrontSide;
+            return cm;
+          };
+
+          const staticBuckets = new Map();
+          rawScene.traverse((obj) => {
+            if (!obj.isMesh || !obj.material) return;
+            obj.castShadow = false;
+            obj.receiveShadow = false;
+            const mat = obj.material;
+            const mName = (mat.name || "").toLowerCase();
+            const oName = (obj.name || "").toLowerCase();
+            let chosenMat = mat;
+
+            if (mName === "body") {
+              chosenMat = stealthMat;
+            } else if (mName === "tir") {
+              chosenMat = tireBlackMat;
+            } else if (mName === "rim") {
+              chosenMat = rimBlackMat;
+            } else if (mName.includes("body light")) {
+              chosenMat = makeLightClone(mat, 0xfff0dd);
+              headMats.push(chosenMat);
+            } else if (mName.includes("bk light")) {
+              chosenMat = makeLightClone(mat, 0xff1e1e);
+              tailMats.push(chosenMat);
+              brakeMats.push(chosenMat);
+            } else if (mName.includes("glass_-_red") && !oName.includes("axle")) {
+              chosenMat = makeLightClone(mat, 0xff1a1a);
+              tailMats.push(chosenMat);
+              brakeMats.push(chosenMat);
+            } else {
+              mat.side = THREE.FrontSide;
+              if (envTex && mat.isMeshStandardMaterial) {
+                mat.envMap = envTex;
+                mat.envMapIntensity = 0.75;
+              }
+            }
+
+            obj.material = chosenMat;
+            if (wheelSet.has(obj)) return;
+
+            if (!staticBuckets.has(chosenMat)) staticBuckets.set(chosenMat, []);
+            staticBuckets.get(chosenMat).push(obj);
+          });
+
+          // Merge static non-wheel meshes by material for smooth integrated-GPU & mobile FPS
+          const invCarRoot = new THREE.Matrix4().copy(carRoot.matrixWorld).invert();
+          const relM = new THREE.Matrix4();
+          const nMatM = new THREE.Matrix3();
+          const tv = new THREE.Vector3();
+          for (const [mat, list] of staticBuckets.entries()) {
+            if (list.length < 2) {
+              if (list[0]) shellMeshes.push(list[0]);
+              continue;
+            }
+            let totV = 0, totI = 0, hasUv = true;
+            for (const m of list) {
+              const g = m.geometry;
+              if (!g || !g.attributes || !g.attributes.position) continue;
+              if (!g.attributes.uv) hasUv = false;
+              totV += g.attributes.position.count;
+              totI += g.index ? g.index.count : g.attributes.position.count;
+            }
+            if (totV === 0) continue;
+            const pos = new Float32Array(totV * 3);
+            const norm = new Float32Array(totV * 3);
+            const uv = hasUv ? new Float32Array(totV * 2) : null;
+            const idx = new (totV > 65535 ? Uint32Array : Uint16Array)(totI);
+            let vo = 0, io = 0;
+            for (const m of list) {
+              const g = m.geometry;
+              if (!g || !g.attributes || !g.attributes.position) continue;
+              m.updateMatrixWorld(true);
+              relM.multiplyMatrices(invCarRoot, m.matrixWorld);
+              nMatM.getNormalMatrix(relM);
+              const flip = relM.determinant() < 0;
+              const pa = g.attributes.position, na = g.attributes.normal, ua = g.attributes.uv, gi = g.index;
+              for (let v = 0; v < pa.count; v++) {
+                tv.fromBufferAttribute(pa, v).applyMatrix4(relM);
+                pos[(vo + v) * 3] = tv.x; pos[(vo + v) * 3 + 1] = tv.y; pos[(vo + v) * 3 + 2] = tv.z;
+                if (na) {
+                  tv.fromBufferAttribute(na, v).applyMatrix3(nMatM).normalize();
+                  norm[(vo + v) * 3] = tv.x; norm[(vo + v) * 3 + 1] = tv.y; norm[(vo + v) * 3 + 2] = tv.z;
+                }
+                if (uv && ua) { uv[(vo + v) * 2] = ua.getX(v); uv[(vo + v) * 2 + 1] = ua.getY(v); }
+              }
+              const cnt = gi ? gi.count : pa.count;
+              for (let k = 0; k < cnt; k += 3) {
+                const a0 = gi ? gi.getX(k) : k;
+                const a1 = gi ? gi.getX(k + 1) : k + 1;
+                const a2 = gi ? gi.getX(k + 2) : k + 2;
+                idx[io++] = vo + a0;
+                idx[io++] = vo + (flip ? a2 : a1);
+                idx[io++] = vo + (flip ? a1 : a2);
+              }
+              vo += pa.count;
+              if (m.parent) m.parent.remove(m);
+            }
+            const mg = new THREE.BufferGeometry();
+            mg.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+            mg.setAttribute("normal", new THREE.BufferAttribute(norm, 3));
+            if (uv) mg.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+            mg.setIndex(new THREE.BufferAttribute(idx, 1));
+            const mm = new THREE.Mesh(mg, mat);
+            mm.castShadow = false;
+            mm.receiveShadow = false;
+            carRoot.add(mm);
+            shellMeshes.push(mm);
+          }
+
+          // Split & center all 4 wheels cleanly at (0,0,0) of each corner's spinGroup
+          const invCar = new THREE.Matrix4().copy(carRoot.matrixWorld).invert();
+          const buildAxleHalf = (meshList, cornerIdx, keepPosCarX) => {
+            const c = corners[cornerIdx];
+            c.spinGroup.updateMatrixWorld(true);
+            const invSpin = new THREE.Matrix4().copy(c.spinGroup.matrixWorld).invert();
+            const grp = new THREE.Group();
+            c.spinGroup.add(grp);
+            for (const sub of meshList) {
+              const split = splitMeshByCarX(sub, invCar, keepPosCarX);
+              if (!split) continue;
+              const relMat = new THREE.Matrix4().multiplyMatrices(invSpin, sub.matrixWorld);
+              split.applyMatrix4(relMat);
+              grp.add(split);
+            }
+            c.spinGroup.updateMatrixWorld(true);
+            const mBox = new THREE.Box3().setFromObject(grp);
+            if (!mBox.isEmpty()) {
+              const mCenterW = mBox.getCenter(new THREE.Vector3());
+              const spinPosW = c.spinGroup.getWorldPosition(new THREE.Vector3());
+              const offL = c.spinGroup.worldToLocal(spinPosW.clone()).sub(c.spinGroup.worldToLocal(mCenterW.clone()));
+              grp.position.add(offL);
+            }
+          };
+
+          carRoot.updateMatrixWorld(true);
+          buildAxleHalf(frontWheelMeshes, 0, false); // Front Left (-X)
+          buildAxleHalf(frontWheelMeshes, 1, true);  // Front Right (+X)
+          buildAxleHalf(rearWheelMeshes, 2, false);  // Rear Left (-X)
+          buildAxleHalf(rearWheelMeshes, 3, true);   // Rear Right (+X)
+          for (const m of frontWheelMeshes) { if (m.parent) m.parent.remove(m); }
+          for (const m of rearWheelMeshes) { if (m.parent) m.parent.remove(m); }
+
+          if (typeof onReady === "function") onReady(parts);
+          resolve(parts);
+        },
+        (err) => {
+          setModelLoadStatus("Failed to load Mahindra Thar ROXX — please refresh", 100);
+          console.error("Failed to load thar_roxx.glb:", err);
+          reject(err);
+        }
+      );
+    });
+    return parts;
+  }
+
   const REGISTRY = {
     scorpio_n: buildScorpioNModel,
     defender_110: buildDefenderModel,
     fortuner_2021: buildFortunerModel,
     mahindra_bolero: buildBoleroModel,
+    mahindra_thar_roxx: buildTharRoxxModel,
   };
 
   function buildVehicleModel(carRoot, spec, assets, onReady) {
