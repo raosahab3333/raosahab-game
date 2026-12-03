@@ -807,6 +807,7 @@
     );
     aoShadow.rotation.x = -Math.PI / 2;
     aoShadow.position.set(0, 0.03 - cgH, 0);
+    aoShadow.visible = false;
     carRoot.add(aoShadow);
 
     // Internal Physics X-Ray Frame + Suspension Arms (revealed only when [X] X-Ray is enabled)
@@ -2091,8 +2092,6 @@
             shellMeshes.push(cloned);
           });
 
-          mountIndNumberPlates(carRoot, shellMeshes, cgH, { frontY: 0.54, rearY: 0.58 });
-
           if (typeof onReady === "function") onReady(parts);
           resolve(parts);
         },
@@ -2175,6 +2174,7 @@
     );
     aoShadow.rotation.x = -Math.PI / 2;
     aoShadow.position.set(0, 0.025 - cgH, 0.05);
+    aoShadow.visible = false;
     carRoot.add(aoShadow);
 
     const mechFrameGroup = new THREE.Group();
@@ -2335,6 +2335,11 @@
             if (!obj.isMesh || !obj.material) return;
             const nm = obj.name || "";
             const mName = (obj.material.name || "").toLowerCase();
+            const oName = (obj.name || "").toLowerCase();
+            if (mName === "v10_symbols" || oName === "geometrynode_451" || oName === "geometrynode_667") {
+              obj.visible = false;
+              return;
+            }
             obj.castShadow = false;
             obj.receiveShadow = false;
 
@@ -2611,8 +2616,6 @@
           parts.custom.isFortunerDisplay = useFortDisplays;
           parts.custom.clusterMat = midMat;
           parts.custom.infoMat = infoMat;
-
-          mountIndNumberPlates(carRoot, shellMeshes, cgH, { frontY: 0.50, rearY: 0.90 });
 
           if (typeof onReady === "function") onReady(parts);
           resolve(parts);
@@ -2895,6 +2898,11 @@
             obj.castShadow = false;
             obj.receiveShadow = false;
             const mName = (obj.material.name || "").toLowerCase();
+            const oName = (obj.name || "").toLowerCase();
+            if (mName === "v10_symbols" || oName === "geometrynode_451" || oName === "geometrynode_667") {
+              obj.visible = false;
+              return;
+            }
 
             if (mName === "body") {
               obj.material = stealthMat;
@@ -3085,8 +3093,6 @@
             parts.steeringAxis = "z";
             parts.steeringDir = -1;
           }
-
-          mountIndNumberPlates(carRoot, shellMeshes, cgH, { frontY: 0.62, rearY: 0.43 });
 
           if (typeof onReady === "function") onReady(parts);
           resolve(parts);
@@ -3505,6 +3511,10 @@
             if (mat === zBlackGlassMat || mat === hlLensMat || mat === tharTailLedMat) return;
             const mName = (mat.name || "").toLowerCase();
             const oName = (obj.name || "").toLowerCase();
+            if (oName.includes("plane001_35_28") || oName.includes("plane.001_35_28")) {
+              obj.visible = false;
+              return;
+            }
             let chosenMat = mat;
 
             if (mName === "body") {
@@ -3650,8 +3660,6 @@
           buildAxleHalf(rearWheelMeshes, 3, true);   // Rear Right (+X)
           for (const m of frontWheelMeshes) { if (m.parent) m.parent.remove(m); }
           for (const m of rearWheelMeshes) { if (m.parent) m.parent.remove(m); }
-
-          mountIndNumberPlates(carRoot, shellMeshes, cgH, { frontY: 0.66, rearY: 1.26 });
 
           if (typeof onReady === "function") onReady(parts);
           resolve(parts);
