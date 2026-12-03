@@ -3316,26 +3316,16 @@
           carRoot.updateMatrixWorld(true);
 
           const envTex = assets && assets.envTex ? assets.envTex : null;
-          const isMobilePerf = (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0) || (typeof window !== "undefined" && window.innerWidth <= 920);
-          const stealthMat = isMobilePerf
-            ? new THREE.MeshStandardMaterial({
-                color: new THREE.Color(spec.color || "#f4f6f8"),
-                metalness: 0.42,
-                roughness: 0.22,
-                envMap: envTex,
-                envMapIntensity: 1.15,
-                side: THREE.FrontSide,
-              })
-            : new THREE.MeshPhysicalMaterial({
-                color: new THREE.Color(spec.color || "#f4f6f8"),
-                metalness: 0.42,
-                roughness: 0.22,
-                clearcoat: 0.88,
-                clearcoatRoughness: 0.12,
-                envMap: envTex,
-                envMapIntensity: 1.15,
-                side: THREE.FrontSide,
-              });
+          const stealthMat = new THREE.MeshPhysicalMaterial({
+            color: new THREE.Color(spec.color || "#f4f6f8"),
+            metalness: 0.62,
+            roughness: 0.18,
+            clearcoat: 0.92,
+            clearcoatRoughness: 0.09,
+            envMap: envTex,
+            envMapIntensity: 1.25,
+            side: THREE.FrontSide,
+          });
           const tireBlackMat = new THREE.MeshStandardMaterial({
             color: 0x16181c,
             roughness: 0.86,
@@ -3810,26 +3800,16 @@
           if (steerNode) steerNode.traverse((o) => steerSet.add(o));
 
           const envTex = assets && assets.envTex ? assets.envTex : null;
-          const isMobilePerf = (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0) || (typeof window !== "undefined" && window.innerWidth <= 920);
-          const stealthMat = isMobilePerf
-            ? new THREE.MeshStandardMaterial({
-                color: new THREE.Color(spec.color || "#f4f6f8"),
-                metalness: 0.42,
-                roughness: 0.22,
-                envMap: envTex,
-                envMapIntensity: 1.15,
-                side: THREE.FrontSide,
-              })
-            : new THREE.MeshPhysicalMaterial({
-                color: new THREE.Color(spec.color || "#f4f6f8"),
-                metalness: 0.42,
-                roughness: 0.22,
-                clearcoat: 0.88,
-                clearcoatRoughness: 0.12,
-                envMap: envTex,
-                envMapIntensity: 1.15,
-                side: THREE.FrontSide,
-              });
+          const stealthMat = new THREE.MeshPhysicalMaterial({
+            color: new THREE.Color(spec.color || "#f4f6f8"),
+            metalness: 0.62,
+            roughness: 0.18,
+            clearcoat: 0.92,
+            clearcoatRoughness: 0.09,
+            envMap: envTex,
+            envMapIntensity: 1.25,
+            side: THREE.FrontSide,
+          });
           const clearGlassMat = new THREE.MeshPhysicalMaterial({
             color: 0x020305,
             transparent: true,
