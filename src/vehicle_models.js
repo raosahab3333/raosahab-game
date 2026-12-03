@@ -689,6 +689,86 @@
    * with separate physics-linked wheels, stationary calipers, animated RHD steering wheel, PBR Stealth Black
    * clearcoat, glass, rubber, chrome, active emissive lights, and live cockpit screens.
    */
+  let _sharedPlateAssets = null;
+  function getIndPlateAssets() {
+    if (_sharedPlateAssets) return _sharedPlateAssets;
+    if (typeof document === "undefined") return null;
+    const pCan = document.createElement("canvas");
+    pCan.width = 512;
+    pCan.height = 128;
+    const pCtx = pCan.getContext("2d");
+    pCtx.fillStyle = "#f1f5f9";
+    pCtx.fillRect(0, 0, 512, 128);
+    pCtx.strokeStyle = "#0f172a";
+    pCtx.lineWidth = 8;
+    pCtx.strokeRect(4, 4, 504, 120);
+    pCtx.fillStyle = "#1d4ed8";
+    pCtx.fillRect(8, 8, 52, 112);
+    pCtx.strokeStyle = "#cbd5e1";
+    pCtx.lineWidth = 2;
+    pCtx.beginPath();
+    pCtx.arc(34, 42, 11, 0, Math.PI * 2);
+    pCtx.stroke();
+    pCtx.fillStyle = "#ffffff";
+    pCtx.font = "bold 20px Arial, sans-serif";
+    pCtx.textAlign = "center";
+    pCtx.fillText("IND", 34, 96);
+    pCtx.fillStyle = "#0f172a";
+    pCtx.font = "900 72px Arial, sans-serif";
+    pCtx.textBaseline = "middle";
+    pCtx.fillText("RAO 0001", 286, 67);
+    const plateTex = new THREE.CanvasTexture(pCan);
+    plateTex.anisotropy = 4;
+    const plateFaceMat = new THREE.MeshStandardMaterial({ map: plateTex, roughness: 0.32, metalness: 0.12 });
+    const plateBackMat = new THREE.MeshStandardMaterial({ color: 0x0b0e14, roughness: 0.7 });
+    const plateMats = [plateBackMat, plateBackMat, plateBackMat, plateBackMat, plateFaceMat, plateBackMat];
+    const plateGeo = new THREE.BoxGeometry(0.50, 0.115, 0.014);
+    _sharedPlateAssets = { plateGeo, plateMats };
+    return _sharedPlateAssets;
+  }
+
+  function mountIndNumberPlates(carRoot, rayTarget, cgH, opts = {}) {
+    const assets = getIndPlateAssets();
+    if (!assets || !rayTarget) return;
+    carRoot.updateMatrixWorld(true);
+    const invCar = new THREE.Matrix4().copy(carRoot.matrixWorld).invert();
+    const rc = new THREE.Raycaster();
+    const castPlate = (xOff, baseY, startZ, dirZ) => {
+      const dir = new THREE.Vector3(0, 0, dirZ).transformDirection(carRoot.matrixWorld).normalize();
+      for (const dy of [0, -0.10, 0.10, -0.20, 0.20]) {
+        const y = baseY + dy;
+        const origin = carRoot.localToWorld(new THREE.Vector3(xOff, y - cgH, startZ));
+        rc.set(origin, dir);
+        const hits = Array.isArray(rayTarget) ? rc.intersectObjects(rayTarget, true) : rc.intersectObject(rayTarget, true);
+        if (hits.length) {
+          const lp = hits[0].point.clone().applyMatrix4(invCar);
+          return { x: xOff, y: y - cgH, z: lp.z };
+        }
+      }
+      return null;
+    };
+
+    const frontY = opts.frontY !== undefined ? opts.frontY : 0.50;
+    const rearY = opts.rearY !== undefined ? opts.rearY : 0.88;
+    const frontX = opts.frontX !== undefined ? opts.frontX : 0;
+    const rearX = opts.rearX !== undefined ? opts.rearX : 0;
+
+    const fPos = castPlate(frontX, frontY, -4.2, 1);
+    if (fPos || opts.fallbackFrontZ !== undefined) {
+      const fp = new THREE.Mesh(assets.plateGeo, assets.plateMats);
+      fp.position.set(fPos ? fPos.x : frontX, fPos ? fPos.y : (frontY - cgH), (fPos ? fPos.z : opts.fallbackFrontZ) - 0.009);
+      fp.rotation.y = Math.PI;
+      carRoot.add(fp);
+    }
+
+    const rPos = castPlate(rearX, rearY, 4.2, -1);
+    if (rPos || opts.fallbackRearZ !== undefined) {
+      const rp = new THREE.Mesh(assets.plateGeo, assets.plateMats);
+      rp.position.set(rPos ? rPos.x : rearX, rPos ? rPos.y : (rearY - cgH), (rPos ? rPos.z : opts.fallbackRearZ) + 0.009);
+      carRoot.add(rp);
+    }
+  }
+
   function buildScorpioNModel(carRoot, spec, assets, onReady) {
     const buildGen = _buildGeneration;
     const st = spec.style;
@@ -939,58 +1019,13 @@
           glbContainer.add(glbScene);
           carRoot.updateMatrixWorld(true);
 
-          // Mount front & rear IND "RAOSAHAB" number plates flush on Scorpio-N bumpers
-          if (typeof document !== "undefined") {
-            const pCan = document.createElement("canvas");
-            pCan.width = 512;
-            pCan.height = 128;
-            const pCtx = pCan.getContext("2d");
-            pCtx.fillStyle = "#f1f5f9";
-            pCtx.fillRect(0, 0, 512, 128);
-            pCtx.strokeStyle = "#0f172a";
-            pCtx.lineWidth = 8;
-            pCtx.strokeRect(4, 4, 504, 120);
-            pCtx.fillStyle = "#1d4ed8";
-            pCtx.fillRect(8, 8, 52, 112);
-            pCtx.fillStyle = "#ffffff";
-            pCtx.font = "bold 20px Arial, sans-serif";
-            pCtx.textAlign = "center";
-            pCtx.fillText("IND", 34, 96);
-            pCtx.fillStyle = "#0f172a";
-            pCtx.font = "900 66px Arial, sans-serif";
-            pCtx.textBaseline = "middle";
-            pCtx.fillText("RAOSAHAB", 286, 67);
-            const plateTex = new THREE.CanvasTexture(pCan);
-            plateTex.anisotropy = 4;
-            const plateFaceMat = new THREE.MeshStandardMaterial({ map: plateTex, roughness: 0.32, metalness: 0.12 });
-            const plateBackMat = new THREE.MeshStandardMaterial({ color: 0x0b0e14, roughness: 0.7 });
-            const plateMats = [plateBackMat, plateBackMat, plateBackMat, plateBackMat, plateFaceMat, plateBackMat];
-            const plateGeo = new THREE.BoxGeometry(0.50, 0.115, 0.014);
-
-            // Raycast against glbScene in local carRoot space so both plates sit flush on bumper & tailgate
-            const rc = new THREE.Raycaster();
-            const fOrigin = carRoot.localToWorld(new THREE.Vector3(0, 0.50 - cgH, -3.2));
-            const fDir = new THREE.Vector3(0, 0, 1).transformDirection(carRoot.matrixWorld);
-            rc.set(fOrigin, fDir);
-            const fHits = rc.intersectObject(glbScene, true);
-
-            const rOrigin = carRoot.localToWorld(new THREE.Vector3(0, 0.88 - cgH, 3.2));
-            const rDir = new THREE.Vector3(0, 0, -1).transformDirection(carRoot.matrixWorld);
-            rc.set(rOrigin, rDir);
-            const rHits = rc.intersectObject(glbScene, true);
-
-            const frontZ = fHits.length ? (carRoot.worldToLocal(fHits[0].point.clone()).z - 0.008) : (-2.205 + dZ);
-            const rearZ = rHits.length ? (carRoot.worldToLocal(rHits[0].point.clone()).z + 0.008) : (2.28 + dZ);
-
-            const frontPlate = new THREE.Mesh(plateGeo, plateMats);
-            frontPlate.position.set(0, 0.50 - cgH, frontZ);
-            frontPlate.rotation.y = Math.PI;
-            carRoot.add(frontPlate);
-
-            const rearPlate = new THREE.Mesh(plateGeo, plateMats);
-            rearPlate.position.set(0, 0.88 - cgH, rearZ);
-            carRoot.add(rearPlate);
-          }
+          // Mount front & rear IND "RAO 0001" number plates flush on Scorpio-N bumpers
+          mountIndNumberPlates(carRoot, glbScene, cgH, {
+            frontY: 0.50,
+            rearY: 0.88,
+            fallbackFrontZ: -2.205 + dZ,
+            fallbackRearZ: 2.28 + dZ,
+          });
 
           // 1. Shared PBR Materials (selective envMap prevents expensive IBL on non-reflective scenery)
           const envTex = assets && assets.envTex ? assets.envTex : null;
@@ -2056,6 +2091,8 @@
             shellMeshes.push(cloned);
           });
 
+          mountIndNumberPlates(carRoot, shellMeshes, cgH, { frontY: 0.54, rearY: 0.58 });
+
           if (typeof onReady === "function") onReady(parts);
           resolve(parts);
         },
@@ -2575,6 +2612,8 @@
           parts.custom.clusterMat = midMat;
           parts.custom.infoMat = infoMat;
 
+          mountIndNumberPlates(carRoot, shellMeshes, cgH, { frontY: 0.50, rearY: 0.90 });
+
           if (typeof onReady === "function") onReady(parts);
           resolve(parts);
         },
@@ -2647,6 +2686,7 @@
     );
     aoShadow.rotation.x = -Math.PI / 2;
     aoShadow.position.y = -cgH + 0.015;
+    aoShadow.visible = false;
     carRoot.add(aoShadow);
 
     const parts = {
@@ -3045,6 +3085,8 @@
             parts.steeringAxis = "z";
             parts.steeringDir = -1;
           }
+
+          mountIndNumberPlates(carRoot, shellMeshes, cgH, { frontY: 0.62, rearY: 0.43 });
 
           if (typeof onReady === "function") onReady(parts);
           resolve(parts);
@@ -3608,6 +3650,8 @@
           buildAxleHalf(rearWheelMeshes, 3, true);   // Rear Right (+X)
           for (const m of frontWheelMeshes) { if (m.parent) m.parent.remove(m); }
           for (const m of rearWheelMeshes) { if (m.parent) m.parent.remove(m); }
+
+          mountIndNumberPlates(carRoot, shellMeshes, cgH, { frontY: 0.66, rearY: 1.26 });
 
           if (typeof onReady === "function") onReady(parts);
           resolve(parts);
