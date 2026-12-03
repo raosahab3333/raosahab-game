@@ -407,7 +407,9 @@
       c.stealthMat.needsUpdate = true;
     }
     if (c.clearGlassMat && setup.windowTint !== undefined) {
-      const op = M.lerp(0.18, 0.88, M.clamp(setup.windowTint, 0, 1));
+      const op = c.clearGlassMat.userData.forceExteriorOpacity !== undefined
+        ? c.clearGlassMat.userData.forceExteriorOpacity
+        : M.lerp(0.18, 0.88, M.clamp(setup.windowTint, 0, 1));
       c.clearGlassMat.opacity = op;
       if (parts.glassMeshes) {
         for (const gm of parts.glassMeshes) {
@@ -3828,19 +3830,71 @@
                 envMapIntensity: 1.15,
                 side: THREE.FrontSide,
               });
-          const clearGlassMat = new THREE.MeshStandardMaterial({
-            color: 0x101c26,
+          const clearGlassMat = new THREE.MeshPhysicalMaterial({
+            color: 0x020305,
             transparent: true,
-            opacity: 0.36,
-            metalness: 0.10,
-            roughness: 0.05,
+            opacity: 0.99,
+            metalness: 0.12,
+            roughness: 0.04,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.04,
             envMap: envTex,
-            envMapIntensity: 1.25,
+            envMapIntensity: 1.35,
             depthWrite: false,
             side: THREE.DoubleSide,
           });
+          clearGlassMat.userData.exteriorTintHex = 0x020305;
+          clearGlassMat.userData.forceExteriorOpacity = 0.99;
           parts.bodyPaintMat = stealthMat;
           parts.custom = { stealthMat, clearGlassMat, envReflectiveMats: [stealthMat, clearGlassMat], interiorMats: [] };
+
+          const chromeBadgeTexMap = new Map();
+          const getChromeBadgeTex = (tex) => {
+            if (!tex || !tex.image) return tex;
+            if (chromeBadgeTexMap.has(tex.uuid)) return chromeBadgeTexMap.get(tex.uuid);
+            try {
+              const img = tex.image;
+              const w = img.width || img.naturalWidth || 0;
+              const h = img.height || img.naturalHeight || 0;
+              if (!w || !h) return tex;
+              const cvs = document.createElement("canvas");
+              cvs.width = w;
+              cvs.height = h;
+              const ctx = cvs.getContext("2d");
+              ctx.drawImage(img, 0, 0, w, h);
+              const imgData = ctx.getImageData(0, 0, w, h);
+              const d = imgData.data;
+              let transpCount = 0;
+              for (let i = 3; i < d.length; i += 4) {
+                if (d[i] <= 16) transpCount++;
+              }
+              if (transpCount < (d.length / 4) * 0.1) {
+                chromeBadgeTexMap.set(tex.uuid, tex);
+                return tex;
+              }
+              for (let i = 0; i < d.length; i += 4) {
+                if (d[i + 3] <= 16) continue;
+                const r = d[i], g = d[i + 1], b = d[i + 2];
+                const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+                if (r < 110 && g < 110 && b < 110 && (mx - mn) < 32) {
+                  d[i] = 236;
+                  d[i + 1] = 240;
+                  d[i + 2] = 246;
+                }
+              }
+              ctx.putImageData(imgData, 0, 0);
+              const cTex = new THREE.CanvasTexture(cvs);
+              cTex.colorSpace = tex.colorSpace;
+              cTex.flipY = tex.flipY;
+              cTex.wrapS = tex.wrapS;
+              cTex.wrapT = tex.wrapT;
+              cTex.needsUpdate = true;
+              chromeBadgeTexMap.set(tex.uuid, cTex);
+              return cTex;
+            } catch (_) {
+              return tex;
+            }
+          };
 
           const makeLightClone = (mat, hex) => {
             const cm = mat.clone();
@@ -3902,9 +3956,21 @@
               return;
             }
             if (mName === "vehicle_badges") {
+              const newTex = origMat.map ? getChromeBadgeTex(origMat.map) : null;
+              if (newTex && newTex !== origMat.map) {
+                origMat.map = newTex;
+                origMat.emissiveMap = newTex;
+                origMat.emissive = new THREE.Color(0xffffff);
+                origMat.emissiveIntensity = 0.55;
+              }
+              origMat.vertexColors = false;
               origMat.alphaTest = 0.15;
               origMat.transparent = true;
+              origMat.metalness = 0.15;
+              origMat.roughness = 0.28;
+              if (envTex) { origMat.envMap = envTex; origMat.envMapIntensity = 1.05; }
               origMat.side = THREE.DoubleSide;
+              origMat.needsUpdate = true;
               shellMeshes.push(obj);
               return;
             }
@@ -3928,8 +3994,54 @@
               if (envTex) { origMat.envMap = envTex; origMat.envMapIntensity = 0.65; }
             }
             if (mName === "vehicle_vehglass") {
+              const samplerDiff = origMat.userData && origMat.userData.samplers && origMat.userData.samplers.DiffuseSampler;
+              if (samplerDiff === "glass_red") {
+                origMat.transparent = true;
+                origMat.opacity = 0.78;
+                origMat.roughness = 0.08;
+                origMat.depthWrite = false;
+                if (envTex) { origMat.envMap = envTex; origMat.envMapIntensity = 1.1; }
+                shellMeshes.push(obj);
+                return;
+              }
+              const posAttr = obj.geometry && obj.geometry.attributes && obj.geometry.attributes.position;
+              const idxAttr = obj.geometry && obj.geometry.index;
+              if (posAttr && idxAttr && obj.geometry.boundingBox == null) obj.geometry.computeBoundingBox();
+              if (posAttr && idxAttr && obj.geometry.boundingBox && obj.geometry.boundingBox.min.z < -1.65 && obj.geometry.boundingBox.max.z > -1.0) {
+                const winIdx = [];
+                const lensIdx = [];
+                for (let k = 0; k < idxAttr.count; k += 3) {
+                  const a = idxAttr.getX(k), b = idxAttr.getX(k + 1), c = idxAttr.getX(k + 2);
+                  const avgZ = (posAttr.getZ(a) + posAttr.getZ(b) + posAttr.getZ(c)) / 3;
+                  if (avgZ < -1.65) lensIdx.push(a, b, c);
+                  else winIdx.push(a, b, c);
+                }
+                if (lensIdx.length > 0 && winIdx.length > 0) {
+                  const lensGeo = obj.geometry.clone();
+                  lensGeo.setIndex(lensIdx);
+                  const headLensMat = new THREE.MeshPhysicalMaterial({
+                    color: 0xffffff,
+                    transparent: true,
+                    opacity: 0.20,
+                    metalness: 0.08,
+                    roughness: 0.04,
+                    clearcoat: 1.0,
+                    envMap: envTex,
+                    envMapIntensity: 1.25,
+                    depthWrite: false,
+                    side: THREE.DoubleSide,
+                  });
+                  const lensMesh = new THREE.Mesh(lensGeo, headLensMat);
+                  lensMesh.name = (obj.name || "glass") + "_headlens";
+                  lensMesh.renderOrder = 3;
+                  obj.parent.add(lensMesh);
+                  shellMeshes.push(lensMesh);
+
+                  obj.geometry.setIndex(winIdx);
+                }
+              }
               obj.material = clearGlassMat;
-              obj.userData.baseGlassOpacity = 0.36;
+              obj.userData.baseGlassOpacity = 0.99;
               obj.renderOrder = 3;
               glassMeshes.push(obj);
               return;

@@ -722,7 +722,7 @@
             gm.envMapIntensity = 0.18;
           } else {
             gm.opacity = showInt ? baseGlass : Math.max(baseGlass, 0.42);
-            gm.color.setHex(0x101c26);
+            gm.color.setHex(gm.userData && gm.userData.exteriorTintHex !== undefined ? gm.userData.exteriorTintHex : 0x101c26);
             gm.clearcoat = 1.0;
             gm.envMapIntensity = 1.35;
           }
