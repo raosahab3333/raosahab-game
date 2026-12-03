@@ -3286,38 +3286,38 @@
             envMapIntensity: 1.1,
             side: THREE.FrontSide,
           });
-          const clearGlassMat = new THREE.MeshPhysicalMaterial({
-            color: 0x101c26,
+          const zBlackGlassMat = new THREE.MeshPhysicalMaterial({
+            color: 0x020204,
             transparent: true,
-            opacity: 0.26,
-            metalness: 0.08,
-            roughness: 0.04,
-            clearcoat: 1.0,
-            clearcoatRoughness: 0.04,
+            opacity: 0.96,
+            metalness: 0.04,
+            roughness: 0.06,
+            clearcoat: 0.9,
+            clearcoatRoughness: 0.05,
             envMap: envTex,
-            envMapIntensity: 1.45,
+            envMapIntensity: 0.55,
             depthWrite: false,
             side: THREE.DoubleSide,
           });
-          const tintedGlassMat = new THREE.MeshPhysicalMaterial({
-            color: 0x090f16,
+          const hlLensMat = new THREE.MeshPhysicalMaterial({
+            color: 0xdbeafe,
             transparent: true,
-            opacity: 0.52,
-            metalness: 0.10,
+            opacity: 0.24,
+            metalness: 0.06,
             roughness: 0.05,
             clearcoat: 1.0,
             clearcoatRoughness: 0.04,
             envMap: envTex,
-            envMapIntensity: 1.5,
+            envMapIntensity: 1.35,
             depthWrite: false,
             side: THREE.DoubleSide,
           });
           parts.bodyPaintMat = stealthMat;
-          parts.custom = { stealthMat, clearGlassMat, tintedGlassMat, envReflectiveMats: [stealthMat, rimBlackMat, clearGlassMat, tintedGlassMat], interiorMats: [] };
+          parts.custom = { stealthMat, zBlackGlassMat, envReflectiveMats: [stealthMat, rimBlackMat, zBlackGlassMat, hlLensMat], interiorMats: [] };
 
-          // Restore missing alpha-BLEND automotive glass panes (windshield, side/quarter/rear windows, headlight lenses)
+          // Restore missing alpha-BLEND automotive glass panes (Z-black tinted windows + clear headlight lenses)
           const glassGroup = new THREE.Group();
-          const addGlassQuad = (pts, mat) => {
+          const addGlassQuad = (pts, mat, baseOp) => {
             const geom = new THREE.BufferGeometry();
             const v = new Float32Array([
               pts[0][0], pts[0][1], pts[0][2],
@@ -3331,16 +3331,17 @@
             geom.computeVertexNormals();
             const m = new THREE.Mesh(geom, mat);
             m.renderOrder = 3;
+            m.userData.baseGlassOpacity = baseOp;
             glassGroup.add(m);
             glassMeshes.push(m);
           };
-          // 1. Front Windshield (lightly tinted for clear FPP cockpit visibility)
+          // 1. Front Windshield (Z-black tinted)
           addGlassQuad([
             [-1.44, 2.68, 1.13],
             [ 1.44, 2.68, 1.13],
             [ 1.40, 3.55, 0.72],
             [-1.40, 3.55, 0.72],
-          ], clearGlassMat);
+          ], zBlackGlassMat, 0.96);
           // 2. Front Door Windows (L & R, matching A-pillar slope)
           for (const sx of [-1, 1]) {
             const x = sx * 1.545;
@@ -3349,7 +3350,7 @@
               [x, 2.55,  0.83],
               [x, 3.45,  0.55],
               [x, 3.45, -0.66],
-            ], tintedGlassMat);
+            ], zBlackGlassMat, 0.96);
           }
           // 3. Rear Door Windows (L & R)
           for (const sx of [-1, 1]) {
@@ -3359,7 +3360,7 @@
               [x, 2.58, -1.06],
               [x, 3.46, -1.06],
               [x, 3.46, -2.32],
-            ], tintedGlassMat);
+            ], zBlackGlassMat, 0.96);
           }
           // 4. Rear Quarter Hardtop Windows (L & R)
           for (const sx of [-1, 1]) {
@@ -3369,7 +3370,7 @@
               [x, 2.62, -2.54],
               [x, 3.46, -2.54],
               [x, 3.46, -3.86],
-            ], tintedGlassMat);
+            ], zBlackGlassMat, 0.96);
           }
           // 5. Rear Tailgate Window
           addGlassQuad([
@@ -3377,13 +3378,14 @@
             [ 1.26, 2.58, -3.96],
             [ 1.26, 3.48, -3.96],
             [-1.26, 3.48, -3.96],
-          ], tintedGlassMat);
+          ], zBlackGlassMat, 0.96);
           // 6. Headlight Glass Lenses (L & R)
           const hlGeom = new THREE.CircleGeometry(0.18, 24);
           for (const sx of [-1, 1]) {
-            const hl = new THREE.Mesh(hlGeom, clearGlassMat);
+            const hl = new THREE.Mesh(hlGeom, hlLensMat);
             hl.position.set(sx * 0.96, 1.96, 3.63);
             hl.renderOrder = 3;
+            hl.userData.baseGlassOpacity = 0.24;
             glassGroup.add(hl);
             glassMeshes.push(hl);
           }
@@ -3433,7 +3435,7 @@
             }
 
             obj.material = chosenMat;
-            if (wheelSet.has(obj) || chosenMat === clearGlassMat || chosenMat === tintedGlassMat) return;
+            if (wheelSet.has(obj) || chosenMat === zBlackGlassMat || chosenMat === hlLensMat) return;
 
             if (!staticBuckets.has(chosenMat)) staticBuckets.set(chosenMat, []);
             staticBuckets.get(chosenMat).push(obj);
