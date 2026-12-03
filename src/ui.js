@@ -343,6 +343,7 @@
           ...(ApexSim.VEHICLES[defId] ? [{ id: defId, label: "DEFENDER OCTA", tag: "V8 · 635 PS" }] : []),
           ...(ApexSim.VEHICLES.mahindra_bolero ? [{ id: "mahindra_bolero", label: "MAHINDRA BOLERO", tag: "RWD · 76 PS" }] : []),
           ...(ApexSim.VEHICLES.mahindra_thar_roxx ? [{ id: "mahindra_thar_roxx", label: "THAR ROXX 4x4", tag: "4X4 MOD · 177 PS" }] : []),
+          ...(ApexSim.VEHICLES.mahindra_scorpio_s11 ? [{ id: "mahindra_scorpio_s11", label: "SCORPIO S11", tag: "RWD · 132 PS" }] : []),
         ];
         for (const ch of choices) {
           const vSpec = ApexSim.VEHICLES[ch.id];
@@ -480,6 +481,27 @@
         card.querySelector("button").addEventListener("click", () => {
           if (els.vehicleCatalog.dataset.justDragged) return;
           if (callbacks.onSelectVehicle) callbacks.onSelectVehicle(tharRoxx.id);
+        });
+        els.vehicleCatalog.appendChild(card);
+      }
+
+      // 6. Mahindra Scorpio S11 Card
+      const scorpioS11 = ApexSim.VEHICLES.mahindra_scorpio_s11;
+      if (scorpioS11) {
+        const isActive = currentCatalogVehicleId === scorpioS11.id;
+        const card = document.createElement("div");
+        card.className = `veh-card ${isActive ? "active" : ""}`;
+        card.innerHTML = `
+          <div class="veh-card-head">
+            <span class="veh-card-title-wrap">${suvThumbSvg(scorpioS11.accentColor)}<strong>${scorpioS11.name}</strong></span>
+            <button class="veh-eng-btn ${isActive ? "active" : ""}" data-vid="${scorpioS11.id}">${isActive ? "ACTIVE" : "SELECT & DRIVE"}</button>
+          </div>
+          <div class="veh-card-sub">${scorpioS11.subtitle}</div>
+          <div class="veh-card-meta">Length ${scorpioS11.dimensions.lengthMm} mm · Wheelbase ${scorpioS11.dimensions.wheelbaseMm} mm · Mass ${scorpioS11.chassis.massKg} kg · 6-Spd · RHD Cockpit</div>
+        `;
+        card.querySelector("button").addEventListener("click", () => {
+          if (els.vehicleCatalog.dataset.justDragged) return;
+          if (callbacks.onSelectVehicle) callbacks.onSelectVehicle(scorpioS11.id);
         });
         els.vehicleCatalog.appendChild(card);
       }

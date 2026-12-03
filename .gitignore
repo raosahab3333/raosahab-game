@@ -35,3 +35,4 @@ tests/
 # Uncompressed large GLB kept local only (compressed .glb.gz is deployed)
 assets/vehicles/mahindra_bolero.glb
 assets/vehicles/thar_roxx.glb
+assets/vehicles/scorpio_s11.glb
