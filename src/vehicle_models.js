@@ -3836,16 +3836,8 @@
             depthWrite: false,
             side: THREE.DoubleSide,
           });
-          const grilleChromeMat = new THREE.MeshStandardMaterial({
-            color: 0xe2e8f0,
-            metalness: 0.92,
-            roughness: 0.14,
-            envMap: envTex,
-            envMapIntensity: 1.65,
-            side: THREE.DoubleSide,
-          });
           parts.bodyPaintMat = stealthMat;
-          parts.custom = { stealthMat, clearGlassMat, grilleChromeMat, envReflectiveMats: [stealthMat, clearGlassMat, grilleChromeMat], interiorMats: [] };
+          parts.custom = { stealthMat, clearGlassMat, envReflectiveMats: [stealthMat, clearGlassMat], interiorMats: [] };
 
           const makeLightClone = (mat, hex) => {
             const cm = mat.clone();
@@ -3901,11 +3893,6 @@
               return;
             }
 
-            if (nName === "misc_d_18") {
-              obj.material = grilleChromeMat;
-              shellMeshes.push(obj);
-              return;
-            }
             if (mName === "vehicle_paint1") {
               obj.material = stealthMat;
               shellMeshes.push(obj);
