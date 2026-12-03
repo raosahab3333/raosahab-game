@@ -4093,6 +4093,7 @@
           });
 
           // Mount all 4 wheels cleanly at (0,0,0) of each corner's spinGroup
+          const wheelMounts = [null, null, null, null];
           const mountWheel = (wNode, cornerIdx) => {
             if (!wNode) return;
             const c = corners[cornerIdx];
@@ -4107,7 +4108,16 @@
             mount.scale.copy(wScale);
             c.spinGroup.add(mount);
             const chList = wNode.children.slice();
-            for (const ch of chList) mount.add(ch);
+            for (const ch of chList) {
+              mount.add(ch);
+              // Keep only the outer tyre mesh (diameter ~0.82m); hide original rim/brake meshes
+              if (ch.isMesh && ch.geometry) {
+                ch.geometry.computeBoundingBox();
+                const bb = ch.geometry.boundingBox;
+                const diam = bb ? Math.max(bb.max.y - bb.min.y, bb.max.z - bb.min.z) : 0;
+                if (diam < 0.65) ch.visible = false;
+              }
+            }
             if (wNode.geometry && !wNode.children.length) {
               const wm = new THREE.Mesh(wNode.geometry, wNode.material);
               mount.add(wm);
@@ -4122,12 +4132,68 @@
               const offL = c.spinGroup.worldToLocal(spinPosW.clone()).sub(c.spinGroup.worldToLocal(mCenterW.clone()));
               mount.position.add(offL);
             }
+            wheelMounts[cornerIdx] = mount;
           };
 
           mountWheel(wLF, 0);
           mountWheel(wRF, 1);
           mountWheel(wLR, 2);
           mountWheel(wRR, 3);
+
+          // Load optimized alloy rim GLB ONCE and share geometry/materials across all 4 wheels
+          loadGlbResilient(
+            loader,
+            "assets/vehicles/s11_alloy.glb",
+            "Scorpio S11 Alloy",
+            6915112,
+            (alloyGltf) => {
+              setModelLoadStatus(null);
+              const alloyScene = alloyGltf.scene;
+              alloyScene.traverse((o) => {
+                if (!o.isMesh) return;
+                o.castShadow = false;
+                o.receiveShadow = false;
+                const m = o.material;
+                if (m) {
+                  m.side = THREE.DoubleSide;
+                  if (envTex) {
+                    m.envMap = envTex;
+                    m.envMapIntensity = 1.45;
+                  }
+                  const mn = (m.name || "").toLowerCase();
+                  if (mn === "metal_white") {
+                    m.color.setHex(0xd4dae3);
+                    m.metalness = 0.85;
+                    m.roughness = 0.16;
+                  } else {
+                    m.metalness = 0.82;
+                    m.roughness = 0.22;
+                  }
+                  m.needsUpdate = true;
+                }
+              });
+              alloyScene.updateMatrixWorld(true);
+              const aBox = new THREE.Box3().setFromObject(alloyScene);
+              const aCtr = aBox.getCenter(new THREE.Vector3());
+              const aSz = aBox.getSize(new THREE.Vector3());
+              const alloyUnit = new THREE.Group();
+              alloyScene.position.set(-aCtr.x, -aCtr.y, -aCtr.z);
+              alloyUnit.add(alloyScene);
+              // Rotate so +Z outer face points toward -X (outward on wheel_lf_wheel; mirrored automatically on right)
+              alloyUnit.rotation.y = -Math.PI / 2;
+              const radScale = aSz.x > 0 ? (0.512 / aSz.x) : 0.635;
+              const widthScale = aSz.z > 0 ? (0.242 / aSz.z) : 0.677;
+              alloyUnit.scale.set(radScale, radScale, widthScale);
+              for (let i = 0; i < 4; i++) {
+                if (wheelMounts[i]) {
+                  wheelMounts[i].add(alloyUnit.clone(true));
+                }
+              }
+            },
+            (err) => {
+              console.warn("Failed to load s11_alloy.glb:", err);
+            }
+          );
 
           // Wire Steering Wheel pivot
           if (steerNode && steerNode.parent) {
