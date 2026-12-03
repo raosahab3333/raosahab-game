@@ -58,7 +58,7 @@
       roadCondition: "dry", // "dry" | "wet"
       currentZoneName: "Home Residence",
       lighting: {
-        headlights: 1, // 0 = off, 1 = low, 2 = high
+        headlights: 0, // 0 = off, 1 = low, 2 = high
         drl: true,
         fog: false,
         hazards: false,
