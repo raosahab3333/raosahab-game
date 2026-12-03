@@ -4109,14 +4109,27 @@
             c.spinGroup.add(mount);
             const chList = wNode.children.slice();
             for (const ch of chList) {
-              mount.add(ch);
-              // Keep only the outer tyre mesh (diameter ~0.82m); hide original rim/brake meshes
+              // Keep only the outer tyre mesh (diameter ~0.82m); discard original rim/brake meshes
               if (ch.isMesh && ch.geometry) {
                 ch.geometry.computeBoundingBox();
                 const bb = ch.geometry.boundingBox;
-                const diam = bb ? Math.max(bb.max.y - bb.min.y, bb.max.z - bb.min.z) : 0;
-                if (diam < 0.65) ch.visible = false;
+                const rY = bb ? (bb.max.y - bb.min.y) * 0.5 : 0;
+                const rZ = bb ? (bb.max.z - bb.min.z) * 0.5 : 0;
+                const diam = Math.max(rY, rZ) * 2;
+                if (diam < 0.65) continue;
+                // Normalize any slight ovality (e.g. 0.411 vs 0.406) and center Y/Z at 0 so tyre spins true without wobble
+                if (rY > 0 && rZ > 0) {
+                  const rAvg = (rY + rZ) * 0.5;
+                  const cY = (bb.max.y + bb.min.y) * 0.5;
+                  const cZ = (bb.max.z + bb.min.z) * 0.5;
+                  const sy = rAvg / rY;
+                  const sz = rAvg / rZ;
+                  ch.scale.set(ch.scale.x, ch.scale.y * sy, ch.scale.z * sz);
+                  ch.position.y -= cY * sy;
+                  ch.position.z -= cZ * sz;
+                }
               }
+              mount.add(ch);
             }
             if (wNode.geometry && !wNode.children.length) {
               const wm = new THREE.Mesh(wNode.geometry, wNode.material);
