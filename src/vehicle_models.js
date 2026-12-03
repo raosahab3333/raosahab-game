@@ -3461,6 +3461,15 @@
 
             if (mName === "body") {
               chosenMat = stealthMat;
+            } else if (oName.includes("text002") || oName.includes("text.002")) {
+              chosenMat = new THREE.MeshStandardMaterial({
+                color: 0xe8edf4,
+                metalness: 0.96,
+                roughness: 0.12,
+                envMap: envTex,
+                envMapIntensity: 1.8,
+                side: THREE.FrontSide,
+              });
             } else if (mName === "tir") {
               chosenMat = tireBlackMat;
             } else if (mName === "rim") {

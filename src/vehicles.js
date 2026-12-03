@@ -1166,7 +1166,7 @@
       bsfcGPerKwh: 212,
     },
     drivetrain: {
-      driveType: "AWD",
+      driveType: "4WD_SELECTABLE",
       transmissionType: "torque_converter_auto",
       gearRatios: [-3.46, 4.17, 2.34, 1.52, 1.14, 0.87, 0.69],
       finalDrive: 4.10,
