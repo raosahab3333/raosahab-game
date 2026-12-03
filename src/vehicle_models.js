@@ -65,12 +65,14 @@
       }, 16);
     };
 
+    const cacheKey = url.includes("scorpio_s11.glb") ? `${url}?v=95` : url;
+
     try {
       // 1. Check Cache API first for instant offline/repeat load
       if (typeof caches !== "undefined") {
         try {
           const cache = await caches.open("bharatdrive-glb-v2");
-          const cached = await cache.match(url);
+          const cached = await cache.match(cacheKey);
           if (cached) {
             const buf = await cached.arrayBuffer();
             if (!expectedBytes || buf.byteLength >= expectedBytes * 0.9) {
@@ -88,7 +90,8 @@
 
       // Prefer .glb.gz when DecompressionStream('gzip') is supported (~50% smaller download!)
       const useGz = typeof DecompressionStream !== "undefined";
-      const targetUrl = useGz ? `${url}.gz` : url;
+      const verSuffix = url.includes("scorpio_s11.glb") ? "?v=95" : "";
+      const targetUrl = (useGz ? `${url}.gz` : url) + verSuffix;
       const dlExpected = useGz ? Math.round((expectedBytes || 0) * 0.54) : (expectedBytes || 0);
       const progressFn = makeGlbProgressHandler(label, dlExpected);
       const r2Base = (ApexSim.AssetConfig && ApexSim.AssetConfig.R2_BASE) ? ApexSim.AssetConfig.R2_BASE.replace(/\/+$/, "") : "";
@@ -231,7 +234,7 @@
 
       if (typeof caches !== "undefined") {
         caches.open("bharatdrive-glb-v2").then((cache) =>
-          cache.put(url, new Response(finalBuf, { headers: { "Content-Type": "model/gltf-binary" } }))
+          cache.put(cacheKey, new Response(finalBuf, { headers: { "Content-Type": "model/gltf-binary" } }))
         ).catch(() => {});
       }
 

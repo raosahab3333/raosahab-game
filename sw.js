@@ -1,5 +1,5 @@
 // BharatDrive / Bharat Simulator — Service Worker (Network-first for code so all devices auto-refresh)
-const CACHE = "bharatdrive-v94";
+const CACHE = "bharatdrive-v95";
 const PRECACHE = [
   "./",
   "./index.html",
@@ -13,9 +13,16 @@ self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(keys =>
-    Promise.all(keys.filter(k => k !== CACHE && k !== "bharatdrive-glb-v2").map(k => caches.delete(k)))
-  ).then(() => self.clients.claim()));
+  e.waitUntil(Promise.all([
+    caches.keys().then(keys =>
+      Promise.all(keys.filter(k => k !== CACHE && k !== "bharatdrive-glb-v2").map(k => caches.delete(k)))
+    ),
+    caches.open("bharatdrive-glb-v2").then(c =>
+      c.keys().then(reqs => Promise.all(
+        reqs.filter(r => r.url.includes("scorpio_s11.glb") && !r.url.includes("?v=95")).map(r => c.delete(r))
+      ))
+    ).catch(() => {})
+  ]).then(() => self.clients.claim()));
 });
 self.addEventListener("fetch", e => {
   if (e.request.url.includes(".glb") || e.request.headers.has("range")) {
