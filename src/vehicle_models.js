@@ -400,10 +400,29 @@
     const c = parts.custom;
     if (c.stealthMat && setup.paintColor) {
       c.stealthMat.color.set(setup.paintColor);
-      c.stealthMat.metalness = setup.metallic !== undefined ? setup.metallic : 0.62;
-      c.stealthMat.roughness = setup.gloss !== undefined ? M.clamp(1 - setup.gloss * 0.85, 0.06, 0.65) : 0.18;
-      c.stealthMat.clearcoat = setup.gloss !== undefined ? setup.gloss : 0.92;
-      c.stealthMat.clearcoatRoughness = setup.gloss !== undefined ? M.clamp(0.45 - setup.gloss * 0.38, 0.04, 0.45) : 0.09;
+      if (c.stealthMat.userData && c.stealthMat.userData.richBlackBoost) {
+        const col = c.stealthMat.color;
+        const lum = 0.2126 * col.r + 0.7152 * col.g + 0.0722 * col.b;
+        if (lum < 0.04) {
+          col.setHex(0x212630);
+          c.stealthMat.metalness = 0.36;
+          c.stealthMat.roughness = 0.24;
+          c.stealthMat.clearcoat = 0.95;
+          c.stealthMat.clearcoatRoughness = 0.08;
+          c.stealthMat.envMapIntensity = 1.55;
+        } else {
+          c.stealthMat.metalness = setup.metallic !== undefined ? setup.metallic : 0.62;
+          c.stealthMat.roughness = setup.gloss !== undefined ? M.clamp(1 - setup.gloss * 0.85, 0.06, 0.65) : 0.18;
+          c.stealthMat.clearcoat = setup.gloss !== undefined ? setup.gloss : 0.92;
+          c.stealthMat.clearcoatRoughness = setup.gloss !== undefined ? M.clamp(0.45 - setup.gloss * 0.38, 0.04, 0.45) : 0.09;
+          c.stealthMat.envMapIntensity = 1.25;
+        }
+      } else {
+        c.stealthMat.metalness = setup.metallic !== undefined ? setup.metallic : 0.62;
+        c.stealthMat.roughness = setup.gloss !== undefined ? M.clamp(1 - setup.gloss * 0.85, 0.06, 0.65) : 0.18;
+        c.stealthMat.clearcoat = setup.gloss !== undefined ? setup.gloss : 0.92;
+        c.stealthMat.clearcoatRoughness = setup.gloss !== undefined ? M.clamp(0.45 - setup.gloss * 0.38, 0.04, 0.45) : 0.09;
+      }
       c.stealthMat.needsUpdate = true;
     }
     if (c.clearGlassMat && setup.windowTint !== undefined) {
@@ -3326,6 +3345,7 @@
             envMapIntensity: 1.25,
             side: THREE.FrontSide,
           });
+          stealthMat.userData.richBlackBoost = true;
           const tireBlackMat = new THREE.MeshStandardMaterial({
             color: 0x16181c,
             roughness: 0.86,
@@ -3810,6 +3830,7 @@
             envMapIntensity: 1.25,
             side: THREE.FrontSide,
           });
+          stealthMat.userData.richBlackBoost = true;
           const clearGlassMat = new THREE.MeshPhysicalMaterial({
             color: 0x020305,
             transparent: true,
