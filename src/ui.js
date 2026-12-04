@@ -1462,6 +1462,7 @@
       let bestZone = null;
       let bestD = 120;
       for (const z of Object.values(ApexSim.Track.SPAWN_ZONES)) {
+        if (z.id !== "house" && z.id !== "madhwa_temple" && z.id !== "madhwa_village") continue;
         const d = Math.hypot(isoX - z.x, isoY - z.y);
         if (d < bestD) { bestD = d; bestZone = z.id; }
       }
