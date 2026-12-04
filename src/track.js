@@ -641,7 +641,7 @@
       id: "expressway",
       name: "Km 0 · Expressway Entrance",
       x: 35,
-      y: -8.5,
+      y: 8.5,
       yawDeg: 0,
       description: "55.0 km divided 8-lane Bharat Expressway starting gate (Km 0 -> Km 55)",
     },
@@ -650,8 +650,8 @@
       return {
         id: "madhwa_exit",
         name: "Km 2 · Milak Madhwa Exit",
-        x: p.x + p.nx * (-10.5),
-        y: p.y + p.ny * (-10.5),
+        x: p.x + p.nx * 10.5,
+        y: p.y + p.ny * 10.5,
         yawDeg: p.yaw * M.RAD2DEG,
         description: "Approaching Km 2 green MILAK MADHWA exit signboard & left-side off-road turnoff",
       };
@@ -683,8 +683,8 @@
       return {
         id: "km10",
         name: "Km 10 · Destination Corridor",
-        x: p.x + p.nx * (-8.5),
-        y: p.y + p.ny * (-8.5),
+        x: p.x + p.nx * 8.5,
+        y: p.y + p.ny * 8.5,
         yawDeg: p.yaw * M.RAD2DEG,
         description: "Km 10 high-speed corridor & destination gantry",
       };
@@ -694,8 +694,8 @@
       return {
         id: "toll1",
         name: "Km 18 · Toll Plaza 1",
-        x: p.x + p.nx * (-8.5),
-        y: p.y + p.ny * (-8.5),
+        x: p.x + p.nx * 8.5,
+        y: p.y + p.ny * 8.5,
         yawDeg: p.yaw * M.RAD2DEG,
         description: "Approaching Toll Plaza 1 (12 FASTag & Cash lanes)",
       };
@@ -705,8 +705,8 @@
       return {
         id: "flyover",
         name: "Km 25 · Highway Flyover",
-        x: p.x + p.nx * (-8.5),
-        y: p.y + p.ny * (-8.5),
+        x: p.x + p.nx * 8.5,
+        y: p.y + p.ny * 8.5,
         yawDeg: p.yaw * M.RAD2DEG,
         description: "Approaching the Km 25 grade-separated overpass & cross-road interchange",
       };
@@ -716,8 +716,8 @@
       return {
         id: "restarea",
         name: "Km 30 · Rest Area & Fuel",
-        x: p.x + p.nx * (-12.5),
-        y: p.y + p.ny * (-12.5),
+        x: p.x + p.nx * 12.5,
+        y: p.y + p.ny * 12.5,
         yawDeg: p.yaw * M.RAD2DEG,
         description: "Km 30 Highway Oasis with functional Fuel Pumps, Parking, Food & Toilets",
       };
@@ -727,8 +727,8 @@
       return {
         id: "toll2",
         name: "Km 38 · Toll Plaza 2",
-        x: p.x + p.nx * (-8.5),
-        y: p.y + p.ny * (-8.5),
+        x: p.x + p.nx * 8.5,
+        y: p.y + p.ny * 8.5,
         yawDeg: p.yaw * M.RAD2DEG,
         description: "Approaching Toll Plaza 2 (Modern Cable-Arch Plaza)",
       };
@@ -738,8 +738,8 @@
       return {
         id: "km45",
         name: "Km 45 · High-Speed Stretch",
-        x: p.x + p.nx * (-8.5),
-        y: p.y + p.ny * (-8.5),
+        x: p.x + p.nx * 8.5,
+        y: p.y + p.ny * 8.5,
         yawDeg: p.yaw * M.RAD2DEG,
         description: "Dead-straight high-speed cruising & top-speed test corridor",
       };
@@ -749,8 +749,8 @@
       return {
         id: "km50",
         name: "Km 50 · Highway Exit",
-        x: p.x + p.nx * (-12.0),
-        y: p.y + p.ny * (-12.0),
+        x: p.x + p.nx * 12.0,
+        y: p.y + p.ny * 12.0,
         yawDeg: p.yaw * M.RAD2DEG,
         description: "Km 50 Exit interchange & parallel service road",
       };
@@ -760,8 +760,8 @@
       return {
         id: "exp_end",
         name: "Km 55 · Expressway Turnaround",
-        x: p.x + p.nx * (-9.5),
-        y: p.y + p.ny * (-9.5),
+        x: p.x + p.nx * 9.5,
+        y: p.y + p.ny * 9.5,
         yawDeg: p.yaw * M.RAD2DEG,
         description: "Expressway terminal U-turn loop leading back Westbound",
       };
