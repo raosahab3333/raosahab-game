@@ -4246,39 +4246,29 @@
               return;
             }
             if (mName === "vehicle_dash_emissive" || pName === "dials") {
-              if (origMat.map && origMat.map.image) {
-                try {
-                  const img = origMat.map.image;
-                  const w = img.width || img.naturalWidth || 0;
-                  const h = img.height || img.naturalHeight || 0;
-                  if (w && h) {
-                    const cvs = document.createElement("canvas");
-                    cvs.width = w; cvs.height = h;
-                    const ctx = cvs.getContext("2d");
-                    ctx.drawImage(img, 0, 0, w, h);
-                    const id = ctx.getImageData(0, 0, w, h);
-                    const d = id.data;
-                    for (let k = 0; k < d.length; k += 4) {
-                      const r = d[k], g = d[k + 1], b = d[k + 2];
-                      // Desaturate FiveM pink/magenta dial face into crisp Optitron ice-white
-                      if (r > 80 && b > 80 && g < Math.max(r, b) * 0.94 && Math.abs(r - b) < 90) {
-                        const v = Math.min(255, Math.round((r + g + b) / 3 + 25));
-                        d[k] = v; d[k + 1] = v; d[k + 2] = Math.min(255, v + 12);
-                      }
-                    }
-                    ctx.putImageData(id, 0, 0);
-                    const nTex = new THREE.CanvasTexture(cvs);
-                    nTex.colorSpace = origMat.map.colorSpace;
-                    nTex.flipY = origMat.map.flipY;
-                    nTex.needsUpdate = true;
-                    origMat.map = nTex;
-                  }
-                } catch (_) {}
+              if (pName === "dials") {
+                obj.visible = false;
+                obj.updateMatrixWorld(true);
+                const dBox = new THREE.Box3().setFromObject(obj);
+                const dCtr = dBox.getCenter(new THREE.Vector3());
+                const dSz = dBox.getSize(new THREE.Vector3());
+                const clusterPlane = new THREE.Mesh(
+                  new THREE.PlaneGeometry(Math.max(0.25, dSz.x), Math.max(0.082, dSz.y * 1.04)),
+                  new THREE.MeshBasicMaterial({ map: cluster.tex })
+                );
+                carRoot.updateMatrixWorld(true);
+                clusterPlane.position.copy(carRoot.worldToLocal(dCtr.clone()));
+                clusterPlane.position.z += 0.005;
+                clusterPlane.rotation.x = -0.16;
+                carRoot.add(clusterPlane);
+                interiorMeshes.push(clusterPlane);
+                parts.clusterPlane = clusterPlane;
+                return;
               }
               if (origMat.map) origMat.emissiveMap = origMat.map;
-              origMat.color.setHex(0x9ee0c8);
-              origMat.emissive = new THREE.Color(0x9ee0c8);
-              origMat.emissiveIntensity = 0.72;
+              origMat.color.setHex(0xe2e8f0);
+              origMat.emissive = new THREE.Color(0xcbd5e1);
+              origMat.emissiveIntensity = 0.65;
               shellMeshes.push(obj);
               return;
             }
@@ -4486,7 +4476,7 @@
             }
           );
 
-          // Wire Steering Wheel pivot
+          // Wire Steering Wheel pivot (tilted -26.7° around X to match Scorpio S11 column axis)
           if (steerNode && steerNode.parent) {
             const sParent = steerNode.parent;
             sParent.updateMatrixWorld(true);
@@ -4494,6 +4484,7 @@
             const sCenterW = sBox.getCenter(new THREE.Vector3());
             const steerPivot = new THREE.Group();
             steerPivot.position.copy(sParent.worldToLocal(sCenterW.clone()));
+            steerPivot.rotation.x = -0.466;
             sParent.add(steerPivot);
             steerPivot.attach(steerNode);
             parts.steeringWheel = steerPivot;
