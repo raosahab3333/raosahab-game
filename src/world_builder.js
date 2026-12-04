@@ -1818,10 +1818,10 @@
       const computeSkirtZ = (s, pt, prof, lat) => {
         const absLat = Math.abs(lat);
         const shEdge = (lat < 0 ? prof.rightShoulder : prof.leftShoulder) + 2.5;
-        const zDrain = Math.min(pt.z * 0.4, pt.z) - 0.38;
+        const zDrain = pt.z - 0.08;
         if (absLat <= shEdge + 0.25) {
           if (lat > 0 && isLeftCommercialOpen(s, 36)) return pt.z - 0.02;
-          return s < 265 ? zDrain - 0.35 * (1 - M.smoothstep(230, 265, s)) : zDrain;
+          return zDrain;
         }
         const undulate = 1.9 * Math.sin(s * 0.0014 + lat * 0.016) + 0.9 * Math.cos(s * 0.0031);
         let midZ = Math.min(pt.z * 0.35, -0.35) + undulate;
@@ -1843,7 +1843,7 @@
         } else {
           zVal = M.lerp(midZ, -6.75, M.smoothstep(160, 620, absLat));
         }
-        if (s < 265) zVal -= 0.45 * (1 - M.smoothstep(230, 265, s));
+        if (s < 265) zVal = M.lerp(zDrain, zVal, M.smoothstep(230, 265, s));
         return zVal;
       };
 
@@ -1853,13 +1853,13 @@
           -prof.rightShoulder - 2.6, -prof.rightShoulder, -prof.rightRoad,
           prof.leftRoad, prof.leftShoulder, prof.leftShoulder + 2.6,
         ];
-        const shZOff = [-0.38, 0.012, 0.018, 0.018, 0.012, -0.38];
+        const shZOff = [-0.08, 0.004, 0.012, 0.012, 0.004, -0.08];
         for (let k = 0; k < shRowW; k++) {
           const lat = shStops[k];
           const isCommOpen = k >= 3 && isLeftCommercialOpen(s, 36);
           const isDrain = (k === 0 || k === 5) && !isCommOpen;
           const isLeftExitCut = s >= 1960 && s <= 2040 && k >= 3;
-          const zVal = isLeftExitCut ? (pt.z - 0.85) : (isDrain ? Math.min(pt.z * 0.4, pt.z) - 0.38 : (isCommOpen && k === 5 ? pt.z + 0.01 : pt.z + shZOff[k]));
+          const zVal = isLeftExitCut ? (pt.z - 0.85) : (isDrain ? pt.z - 0.08 : (isCommOpen && k === 5 ? pt.z + 0.01 : pt.z + shZOff[k]));
           const p3 = M.isoVecToThree({ x: pt.x + pt.nx * lat, y: pt.y + pt.ny * lat, z: zVal });
           const vo = (i * shRowW + k) * 3;
           const uo = (i * shRowW + k) * 2;

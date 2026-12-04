@@ -328,21 +328,25 @@
     state.autoClutchActive = false;
 
     if (G === 0 || isShifting) {
-      // Disengaged clutch/synchro: allow engine flywheel to rev/coast without snapping RPM down toward 0
-      if (isShifting && isManualMode && state.gear !== 0) {
+      // Disengaged clutch/synchro: smoothly match engine RPM to target gear so shifts never flare or lurch
+      if (isShifting && state.gear !== 0 && state.targetGear !== 0) {
         const nextG = getTotalGearRatio(spec, state.targetGear, state.transferMode);
         const targetOmega = Math.abs(nextG * wAxle);
-        if (targetOmega > idleRad * 1.15) {
-          state.omegaE += (targetOmega - state.omegaE) * Math.min(1, 6.5 * dt);
+        if (targetOmega > idleRad * 1.1) {
+          state.omegaE += (targetOmega - state.omegaE) * Math.min(1, (isTCAuto ? 11.0 : 6.5) * dt);
         } else {
           state.omegaE = Math.max(0, state.omegaE + (engineTorqueNm / Ie) * dt);
         }
       } else {
         state.omegaE = Math.max(0, state.omegaE + (engineTorqueNm / Ie) * dt);
       }
-      state.clutchTorqueNm = 0;
-      state.clutchEngagement = 0;
-      state.clutchRamp = 0.08;
+      if (isShifting && isTCAuto && state.gear !== 0 && state.targetGear > 0 && rawThrottle > 0.05) {
+        // Torque-converter overlap during auto shifts prevents sudden power-cut dip
+        tOut = Math.max(0, engineTorqueNm) * 0.32 * Math.abs(G);
+      }
+      state.clutchTorqueNm = tOut;
+      state.clutchEngagement = isShifting && isTCAuto ? 0.35 : 0;
+      state.clutchRamp = isTCAuto ? 0.45 : 0.08;
       state.tcSlipRatio = 0;
     } else if (isTCAuto) {
       const tcSpec = drv.torqueConverter;

@@ -1376,18 +1376,18 @@
     drivetrain: {
       driveType: "RWD",
       transmissionType: "torque_converter_auto",
-      gearRatios: [-3.65, 4.15, 2.28, 1.46, 1.00, 0.81, 0.67],
+      gearRatios: [-3.65, 4.05, 2.38, 1.56, 1.12, 0.86, 0.68],
       finalDrive: 3.91,
       lowRangeRatio: 1.0,
       defaultTransferMode: "2H",
       defaultTerrainMode: "normal",
       efficiency: 0.90,
-      shiftTimeSec: 0.24,
+      shiftTimeSec: 0.15,
       clutchMaxTorqueNm: 760,
       torqueConverter: {
-        stallSpeedRpm: 1800,
+        stallSpeedRpm: 1900,
         stallTorqueRatio: 1.80,
-        lockupMinRpm: 1100,
+        lockupMinRpm: 1250,
         lockupMinGear: 2,
       },
       rearDiff: {
