@@ -1086,7 +1086,7 @@
       tightDist: 4.3,
       tightHeight: 1.68,
       hoodOffset: { x: 0.62, y: 0, z: 0.54 },
-      cockpitOffset: { x: -0.14, y: -0.34, z: 0.76 },
+      cockpitOffset: { x: -0.22, y: -0.35, z: 0.68 },
       steeringWheelPos: { x: 0.36, y: -0.35, z: 0.48 },
     },
   };
@@ -1294,7 +1294,7 @@
       tightDist: 4.5,
       tightHeight: 1.78,
       hoodOffset: { x: 0.68, y: 0, z: 0.62 },
-      cockpitOffset: { x: -0.22, y: -0.34, z: 0.80 },
+      cockpitOffset: { x: -0.22, y: -0.34, z: 0.90 },
       steeringWheelPos: { x: 0.36, y: -0.35, z: 0.48 },
     },
   };
@@ -1502,7 +1502,7 @@
       tightDist: 4.4,
       tightHeight: 1.72,
       hoodOffset: { x: 0.64, y: 0, z: 0.56 },
-      cockpitOffset: { x: -0.04, y: -0.45, z: 0.68 },
+      cockpitOffset: { x: -0.09, y: -0.45, z: 0.72 },
       steeringWheelPos: { x: 0.465, y: -0.45, z: 0.52 },
     },
   };

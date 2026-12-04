@@ -2655,6 +2655,160 @@
     return parts;
   }
 
+  /**
+   * Builds a shared, lightweight RHD Indian SUV cockpit (dashboard, firewall, digital cluster,
+   * center infotainment screen, chrome AC vents, grab handle, and optional 3-spoke steering wheel)
+   * added to `interiorMeshes` so it only renders in cockpit/close views.
+   */
+  function buildModernIndianCockpit(carRoot, parts, interiorMeshes, cfg) {
+    const grp = new THREE.Group();
+    const dashMat = new THREE.MeshStandardMaterial({ color: cfg.dashColor || 0x1b1e24, roughness: 0.72, metalness: 0.08 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x262b34, roughness: 0.55, metalness: 0.18 });
+    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.22, metalness: 0.82 });
+
+    const addBox = (w, h, d, x, y, z, mat) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(x, y, z);
+      grp.add(m);
+      interiorMeshes.push(m);
+      return m;
+    };
+
+    const dZ = cfg.dashZ;
+    const dY = cfg.dashY;
+    const drvX = cfg.driverX;
+
+    // Main dashboard body + lower firewall + center console tunnel (-Z = front, +Z = rear)
+    addBox(1.96, 0.28, 0.44, 0, dY - 0.02, dZ - 0.12, dashMat);
+    addBox(2.05, 1.00, 0.12, 0, dY - 0.44, dZ - 0.28, dashMat);
+    addBox(1.96, 0.06, 1.00, 0, dY - 0.86, dZ + 0.15, dashMat);
+    addBox(0.28, 0.28, 0.68, 0, dY - 0.34, dZ + 0.18, trimMat);
+    // Cluster binnacle hood
+    addBox(0.42, 0.14, 0.20, drvX, dY + 0.10, dZ - 0.02, dashMat);
+    // Passenger grab handle (signature Thar ROXX / Bolero SUV bar)
+    addBox(0.36, 0.028, 0.032, -drvX * 0.95, dY + 0.01, dZ + 0.13, chromeMat);
+    addBox(0.03, 0.03, 0.06, -drvX * 0.95 - 0.16, dY + 0.01, dZ + 0.10, trimMat);
+    addBox(0.03, 0.03, 0.06, -drvX * 0.95 + 0.16, dY + 0.01, dZ + 0.10, trimMat);
+
+    // 4 Circular chrome-ringed AC vents
+    const ventGeo = new THREE.CylinderGeometry(0.042, 0.042, 0.025, 16);
+    const ventInnerGeo = new THREE.CylinderGeometry(0.032, 0.032, 0.028, 16);
+    for (const vx of [-0.56, -0.15, 0.15, 0.58]) {
+      const vr = new THREE.Mesh(ventGeo, chromeMat);
+      vr.rotation.x = Math.PI / 2;
+      vr.position.set(vx, dY - 0.01, dZ + 0.11);
+      grp.add(vr);
+      interiorMeshes.push(vr);
+      const vi = new THREE.Mesh(ventInnerGeo, dashMat);
+      vi.rotation.x = Math.PI / 2;
+      vi.position.set(vx, dY - 0.01, dZ + 0.112);
+      grp.add(vi);
+      interiorMeshes.push(vi);
+    }
+
+    // Digital Instrument Cluster Canvas
+    const cCvs = document.createElement("canvas");
+    cCvs.width = 512; cCvs.height = 220;
+    const cCtx = cCvs.getContext("2d");
+    cCtx.fillStyle = "#090d14";
+    cCtx.fillRect(0, 0, 512, 220);
+    cCtx.strokeStyle = "#38bdf8"; cCtx.lineWidth = 4;
+    cCtx.beginPath(); cCtx.arc(125, 118, 76, 0.75 * Math.PI, 2.25 * Math.PI); cCtx.stroke();
+    cCtx.strokeStyle = "#f97316";
+    cCtx.beginPath(); cCtx.arc(387, 118, 76, 0.75 * Math.PI, 2.25 * Math.PI); cCtx.stroke();
+    cCtx.fillStyle = "#f8fafc"; cCtx.font = "bold 42px sans-serif"; cCtx.textAlign = "center";
+    cCtx.fillText("0", 125, 130); cCtx.fillText("0.8", 387, 130);
+    cCtx.fillStyle = "#94a3b8"; cCtx.font = "18px sans-serif";
+    cCtx.fillText("KM/H", 125, 158); cCtx.fillText("x1000 RPM", 387, 158);
+    cCtx.fillStyle = "#38bdf8"; cCtx.font = "bold 24px sans-serif";
+    cCtx.fillText(cfg.clusterTitle || "MAHINDRA", 256, 70);
+    cCtx.fillStyle = "#22c55e"; cCtx.font = "bold 32px sans-serif";
+    cCtx.fillText("D1", 256, 128);
+    cCtx.fillStyle = "#cbd5e1"; cCtx.font = "16px sans-serif";
+    cCtx.fillText("FUEL 100%   TEMP 88C", 256, 178);
+    const cTex = new THREE.CanvasTexture(cCvs);
+    const clusterMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.32, 0.135),
+      new THREE.MeshBasicMaterial({ map: cTex })
+    );
+    clusterMesh.position.set(drvX, dY + 0.085, dZ + 0.085);
+    grp.add(clusterMesh);
+    interiorMeshes.push(clusterMesh);
+
+    // Center Infotainment Touchscreen Canvas
+    const iCvs = document.createElement("canvas");
+    iCvs.width = 512; iCvs.height = 256;
+    const iCtx = iCvs.getContext("2d");
+    iCtx.fillStyle = "#0b1220";
+    iCtx.fillRect(0, 0, 512, 256);
+    iCtx.fillStyle = "#1e293b";
+    iCtx.fillRect(14, 14, 484, 44);
+    iCtx.fillStyle = "#f8fafc"; iCtx.font = "bold 22px sans-serif"; iCtx.textAlign = "left";
+    iCtx.fillText(cfg.infoTitle || "ADRENOX INFOTAINMENT", 28, 43);
+    iCtx.fillStyle = "#38bdf8"; iCtx.font = "bold 20px sans-serif"; iCtx.textAlign = "right";
+    iCtx.fillText("4G · BT", 482, 43);
+    iCtx.fillStyle = "#162032";
+    iCtx.fillRect(18, 74, 228, 162);
+    iCtx.fillRect(262, 74, 232, 162);
+    iCtx.fillStyle = "#f59e0b"; iCtx.font = "bold 20px sans-serif"; iCtx.textAlign = "left";
+    iCtx.fillText("NAVIGATION", 34, 108);
+    iCtx.fillStyle = "#cbd5e1"; iCtx.font = "18px sans-serif";
+    iCtx.fillText("BHARAT EXPRESSWAY", 34, 144);
+    iCtx.fillText("SPEED LIMIT 120", 34, 174);
+    iCtx.fillStyle = "#22c55e"; iCtx.font = "bold 20px sans-serif";
+    iCtx.fillText("VEHICLE TELEMETRY", 278, 108);
+    iCtx.fillStyle = "#cbd5e1"; iCtx.font = "18px sans-serif";
+    iCtx.fillText("DRIVE: NORMAL", 278, 144);
+    iCtx.fillText("TYRES: 32 PSI", 278, 174);
+    const iTex = new THREE.CanvasTexture(iCvs);
+    addBox(0.28, 0.155, 0.024, 0, dY + 0.075, dZ + 0.105, dashMat);
+    const infoMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.26, 0.138),
+      new THREE.MeshBasicMaterial({ map: iTex })
+    );
+    infoMesh.position.set(0, dY + 0.075, dZ + 0.119);
+    grp.add(infoMesh);
+    interiorMeshes.push(infoMesh);
+
+    // Optional 3-spoke steering wheel (for vehicles lacking an interior steering mesh like Thar ROXX)
+    if (cfg.buildSteeringWheel) {
+      const colMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.20, 12), dashMat);
+      colMesh.rotation.x = Math.PI / 2 + 0.34;
+      colMesh.position.set(drvX, dY + 0.01, dZ + 0.14);
+      grp.add(colMesh);
+      interiorMeshes.push(colMesh);
+
+      const swPivot = new THREE.Group();
+      swPivot.position.set(drvX, dY + 0.03, dZ + 0.24);
+      swPivot.rotation.x = 0.34;
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.019, 12, 28), dashMat);
+      swPivot.add(rim);
+      interiorMeshes.push(rim);
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.058, 0.032, 16), trimMat);
+      hub.rotation.x = Math.PI / 2;
+      swPivot.add(hub);
+      interiorMeshes.push(hub);
+      const badge = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.036, 12), chromeMat);
+      badge.rotation.x = Math.PI / 2;
+      swPivot.add(badge);
+      interiorMeshes.push(badge);
+      for (const [sx, sy, rot] of [[-0.095, 0, 0], [0.095, 0, 0], [0, -0.095, Math.PI / 2]]) {
+        const sp = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.028, 0.018), trimMat);
+        sp.position.set(sx, sy, 0);
+        sp.rotation.z = rot;
+        swPivot.add(sp);
+        interiorMeshes.push(sp);
+      }
+      grp.add(swPivot);
+      parts.steeringWheel = swPivot;
+      parts.steeringAxis = "z";
+      parts.steeringDir = -1;
+    }
+
+    carRoot.add(grp);
+    return grp;
+  }
+
   function buildBoleroModel(carRoot, spec, assets, onReady) {
     const buildGen = _buildGeneration;
     const cgH = spec.chassis ? spec.chassis.cgHeight : 0.72;
@@ -2962,6 +3116,14 @@
             if (wheelSet.has(obj) || steerSet.has(obj)) return;
             if (mName.startsWith("dbl_volante")) {
               interiorMeshes.push(obj);
+              obj.material = obj.material.clone();
+              obj.material.color.setHex(0x232730);
+              obj.material.roughness = 0.72;
+            } else if (obj.material.color && obj.material.color.r > 0.65 && obj.material.color.g > 0.65 && obj.material.color.b > 0.65 && !mName.includes("body") && !mName.includes("miror")) {
+              // Tone down bright untextured white interior plastic on Bolero dash/A-pillar trim
+              obj.material = obj.material.clone();
+              obj.material.color.setHex(0x252932);
+              obj.material.roughness = 0.75;
             }
             const mat = obj.material;
             let list = staticBuckets.get(mat);
@@ -3116,6 +3278,30 @@
             parts.steeringWheel = steerPivot;
             parts.steeringAxis = "z";
             parts.steeringDir = -1;
+            const swLocal = carRoot.worldToLocal(sCenterW.clone());
+            // Mount crisp digital cluster & center infotainment onto Bolero's dashboard
+            const bCvs = document.createElement("canvas");
+            bCvs.width = 512; bCvs.height = 220;
+            const bCtx = bCvs.getContext("2d");
+            bCtx.fillStyle = "#090d14"; bCtx.fillRect(0, 0, 512, 220);
+            bCtx.strokeStyle = "#38bdf8"; bCtx.lineWidth = 4;
+            bCtx.beginPath(); bCtx.arc(125, 118, 74, 0.75 * Math.PI, 2.25 * Math.PI); bCtx.stroke();
+            bCtx.strokeStyle = "#f97316";
+            bCtx.beginPath(); bCtx.arc(387, 118, 74, 0.75 * Math.PI, 2.25 * Math.PI); bCtx.stroke();
+            bCtx.fillStyle = "#f8fafc"; bCtx.font = "bold 36px sans-serif"; bCtx.textAlign = "center";
+            bCtx.fillText("0", 125, 130); bCtx.fillText("0.8", 387, 130);
+            bCtx.fillStyle = "#38bdf8"; bCtx.font = "bold 22px sans-serif";
+            bCtx.fillText("BOLERO mHAWK", 256, 72);
+            bCtx.fillStyle = "#22c55e"; bCtx.font = "bold 30px sans-serif";
+            bCtx.fillText("D1", 256, 130);
+            const bCluster = new THREE.Mesh(
+              new THREE.PlaneGeometry(0.28, 0.115),
+              new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(bCvs) })
+            );
+            bCluster.position.set(swLocal.x, swLocal.y + 0.065, swLocal.z + 0.23);
+            bCluster.rotation.y = Math.PI;
+            carRoot.add(bCluster);
+            interiorMeshes.push(bCluster);
           }
 
           if (typeof onReady === "function") onReady(parts);
@@ -3371,6 +3557,8 @@
             depthWrite: true,
             side: THREE.DoubleSide,
           });
+          zBlackGlassMat.userData.exteriorTintHex = 0x020204;
+          zBlackGlassMat.userData.forceExteriorOpacity = 0.98;
           const hlLensMat = new THREE.MeshStandardMaterial({
             color: 0xdbeafe,
             transparent: true,
@@ -3383,7 +3571,7 @@
             side: THREE.DoubleSide,
           });
           parts.bodyPaintMat = stealthMat;
-          parts.custom = { stealthMat, zBlackGlassMat, envReflectiveMats: [stealthMat, rimBlackMat, zBlackGlassMat, hlLensMat], interiorMats: [] };
+          parts.custom = { stealthMat, zBlackGlassMat, clearGlassMat: zBlackGlassMat, envReflectiveMats: [stealthMat, rimBlackMat, zBlackGlassMat, hlLensMat], interiorMats: [] };
 
           // Restore missing alpha-BLEND automotive glass panes (Z-black tinted windows + clear headlight lenses)
           const glassGroup = new THREE.Group();
@@ -3675,6 +3863,16 @@
           buildAxleHalf(rearWheelMeshes, 3, true);   // Rear Right (+X)
           for (const m of frontWheelMeshes) { if (m.parent) m.parent.remove(m); }
           for (const m of rearWheelMeshes) { if (m.parent) m.parent.remove(m); }
+
+          buildModernIndianCockpit(carRoot, parts, interiorMeshes, {
+            driverX: 0.34,
+            dashY: 0.62,
+            dashZ: -0.42,
+            dashColor: 0x181b20,
+            clusterTitle: "THAR ROXX 4X4",
+            infoTitle: "THAR ROXX ADRENOX",
+            buildSteeringWheel: true,
+          });
 
           if (typeof onReady === "function") onReady(parts);
           resolve(parts);
@@ -4048,9 +4246,39 @@
               return;
             }
             if (mName === "vehicle_dash_emissive" || pName === "dials") {
+              if (origMat.map && origMat.map.image) {
+                try {
+                  const img = origMat.map.image;
+                  const w = img.width || img.naturalWidth || 0;
+                  const h = img.height || img.naturalHeight || 0;
+                  if (w && h) {
+                    const cvs = document.createElement("canvas");
+                    cvs.width = w; cvs.height = h;
+                    const ctx = cvs.getContext("2d");
+                    ctx.drawImage(img, 0, 0, w, h);
+                    const id = ctx.getImageData(0, 0, w, h);
+                    const d = id.data;
+                    for (let k = 0; k < d.length; k += 4) {
+                      const r = d[k], g = d[k + 1], b = d[k + 2];
+                      // Desaturate FiveM pink/magenta dial face into crisp Optitron ice-white
+                      if (r > 80 && b > 80 && g < Math.max(r, b) * 0.94 && Math.abs(r - b) < 90) {
+                        const v = Math.min(255, Math.round((r + g + b) / 3 + 25));
+                        d[k] = v; d[k + 1] = v; d[k + 2] = Math.min(255, v + 12);
+                      }
+                    }
+                    ctx.putImageData(id, 0, 0);
+                    const nTex = new THREE.CanvasTexture(cvs);
+                    nTex.colorSpace = origMat.map.colorSpace;
+                    nTex.flipY = origMat.map.flipY;
+                    nTex.needsUpdate = true;
+                    origMat.map = nTex;
+                  }
+                } catch (_) {}
+              }
               if (origMat.map) origMat.emissiveMap = origMat.map;
-              origMat.emissive = new THREE.Color(0xffffff);
-              origMat.emissiveIntensity = 0.65;
+              origMat.color.setHex(0x9ee0c8);
+              origMat.emissive = new THREE.Color(0x9ee0c8);
+              origMat.emissiveIntensity = 0.72;
               shellMeshes.push(obj);
               return;
             }
