@@ -3881,30 +3881,70 @@
               intScene.updateMatrixWorld(true);
 
               let steerNode = null;
-              const envMapTex = (assets && assets.envTex) ? assets.envTex : null;
+              let dialsDone = false;
+              const envMapTex = envTex || (assets && assets.envTex) || null;
               intScene.traverse((o) => {
                 if (o.name === "steeringwheel" && !steerNode) steerNode = o;
+                const oName = (o.name || "").toLowerCase();
+                const pName = (o.parent && o.parent.name ? o.parent.name : "").toLowerCase();
+                if (oName === "dials" && !dialsDone) {
+                  dialsDone = true;
+                  o.visible = false;
+                  o.updateMatrixWorld(true);
+                  const dBox = new THREE.Box3().setFromObject(o);
+                  const dCtr = dBox.getCenter(new THREE.Vector3());
+                  const dSz = dBox.getSize(new THREE.Vector3());
+                  if (typeof ApexSim !== "undefined" && ApexSim.ScorpioDisplays) {
+                    parts.cluster = ApexSim.ScorpioDisplays.createClusterDisplay();
+                    parts.custom.isScorpioS11Cluster = true;
+                  }
+                  const clusterPlane = new THREE.Mesh(
+                    new THREE.PlaneGeometry(Math.max(0.245, dSz.x * 1.08), Math.max(0.084, dSz.y * 1.06)),
+                    new THREE.MeshBasicMaterial({ map: parts.cluster.tex })
+                  );
+                  carRoot.updateMatrixWorld(true);
+                  clusterPlane.position.copy(carRoot.worldToLocal(dCtr.clone()));
+                  clusterPlane.position.z += 0.015;
+                  clusterPlane.rotation.x = -0.10;
+                  carRoot.add(clusterPlane);
+                  interiorMeshes.push(clusterPlane);
+                  parts.clusterPlane = clusterPlane;
+                  return;
+                }
+                if (pName === "dials" || oName.startsWith("dials_")) {
+                  o.visible = false;
+                  return;
+                }
                 if (!o.isMesh) return;
                 o.castShadow = false;
                 o.receiveShadow = false;
+
                 const mat = o.material;
                 if (mat) {
                   const mn = (mat.name || "").toLowerCase();
                   if (mn === "spec") {
                     mat.metalness = 0.85;
-                    mat.roughness = 0.20;
+                    mat.roughness = 0.18;
                   } else if (mn === "vehicle_dash_emissive") {
                     if (mat.map) mat.emissiveMap = mat.map;
                     mat.color.setHex(0x94a3b8);
-                    mat.emissive = new THREE.Color(0x475569);
-                    mat.emissiveIntensity = 0.40;
+                    mat.emissive = new THREE.Color(0x334155);
+                    mat.emissiveIntensity = 0.35;
                   } else {
-                    mat.roughness = 0.62;
-                    mat.metalness = 0.12;
+                    // Rich satin-black interior finish with legible contours & buttons (not crushed black or grey)
+                    mat.roughness = 0.36;
+                    mat.metalness = 0.18;
+                    if (mat.color && mat.color.r < 0.16 && mat.color.g < 0.16 && mat.color.b < 0.16) {
+                      mat.color.setHex(0x282d36);
+                    }
+                    if (!mat.emissiveMap) {
+                      mat.emissive = new THREE.Color(0x0b0e13);
+                      mat.emissiveIntensity = 0.25;
+                    }
                   }
                   if (envMapTex) {
                     mat.envMap = envMapTex;
-                    mat.envMapIntensity = mn === "spec" ? 1.25 : 0.45;
+                    mat.envMapIntensity = mn === "spec" ? 1.35 : 0.95;
                   }
                   mat.side = THREE.DoubleSide;
                   mat.needsUpdate = true;
