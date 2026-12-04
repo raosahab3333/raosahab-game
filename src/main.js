@@ -203,11 +203,11 @@
         let ty = iy;
         let tyaw = 0;
         const exp = ApexSim.Track.sampleExpressway(ix, iy);
-        if (exp && exp.sDist !== undefined && Math.abs(exp.signedLat) <= 160) {
+        if (exp && exp.sDist !== undefined && Math.abs(exp.signedLat) <= 800) {
           const pt = ApexSim.Track.getPointAtS(exp.sDist);
-          // Snap onto our left-hand eastbound carriageway (-8.5m lateral) facing along the road
-          tx = pt.x + pt.nx * (-8.5);
-          ty = pt.y + pt.ny * (-8.5);
+          // Snap onto our left-hand eastbound carriageway (+8.5m lateral, matching dir=+1 traffic & left-side shops)
+          tx = pt.x + pt.nx * 8.5;
+          ty = pt.y + pt.ny * 8.5;
           tyaw = pt.yaw;
         }
         const g = ApexSim.Track.getGroundSample(tx, ty);
