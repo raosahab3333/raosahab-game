@@ -279,44 +279,85 @@
 
   // Left-side commercial developments (strictly on driver's LEFT: +sp.nx, +sp.ny)
   const LEFT_COMMERCIAL_PLOTS = [
+    // Km 0.7 - Km 1.5 Entry Stretch
+    { s: 720, id: "chaayos", latOff: 15 },
+    { s: 860, id: "haldiram", latOff: 16 },
+    { s: 1380, id: "amul", latOff: 15 },
+    { s: 1520, id: "indianoil", latOff: 17 },
     // ~3 km Cluster
     { s: 2940, id: "mcdonalds", latOff: 16 },
     { s: 3060, id: "indianoil", latOff: 17 },
     { s: 3180, id: "dhaba", latOff: 16 },
     { s: 3290, id: "jio", latOff: 15 },
+    { s: 3420, id: "apollo", latOff: 15 },
+    // ~4.5 km Indian Hub
+    { s: 4450, id: "bikanervala", latOff: 16 },
+    { s: 4590, id: "mahindra", latOff: 17 },
+    { s: 4730, id: "dmart", latOff: 17 },
     // ~6 km Cluster
     { s: 5890, id: "bpcl", latOff: 17 },
     { s: 6020, id: "kfc", latOff: 16 },
     { s: 6150, id: "dominos", latOff: 15 },
     { s: 6275, id: "tyre", latOff: 16 },
-    // ~8 km Cluster
+    // ~7-9 km Stretch
+    { s: 7100, id: "haldiram", latOff: 16 },
+    { s: 7240, id: "tatamotors", latOff: 17 },
     { s: 7930, id: "burgerking", latOff: 16 },
     { s: 8060, id: "subway", latOff: 15 },
     { s: 8190, id: "jiobp", latOff: 17 },
     { s: 8320, id: "reliancesmart", latOff: 17 },
-    // Varied scattered & mid-highway clusters
+    // Km 10 - Km 17 Stretch
+    { s: 9400, id: "chaayos", latOff: 15 },
+    { s: 9540, id: "dhaba", latOff: 16 },
     { s: 10450, id: "dhaba", latOff: 16 },
+    { s: 11400, id: "amul", latOff: 15 },
+    { s: 11540, id: "bikanervala", latOff: 16 },
     { s: 13200, id: "hpcl", latOff: 17 },
     { s: 13340, id: "motel", latOff: 17 },
+    { s: 14600, id: "dmart", latOff: 17 },
+    { s: 14740, id: "apollo", latOff: 15 },
     { s: 15800, id: "cng", latOff: 16 },
     { s: 16400, id: "agri", latOff: 18 },
+    { s: 17200, id: "haldiram", latOff: 16 },
+    // Km 19 - Km 24 Stretch
+    { s: 19200, id: "mahindra", latOff: 17 },
+    { s: 19350, id: "chaayos", latOff: 15 },
     { s: 20400, id: "mcdonalds", latOff: 16 },
     { s: 20530, id: "reliance", latOff: 17 },
+    { s: 21500, id: "bikanervala", latOff: 16 },
     { s: 22600, id: "truckrest", latOff: 19 },
+    { s: 23700, id: "amul", latOff: 15 },
+    // Km 26 - Km 37 Stretch
     { s: 26850, id: "kfc", latOff: 16 },
     { s: 26980, id: "indianoil", latOff: 17 },
     { s: 27110, id: "dominos", latOff: 15 },
+    { s: 28400, id: "tatamotors", latOff: 17 },
+    { s: 28540, id: "haldiram", latOff: 16 },
+    { s: 30100, id: "dmart", latOff: 17 },
+    { s: 30240, id: "apollo", latOff: 15 },
     { s: 32400, id: "dhaba", latOff: 16 },
+    { s: 32540, id: "chaayos", latOff: 15 },
     { s: 34800, id: "bpcl", latOff: 17 },
     { s: 34940, id: "burgerking", latOff: 16 },
+    { s: 36300, id: "bikanervala", latOff: 16 },
+    // Km 39 - Km 49 Stretch
+    { s: 39400, id: "mahindra", latOff: 17 },
     { s: 40600, id: "jiobp", latOff: 17 },
     { s: 40740, id: "motel", latOff: 17 },
+    { s: 41900, id: "haldiram", latOff: 16 },
     { s: 43200, id: "agri", latOff: 18 },
+    { s: 44500, id: "tatamotors", latOff: 17 },
     { s: 45800, id: "hpcl", latOff: 17 },
     { s: 45930, id: "subway", latOff: 15 },
     { s: 46060, id: "tyre", latOff: 16 },
+    { s: 47500, id: "dmart", latOff: 17 },
+    { s: 47640, id: "amul", latOff: 15 },
+    // Km 51 - Km 54 Stretch
+    { s: 51100, id: "bikanervala", latOff: 16 },
     { s: 52100, id: "truckrest", latOff: 19 },
     { s: 52260, id: "indianoil", latOff: 17 },
+    { s: 53400, id: "haldiram", latOff: 16 },
+    { s: 53540, id: "apollo", latOff: 15 },
   ];
 
   function isLeftCommercialOpen(s, pad = 32) {

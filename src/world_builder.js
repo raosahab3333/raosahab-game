@@ -1284,6 +1284,14 @@
       motel: { kind: "motel", body: 0xe7e5e4, accent: 0x0f766e, trim: 0x78350f, w: 24, d: 14, h: 7.4, tex: makeBrandTex("HIGHWAY INN MOTEL", "AC ROOMS • FAMILY DINING", "#0f766e", "#ffffff", "#fbbf24", "") },
       agri: { kind: "warehouse", body: 0x9ca3af, accent: 0x166534, trim: 0x4b5563, w: 26, d: 16, h: 6.8, tex: makeBrandTex("KISAN AGRO WAREHOUSE", "GRAIN STORAGE • LOGISTICS", "#166534", "#ffffff", "#a3e635", "") },
       truckrest: { kind: "truckrest", body: 0x78716c, accent: 0x0369a1, trim: 0xfbbf24, w: 28, d: 18, h: 4.4, tex: makeBrandTex("UP EXPRESSWAY TRUCK PLAZA", "PARKING • TEA • BATH", "#0369a1", "#ffffff", "#fbbf24", "") },
+      haldiram: { kind: "restaurant", body: 0xfef3c7, accent: 0xb91c1c, trim: 0xd97706, w: 20, d: 13, h: 5.4, tex: makeBrandTex("Haldiram's", "INDIAN SWEETS • THALI • SNACKS", "#b91c1c", "#ffffff", "#fbbf24", "H") },
+      bikanervala: { kind: "restaurant", body: 0xfde68a, accent: 0x991b1b, trim: 0x78350f, w: 20, d: 13, h: 5.2, tex: makeBrandTex("BIKANERVALA", "PURE VEG • CHOLE BHATURE", "#991b1b", "#fef3c7", "#f59e0b", "BV") },
+      chaayos: { kind: "restaurant", body: 0xe7e5e4, accent: 0x15803d, trim: 0x78350f, w: 14, d: 10, h: 4.5, tex: makeBrandTex("CHAAYOS", "KULHAD CHAI • BUN MASKA", "#15803d", "#ffffff", "#fbbf24", "C") },
+      tatamotors: { kind: "retail", body: 0xe2e8f0, accent: 0x1d4ed8, trim: 0x0f172a, w: 24, d: 15, h: 6.2, tex: makeBrandTex("TATA MOTORS", "SAFARI • HARRIER • SERVICE", "#1e3a8a", "#ffffff", "#38bdf8", "T") },
+      mahindra: { kind: "retail", body: 0xf1f5f9, accent: 0xb91c1c, trim: 0x18181b, w: 24, d: 15, h: 6.2, tex: makeBrandTex("MAHINDRA", "SCORPIO • THAR • SERVICE", "#991b1b", "#ffffff", "#e2e8f0", "M") },
+      apollo: { kind: "retail", body: 0xf8fafc, accent: 0x0f766e, trim: 0x0369a1, w: 15, d: 10, h: 4.6, tex: makeBrandTex("Apollo Pharmacy", "24x7 MEDICINES • FIRST AID", "#0f766e", "#ffffff", "#fbbf24", "+") },
+      amul: { kind: "retail", body: 0xfef2f2, accent: 0xdc2626, trim: 0x1d4ed8, w: 14, d: 10, h: 4.4, tex: makeBrandTex("Amul Parlour", "ICE CREAM • LASSI • MILK", "#dc2626", "#ffffff", "#fef08a", "A") },
+      dmart: { kind: "retail", body: 0xf1f5f9, accent: 0x15803d, trim: 0x1e40af, w: 24, d: 16, h: 6.0, tex: makeBrandTex("DMart", "DAILY NEEDS • SUPERMARKET", "#15803d", "#ffffff", "#fbbf24", "D") },
     };
 
     const brandMatCache = {};
@@ -2278,9 +2286,9 @@
         }
       }
 
-      // Km 18 Toll Plaza 1 & Km 38 Toll Plaza 2
+      // Km 18 Toll Plaza 1 & Km 38 Toll Plaza 2 (strict < s1 so boundary chunks never duplicate a plaza)
       for (const pl of T.TOLL_PLAZAS) {
-        if (s0 <= pl.sCenter && s1 >= pl.sCenter) {
+        if (pl.sCenter >= s0 && pl.sCenter < s1) {
           grp.add(buildPlazaGeometry(pl, disposables));
         }
       }
@@ -2476,8 +2484,10 @@
       lastStreamX = camPos3.x;
       lastStreamZ = camPos3.z;
       const drawDist = (gs && gs.drawDistance) || 1200;
-      const activeR = Math.max(drawDist + 360, 1400);
+      const activeR = Math.max(drawDist + 220, 1050);
       const activeR2 = activeR * activeR;
+      const maxBuildPerFrame = movedFast ? 2 : 1;
+      let builtThisFrame = 0;
 
       for (let ci = 0; ci < numChunks; ci++) {
         const meta = chunkMeta[ci];
@@ -2488,9 +2498,14 @@
 
         if (inRange) {
           if (!obj) {
+            if (builtThisFrame >= maxBuildPerFrame && frameSeq > 4) continue;
             obj = buildChunk(ci);
+            obj.group.traverse((o) => {
+              if (o.isMesh && !o.parent?.parent) o.matrixAutoUpdate = false;
+            });
             applyChunkVeg(obj);
             loadedChunks.set(ci, obj);
+            builtThisFrame++;
           }
           obj.lastUsed = frameSeq;
           obj._inRange = true;

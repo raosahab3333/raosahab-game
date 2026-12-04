@@ -316,10 +316,10 @@
             bestLane = ln;
           }
         }
-        if (bestLane) {
+        if (bestLane && bestDist <= 2.25) {
           activeLane = bestLane.laneIdx;
           const distBeforeBarrier = laneDir === "east" ? (2.5 - ds) : (ds - (-2.5));
-          const inDetectionZone = distBeforeBarrier <= 46 && distBeforeBarrier >= -8;
+          const inDetectionZone = distBeforeBarrier <= 11 && distBeforeBarrier >= -3.5;
           const fee = getTollFee(sim, pl.id);
 
           if (inDetectionZone && !ps.lock[laneDir]) {

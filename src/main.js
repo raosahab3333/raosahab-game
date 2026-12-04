@@ -199,13 +199,24 @@
         refreshHUD();
       },
       onTeleportPoint(ix, iy) {
-        const g = ApexSim.Track.getGroundSample(ix, iy);
-        sim.pos = M.vec3(ix, iy, g.z + sim.derived.cgH);
+        let tx = ix;
+        let ty = iy;
+        let tyaw = 0;
+        const exp = ApexSim.Track.sampleExpressway(ix, iy);
+        if (exp && exp.sDist !== undefined && Math.abs(exp.signedLat) <= 160) {
+          const pt = ApexSim.Track.getPointAtS(exp.sDist);
+          // Snap onto our left-hand eastbound carriageway (-8.5m lateral) facing along the road
+          tx = pt.x + pt.nx * (-8.5);
+          ty = pt.y + pt.ny * (-8.5);
+          tyaw = pt.yaw;
+        }
+        const g = ApexSim.Track.getGroundSample(tx, ty);
+        sim.pos = M.vec3(tx, ty, g.z + sim.derived.cgH);
         sim.prevPos = { ...sim.pos };
         sim.renderPos = { ...sim.pos };
         sim.vel = M.vec3(0, 0, 0);
         sim.omegaBody = M.vec3(0, 0, 0);
-        sim.quat = M.quatIdentity();
+        sim.quat = M.quatFromEulerZYX(tyaw, 0, 0);
         sim.prevQuat = { ...sim.quat };
         sim.renderQuat = { ...sim.quat };
       },
