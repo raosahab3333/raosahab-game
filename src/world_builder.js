@@ -1161,7 +1161,7 @@
     const studGeo = new THREE.BoxGeometry(0.14, 0.03, 0.14);
     const studMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 1.1 });
 
-    const medianCurbGeo = new THREE.BoxGeometry(1.9, 0.24, 1.03);
+    const medianCurbGeo = new THREE.BoxGeometry(3.60, 0.24, 1.03);
     const medianCurbMat = new THREE.MeshStandardMaterial({ color: 0x4b5c43, roughness: 0.92 });
     const medianWallGeo = new THREE.BoxGeometry(0.42, 0.78, 1.03);
     const medianWallMat = new THREE.MeshStandardMaterial({ map: plasterTex, color: 0xcbd5e1, roughness: 0.82 });
