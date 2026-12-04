@@ -4265,7 +4265,7 @@
                 carRoot.updateMatrixWorld(true);
                 clusterPlane.position.copy(carRoot.worldToLocal(dCtr.clone()));
                 clusterPlane.position.y += 0.001;
-                clusterPlane.position.z += 0.008;
+                clusterPlane.position.z += 0.024;
                 clusterPlane.rotation.x = -0.16;
                 carRoot.add(clusterPlane);
                 interiorMeshes.push(clusterPlane);
