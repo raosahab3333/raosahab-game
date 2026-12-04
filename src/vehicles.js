@@ -1294,7 +1294,7 @@
       tightDist: 4.5,
       tightHeight: 1.78,
       hoodOffset: { x: 0.68, y: 0, z: 0.62 },
-      cockpitOffset: { x: -0.22, y: -0.34, z: 0.90 },
+      cockpitOffset: { x: -0.11, y: -0.395, z: 0.74 },
       steeringWheelPos: { x: 0.36, y: -0.35, z: 0.48 },
     },
   };

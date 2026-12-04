@@ -3868,15 +3868,70 @@
           for (const m of frontWheelMeshes) { if (m.parent) m.parent.remove(m); }
           for (const m of rearWheelMeshes) { if (m.parent) m.parent.remove(m); }
 
-          buildModernIndianCockpit(carRoot, parts, interiorMeshes, {
-            driverX: 0.34,
-            dashY: 0.62,
-            dashZ: -0.42,
-            dashColor: 0x181b20,
-            clusterTitle: "THAR ROXX 4X4",
-            infoTitle: "THAR ROXX ADRENOX",
-            buildSteeringWheel: true,
-          });
+          // Load extracted donor Thar ROXX interior (seats, dash, steering wheel, center console, door cards)
+          loader.load(
+            "assets/vehicles/thar_roxx_interior.glb",
+            (intGltf) => {
+              if (buildGen !== _buildGeneration) return;
+              const intScene = intGltf.scene;
+              const intScale = wb / 2.99; // 2.85 / 2.99 ≈ 0.9532
+              intScene.scale.setScalar(intScale);
+              intScene.position.set(0, -0.075, 0);
+              carRoot.add(intScene);
+              intScene.updateMatrixWorld(true);
+
+              let steerNode = null;
+              const envMapTex = (assets && assets.envTex) ? assets.envTex : null;
+              intScene.traverse((o) => {
+                if (o.name === "steeringwheel" && !steerNode) steerNode = o;
+                if (!o.isMesh) return;
+                o.castShadow = false;
+                o.receiveShadow = false;
+                const mat = o.material;
+                if (mat) {
+                  const mn = (mat.name || "").toLowerCase();
+                  if (mn === "spec") {
+                    mat.metalness = 0.85;
+                    mat.roughness = 0.20;
+                  } else if (mn === "vehicle_dash_emissive") {
+                    if (mat.map) mat.emissiveMap = mat.map;
+                    mat.color.setHex(0x94a3b8);
+                    mat.emissive = new THREE.Color(0x475569);
+                    mat.emissiveIntensity = 0.40;
+                  } else {
+                    mat.roughness = 0.62;
+                    mat.metalness = 0.12;
+                  }
+                  if (envMapTex) {
+                    mat.envMap = envMapTex;
+                    mat.envMapIntensity = mn === "spec" ? 1.25 : 0.45;
+                  }
+                  mat.side = THREE.DoubleSide;
+                  mat.needsUpdate = true;
+                }
+                interiorMeshes.push(o);
+              });
+
+              if (steerNode && steerNode.parent) {
+                const sParent = steerNode.parent;
+                sParent.updateMatrixWorld(true);
+                const sBox = new THREE.Box3().setFromObject(steerNode);
+                const sCenterW = sBox.getCenter(new THREE.Vector3());
+                const steerPivot = new THREE.Group();
+                steerPivot.position.copy(sParent.worldToLocal(sCenterW.clone()));
+                steerPivot.rotation.x = -0.46;
+                sParent.add(steerPivot);
+                steerPivot.attach(steerNode);
+                parts.steeringWheel = steerPivot;
+                parts.steeringAxis = "z";
+                parts.steeringDir = 1;
+              }
+            },
+            undefined,
+            (err) => {
+              console.warn("Failed to load thar_roxx_interior.glb:", err);
+            }
+          );
 
           if (typeof onReady === "function") onReady(parts);
           resolve(parts);
