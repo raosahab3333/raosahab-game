@@ -534,6 +534,107 @@
       ApexSim.ScorpioDisplays.renderInfotainment(parts, sim);
       return;
     }
+    if (parts.custom && parts.custom.isScorpioS11Cluster) {
+      const cl = parts.cluster;
+      const ctx = cl.ctx;
+      ctx.fillStyle = "#0b0f16";
+      ctx.fillRect(0, 0, 512, 192);
+
+      const drawPod = (cx, cy, r, maxVal, step, val, unit, redFrom) => {
+        ctx.beginPath();
+        ctx.arc(cx, cy, r + 4, 0, Math.PI * 2);
+        ctx.fillStyle = "#475569";
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fillStyle = "#0f172a";
+        ctx.fill();
+
+        const startA = Math.PI * 0.75;
+        const sweepA = Math.PI * 1.5;
+        const totalTicks = Math.round(maxVal / (step * 0.5));
+        for (let i = 0; i <= totalTicks; i++) {
+          const frac = i / totalTicks;
+          const v = frac * maxVal;
+          const a = startA + frac * sweepA;
+          const isMajor = i % 2 === 0;
+          const rIn = isMajor ? r - 13 : r - 7;
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(a) * rIn, cy + Math.sin(a) * rIn);
+          ctx.lineTo(cx + Math.cos(a) * (r - 2), cy + Math.sin(a) * (r - 2));
+          ctx.strokeStyle = (redFrom != null && v >= redFrom) ? "#ef4444" : "#e2e8f0";
+          ctx.lineWidth = isMajor ? 2.5 : 1.2;
+          ctx.stroke();
+          if (isMajor) {
+            const labelR = r - 24;
+            ctx.fillStyle = (redFrom != null && v >= redFrom) ? "#fca5a5" : "#f8fafc";
+            ctx.font = "bold 11px sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(String(Math.round(v)), cx + Math.cos(a) * labelR, cy + Math.sin(a) * labelR);
+          }
+        }
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "bold 10px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "alphabetic";
+        ctx.fillText(unit, cx, cy + 36);
+
+        const clamped = Math.max(0, Math.min(maxVal, val));
+        const na = startA + (clamped / maxVal) * sweepA;
+        ctx.beginPath();
+        ctx.moveTo(cx - Math.cos(na) * 10, cy - Math.sin(na) * 10);
+        ctx.lineTo(cx + Math.cos(na) * (r - 10), cy + Math.sin(na) * (r - 10));
+        ctx.strokeStyle = "#ef4444";
+        ctx.lineWidth = 3.2;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+        ctx.fillStyle = "#1e293b";
+        ctx.fill();
+        ctx.strokeStyle = "#94a3b8";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      };
+
+      const rpmK = (sim.engineRpm || 0) / 1000;
+      drawPod(102, 96, 74, 6, 1, rpmK, "x1000 RPM", 4.5);
+      drawPod(410, 96, 74, 220, 20, sim.speedKmh || 0, "KM/H", null);
+
+      ctx.fillStyle = "#111827";
+      ctx.fillRect(194, 16, 124, 160);
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(194, 16, 124, 160);
+
+      const gearPfx = sim.controls.gearboxMode === "manual" ? "M" : "D";
+      const gStr = sim.drivetrain.gear === -1 ? "R" : sim.drivetrain.gear === 0 ? "N" : `${gearPfx}${sim.drivetrain.gear}`;
+      ctx.fillStyle = "#facc15";
+      ctx.font = "bold 32px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(gStr, 256, 52);
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 26px monospace";
+      ctx.fillText(String(Math.round(sim.speedKmh || 0)), 256, 88);
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "11px sans-serif";
+      ctx.fillText("KM/H", 256, 104);
+
+      ctx.fillStyle = "#38bdf8";
+      ctx.font = "bold 12px monospace";
+      ctx.fillText(`${sim.drivetrain.transferMode} · ${sim.drivetrain.terrainMode.toUpperCase()}`, 256, 128);
+
+      const fuelPct = sim.fuel ? Math.round(sim.fuel.levelPct) : 100;
+      const tempC = sim.thermal ? Math.round(sim.thermal.coolantC) : 88;
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "11px monospace";
+      ctx.fillText(`F:${fuelPct}%  ${tempC}°C`, 256, 154);
+
+      cl.tex.needsUpdate = true;
+      return;
+    }
     const cl = parts.cluster;
     const ctx = cl.ctx;
     const caps = ApexSim.Physics.getElectronicsCapabilities(sim);
@@ -3968,14 +4069,14 @@
       indRightMat: indRightMats,
       steeringWheel: null,
       steeringAxis: "z",
-      steeringDir: -1,
+      steeringDir: 1,
       gearStickGroup: new THREE.Group(),
       cluster,
       infotainment,
       clusterPlane: null,
       infoPlane: null,
       forceVectorArrows: null,
-      custom: {},
+      custom: { isScorpioS11Cluster: true },
     };
 
     const loader = new THREE.GLTFLoader();
@@ -4045,7 +4146,7 @@
           clearGlassMat.userData.exteriorTintHex = 0x020305;
           clearGlassMat.userData.forceExteriorOpacity = 0.99;
           parts.bodyPaintMat = stealthMat;
-          parts.custom = { stealthMat, clearGlassMat, envReflectiveMats: [stealthMat, clearGlassMat], interiorMats: [] };
+          parts.custom = { stealthMat, clearGlassMat, envReflectiveMats: [stealthMat, clearGlassMat], interiorMats: [], isScorpioS11Cluster: true };
 
           const chromeBadgeTexMap = new Map();
           const getChromeBadgeTex = (tex) => {
@@ -4489,7 +4590,7 @@
             steerPivot.attach(steerNode);
             parts.steeringWheel = steerPivot;
             parts.steeringAxis = "z";
-            parts.steeringDir = -1;
+            parts.steeringDir = 1;
           }
 
           if (typeof onReady === "function") onReady(parts);
