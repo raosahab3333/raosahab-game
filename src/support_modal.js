@@ -108,7 +108,7 @@
       }
     });
 
-    ["btn-support-start", "btn-support-pause"].forEach((id) => {
+    ["btn-support-start", "btn-support-veh", "btn-support-pause"].forEach((id) => {
       const btn = document.getElementById(id);
       if (btn) btn.addEventListener("click", openModal);
     });
