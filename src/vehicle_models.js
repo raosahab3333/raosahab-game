@@ -3883,6 +3883,13 @@
               let steerNode = null;
               let dialsDone = false;
               const envMapTex = envTex || (assets && assets.envTex) || null;
+
+              if (typeof ApexSim !== "undefined" && ApexSim.ScorpioDisplays) {
+                parts.cluster = ApexSim.ScorpioDisplays.createClusterDisplay();
+                parts.infotainment = ApexSim.ScorpioDisplays.createInfotainmentDisplay();
+                parts.custom.isScorpioDisplay = true;
+              }
+
               intScene.traverse((o) => {
                 if (o.name === "steeringwheel" && !steerNode) steerNode = o;
                 const oName = (o.name || "").toLowerCase();
@@ -3894,10 +3901,6 @@
                   const dBox = new THREE.Box3().setFromObject(o);
                   const dCtr = dBox.getCenter(new THREE.Vector3());
                   const dSz = dBox.getSize(new THREE.Vector3());
-                  if (typeof ApexSim !== "undefined" && ApexSim.ScorpioDisplays) {
-                    parts.cluster = ApexSim.ScorpioDisplays.createClusterDisplay();
-                    parts.custom.isScorpioS11Cluster = true;
-                  }
                   const clusterPlane = new THREE.Mesh(
                     new THREE.PlaneGeometry(Math.max(0.245, dSz.x * 1.08), Math.max(0.084, dSz.y * 1.06)),
                     new THREE.MeshBasicMaterial({ map: parts.cluster.tex })
@@ -3923,17 +3926,17 @@
                 if (mat) {
                   const mn = (mat.name || "").toLowerCase();
                   if (mn === "spec") {
-                    mat.metalness = 0.85;
-                    mat.roughness = 0.18;
+                    mat.metalness = 0.88;
+                    mat.roughness = 0.15;
                   } else if (mn === "vehicle_dash_emissive") {
                     if (mat.map) mat.emissiveMap = mat.map;
                     mat.color.setHex(0x94a3b8);
                     mat.emissive = new THREE.Color(0x334155);
                     mat.emissiveIntensity = 0.35;
                   } else {
-                    // Rich satin-black interior finish with legible contours & buttons (not crushed black or grey)
-                    mat.roughness = 0.36;
-                    mat.metalness = 0.18;
+                    // Rich satin-black interior finish with legible contours, vents & buttons
+                    mat.roughness = 0.34;
+                    mat.metalness = 0.22;
                     if (mat.color && mat.color.r < 0.16 && mat.color.g < 0.16 && mat.color.b < 0.16) {
                       mat.color.setHex(0x282d36);
                     }
@@ -3944,13 +3947,24 @@
                   }
                   if (envMapTex) {
                     mat.envMap = envMapTex;
-                    mat.envMapIntensity = mn === "spec" ? 1.35 : 0.95;
+                    mat.envMapIntensity = mn === "spec" ? 1.45 : 0.95;
                   }
                   mat.side = THREE.DoubleSide;
                   mat.needsUpdate = true;
                 }
                 interiorMeshes.push(o);
               });
+
+              // Mount Scorpio-N infotainment screen precisely inside Thar ROXX center bezel (after traverse)
+              const infoPlane = new THREE.Mesh(
+                new THREE.PlaneGeometry(0.272, 0.176),
+                new THREE.MeshBasicMaterial({ map: parts.infotainment.tex })
+              );
+              infoPlane.position.set(0.0, 0.5825, -0.407);
+              infoPlane.rotation.x = -0.118;
+              intScene.add(infoPlane);
+              interiorMeshes.push(infoPlane);
+              parts.infoPlane = infoPlane;
 
               if (steerNode && steerNode.parent) {
                 const sParent = steerNode.parent;
