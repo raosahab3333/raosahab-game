@@ -1167,11 +1167,26 @@
     const medianWallMat = new THREE.MeshStandardMaterial({ map: plasterTex, color: 0xcbd5e1, roughness: 0.82 });
 
     const barrierGeo = new THREE.BoxGeometry(0.18, 0.38, 1.03);
-    const barrierMat = new THREE.MeshStandardMaterial({ color: 0xbec6d0, metalness: 0.52, roughness: 0.44 });
+    const barrierMat = new THREE.MeshStandardMaterial({ color: 0xc4ccd6, metalness: 0.56, roughness: 0.40 });
     const barrierPostGeo = new THREE.BoxGeometry(0.12, 0.88, 0.14);
-    const barrierPostMat = new THREE.MeshStandardMaterial({ color: 0x7c8591, metalness: 0.55, roughness: 0.42 });
+    const barrierPostMat = new THREE.MeshStandardMaterial({ color: 0x525b66, metalness: 0.58, roughness: 0.40 });
     const barrierRefGeo = new THREE.BoxGeometry(0.22, 0.09, 0.16);
     const barrierRefMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.48, roughness: 0.35 });
+    const delineatorGeo = mergeEntries([
+      { geo: new THREE.BoxGeometry(0.10, 0.92, 0.06), matrix: new THREE.Matrix4().makeTranslation(0, 0.46, 0) },
+      { geo: new THREE.BoxGeometry(0.105, 0.16, 0.07), matrix: new THREE.Matrix4().makeTranslation(0, 0.80, 0) },
+    ], true);
+    // Color upper reflector cap red and post white via vertex colors
+    if (delineatorGeo.attributes.color && delineatorGeo.attributes.position) {
+      const dp = delineatorGeo.attributes.position;
+      const dc = delineatorGeo.attributes.color;
+      for (let vi = 0; vi < dp.count; vi++) {
+        if (dp.getY(vi) > 0.71) { dc.setXYZ(vi, 0.92, 0.22, 0.22); }
+        else { dc.setXYZ(vi, 0.88, 0.91, 0.94); }
+      }
+      dc.needsUpdate = true;
+    }
+    const delineatorMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42 });
 
     const shrubGeo = new THREE.IcosahedronGeometry(0.62, 0);
     const shrubMat = new THREE.MeshStandardMaterial({ map: reg.foliageTex || null, color: 0xdde8d2, roughness: 0.90 });
@@ -1193,6 +1208,12 @@
       { geo: new THREE.IcosahedronGeometry(1.60, 0), matrix: new THREE.Matrix4().makeTranslation(1.15, -0.15, -0.65) },
       { geo: new THREE.IcosahedronGeometry(1.40, 0), matrix: new THREE.Matrix4().makeTranslation(0.55, 0.25, 1.15) },
       { geo: new THREE.IcosahedronGeometry(1.35, 0), matrix: new THREE.Matrix4().makeTranslation(-0.65, 0.15, -1.05) },
+    ], false);
+    // Natural Indian Neem/Kikar canopy silhouette (fuller, layered crown)
+    const acaciaCrownGeo = mergeEntries([
+      { geo: new THREE.IcosahedronGeometry(2.3, 0), matrix: new THREE.Matrix4().makeTranslation(0, 0.35, 0).multiply(new THREE.Matrix4().makeScale(1.22, 0.68, 1.18)) },
+      { geo: new THREE.IcosahedronGeometry(1.75, 0), matrix: new THREE.Matrix4().makeTranslation(-1.35, -0.1, 0.65).multiply(new THREE.Matrix4().makeScale(1.15, 0.62, 1.12)) },
+      { geo: new THREE.IcosahedronGeometry(1.65, 0), matrix: new THREE.Matrix4().makeTranslation(1.25, -0.05, -0.55).multiply(new THREE.Matrix4().makeScale(1.12, 0.62, 1.10)) },
     ], false);
     const treeCrownMat = new THREE.MeshStandardMaterial({ map: reg.foliageTex || null, color: 0xdde8d2, roughness: 0.90 });
     const pylonBodyGeo = new THREE.CylinderGeometry(0.35, 1.6, 26, 4);
@@ -1815,24 +1836,27 @@
       const shNorm = new Float32Array((nSteps + 1) * shRowW * 3);
       const shIdx = new Uint16Array(nSteps * 4 * 6);
 
-      // Extended Undulating Agricultural Countryside Skirts (+-620m tapering smoothly below horizon plane)
-      const skRowW = 6; // Right 3 stops [-620, -160, -drainToe] + Left 3 stops [+drainToe, +160, +620]
+      // Extended Undulating Agricultural Countryside Skirts (8 stops: [-620, -195, -62, -drainToe] + [+drainToe, +62, +195, +620])
+      const skRowW = 8;
       const skPos = new Float32Array((nSteps + 1) * skRowW * 3);
       const skCol = new Float32Array((nSteps + 1) * skRowW * 3);
       const skUv = new Float32Array((nSteps + 1) * skRowW * 2);
       const skNorm = new Float32Array((nSteps + 1) * skRowW * 3);
-      const skIdx = new Uint16Array(nSteps * 4 * 6);
+      const skIdx = new Uint16Array(nSteps * 6 * 6);
 
       const computeSkirtZ = (s, pt, prof, lat) => {
         const absLat = Math.abs(lat);
         const shEdge = (lat < 0 ? prof.rightShoulder : prof.leftShoulder) + 2.5;
-        const zDrain = pt.z - 0.08;
+        const zDrain = pt.z - 0.14;
         if (absLat <= shEdge + 0.25) {
           if (lat > 0 && isLeftCommercialOpen(s, 36)) return pt.z - 0.02;
           return zDrain;
         }
-        const undulate = 1.9 * Math.sin(s * 0.0014 + lat * 0.016) + 0.9 * Math.cos(s * 0.0031);
-        let midZ = Math.min(pt.z * 0.35, -0.35) + undulate;
+        const undulate =
+          2.1 * Math.sin(s * 0.0014 + lat * 0.016) +
+          1.0 * Math.cos(s * 0.0031) +
+          0.7 * Math.sin(s * 0.0049 - lat * 0.022);
+        let midZ = Math.min(pt.z * 0.35, -0.25) + undulate;
         // Keep ground skirts safely beneath Km 2 Milak Madhwa Left Exit & Temple off-road
         if (s >= 1860 && s <= 2320 && lat > prof.leftShoulder) {
           midZ = Math.min(midZ, -1.2);
@@ -1846,10 +1870,14 @@
           midZ = Math.min(midZ, pt.z - 0.35);
         }
         let zVal;
-        if (absLat <= 160) {
-          zVal = M.lerp(zDrain, midZ, M.smoothstep(shEdge, 160, absLat));
+        if (absLat <= 62) {
+          // Gentle grassy embankment berm before rolling agricultural fields
+          const berm = 0.45 * Math.sin(s * 0.0028 + (lat > 0 ? 1.1 : -0.7));
+          zVal = M.lerp(zDrain, midZ * 0.55 + berm, M.smoothstep(shEdge, 62, absLat));
+        } else if (absLat <= 195) {
+          zVal = M.lerp(midZ * 0.55, midZ, M.smoothstep(62, 195, absLat));
         } else {
-          zVal = M.lerp(midZ, -6.75, M.smoothstep(160, 620, absLat));
+          zVal = M.lerp(midZ, -6.75, M.smoothstep(195, 620, absLat));
         }
         if (s < 265) zVal = M.lerp(zDrain, zVal, M.smoothstep(230, 265, s));
         return zVal;
@@ -1858,31 +1886,39 @@
       for (let i = 0; i <= nSteps; i++) {
         const { s, pt, prof } = ringPts[i];
         const shStops = [
-          -prof.rightShoulder - 2.6, -prof.rightShoulder, -prof.rightRoad,
-          prof.leftRoad, prof.leftShoulder, prof.leftShoulder + 2.6,
+          -prof.rightShoulder - 2.8, -prof.rightShoulder, -prof.rightRoad,
+          prof.leftRoad, prof.leftShoulder, prof.leftShoulder + 2.8,
         ];
-        const shZOff = [-0.08, 0.004, 0.012, 0.012, 0.004, -0.08];
+        const shZOff = [-0.14, 0.004, 0.012, 0.012, 0.004, -0.14];
         for (let k = 0; k < shRowW; k++) {
           const lat = shStops[k];
           const isCommOpen = k >= 3 && isLeftCommercialOpen(s, 36);
           const isDrain = (k === 0 || k === 5) && !isCommOpen;
           const isLeftExitCut = s >= 1960 && s <= 2040 && k >= 3;
-          const zVal = isLeftExitCut ? (pt.z - 0.85) : (isDrain ? pt.z - 0.08 : (isCommOpen && k === 5 ? pt.z + 0.01 : pt.z + shZOff[k]));
+          const zVal = isLeftExitCut ? (pt.z - 0.85) : (isDrain ? pt.z - 0.14 : (isCommOpen && k === 5 ? pt.z + 0.01 : pt.z + shZOff[k]));
           const p3 = M.isoVecToThree({ x: pt.x + pt.nx * lat, y: pt.y + pt.ny * lat, z: zVal });
           const vo = (i * shRowW + k) * 3;
           const uo = (i * shRowW + k) * 2;
           shPos[vo] = p3.x; shPos[vo + 1] = p3.y; shPos[vo + 2] = p3.z;
-          shUv[uo] = lat * 0.16; shUv[uo + 1] = s * 0.16;
+          shUv[uo] = lat * 0.18; shUv[uo + 1] = s * 0.18;
           shNorm[vo + 1] = 1;
-          if (isDrain) { shCol[vo] = 0.28; shCol[vo + 1] = 0.37; shCol[vo + 2] = 0.21; }
-          else { shCol[vo] = 0.52; shCol[vo + 1] = 0.48; shCol[vo + 2] = 0.41; }
+          if (isDrain) {
+            shCol[vo] = 0.27; shCol[vo + 1] = 0.36; shCol[vo + 2] = 0.21;
+          } else if (k === 2 || k === 3) {
+            // Paved asphalt-concrete road edge transition
+            shCol[vo] = 0.44; shCol[vo + 1] = 0.43; shCol[vo + 2] = 0.41;
+          } else {
+            // Compacted sandy-gravel shoulder
+            shCol[vo] = 0.56; shCol[vo + 1] = 0.52; shCol[vo + 2] = 0.43;
+          }
         }
 
         const skStops = [
-          -620, -160, -prof.rightShoulder - 2.5,
-          prof.leftShoulder + 2.5, 160, 620,
+          -620, -195, -62, -prof.rightShoulder - 2.6,
+          prof.leftShoulder + 2.6, 62, 195, 620,
         ];
         const cropBand = Math.sin(s * 0.0022);
+        const soilBand = Math.cos(s * 0.0039);
         for (let k = 0; k < skRowW; k++) {
           const lat = skStops[k];
           const zSkirt = computeSkirtZ(s, pt, prof, lat);
@@ -1890,13 +1926,20 @@
           const vo = (i * skRowW + k) * 3;
           const uo = (i * skRowW + k) * 2;
           skPos[vo] = p3.x; skPos[vo + 1] = p3.y; skPos[vo + 2] = p3.z;
-          skUv[uo] = lat * 0.035; skUv[uo + 1] = s * 0.035;
+          skUv[uo] = lat * 0.038; skUv[uo + 1] = s * 0.038;
           skNorm[vo + 1] = 1;
-          // Alternating green paddy & warm mustard/wheat field coloration
-          const altField = (k < 3 ? cropBand : -cropBand) > 0.25;
-          skCol[vo] = altField ? 0.42 : 0.26;
-          skCol[vo + 1] = altField ? 0.49 : 0.43;
-          skCol[vo + 2] = altField ? 0.17 : 0.19;
+          const isBerm = k === 3 || k === 4;
+          const altField = (k < 4 ? cropBand : -cropBand) > 0.22;
+          const dryPatch = (k < 4 ? soilBand : -soilBand) > 0.55;
+          if (isBerm) {
+            skCol[vo] = 0.29; skCol[vo + 1] = 0.41; skCol[vo + 2] = 0.20;
+          } else if (dryPatch) {
+            skCol[vo] = 0.41; skCol[vo + 1] = 0.39; skCol[vo + 2] = 0.25;
+          } else {
+            skCol[vo] = altField ? 0.44 : 0.25;
+            skCol[vo + 1] = altField ? 0.49 : 0.42;
+            skCol[vo + 2] = altField ? 0.18 : 0.19;
+          }
         }
       }
 
@@ -1923,7 +1966,7 @@
       if (s1 > 240) {
         let kpIdx = 0;
         for (let i = 0; i < nSteps; i++) {
-          for (const [c0, c1] of [[0, 1], [1, 2], [3, 4], [4, 5]]) {
+          for (const [c0, c1] of [[0, 1], [1, 2], [2, 3], [4, 5], [5, 6], [6, 7]]) {
             const a = i * skRowW + c0, b = (i + 1) * skRowW + c0, c = (i + 1) * skRowW + c1, d = i * skRowW + c1;
             skIdx[kpIdx++] = a; skIdx[kpIdx++] = b; skIdx[kpIdx++] = d;
             skIdx[kpIdx++] = b; skIdx[kpIdx++] = c; skIdx[kpIdx++] = d;
@@ -1944,9 +1987,9 @@
 
       const dummy = new THREE.Object3D();
       const dashM = [], whiteLineM = [], yellowLineM = [], studM = [];
-      const medCurbM = [], medWallM = [], barM = [], barPostM = [], barRefM = [];
+      const medCurbM = [], medWallM = [], barM = [], barPostM = [], barRefM = [], delPostM = [], delRefM = [];
       const shrubM = [], poleM = [], armM = [], arrM = [], fencePM = [], fenceRM = [];
-      const trunkM = [], crownM = [], pylonBM = [], pylonAM = [];
+      const trunkM = [], crownM = [], acaciaM = [], pylonBM = [], pylonAM = [];
 
       const pushStretchedChord = (list, pA3, pB3, yOffset) => {
         const dx3 = pB3.x - pA3.x, dy3 = pB3.y - pA3.y, dz3 = pB3.z - pA3.z;
@@ -2134,40 +2177,76 @@
           }
         }
         if (s > 300 && !inFlare && !nearRamp) {
-          // 1) Roadside embankment bushes & wild undergrowth (close to road edge)
+          // 0) Roadside reflective delineator posts along shoulder edge (~30m spacing)
           if (i % 2 === 0) {
             for (const side of [-1, 1]) {
+              if (T.isExpresswayRailOpen(sSegMid, side)) continue;
               if (side > 0 && isLeftCommercialOpen(s, 36)) continue;
-              const latB = side * (20.2 + ((chunkIdx * 11 + i * 7) % 8));
+              const latD = side * ((side > 0 ? prof.leftShoulder : prof.rightShoulder) + 0.35);
+              const dp = M.isoVecToThree({ x: pt.x + pt.nx * latD, y: pt.y + pt.ny * latD, z: pt.z });
+              dummy.position.set(dp.x, dp.y, dp.z);
+              dummy.rotation.set(0, pt.yaw, 0);
+              dummy.scale.set(1, 1, 1);
+              dummy.updateMatrix();
+              delPostM.push(dummy.matrix.clone());
+            }
+          }
+          // 1) Roadside embankment bushes & wide grass tufts (varied natural clusters)
+          if (i % 2 === 0 || ((chunkIdx * 7 + i) % 5 === 0)) {
+            for (const side of [-1, 1]) {
+              if (side > 0 && isLeftCommercialOpen(s, 36)) continue;
+              const h = (chunkIdx * 31 + i * 17 + (side > 0 ? 13 : 5)) & 255;
+              if ((h % 7) === 0) continue; // organic gaps
+              const latB = side * (20.4 + (h % 11));
               const bushZ = computeSkirtZ(s, pt, prof, latB);
               const bp = M.isoVecToThree({ x: pt.x + pt.nx * latB, y: pt.y + pt.ny * latB, z: bushZ });
-              const bsc = 0.75 + ((i * 3 + chunkIdx) % 5) * 0.18;
-              dummy.position.set(bp.x, bp.y + 0.36 * bsc, bp.z);
-              dummy.rotation.set(0, (i * 1.4) % 6.28, 0);
-              dummy.scale.set(bsc * 1.25, bsc * 0.85, bsc * 1.25);
+              const bsc = 0.65 + (h % 6) * 0.16;
+              const isGrassTuft = (h % 3) === 0;
+              dummy.position.set(bp.x, bp.y + (isGrassTuft ? 0.20 : 0.36) * bsc, bp.z);
+              dummy.rotation.set(0, (h * 0.37) % 6.28, 0);
+              dummy.scale.set(bsc * (isGrassTuft ? 1.65 : 1.25), bsc * (isGrassTuft ? 0.48 : 0.88), bsc * (isGrassTuft ? 1.65 : 1.20));
               dummy.updateMatrix();
               shrubM.push(dummy.matrix.clone());
             }
           }
-          // 2) Avenue treeline (24-33m) + outer countryside treeline (36-96m)
-          if (i % 3 === 1 || i % 5 === 2) {
+          // 2) Natural Indian tree clusters (Neem/Banyan + flat-topped Acacia + distant silhouettes)
+          const clusterSeed = (chunkIdx * 19 + i * 11) % 7;
+          if (clusterSeed === 1 || clusterSeed === 2 || clusterSeed === 4) {
             for (const side of [-1, 1]) {
               if (side > 0 && isLeftCommercialOpen(s, 38)) continue;
-              const isAvenue = i % 5 === 2;
-              const latT = side * (isAvenue ? (24.5 + ((chunkIdx * 7 + i * 5) % 8)) : (36 + ((chunkIdx * 17 + i * 13) % 60)));
+              const th = (chunkIdx * 43 + i * 29 + (side > 0 ? 19 : 3)) & 255;
+              const isAcacia = (th % 3) === 0;
+              const isNear = clusterSeed === 2;
+              const latT = side * (isNear ? (26.5 + (th % 12)) : (42 + (th % 68)));
               const treeZ = computeSkirtZ(s, pt, prof, latT);
               const tp = M.isoVecToThree({ x: pt.x + pt.nx * latT, y: pt.y + pt.ny * latT, z: treeZ });
-              const sc = (isAvenue ? 0.92 : 0.88) + ((i + chunkIdx) % 5) * 0.14;
+              const sc = (isNear ? 0.88 : 0.95) + (th % 5) * 0.15;
               dummy.position.set(tp.x, tp.y + 1.55 * sc, tp.z);
-              dummy.rotation.set(0, (i * 0.9 + side) % 6.28, 0);
+              dummy.rotation.set(0, (th * 0.71) % 6.28, 0);
               dummy.scale.set(sc, sc, sc);
               dummy.updateMatrix();
               trunkM.push(dummy.matrix.clone());
 
-              dummy.position.set(tp.x, tp.y + 4.15 * sc, tp.z);
-              dummy.scale.set(sc * 1.18, sc * 0.92, sc * 1.18);
+              dummy.position.set(tp.x, tp.y + (isAcacia ? 3.85 : 4.15) * sc, tp.z);
+              dummy.scale.set(sc * (1.1 + (th % 3) * 0.12), sc * (isAcacia ? 0.95 : 0.88), sc * (1.1 + ((th >> 2) % 3) * 0.12));
               dummy.updateMatrix();
-              crownM.push(dummy.matrix.clone());
+              (isAcacia ? acaciaM : crownM).push(dummy.matrix.clone());
+            }
+          }
+          // 3) Distant treeline silhouettes (125m-220m, crown-only for zero trunk triangle cost)
+          if (i % 4 === 1) {
+            const dSide = ((chunkIdx + i) % 2 === 0) ? -1 : 1;
+            if (!(dSide > 0 && isLeftCommercialOpen(s, 45))) {
+              const dh = (chunkIdx * 53 + i * 23) & 255;
+              const latD = dSide * (128 + (dh % 85));
+              const distZ = computeSkirtZ(s, pt, prof, latD);
+              const dp = M.isoVecToThree({ x: pt.x + pt.nx * latD, y: pt.y + pt.ny * latD, z: distZ });
+              const dsc = 1.65 + (dh % 4) * 0.35;
+              dummy.position.set(dp.x, dp.y + 1.25 * dsc, dp.z);
+              dummy.rotation.set(0, (dh * 0.5) % 6.28, 0);
+              dummy.scale.set(dsc * 1.35, dsc * 0.85, dsc * 1.35);
+              dummy.updateMatrix();
+              ((dh & 1) ? acaciaM : crownM).push(dummy.matrix.clone());
             }
           }
         }
@@ -2372,8 +2451,11 @@
         new THREE.Color(0x2f632b),
         new THREE.Color(0x56873d),
         new THREE.Color(0x4d7738),
+        new THREE.Color(0x637d3a),
+        new THREE.Color(0x295926),
       ];
-      const addInst = (g, m, list, isVeg = false, varyColor = false) => {
+      const detailMeshes = [];
+      const addInst = (g, m, list, isVeg = false, varyColor = false, isDetail = false) => {
         if (!list.length) return;
         const im = new THREE.InstancedMesh(g, m, list.length);
         for (let k = 0; k < list.length; k++) {
@@ -2384,32 +2466,35 @@
         im.frustumCulled = false;
         grp.add(im);
         if (isVeg) localVeg.push({ mesh: im, baseCount: list.length });
+        if (isDetail) detailMeshes.push(im);
       };
       addInst(dashGeo, dashMat, dashM);
       addInst(lineWhiteGeo, dashMat, whiteLineM);
       addInst(lineYellowGeo, lineYellowMat, yellowLineM);
-      addInst(studGeo, studMat, studM);
+      addInst(studGeo, studMat, studM, false, false, true);
       addInst(medianCurbGeo, medianCurbMat, medCurbM);
       addInst(medianWallGeo, medianWallMat, medWallM);
       addInst(barrierGeo, barrierMat, barM);
-      addInst(barrierPostGeo, barrierPostMat, barPostM);
-      addInst(barrierRefGeo, barrierRefMat, barRefM);
+      addInst(barrierPostGeo, barrierPostMat, barPostM, false, false, true);
+      addInst(barrierRefGeo, barrierRefMat, barRefM, false, false, true);
+      addInst(delineatorGeo, delineatorMat, delPostM, false, false, true);
       addInst(shrubGeo, shrubMat, shrubM, true, true);
       addInst(poleGeo, poleMat, poleM);
       addInst(armGeo, poleMat, armM);
-      addInst(arrowGeo, arrowMat, arrM);
-      addInst(fencePostGeo, fenceMat, fencePM);
-      addInst(fenceRailGeo, fenceMat, fenceRM);
-      addInst(treeTrunkGeo, treeTrunkMat, trunkM, true);
+      addInst(arrowGeo, arrowMat, arrM, false, false, true);
+      addInst(fencePostGeo, fenceMat, fencePM, false, false, true);
+      addInst(fenceRailGeo, fenceMat, fenceRM, false, false, true);
+      addInst(treeTrunkGeo, treeTrunkMat, trunkM, true, false, true);
       addInst(treeCrownGeo, treeCrownMat, crownM, true, true);
+      addInst(acaciaCrownGeo, treeCrownMat, acaciaM, true, true);
       addInst(pylonBodyGeo, pylonMat, pylonBM);
       addInst(pylonArmGeo, pylonMat, pylonAM);
       addInst(poleColGeo, poleConcreteMat, poleColM);
-      addInst(poleArmGeo, poleCrossArmMat, poleArmM);
-      addInst(poleWireGeo, poleWireMat, poleWireM);
+      addInst(poleArmGeo, poleCrossArmMat, poleArmM, false, false, true);
+      addInst(poleWireGeo, poleWireMat, poleWireM, false, false, true);
 
       rootGrp.add(grp);
-      return { chunkIdx, group: grp, center3: M.isoVecToThree(T.getPointAtS((s0 + s1) * 0.5)), disposables, localVeg, lastUsed: 0 };
+      return { chunkIdx, group: grp, center3: M.isoVecToThree(T.getPointAtS((s0 + s1) * 0.5)), disposables, localVeg, detailMeshes, detailVis: true, lastUsed: 0 };
     }
 
     const chunkMeta = [];
@@ -2475,7 +2560,16 @@
         if (camFrustum) {
           for (const obj of loadedChunks.values()) {
             const meta = chunkMeta[obj.chunkIdx];
-            obj.group.visible = obj._inRange && camFrustum.intersectsSphere(meta.sphere);
+            const vis = obj._inRange && camFrustum.intersectsSphere(meta.sphere);
+            obj.group.visible = vis;
+            if (vis && obj.detailMeshes) {
+              const dx = camPos3.x - meta.center3.x, dz = camPos3.z - meta.center3.z;
+              const wantDetail = (dx * dx + dz * dz) <= 302500; // <= 550m
+              if (obj.detailVis !== wantDetail) {
+                obj.detailVis = wantDetail;
+                for (let di = 0; di < obj.detailMeshes.length; di++) obj.detailMeshes[di].visible = wantDetail;
+              }
+            }
           }
         }
         return;
@@ -2484,7 +2578,7 @@
       lastStreamX = camPos3.x;
       lastStreamZ = camPos3.z;
       const drawDist = (gs && gs.drawDistance) || 1200;
-      const activeR = Math.max(drawDist + 220, 1050);
+      const activeR = Math.min(Math.max(drawDist + 140, 1000), 1220);
       const activeR2 = activeR * activeR;
       const maxBuildPerFrame = movedFast ? 2 : 1;
       let builtThisFrame = 0;
@@ -2509,7 +2603,15 @@
           }
           obj.lastUsed = frameSeq;
           obj._inRange = true;
-          obj.group.visible = !camFrustum || camFrustum.intersectsSphere(meta.sphere);
+          const vis = !camFrustum || camFrustum.intersectsSphere(meta.sphere);
+          obj.group.visible = vis;
+          if (vis && obj.detailMeshes) {
+            const wantDetail = (dx * dx + dz * dz) <= 302500;
+            if (obj.detailVis !== wantDetail) {
+              obj.detailVis = wantDetail;
+              for (let di = 0; di < obj.detailMeshes.length; di++) obj.detailMeshes[di].visible = wantDetail;
+            }
+          }
         } else if (obj) {
           obj._inRange = false;
           obj.group.visible = false;
