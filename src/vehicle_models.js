@@ -4352,14 +4352,15 @@
                   const lensGeo = obj.geometry.clone();
                   lensGeo.setIndex(lensIdx);
                   const headLensMat = new THREE.MeshPhysicalMaterial({
-                    color: 0xffffff,
+                    color: 0x0d1117,
                     transparent: true,
-                    opacity: 0.20,
-                    metalness: 0.08,
-                    roughness: 0.04,
+                    opacity: 0.16,
+                    metalness: 0.15,
+                    roughness: 0.02,
                     clearcoat: 1.0,
+                    clearcoatRoughness: 0.02,
                     envMap: envTex,
-                    envMapIntensity: 1.25,
+                    envMapIntensity: 1.85,
                     depthWrite: false,
                     side: THREE.DoubleSide,
                   });
@@ -4594,14 +4595,16 @@
               const alloyUnit = new THREE.Group();
               mergedGroup.position.set(-aCtr.x, -aCtr.y, -aCtr.z);
               alloyUnit.add(mergedGroup);
-              // Rotate so +Z outer face points toward -X (outward on wheel_lf_wheel; mirrored automatically on right)
-              alloyUnit.rotation.y = -Math.PI / 2;
               const radScale = aSz.x > 0 ? (0.512 / aSz.x) : 0.635;
               const widthScale = aSz.z > 0 ? (0.242 / aSz.z) : 0.677;
               alloyUnit.scale.set(radScale, radScale, widthScale);
+              // Rotate so +Z outer face points outward on left (-X) and right (+X),
+              // and mount directly at (0,0,0) of each corner's spinGroup so rim & tyre share the exact spin axis.
               for (let i = 0; i < 4; i++) {
-                if (wheelMounts[i]) {
-                  wheelMounts[i].add(alloyUnit.clone(true));
+                if (corners[i] && corners[i].spinGroup) {
+                  const rimClone = alloyUnit.clone(true);
+                  rimClone.rotation.y = (i % 2 === 0) ? -Math.PI / 2 : Math.PI / 2;
+                  corners[i].spinGroup.add(rimClone);
                 }
               }
             },
