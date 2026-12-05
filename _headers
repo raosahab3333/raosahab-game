@@ -1,4 +1,7 @@
 # Cloudflare Pages HTTP Headers & MIME Types for RaoSahab Game
+/
+  Cache-Control: public, max-age=0, must-revalidate
+
 /index.html
   Cache-Control: public, max-age=0, must-revalidate
 
@@ -6,8 +9,15 @@
   Cache-Control: public, max-age=0, must-revalidate
   Content-Type: application/javascript; charset=utf-8
 
+/manifest.json
+  Cache-Control: public, max-age=0, must-revalidate
+
+/styles.css
+  Cache-Control: public, max-age=0, must-revalidate
+  Content-Type: text/css; charset=utf-8
+
 /src/*.js
-  Cache-Control: public, max-age=300, must-revalidate
+  Cache-Control: public, max-age=0, must-revalidate
   Content-Type: application/javascript; charset=utf-8
 
 /vendor/*.js

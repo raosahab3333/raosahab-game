@@ -13,37 +13,153 @@
   <meta name="apple-mobile-web-app-title" content="BharatSim">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css">
-  <script defer src="vendor/three.min.js"></script>
-  <script defer src="vendor/GLTFLoader.js"></script>
-  <script defer src="src/asset_config.js"></script>
-  <script defer src="src/math.js"></script>
-  <script defer src="src/vehicles.js"></script>
-  <script defer src="src/track.js"></script>
-  <script defer src="src/toll.js"></script>
-  <script defer src="src/tire.js"></script>
-  <script defer src="src/drivetrain.js"></script>
-  <script defer src="src/physics.js"></script>
-  <script defer src="src/workshop.js"></script>
-  <script defer src="src/audio.js"></script>
-  <script defer src="src/radio.js"></script>
-  <script defer src="src/world_builder.js"></script>
-  <script defer src="src/madhwa_mafi.js"></script>
-  <script defer src="src/scorpio_displays.js"></script>
-  <script defer src="src/defender_displays.js"></script>
-  <script defer src="src/fortuner_displays.js"></script>
-  <script defer src="src/vehicle_models.js"></script>
-  <script defer src="src/traffic.js"></script>
-  <script defer src="src/cinematic_camera.js"></script>
-  <script defer src="src/renderer.js?v=126"></script>
-  <script defer src="src/ui.js"></script>
-  <script defer src="src/support_modal.js"></script>
-  <script defer src="src/main.js"></script>
+  <link rel="stylesheet" href="styles.css?v=127">
+  <script defer src="vendor/three.min.js?v=127"></script>
+  <script defer src="vendor/GLTFLoader.js?v=127"></script>
+  <script defer src="src/asset_config.js?v=127"></script>
+  <script defer src="src/math.js?v=127"></script>
+  <script defer src="src/vehicles.js?v=127"></script>
+  <script defer src="src/track.js?v=127"></script>
+  <script defer src="src/toll.js?v=127"></script>
+  <script defer src="src/tire.js?v=127"></script>
+  <script defer src="src/drivetrain.js?v=127"></script>
+  <script defer src="src/physics.js?v=127"></script>
+  <script defer src="src/workshop.js?v=127"></script>
+  <script defer src="src/audio.js?v=127"></script>
+  <script defer src="src/radio.js?v=127"></script>
+  <script defer src="src/world_builder.js?v=127"></script>
+  <script defer src="src/madhwa_mafi.js?v=127"></script>
+  <script defer src="src/scorpio_displays.js?v=127"></script>
+  <script defer src="src/defender_displays.js?v=127"></script>
+  <script defer src="src/fortuner_displays.js?v=127"></script>
+  <script defer src="src/vehicle_models.js?v=127"></script>
+  <script defer src="src/traffic.js?v=127"></script>
+  <script defer src="src/cinematic_camera.js?v=127"></script>
+  <script defer src="src/renderer.js?v=127"></script>
+  <script defer src="src/ui.js?v=127"></script>
+  <script defer src="src/support_modal.js?v=127"></script>
+  <script defer src="src/main.js?v=127"></script>
   <script>
-    // Register Service Worker for PWA install support
+    // Service Worker registration + automatic, non-disruptive update manager
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
+        let _swController = navigator.serviceWorker.controller;
+        let _swReloading = false;
+        let _pendingWorker = null;
+        let _notifiedWorker = null;
+        let _safePollTimer = null;
+        let _lastUpdateCheck = 0;
+
+        function isSafeToReload() {
+          const mainMenu = document.getElementById('lux-main-menu');
+          if (mainMenu && !mainMenu.classList.contains('hidden')) return true;
+          const vehSelect = document.getElementById('lux-veh-select');
+          if (vehSelect && !vehSelect.classList.contains('hidden')) return true;
+          const startBtn = document.getElementById('btn-start-driving');
+          if (startBtn && startBtn.offsetParent !== null) return true;
+          const pauseBanner = document.getElementById('pause-banner');
+          if (pauseBanner && !pauseBanner.classList.contains('hidden')) return true;
+          const menu = document.getElementById('menu-overlay');
+          if (menu && !menu.classList.contains('hidden')) return true;
+          const sim = window.ApexSim?.app?.getSim?.();
+          if (sim && sim.paused) return true;
+          return false;
+        }
+
+        function showUpdateToast(applying, onClickNow) {
+          const toast = document.getElementById('sw-update-toast');
+          const textEl = document.getElementById('sw-update-text');
+          const btnEl = document.getElementById('sw-update-now');
+          if (!toast || !textEl || !btnEl) return;
+          textEl.textContent = applying ? 'Updating game...' : 'Update ready';
+          btnEl.classList.toggle('hidden', !!applying);
+          btnEl.onclick = onClickNow || null;
+          toast.classList.remove('hidden');
+        }
+
+        function canAutoReload() {
+          try {
+            const last = Number(sessionStorage.getItem('sw_last_reload') || '0');
+            if (Date.now() - last < 8000) return false;
+          } catch {}
+          return true;
+        }
+
+        function applyWaitingWorker(worker) {
+          if (!worker || _swReloading) return;
+          if (!canAutoReload()) return;
+          showUpdateToast(true);
+          worker.postMessage({ type: 'SKIP_WAITING' });
+        }
+
+        function handleWaitingWorker(worker) {
+          if (!worker || !navigator.serviceWorker.controller) return;
+          if (_notifiedWorker === worker) return;
+          _notifiedWorker = worker;
+          _pendingWorker = worker;
+
+          if (isSafeToReload()) {
+            applyWaitingWorker(worker);
+            return;
+          }
+
+          // Player is actively driving: wait for safe point (pause/menu/garage) or manual click
+          showUpdateToast(false, () => applyWaitingWorker(_pendingWorker));
+          if (!_safePollTimer) {
+            _safePollTimer = setInterval(() => {
+              if (!_pendingWorker || _swReloading) {
+                clearInterval(_safePollTimer);
+                _safePollTimer = null;
+                return;
+              }
+              if (isSafeToReload()) {
+                clearInterval(_safePollTimer);
+                _safePollTimer = null;
+                applyWaitingWorker(_pendingWorker);
+              }
+            }, 1500);
+          }
+        }
+
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (!_swController) {
+            _swController = navigator.serviceWorker.controller;
+            return;
+          }
+          if (_swReloading || !canAutoReload()) return;
+          _swReloading = true;
+          try { sessionStorage.setItem('sw_last_reload', String(Date.now())); } catch {}
+          showUpdateToast(true);
+          window.location.reload();
+        });
+
+        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(reg => {
+          if (reg.waiting && navigator.serviceWorker.controller) {
+            handleWaitingWorker(reg.waiting);
+          }
+
+          reg.addEventListener('updatefound', () => {
+            const nw = reg.installing;
+            if (!nw) return;
+            nw.addEventListener('statechange', () => {
+              if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+                handleWaitingWorker(nw);
+              }
+            });
+          });
+
+          function checkUpdate() {
+            const now = Date.now();
+            if (now - _lastUpdateCheck < 60000) return;
+            _lastUpdateCheck = now;
+            if (navigator.onLine !== false) reg.update().catch(() => {});
+          }
+
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') checkUpdate();
+          });
+          setInterval(checkUpdate, 5 * 60 * 1000);
+        }).catch(() => {});
       });
     }
     // Store beforeinstallprompt - fires before DOM ready, so just store it
@@ -1123,6 +1239,13 @@
   <!-- Pause Banner -->
   <div id="pause-banner" class="pause-banner hidden">
     <div>PAUSED · PRESS [P] TO RESUME</div>
+  </div>
+
+  <!-- Subtle Service Worker Update Toast -->
+  <div id="sw-update-toast" class="sw-update-toast hidden" role="status" aria-live="polite">
+    <span class="sw-update-dot" aria-hidden="true"></span>
+    <span id="sw-update-text">Updating game...</span>
+    <button id="sw-update-now" class="sw-update-btn hidden" type="button">Update</button>
   </div>
 </body>
 </html>
