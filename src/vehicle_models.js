@@ -411,6 +411,12 @@
           c.stealthMat.clearcoat = 0.96;
           c.stealthMat.clearcoatRoughness = 0.07;
           c.stealthMat.envMapIntensity = 1.18;
+        } else if (lum > 0.55) {
+          c.stealthMat.metalness = setup.metallic !== undefined ? Math.min(setup.metallic, 0.24) : 0.20;
+          c.stealthMat.roughness = setup.gloss !== undefined ? M.clamp(1 - setup.gloss * 0.85, 0.06, 0.65) : 0.16;
+          c.stealthMat.clearcoat = setup.gloss !== undefined ? setup.gloss : 0.96;
+          c.stealthMat.clearcoatRoughness = setup.gloss !== undefined ? M.clamp(0.45 - setup.gloss * 0.38, 0.04, 0.45) : 0.06;
+          c.stealthMat.envMapIntensity = 1.25;
         } else {
           c.stealthMat.metalness = setup.metallic !== undefined ? setup.metallic : 0.62;
           c.stealthMat.roughness = setup.gloss !== undefined ? M.clamp(1 - setup.gloss * 0.85, 0.06, 0.65) : 0.18;
@@ -4790,10 +4796,10 @@
           const envTex = assets && assets.envTex ? assets.envTex : null;
           const stealthMat = new THREE.MeshPhysicalMaterial({
             color: new THREE.Color(spec.color || "#f4f6f8"),
-            metalness: 0.62,
-            roughness: 0.18,
-            clearcoat: 0.92,
-            clearcoatRoughness: 0.09,
+            metalness: 0.20,
+            roughness: 0.16,
+            clearcoat: 0.96,
+            clearcoatRoughness: 0.06,
             envMap: envTex,
             envMapIntensity: 1.25,
             side: THREE.FrontSide,
@@ -4803,18 +4809,18 @@
           const clearGlassMat = new THREE.MeshPhysicalMaterial({
             color: 0x0b1118,
             transparent: true,
-            opacity: 0.28,
+            opacity: 0.34,
             metalness: 0.12,
-            roughness: 0.04,
+            roughness: 0.03,
             clearcoat: 1.0,
-            clearcoatRoughness: 0.04,
+            clearcoatRoughness: 0.03,
             envMap: envTex,
-            envMapIntensity: 1.35,
+            envMapIntensity: 1.50,
             depthWrite: false,
             side: THREE.DoubleSide,
           });
           clearGlassMat.userData.exteriorTintHex = 0x0b1118;
-          clearGlassMat.userData.forceExteriorOpacity = 0.28;
+          clearGlassMat.userData.forceExteriorOpacity = 0.34;
 
           const lensGlassMat = new THREE.MeshPhysicalMaterial({
             color: 0x0d1117,
@@ -4830,8 +4836,26 @@
             side: THREE.DoubleSide,
           });
 
+          const trimBlackMat = new THREE.MeshStandardMaterial({
+            color: 0x14161a,
+            metalness: 0.18,
+            roughness: 0.42,
+            envMap: envTex,
+            envMapIntensity: 0.85,
+            side: THREE.FrontSide,
+          });
+
+          const chromeMat = new THREE.MeshStandardMaterial({
+            color: 0xd8dee6,
+            metalness: 0.82,
+            roughness: 0.18,
+            envMap: envTex,
+            envMapIntensity: 1.35,
+            side: THREE.FrontSide,
+          });
+
           parts.bodyPaintMat = stealthMat;
-          parts.custom = { stealthMat, clearGlassMat, envReflectiveMats: [stealthMat, clearGlassMat, lensGlassMat], interiorMats: [], isScorpioDisplay: true };
+          parts.custom = { stealthMat, clearGlassMat, envReflectiveMats: [stealthMat, clearGlassMat, lensGlassMat, trimBlackMat, chromeMat], interiorMats: [], isScorpioDisplay: true };
 
           const makeLightClone = (origMat, hex) => {
             const cm = origMat.clone();
@@ -4852,11 +4876,13 @@
 
           const handleSingleMat = (obj, origMat, pName, nName) => {
             const mName = (origMat.name || "").toLowerCase();
+            const samplerDiff = (origMat.userData && origMat.userData.samplers && origMat.userData.samplers.DiffuseSampler || "").toLowerCase();
+
             if (mName === "vehicle_paint1") {
               return stealthMat;
             }
             if (mName === "vehicle_vehglass") {
-              if (nName === "drl-glass" || nName === "braklightglass" || nName === "android_glass" || pName.startsWith("headlight")) {
+              if (nName === "drl-glass" || nName === "braklightglass" || nName === "android_glass" || nName === "fglass" || pName.startsWith("headlight") || (nName === "glass" && !pName.startsWith("door_"))) {
                 return lensGlassMat;
               }
               return clearGlassMat;
@@ -4864,12 +4890,16 @@
             if (mName === "vehicle_lightsemissive") {
               if (pName.startsWith("headlight") || pName.startsWith("extralight")) {
                 const lm = getLightMat("head", origMat, 0xfff4d6);
+                lm.color.setHex(0x1f242d);
+                lm.roughness = 0.20;
+                lm.metalness = 0.55;
                 if (!headMats.includes(lm)) headMats.push(lm);
                 return lm;
               }
               if (pName === "drl") {
                 const lm = getLightMat("drl", origMat, 0xf8fbff);
-                lm.emissiveIntensity = 1.1;
+                lm.color.setHex(0xe2e8f0);
+                lm.emissiveIntensity = 0.95;
                 if (!drlMats.includes(lm)) drlMats.push(lm);
                 return lm;
               }
@@ -4904,12 +4934,25 @@
               }
             }
 
-            // Preserve original interior, trim, chrome, and decal materials cleanly
+            // Repair missing embedded-sampler fallback grey ([0.8, 0.8, 0.8]) on unmapped spec/trim materials
+            if (!origMat.map) {
+              if (samplerDiff === "black") {
+                return trimBlackMat;
+              }
+              if (samplerDiff === "grey" || (mName === "spec" && samplerDiff === "")) {
+                return chromeMat;
+              }
+              if (samplerDiff === "vehicle_generic_smallspecmap" && (mName === "vehicle_mesh" || mName === "vehicle_detail2")) {
+                return chromeMat;
+              }
+            }
+
+            // Preserve original embedded textures (BROWN, beige, dinghyblack, d10black, ext_texture_w616, ACX (1), red, etc.)
             if (origMat.roughness !== undefined) {
               if (mName === "spec") {
-                origMat.metalness = Math.max(origMat.metalness || 0, 0.35);
-                origMat.roughness = Math.min(origMat.roughness || 0.35, 0.32);
-                if (envTex) { origMat.envMap = envTex; origMat.envMapIntensity = 1.05; }
+                origMat.metalness = 0.65;
+                origMat.roughness = 0.24;
+                if (envTex) { origMat.envMap = envTex; origMat.envMapIntensity = 1.15; }
               } else if (mName === "vehicle_interior2" || mName === "vehicle_mesh") {
                 origMat.roughness = Math.max(origMat.roughness || 0.55, 0.48);
                 origMat.metalness = Math.min(origMat.metalness || 0.12, 0.15);
