@@ -444,6 +444,8 @@
     ridgeGeo.setIndex(rIdx);
     ridgeGeo.computeVertexNormals();
     const horizonRidge = new THREE.Mesh(ridgeGeo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    // Keep hidden so high View Distance (>= 2900m) never reveals a pale cyan band along the horizon
+    horizonRidge.visible = false;
     scene.add(horizonRidge);
 
     // 2. Build Starting House Compound & Private Access Driveway -> Km 0 Taper
