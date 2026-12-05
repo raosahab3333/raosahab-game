@@ -84,34 +84,40 @@
     const ctx = c.getContext("2d");
 
     const grad = ctx.createLinearGradient(0, 0, 0, 512);
-    grad.addColorStop(0.0, "#163d78");
-    grad.addColorStop(0.20, "#2f6bb5");
-    grad.addColorStop(0.36, "#7ab3e3");
-    grad.addColorStop(0.47, "#d6e8f6");
-    grad.addColorStop(0.50, "#faf1e0");
-    grad.addColorStop(0.54, "#617253");
-    grad.addColorStop(1.0, "#354235");
+    grad.addColorStop(0.0, "#0b3b7a");
+    grad.addColorStop(0.24, "#1a62b8");
+    grad.addColorStop(0.39, "#3688de");
+    grad.addColorStop(0.465, "#6fb6ea");
+    grad.addColorStop(0.50, "#c8e3f7");
+    grad.addColorStop(0.54, "#5d7252");
+    grad.addColorStop(1.0, "#334234");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 1024, 512);
 
-    // Soft layered cumulus & cirrus cloud wisps
-    for (let i = 0; i < 42; i++) {
-      const cx = (i * 113 + 37) % 1024;
-      const cy = 92 + ((i * 47) % 118);
-      const rx = 46 + (i % 5) * 18;
-      const ry = 10 + (i % 4) * 5;
-      const cg = ctx.createRadialGradient(cx, cy, 2, cx, cy, rx);
-      cg.addColorStop(0, "rgba(255,255,255,0.34)");
-      cg.addColorStop(0.6, "rgba(255,252,245,0.14)");
-      cg.addColorStop(1, "rgba(255,255,255,0)");
-      ctx.fillStyle = cg;
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.scale(1, ry / rx);
-      ctx.beginPath();
-      ctx.arc(0, 0, rx, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+    // Crisp sunlit cumulus & cirrus cloud clusters in the visible sky band (zero runtime GPU/draw-call cost)
+    for (let i = 0; i < 34; i++) {
+      const cx = (i * 137 + 41) % 1024;
+      const cy = 172 + ((i * 31) % 72);
+      const puffs = 3 + (i % 3);
+      for (let p = 0; p < puffs; p++) {
+        const px = cx + (p - 1) * (18 + (i % 4) * 6);
+        const py = cy + ((p % 2 === 0) ? -4 : 3);
+        const rx = 28 + ((i + p) % 5) * 12;
+        const ry = 9 + ((i + p) % 4) * 4;
+        const cg = ctx.createRadialGradient(px, py - ry * 0.25, 2, px, py, rx);
+        cg.addColorStop(0, "rgba(255,255,255,0.88)");
+        cg.addColorStop(0.45, "rgba(244,249,255,0.56)");
+        cg.addColorStop(0.75, "rgba(206,225,245,0.22)");
+        cg.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = cg;
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.scale(1, ry / rx);
+        ctx.beginPath();
+        ctx.arc(0, 0, rx, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
     }
 
     const sunGrad = ctx.createRadialGradient(680, 192, 4, 680, 192, 120);
@@ -226,9 +232,9 @@
     // reflective materials receive envRT.texture selectively.
     scene.environment = null;
     scene.background = skyTex;
-    scene.fog = new THREE.FogExp2(0xd8e8f6, 0.00034);
+    scene.fog = new THREE.FogExp2(0xbfdcf4, 0.00028);
 
-    const camera = new THREE.PerspectiveCamera(56, (canvas.clientWidth || 1280) / (canvas.clientHeight || 720), 0.15, 1200);
+    const camera = new THREE.PerspectiveCamera(56, (canvas.clientWidth || 1280) / (canvas.clientHeight || 720), 0.35, 1200);
 
     const hemi = new THREE.HemisphereLight(0xf6f9ff, 0xa8b0a4, 1.32);
     scene.add(hemi);
@@ -792,8 +798,10 @@
       const portraitBoost = camera.aspect < 1 ? M.clamp((1 - camera.aspect) * 28, 0, 20) : 0;
       const ultrawideTrim = camera.aspect > 1.9 ? M.clamp((camera.aspect - 1.9) * 10, 0, 6) : 0;
       const targetFov = M.clamp(baseFov + portraitBoost - ultrawideTrim, 34, 96);
-      if (Math.abs(camera.fov - targetFov) > 0.08) {
+      const desiredNear = isCockpit ? 0.12 : 0.38;
+      if (Math.abs(camera.fov - targetFov) > 0.08 || Math.abs(camera.near - desiredNear) > 0.02) {
         camera.fov = M.lerp(camera.fov, targetFov, Math.min(1, frameDt * 8));
+        camera.near = desiredNear;
         camera.updateProjectionMatrix();
       }
 

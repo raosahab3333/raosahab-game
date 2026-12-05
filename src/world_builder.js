@@ -1325,7 +1325,10 @@
         metalness: 0.1,
         emissiveMap: spec.tex,
         emissive: 0xffffff,
-        emissiveIntensity: 0.36
+        emissiveIntensity: 0.36,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2
       });
       const res = { signMat };
       if (spec.kind === "fuel") {
@@ -1387,18 +1390,18 @@
       pushBox(commConcreteMat, 0.65, 0.92, apronDepth, pw * 0.5 - 0.32, -0.32, apronCenterZ);
       // Subtle parking bay sidewalk & concrete apron in front of building
       pushBox(commConcreteMat, pw - 2, 0.24, 2.6, 0, 0.08, spec.d * 0.5 - 0.3);
-      // White painted entry/exit lane dividers on connector road
-      pushBox(commConcreteMat, 0.22, 0.04, Math.max(4, roadReach - spec.d * 0.5 - 1.5), 0, 0.09, (roadReach + spec.d * 0.5 + 1.5) * 0.5);
+      // White painted entry/exit lane dividers on connector road (cleanly above asphalt top +0.08)
+      pushBox(commConcreteMat, 0.22, 0.04, Math.max(4, roadReach - spec.d * 0.5 - 1.5), 0, 0.11, (roadReach + spec.d * 0.5 + 1.5) * 0.5);
       // Low perimeter boundary wall on back & rear sides only (front completely open to expressway)
       pushBox(commWallMat, pw, 1.35, 0.4, 0, 0.66, backZ);
       pushBox(commWallMat, 0.4, 1.35, spec.d + 6, -pw * 0.5 + 0.2, 0.66, backZ + (spec.d + 6) * 0.5);
       pushBox(commWallMat, 0.4, 1.35, spec.d + 6, pw * 0.5 - 0.2, 0.66, backZ + (spec.d + 6) * 0.5);
 
       if (spec.kind === "fuel") {
-        // Canopy + fascia + 4 columns
+        // Canopy + fascia + 4 columns (non-overlapping vertical/depth separation to prevent Z-fighting)
         const cw = spec.w * 0.78, cd = spec.d * 0.62, ch = 5.6;
-        pushBox(mats.canopyMat, cw, 0.65, cd, 0, ch, 2.2);
-        pushBox(mats.fasciaMat, cw + 0.3, 0.55, cd + 0.3, 0, ch + 0.55, 2.2);
+        pushBox(mats.canopyMat, cw, 0.60, cd, 0, ch, 2.2);
+        pushBox(mats.fasciaMat, cw + 0.3, 0.52, cd + 0.3, 0, ch + 0.58, 2.2);
         for (const cx of [-cw * 0.36, cw * 0.36]) {
           for (const cz of [2.2 - cd * 0.32, 2.2 + cd * 0.32]) {
             pushBox(mats.pillarMat, 0.55, ch, 0.55, cx, ch * 0.5, cz);
@@ -1412,8 +1415,8 @@
         }
         // Convenience store at back
         pushBox(commConcreteMat, 11.5, 4.0, 6.2, -3.5, 2.0, -spec.d * 0.5 - 0.8);
-        pushBox(commGlassMat, 7.6, 2.7, 0.25, -3.5, 1.45, -spec.d * 0.5 + 2.35);
-        pushBox(mats.canopyMat, 11.9, 0.45, 6.6, -3.5, 4.2, -spec.d * 0.5 - 0.8);
+        pushBox(commGlassMat, 7.6, 2.7, 0.22, -3.5, 1.45, -spec.d * 0.5 + 2.46);
+        pushBox(mats.canopyMat, 11.9, 0.45, 6.6, -3.5, 4.25, -spec.d * 0.5 - 0.8);
         // Tall price totem near open forecourt entrance
         pushBox(commDarkMetalMat, 0.45, 7.2, 0.45, pw * 0.38, 3.6, spec.d * 0.5 + 3.5);
         pushBox(mats.fasciaMat, 2.6, 3.6, 0.45, pw * 0.38, 5.4, spec.d * 0.5 + 3.5);
@@ -1423,15 +1426,15 @@
           pushBox(commEvGreenMat, 0.85, 1.9, 0.6, cw * 0.52 + 1.8, 0.95, -1.5);
         }
       } else {
-        // Main commercial building
+        // Main commercial building (separated layers to eliminate Z-fighting at long distances)
         const bw = spec.w, bd = spec.d, bh = spec.h;
         pushBox(commConcreteMat, bw + 2.4, 0.25, bd + 2.2, 0, 0.14, -1.0);
         pushBox(mats.bodyMat, bw, bh, bd, 0, bh * 0.5 + 0.25, -1.4);
-        pushBox(mats.accentMat, bw + 0.4, 0.7, bd + 0.4, 0, bh + 0.5, -1.4);
+        pushBox(mats.accentMat, bw + 0.4, 0.7, bd + 0.4, 0, bh + 0.62, -1.4);
         pushBox(mats.trimMat, bw + 0.6, 0.25, 2.4, 0, 3.1, bd * 0.5 - 0.3);
-        // Glass storefront + warm interior backing
-        pushBox(commWarmInteriorMat, bw * 0.68, 2.5, 0.35, 0, 1.55, bd * 0.5 - 1.55);
-        pushBox(commGlassMat, bw * 0.7, 2.65, 0.18, 0, 1.6, bd * 0.5 - 1.32);
+        // Glass storefront + warm interior backing (zero overlap)
+        pushBox(commWarmInteriorMat, bw * 0.68, 2.5, 0.28, 0, 1.55, bd * 0.5 - 1.68);
+        pushBox(commGlassMat, bw * 0.7, 2.65, 0.14, 0, 1.6, bd * 0.5 - 1.24);
         // Roadside pylon sign
         pushBox(commDarkMetalMat, 0.35, 6.4, 0.35, -pw * 0.38, 3.2, spec.d * 0.5 + 3.0);
       }
@@ -1445,15 +1448,15 @@
         disposables.push(merged);
       }
 
-      // Branded fascia signboard facing highway (+Z)
+      // Branded fascia signboard facing highway (+Z, cleanly separated from fascia/accent)
       const signW = spec.kind === "fuel" ? 9.5 : Math.min(11.5, spec.w * 0.72);
       const signH = signW * 0.36;
       const signGeo = new THREE.PlaneGeometry(signW, signH);
       const signMesh = new THREE.Mesh(signGeo, mats.signMat);
       if (spec.kind === "fuel") {
-        signMesh.position.set(0, 6.15, 2.2 + spec.d * 0.31 + 0.22);
+        signMesh.position.set(0, 6.18, 2.2 + spec.d * 0.31 + 0.34);
       } else {
-        signMesh.position.set(0, spec.h + 0.55, spec.d * 0.5 - 1.15);
+        signMesh.position.set(0, spec.h + 0.62, spec.d * 0.5 - 1.02);
       }
       root.add(signMesh);
       disposables.push(signGeo);
