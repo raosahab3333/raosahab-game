@@ -4713,9 +4713,108 @@
     const indRightMats = [];
     const glassMeshes = [];
     const shellMeshes = [];
-    const cluster = (typeof ApexSim !== "undefined" && ApexSim.ScorpioDisplays)
-      ? ApexSim.ScorpioDisplays.createClusterDisplay()
-      : null;
+    const clusterCanvas = document.createElement("canvas");
+    clusterCanvas.width = 1024;
+    clusterCanvas.height = 400;
+    const clusterCtx = clusterCanvas.getContext("2d");
+    const clusterTex = new THREE.CanvasTexture(clusterCanvas);
+    clusterTex.encoding = THREE.sRGBEncoding;
+    clusterTex.anisotropy = 4;
+    const cluster = { canvas: clusterCanvas, ctx: clusterCtx, tex: clusterTex, bgImg: null };
+
+    const renderXuv7xoCluster = (p, sim) => {
+      const c = p.cluster;
+      if (!c || !c.ctx || !c.tex || !sim) return;
+      const ctx = c.ctx;
+      const W = c.canvas.width;
+      const H = c.canvas.height;
+      const drv = sim.drivetrain || {};
+
+      if (c.bgImg) {
+        // Crop original XUV 7XO cluster artwork from embedded w616_interior_speaker_display texture
+        const iw = c.bgImg.naturalWidth || c.bgImg.width;
+        const ih = c.bgImg.naturalHeight || c.bgImg.height;
+        ctx.drawImage(c.bgImg, iw * 0.453, ih * 0.193, iw * 0.436, ih * 0.194, 0, 0, W, H);
+      } else {
+        ctx.fillStyle = "#06080c";
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      // Left Speedometer Dial (center ~194, 214)
+      const spCx = 194, spCy = 214, spR = 118;
+      ctx.fillStyle = "#050608";
+      ctx.beginPath();
+      ctx.arc(spCx, spCy, 66, 0, Math.PI * 2);
+      ctx.fill();
+
+      const spd = Math.max(0, Math.round(sim.speedKmh || 0));
+      const spdFrac = M.clamp(spd / 220, 0, 1);
+      const spAng = (135 + spdFrac * 270) * (Math.PI / 180);
+      ctx.save();
+      ctx.strokeStyle = "#f59e0b";
+      ctx.lineWidth = 5;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(spCx + Math.cos(spAng) * 70, spCy + Math.sin(spAng) * 70);
+      ctx.lineTo(spCx + Math.cos(spAng) * (spR - 14), spCy + Math.sin(spAng) * (spR - 14));
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "600 64px 'Segoe UI', Arial, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(spd), spCx, spCy - 6);
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "500 18px 'Segoe UI', Arial, sans-serif";
+      ctx.fillText("km/h", spCx, spCy + 36);
+
+      // Right Tachometer Dial (center ~832, 214)
+      const rpmCx = 832, rpmCy = 214, rpmR = 118;
+      ctx.fillStyle = "#050608";
+      ctx.beginPath();
+      ctx.arc(rpmCx, rpmCy, 66, 0, Math.PI * 2);
+      ctx.fill();
+
+      const rpm = drv.rpm || 770;
+      const rpmFrac = M.clamp(rpm / 7000, 0, 1);
+      const rpmAng = (135 + rpmFrac * 270) * (Math.PI / 180);
+      ctx.save();
+      ctx.strokeStyle = rpm > 4200 ? "#ef4444" : "#f59e0b";
+      ctx.lineWidth = 5;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(rpmCx + Math.cos(rpmAng) * 70, rpmCy + Math.sin(rpmAng) * 70);
+      ctx.lineTo(rpmCx + Math.cos(rpmAng) * (rpmR - 14), rpmCy + Math.sin(rpmAng) * (rpmR - 14));
+      ctx.stroke();
+      ctx.restore();
+
+      const gearTxt = drv.gear === -1 ? "R" : drv.gear === 0 ? "N" : (sim.controls && sim.controls.gearboxMode === "manual" ? `M${drv.gear}` : `D${drv.gear}`);
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "600 58px 'Segoe UI', Arial, sans-serif";
+      ctx.fillText(gearTxt, rpmCx, rpmCy - 4);
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "500 17px 'Segoe UI', Arial, sans-serif";
+      ctx.fillText(`${Math.round(rpm)} RPM`, rpmCx, rpmCy + 38);
+
+      // Center MID live telemetry strip
+      ctx.fillStyle = "rgba(8, 11, 18, 0.92)";
+      ctx.fillRect(365, 118, 296, 178);
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "600 17px 'Segoe UI', Arial, sans-serif";
+      ctx.fillText(`MODE: ${(drv.driveMode || "normal").toUpperCase()}`, 513, 148);
+      ctx.fillStyle = "#f59e0b";
+      ctx.font = "500 16px 'Segoe UI', Arial, sans-serif";
+      ctx.fillText(`TRANSFER: ${drv.transferMode === "4H" ? "AWD" : (drv.transferMode || "AWD")}`, 513, 182);
+      ctx.fillStyle = "#e2e8f0";
+      ctx.fillText(`BOOST: ${(drv.boostBar || 0).toFixed(2)} bar · ${Math.round(drv.coolantTempC || 86)}°C`, 513, 218);
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "500 15px 'Segoe UI', Arial, sans-serif";
+      ctx.fillText(`ODO ${(drv.odometerKm || 0).toFixed(1)} km`, 513, 256);
+
+      c.tex.needsUpdate = true;
+    };
+
     const infotainment = (typeof ApexSim !== "undefined" && ApexSim.ScorpioDisplays)
       ? ApexSim.ScorpioDisplays.createInfotainmentDisplay()
       : null;
@@ -4855,7 +4954,7 @@
           });
 
           parts.bodyPaintMat = stealthMat;
-          parts.custom = { stealthMat, clearGlassMat, envReflectiveMats: [stealthMat, clearGlassMat, lensGlassMat, trimBlackMat, chromeMat], interiorMats: [], isScorpioDisplay: true };
+          parts.custom = { stealthMat, clearGlassMat, envReflectiveMats: [stealthMat, clearGlassMat, lensGlassMat, trimBlackMat, chromeMat], interiorMats: [], isScorpioDisplay: true, renderClusterFn: renderXuv7xoCluster };
 
           const makeLightClone = (origMat, hex) => {
             const cm = origMat.clone();
@@ -4877,6 +4976,9 @@
           const handleSingleMat = (obj, origMat, pName, nName) => {
             const mName = (origMat.name || "").toLowerCase();
             const samplerDiff = (origMat.userData && origMat.userData.samplers && origMat.userData.samplers.DiffuseSampler || "").toLowerCase();
+            if (pName === "android" && samplerDiff === "w616_interior_speaker_display" && origMat.map && origMat.map.image && !cluster.bgImg) {
+              cluster.bgImg = origMat.map.image;
+            }
 
             if (mName === "vehicle_paint1") {
               return stealthMat;
@@ -4991,6 +5093,25 @@
               if (pName.startsWith("extra_1")) {
                 obj.visible = false;
                 return;
+              }
+
+              // Raise ONLY the RHD driver's seat vertically by +3 cm (0.03 m)
+              if (nName === "seats" && obj.geometry && obj.geometry.attributes && obj.geometry.attributes.position) {
+                const pos = obj.geometry.attributes.position;
+                let raised = false;
+                for (let vi = 0; vi < pos.count; vi++) {
+                  const vx = pos.getX(vi);
+                  const vz = pos.getZ(vi);
+                  if (vx > 0.12 && vz < 0.45) {
+                    pos.setY(vi, pos.getY(vi) + 0.03);
+                    raised = true;
+                  }
+                }
+                if (raised) {
+                  pos.needsUpdate = true;
+                  obj.geometry.computeBoundingBox();
+                  obj.geometry.computeBoundingSphere();
+                }
               }
 
               if (wheelSet.has(obj)) {

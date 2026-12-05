@@ -761,7 +761,11 @@
           if (parts.custom.clusterMat) parts.custom.clusterMat.emissiveIntensity = hlOn ? 1.05 : 0.92;
           if (parts.custom.infoMat) parts.custom.infoMat.emissiveIntensity = hlOn ? 1.02 : 0.92;
           if (state.screenFrameCounter % 4 === 0) {
-            ApexSim.ScorpioDisplays.renderCluster(parts, sim);
+            if (typeof parts.custom.renderClusterFn === "function") {
+              parts.custom.renderClusterFn(parts, sim);
+            } else {
+              ApexSim.ScorpioDisplays.renderCluster(parts, sim);
+            }
           }
           if (state.screenFrameCounter % 12 === 1) {
             ApexSim.ScorpioDisplays.renderInfotainment(parts, sim);
