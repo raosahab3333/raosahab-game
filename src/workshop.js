@@ -278,7 +278,7 @@
       label: "Exterior",
       desc: "Paint finish, window tint, grille styling, snorkel, roof rack & body trim.",
       fields: [
-        { key: "paintColor", label: "Body Paint", type: "color", swatches: ["#121419", "#dfe5ed", "#1e3226", "#6d1a1a", "#9e8560", "#2f3d52"] },
+        { key: "paintColor", label: "Body Paint", type: "color", swatches: ["#0b0b0d", "#dfe5ed", "#1e3226", "#6d1a1a", "#9e8560", "#2f3d52"] },
         { key: "metallic", label: "Metallic Flake", type: "range", min: 0, max: 1, step: 0.05, unit: "" },
         { key: "gloss", label: "Clearcoat Gloss", type: "range", min: 0.2, max: 1, step: 0.05, unit: "" },
         { key: "windowTint", label: "Window Tint", type: "range", min: 0, max: 0.85, step: 0.05, unit: "" },

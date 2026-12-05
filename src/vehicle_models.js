@@ -400,7 +400,25 @@
     const c = parts.custom;
     if (c.stealthMat && setup.paintColor) {
       c.stealthMat.color.set(setup.paintColor);
-      if (c.stealthMat.userData && c.stealthMat.userData.richBlackBoost) {
+      if (c.stealthMat.userData && c.stealthMat.userData.scorpioS11BlackTuning) {
+        const col = c.stealthMat.color;
+        const lum = 0.2126 * col.r + 0.7152 * col.g + 0.0722 * col.b;
+        if (lum < 0.08) {
+          // Deep neutral automotive metallic black with controlled clearcoat & readable contours
+          col.setHex(0x0c0c0d);
+          c.stealthMat.metalness = 0.48;
+          c.stealthMat.roughness = 0.22;
+          c.stealthMat.clearcoat = 0.96;
+          c.stealthMat.clearcoatRoughness = 0.07;
+          c.stealthMat.envMapIntensity = 1.18;
+        } else {
+          c.stealthMat.metalness = setup.metallic !== undefined ? setup.metallic : 0.62;
+          c.stealthMat.roughness = setup.gloss !== undefined ? M.clamp(1 - setup.gloss * 0.85, 0.06, 0.65) : 0.18;
+          c.stealthMat.clearcoat = setup.gloss !== undefined ? setup.gloss : 0.92;
+          c.stealthMat.clearcoatRoughness = setup.gloss !== undefined ? M.clamp(0.45 - setup.gloss * 0.38, 0.04, 0.45) : 0.09;
+          c.stealthMat.envMapIntensity = 1.25;
+        }
+      } else if (c.stealthMat.userData && c.stealthMat.userData.richBlackBoost) {
         const col = c.stealthMat.color;
         const lum = 0.2126 * col.r + 0.7152 * col.g + 0.0722 * col.b;
         if (lum < 0.12) {
@@ -4143,7 +4161,7 @@
             envMapIntensity: 1.25,
             side: THREE.FrontSide,
           });
-          stealthMat.userData.richBlackBoost = true;
+          stealthMat.userData.scorpioS11BlackTuning = true;
           const clearGlassMat = new THREE.MeshPhysicalMaterial({
             color: 0x020305,
             transparent: true,
