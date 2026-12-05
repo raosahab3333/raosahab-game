@@ -35,7 +35,7 @@
   <script defer src="src/vehicle_models.js"></script>
   <script defer src="src/traffic.js"></script>
   <script defer src="src/cinematic_camera.js"></script>
-  <script defer src="src/renderer.js"></script>
+  <script defer src="src/renderer.js?v=126"></script>
   <script defer src="src/ui.js"></script>
   <script defer src="src/support_modal.js"></script>
   <script defer src="src/main.js"></script>
@@ -43,7 +43,7 @@
     // Register Service Worker for PWA install support
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
+        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
       });
     }
     // Store beforeinstallprompt - fires before DOM ready, so just store it

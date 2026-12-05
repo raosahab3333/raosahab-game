@@ -1,5 +1,5 @@
 // BharatDrive / Bharat Simulator — Service Worker (Network-first for code so all devices auto-refresh)
-const CACHE = "bharatdrive-v125";
+const CACHE = "bharatdrive-v126";
 const PRECACHE = [
   "./",
   "./index.html",
@@ -29,9 +29,9 @@ self.addEventListener("fetch", e => {
     return;
   }
   if (e.request.method !== "GET") return;
-  // Network-first so every device immediately receives game updates when online
+  // Network-first with revalidation so every device immediately receives game updates when online
   e.respondWith(
-    fetch(e.request).then(resp => {
+    fetch(e.request, { cache: "no-cache" }).then(resp => {
       if (resp && resp.status === 200) {
         const clone = resp.clone();
         caches.open(CACHE).then(c => c.put(e.request, clone)).catch(() => {});
