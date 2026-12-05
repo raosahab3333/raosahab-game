@@ -4763,7 +4763,7 @@
       bodyTiltGroup.add(rawScene);
       if (arch1b && arch1b.scene) bodyTiltGroup.add(arch1b.scene);
       if (arch1e && arch1e.scene) bodyTiltGroup.add(arch1e.scene);
-      bodyTiltGroup.position.set(0, -0.06, 0);
+      bodyTiltGroup.position.set(0, -0.05, 0.045);
       carRoot.updateMatrixWorld(true);
 
           const findExact = (name) => {
@@ -4995,7 +4995,7 @@
             wNode.getWorldScale(wScale);
             const mount = new THREE.Group();
             mount.quaternion.copy(wQuat);
-            mount.scale.copy(wScale);
+            mount.scale.copy(wScale).multiplyScalar(0.95);
             if (wNode.geometry) {
               const wm = new THREE.Mesh(wNode.geometry, wNode.material);
               wm.castShadow = false;

@@ -1681,7 +1681,7 @@
     tires: {
       compound: "highway_touring",
       front: {
-        radiusM: 0.425,
+        radiusM: 0.404,
         widthM: 0.255,
         verticalStiffnessNPerM: 235000,
         verticalDamping: 520,
@@ -1689,7 +1689,7 @@
         inertiaKgM2: 1.70,
       },
       rear: {
-        radiusM: 0.425,
+        radiusM: 0.404,
         widthM: 0.255,
         verticalStiffnessNPerM: 235000,
         verticalDamping: 520,
