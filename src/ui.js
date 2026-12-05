@@ -344,6 +344,7 @@
           ...(ApexSim.VEHICLES.mahindra_bolero ? [{ id: "mahindra_bolero", label: "MAHINDRA BOLERO", tag: "RWD · 76 PS" }] : []),
           ...(ApexSim.VEHICLES.mahindra_thar_roxx ? [{ id: "mahindra_thar_roxx", label: "THAR ROXX 4x4", tag: "4X4 MOD · 177 PS" }] : []),
           ...(ApexSim.VEHICLES.mahindra_scorpio_s11 ? [{ id: "mahindra_scorpio_s11", label: "SCORPIO S11", tag: "RWD · 132 PS" }] : []),
+          ...(ApexSim.VEHICLES.mahindra_xuv_7xo ? [{ id: "mahindra_xuv_7xo", label: "XUV 7XO", tag: "AWD · 185 PS" }] : []),
         ];
         for (const ch of choices) {
           const vSpec = ApexSim.VEHICLES[ch.id];
@@ -502,6 +503,27 @@
         card.querySelector("button").addEventListener("click", () => {
           if (els.vehicleCatalog.dataset.justDragged) return;
           if (callbacks.onSelectVehicle) callbacks.onSelectVehicle(scorpioS11.id);
+        });
+        els.vehicleCatalog.appendChild(card);
+      }
+
+      // 7. Mahindra XUV 7XO Card
+      const xuv7xo = ApexSim.VEHICLES.mahindra_xuv_7xo;
+      if (xuv7xo) {
+        const isActive = currentCatalogVehicleId === xuv7xo.id;
+        const card = document.createElement("div");
+        card.className = `veh-card ${isActive ? "active" : ""}`;
+        card.innerHTML = `
+          <div class="veh-card-head">
+            <span class="veh-card-title-wrap">${suvThumbSvg(xuv7xo.accentColor)}<strong>${xuv7xo.name}</strong></span>
+            <button class="veh-eng-btn ${isActive ? "active" : ""}" data-vid="${xuv7xo.id}">${isActive ? "ACTIVE" : "SELECT & DRIVE"}</button>
+          </div>
+          <div class="veh-card-sub">${xuv7xo.subtitle}</div>
+          <div class="veh-card-meta">Length ${xuv7xo.dimensions.lengthMm} mm · Wheelbase ${xuv7xo.dimensions.wheelbaseMm} mm · Mass ${xuv7xo.chassis.massKg} kg · 6-Spd AT · RHD Cockpit</div>
+        `;
+        card.querySelector("button").addEventListener("click", () => {
+          if (els.vehicleCatalog.dataset.justDragged) return;
+          if (callbacks.onSelectVehicle) callbacks.onSelectVehicle(xuv7xo.id);
         });
         els.vehicleCatalog.appendChild(card);
       }

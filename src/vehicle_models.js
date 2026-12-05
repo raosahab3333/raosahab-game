@@ -4642,6 +4642,434 @@
     return parts;
   }
 
+  /**
+   * Build the Mahindra XUV 7XO from assets/vehicles/xuv_7xo.glb (.gz)
+   * Preserves original materials, interior, panoramic display, steering wheel, and 4 centered wheels.
+   */
+  function buildXuv7xoModel(carRoot, spec, assets, onReady) {
+    const buildGen = _buildGeneration;
+    const bodyRoot = new THREE.Group();
+    bodyRoot.position.y = spec.chassis.cgHeight;
+    carRoot.add(bodyRoot);
+
+    const chassisPivot = new THREE.Group();
+    chassisPivot.position.y = -spec.chassis.cgHeight;
+    bodyRoot.add(chassisPivot);
+
+    const mechFrameGroup = new THREE.Group();
+    mechFrameGroup.visible = false;
+    bodyRoot.add(mechFrameGroup);
+
+    const bodyTiltGroup = new THREE.Group();
+    chassisPivot.add(bodyTiltGroup);
+
+    const wb = spec.chassis.wheelbase;
+    const frontX = wb * spec.chassis.frontWeightBias;
+    const rearX = -(wb - frontX);
+    const halfF = spec.chassis.trackFront * 0.5;
+    const halfR = spec.chassis.trackRear * 0.5;
+
+    const cornerCoords = [
+      { name: "FL", x: frontX, y: halfF, r: spec.tires.front.radiusM },
+      { name: "FR", x: frontX, y: -halfF, r: spec.tires.front.radiusM },
+      { name: "RL", x: rearX, y: halfR, r: spec.tires.rear.radiusM },
+      { name: "RR", x: rearX, y: -halfR, r: spec.tires.rear.radiusM },
+    ];
+
+    const corners = cornerCoords.map((cc) => {
+      const hubGroup = new THREE.Group();
+      hubGroup.position.set(-cc.y, cc.r, -cc.x);
+      carRoot.add(hubGroup);
+      const knuckleYaw = new THREE.Group();
+      hubGroup.add(knuckleYaw);
+      const knuckleCamber = new THREE.Group();
+      knuckleYaw.add(knuckleCamber);
+      const spinGroup = new THREE.Group();
+      knuckleCamber.add(spinGroup);
+      const rotorMat = new THREE.MeshStandardMaterial({ color: 0x6b7280, metalness: 0.78, roughness: 0.35 });
+      return {
+        hubGroup, knuckleYaw, knuckleCamber, spinGroup, rotorMat,
+        inboardLowerF: { x: 0, y: 0, z: 0 }, inboardLowerR: { x: 0, y: 0, z: 0 },
+        inboardUpperF: { x: 0, y: 0, z: 0 }, inboardUpperR: { x: 0, y: 0, z: 0 },
+        shockTower: { x: 0, y: 0, z: 0 },
+        lowerArmF: new THREE.Object3D(), lowerArmR: new THREE.Object3D(),
+        upperArmF: new THREE.Object3D(), upperArmR: new THREE.Object3D(),
+        coilover: new THREE.Object3D(),
+      };
+    });
+
+    const headMats = [];
+    const drlMats = [];
+    const brakeMats = [];
+    const tailMats = [];
+    const reverseMats = [];
+    const indLeftMats = [];
+    const indRightMats = [];
+    const glassMeshes = [];
+    const shellMeshes = [];
+    const cluster = (typeof ApexSim !== "undefined" && ApexSim.ScorpioDisplays)
+      ? ApexSim.ScorpioDisplays.createClusterDisplay()
+      : null;
+    const infotainment = (typeof ApexSim !== "undefined" && ApexSim.ScorpioDisplays)
+      ? ApexSim.ScorpioDisplays.createInfotainmentDisplay()
+      : null;
+
+    let _readyPromise = null;
+    const parts = {
+      bodyRoot,
+      chassisPivot,
+      bodyTiltGroup,
+      mechFrameGroup,
+      ready: () => _readyPromise || Promise.resolve(parts),
+      bodyPaintMat: null,
+      paintMat: null,
+      corners,
+      shellMeshes,
+      glassMeshes,
+      headLightMat: headMats,
+      drlMat: drlMats,
+      brakeLightMat: brakeMats,
+      tailLightMat: tailMats,
+      reverseLightMat: reverseMats,
+      indLeftMat: indLeftMats,
+      indRightMat: indRightMats,
+      steeringWheel: null,
+      steeringAxis: "z",
+      steeringDir: 1,
+      gearStickGroup: new THREE.Group(),
+      cluster,
+      infotainment,
+      clusterPlane: null,
+      infoPlane: null,
+      forceVectorArrows: null,
+      custom: { isScorpioDisplay: true },
+    };
+
+    const loader = new THREE.GLTFLoader();
+    setModelLoadStatus("Loading Mahindra XUV 7XO 3D model: 0%", 2);
+    _readyPromise = new Promise((resolve, reject) => {
+      loadGlbResilient(
+        loader,
+        "assets/vehicles/xuv_7xo.glb",
+        "Mahindra XUV 7XO",
+        30715000,
+        (gltf) => {
+          setModelLoadStatus(null);
+          if (buildGen !== _buildGeneration) {
+            resolve(parts);
+            return;
+          }
+          const rawScene = gltf.scene;
+          bodyTiltGroup.add(rawScene);
+          bodyTiltGroup.position.set(0, -0.18, 0);
+          carRoot.updateMatrixWorld(true);
+
+          const findExact = (name) => {
+            let found = null;
+            rawScene.traverse((o) => {
+              if (!found && (o.name || "").toLowerCase() === name.toLowerCase()) found = o;
+            });
+            return found;
+          };
+
+          const wLF = findExact("wheel_lf_wheel");
+          const wRF = findExact("wheel_rf_wheel");
+          const wLR = findExact("wheel_lr_wheel");
+          const wRR = findExact("wheel_rr_wheel");
+          const steerNode = findExact("steeringwheel");
+
+          const wheelSet = new Set();
+          for (const wn of [wLF, wRF, wLR, wRR]) {
+            if (wn) wn.traverse((o) => wheelSet.add(o));
+          }
+          const steerSet = new Set();
+          if (steerNode) steerNode.traverse((o) => steerSet.add(o));
+
+          const envTex = assets && assets.envTex ? assets.envTex : null;
+          const stealthMat = new THREE.MeshPhysicalMaterial({
+            color: new THREE.Color(spec.color || "#f4f6f8"),
+            metalness: 0.62,
+            roughness: 0.18,
+            clearcoat: 0.92,
+            clearcoatRoughness: 0.09,
+            envMap: envTex,
+            envMapIntensity: 1.25,
+            side: THREE.FrontSide,
+          });
+          stealthMat.userData.scorpioS11BlackTuning = true;
+
+          const clearGlassMat = new THREE.MeshPhysicalMaterial({
+            color: 0x0b1118,
+            transparent: true,
+            opacity: 0.28,
+            metalness: 0.12,
+            roughness: 0.04,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.04,
+            envMap: envTex,
+            envMapIntensity: 1.35,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+          });
+          clearGlassMat.userData.exteriorTintHex = 0x0b1118;
+          clearGlassMat.userData.forceExteriorOpacity = 0.28;
+
+          const lensGlassMat = new THREE.MeshPhysicalMaterial({
+            color: 0x0d1117,
+            transparent: true,
+            opacity: 0.16,
+            metalness: 0.15,
+            roughness: 0.02,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.02,
+            envMap: envTex,
+            envMapIntensity: 1.85,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+          });
+
+          parts.bodyPaintMat = stealthMat;
+          parts.custom = { stealthMat, clearGlassMat, envReflectiveMats: [stealthMat, clearGlassMat, lensGlassMat], interiorMats: [], isScorpioDisplay: true };
+
+          const makeLightClone = (origMat, hex) => {
+            const cm = origMat.clone();
+            if (cm.map) cm.emissiveMap = cm.map;
+            cm.emissive = new THREE.Color(hex);
+            cm.emissiveIntensity = 0;
+            cm.side = THREE.FrontSide;
+            return cm;
+          };
+          const lightMatsByNode = new Map();
+          const getLightMat = (key, origMat, hex) => {
+            const cacheKey = key + "_" + origMat.uuid;
+            if (!lightMatsByNode.has(cacheKey)) {
+              lightMatsByNode.set(cacheKey, makeLightClone(origMat, hex));
+            }
+            return lightMatsByNode.get(cacheKey);
+          };
+
+          const handleSingleMat = (obj, origMat, pName, nName) => {
+            const mName = (origMat.name || "").toLowerCase();
+            if (mName === "vehicle_paint1") {
+              return stealthMat;
+            }
+            if (mName === "vehicle_vehglass") {
+              if (nName === "drl-glass" || nName === "braklightglass" || nName === "android_glass" || pName.startsWith("headlight")) {
+                return lensGlassMat;
+              }
+              return clearGlassMat;
+            }
+            if (mName === "vehicle_lightsemissive") {
+              if (pName.startsWith("headlight") || pName.startsWith("extralight")) {
+                const lm = getLightMat("head", origMat, 0xfff4d6);
+                if (!headMats.includes(lm)) headMats.push(lm);
+                return lm;
+              }
+              if (pName === "drl") {
+                const lm = getLightMat("drl", origMat, 0xf8fbff);
+                lm.emissiveIntensity = 1.1;
+                if (!drlMats.includes(lm)) drlMats.push(lm);
+                return lm;
+              }
+              if (pName.startsWith("taillight") || pName === "tallight") {
+                const lm = getLightMat("tail", origMat, 0xff1e1e);
+                if (!tailMats.includes(lm)) tailMats.push(lm);
+                return lm;
+              }
+              if (pName.startsWith("brakelig")) {
+                const lm = getLightMat("brake", origMat, 0xff1a1a);
+                if (!brakeMats.includes(lm)) brakeMats.push(lm);
+                return lm;
+              }
+              if (pName.startsWith("indicator_l")) {
+                const lm = getLightMat("indL", origMat, 0xff9800);
+                if (!indLeftMats.includes(lm)) indLeftMats.push(lm);
+                return lm;
+              }
+              if (pName.startsWith("indicator_r")) {
+                const lm = getLightMat("indR", origMat, 0xff9800);
+                if (!indRightMats.includes(lm)) indRightMats.push(lm);
+                return lm;
+              }
+              if (pName === "indi" || pName === "ind") {
+                const wp = new THREE.Vector3();
+                obj.getWorldPosition(wp);
+                const isLeft = wp.x < 0;
+                const lm = getLightMat(isLeft ? "indL" : "indR", origMat, 0xff9800);
+                if (isLeft && !indLeftMats.includes(lm)) indLeftMats.push(lm);
+                if (!isLeft && !indRightMats.includes(lm)) indRightMats.push(lm);
+                return lm;
+              }
+            }
+
+            // Preserve original interior, trim, chrome, and decal materials cleanly
+            if (origMat.roughness !== undefined) {
+              if (mName === "spec") {
+                origMat.metalness = Math.max(origMat.metalness || 0, 0.35);
+                origMat.roughness = Math.min(origMat.roughness || 0.35, 0.32);
+                if (envTex) { origMat.envMap = envTex; origMat.envMapIntensity = 1.05; }
+              } else if (mName === "vehicle_interior2" || mName === "vehicle_mesh") {
+                origMat.roughness = Math.max(origMat.roughness || 0.55, 0.48);
+                origMat.metalness = Math.min(origMat.metalness || 0.12, 0.15);
+                if (envTex) { origMat.envMap = envTex; origMat.envMapIntensity = 0.65; }
+                if (!parts.custom.interiorMats.includes(origMat)) parts.custom.interiorMats.push(origMat);
+              }
+              origMat.needsUpdate = true;
+            }
+            return origMat;
+          };
+
+          rawScene.traverse((obj) => {
+            if (!obj.isMesh || !obj.material) return;
+            obj.castShadow = false;
+            obj.receiveShadow = false;
+
+            const nName = (obj.name || "").toLowerCase();
+            let pName = nName;
+            let cur = obj;
+            while (cur && cur !== rawScene) {
+              const cn = (cur.name || "").toLowerCase();
+              if (
+                cn.startsWith("headlight") || cn.startsWith("taillight") || cn === "tallight" ||
+                cn.startsWith("brakelig") || cn.startsWith("indicator") || cn === "drl" ||
+                cn === "indi" || cn === "ind" || cn.startsWith("extralight") ||
+                cn.startsWith("extra_1") || cn === "android" || cn === "android_glass"
+              ) {
+                pName = cn;
+                break;
+              }
+              cur = cur.parent;
+            }
+
+            if (pName.startsWith("extra_1")) {
+              obj.visible = false;
+              return;
+            }
+
+            if (wheelSet.has(obj)) {
+              const matsArr = Array.isArray(obj.material) ? obj.material : [obj.material];
+              for (const m of matsArr) {
+                if (m) {
+                  m.side = THREE.DoubleSide;
+                  m.needsUpdate = true;
+                }
+              }
+              return;
+            }
+
+            if (Array.isArray(obj.material)) {
+              obj.material = obj.material.map((m) => handleSingleMat(obj, m, pName, nName));
+            } else {
+              obj.material = handleSingleMat(obj, obj.material, pName, nName);
+            }
+
+            if (obj.material === clearGlassMat) {
+              obj.userData.baseGlassOpacity = 0.88;
+              obj.renderOrder = 3;
+              glassMeshes.push(obj);
+            } else if (obj.material === lensGlassMat) {
+              obj.renderOrder = 3;
+              shellMeshes.push(obj);
+            } else if (!steerSet.has(obj) && !nName.includes("_int")) {
+              shellMeshes.push(obj);
+            }
+          });
+
+          // Mount all 4 wheels cleanly at (0,0,0) of each corner's spinGroup (zero wobble)
+          const mountWheel = (wNode, cornerIdx) => {
+            if (!wNode) return;
+            const c = corners[cornerIdx];
+            c.spinGroup.updateMatrixWorld(true);
+            wNode.updateMatrixWorld(true);
+            const wQuat = new THREE.Quaternion();
+            const wScale = new THREE.Vector3();
+            wNode.getWorldQuaternion(wQuat);
+            wNode.getWorldScale(wScale);
+            const mount = new THREE.Group();
+            mount.quaternion.copy(wQuat);
+            mount.scale.copy(wScale);
+            if (wNode.geometry) {
+              const wm = new THREE.Mesh(wNode.geometry, wNode.material);
+              wm.castShadow = false;
+              wm.receiveShadow = false;
+              mount.add(wm);
+            }
+            for (const ch of wNode.children.slice()) {
+              mount.add(ch);
+            }
+            if (wNode.parent) wNode.parent.remove(wNode);
+            c.spinGroup.add(mount);
+          };
+
+          mountWheel(wLF, 0);
+          mountWheel(wRF, 1);
+          mountWheel(wLR, 2);
+          mountWheel(wRR, 3);
+
+          // Wire Steering Wheel pivot (tilted -26.7° around X)
+          if (steerNode && steerNode.parent) {
+            const sParent = steerNode.parent;
+            sParent.updateMatrixWorld(true);
+            const sBox = new THREE.Box3().setFromObject(steerNode);
+            const sCenterW = sBox.getCenter(new THREE.Vector3());
+            const steerPivot = new THREE.Group();
+            steerPivot.position.copy(sParent.worldToLocal(sCenterW.clone()));
+            steerPivot.rotation.x = -0.466;
+            sParent.add(steerPivot);
+            steerPivot.attach(steerNode);
+            parts.steeringWheel = steerPivot;
+            parts.steeringAxis = "z";
+            parts.steeringDir = 1;
+          }
+
+          // Mount live Instrument Cluster + Infotainment on XUV 7XO's panoramic `android` display
+          const androidNode = findExact("android") || bodyTiltGroup;
+          if (cluster && cluster.tex) {
+            const clusterMat = new THREE.MeshStandardMaterial({
+              map: cluster.tex,
+              emissiveMap: cluster.tex,
+              emissive: new THREE.Color(0xffffff),
+              emissiveIntensity: 0.96,
+              roughness: 0.25,
+              metalness: 0.05,
+            });
+            const cPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.31, 0.122), clusterMat);
+            cPlane.position.set(0.345, 0.471, -0.668);
+            cPlane.rotation.x = -0.21;
+            androidNode.add(cPlane);
+            parts.clusterPlane = cPlane;
+            parts.custom.clusterMat = clusterMat;
+          }
+          if (infotainment && infotainment.tex) {
+            const infoMat = new THREE.MeshStandardMaterial({
+              map: infotainment.tex,
+              emissiveMap: infotainment.tex,
+              emissive: new THREE.Color(0xffffff),
+              emissiveIntensity: 0.94,
+              roughness: 0.24,
+              metalness: 0.05,
+            });
+            const iPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.122), infoMat);
+            iPlane.position.set(-0.025, 0.471, -0.668);
+            iPlane.rotation.x = -0.21;
+            androidNode.add(iPlane);
+            parts.infoPlane = iPlane;
+            parts.custom.infoMat = infoMat;
+          }
+
+          if (typeof onReady === "function") onReady(parts);
+          resolve(parts);
+        },
+        (err) => {
+          setModelLoadStatus("Failed to load Mahindra XUV 7XO — please refresh", 100);
+          console.error("Failed to load xuv_7xo.glb:", err);
+          reject(err);
+        }
+      );
+    });
+    return parts;
+  }
+
   const REGISTRY = {
     scorpio_n: buildScorpioNModel,
     defender_110: buildDefenderModel,
@@ -4649,6 +5077,7 @@
     mahindra_bolero: buildBoleroModel,
     mahindra_thar_roxx: buildTharRoxxModel,
     mahindra_scorpio_s11: buildScorpioS11Model,
+    mahindra_xuv_7xo: buildXuv7xoModel,
   };
 
   function buildVehicleModel(carRoot, spec, assets, onReady) {
