@@ -5036,6 +5036,9 @@
               }
             }
 
+            if (samplerDiff === "acx (1)") {
+              return trimBlackMat;
+            }
             // Repair missing embedded-sampler fallback grey ([0.8, 0.8, 0.8]) on unmapped spec/trim materials
             if (!origMat.map) {
               if (samplerDiff === "black") {
@@ -5146,6 +5149,22 @@
           processScene(rawScene);
           if (arch1b && arch1b.scene) processScene(arch1b.scene);
           if (arch1e && arch1e.scene) processScene(arch1e.scene);
+
+          // Mount Scorpio-N style IND "RAO 0001" number plates flush on XUV 7XO front & rear recesses
+          const plateAssets = getIndPlateAssets();
+          if (plateAssets) {
+            const frontPlate = new THREE.Mesh(plateAssets.plateGeo, plateAssets.plateMats);
+            frontPlate.position.set(-0.022, -0.166, -2.346);
+            frontPlate.rotation.y = Math.PI;
+            frontPlate.scale.set(0.96, 0.96, 1.0);
+            rawScene.add(frontPlate);
+
+            const rearPlate = new THREE.Mesh(plateAssets.plateGeo, plateAssets.plateMats);
+            rearPlate.position.set(-0.021, 0.329, 2.275);
+            rearPlate.rotation.x = -0.16;
+            rearPlate.scale.set(1.02, 1.08, 1.0);
+            rawScene.add(rearPlate);
+          }
 
           // Mount all 4 wheels cleanly at (0,0,0) of each corner's spinGroup (zero wobble)
           const mountWheel = (wNode, cornerIdx) => {
