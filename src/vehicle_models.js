@@ -4763,7 +4763,7 @@
       bodyTiltGroup.add(rawScene);
       if (arch1b && arch1b.scene) bodyTiltGroup.add(arch1b.scene);
       if (arch1e && arch1e.scene) bodyTiltGroup.add(arch1e.scene);
-      bodyTiltGroup.position.set(0, -0.18, 0);
+      bodyTiltGroup.position.set(0, -0.06, 0);
       carRoot.updateMatrixWorld(true);
 
           const findExact = (name) => {

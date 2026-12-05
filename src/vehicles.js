@@ -1549,7 +1549,7 @@
       wheelbase: 2.763,
       trackFront: 1.658,
       trackRear: 1.643,
-      frontWeightBias: 0.52,
+      frontWeightBias: 0.5146,
       cgHeight: 0.735,
     },
     aero: {
