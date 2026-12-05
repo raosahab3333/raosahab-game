@@ -84,20 +84,19 @@
     const ctx = c.getContext("2d");
 
     const grad = ctx.createLinearGradient(0, 0, 0, 512);
-    grad.addColorStop(0.0, "#357fd4");
-    grad.addColorStop(0.25, "#4c95e3");
-    grad.addColorStop(0.40, "#6eb4ef");
-    grad.addColorStop(0.47, "#8cc8f7");
-    grad.addColorStop(0.50, "#a6d7fa");
+    grad.addColorStop(0.0, "#4c95e3");
+    grad.addColorStop(0.28, "#5ea6ea");
+    grad.addColorStop(0.42, "#6fb6ef");
+    grad.addColorStop(0.50, "#78bef2");
     grad.addColorStop(0.54, "#5d7252");
     grad.addColorStop(1.0, "#334234");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 1024, 512);
 
-    // Soft natural white clouds blended smoothly into the light-blue sky
-    for (let i = 0; i < 32; i++) {
+    // Soft natural white clouds higher in the sky so they never form a white horizon band
+    for (let i = 0; i < 24; i++) {
       const cx = (i * 137 + 41) % 1024;
-      const cy = 178 + ((i * 31) % 62);
+      const cy = 128 + ((i * 29) % 68);
       const puffs = 3 + (i % 3);
       for (let p = 0; p < puffs; p++) {
         const px = cx + (p - 1) * (18 + (i % 4) * 6);
@@ -105,8 +104,8 @@
         const rx = 28 + ((i + p) % 5) * 12;
         const ry = 9 + ((i + p) % 4) * 4;
         const cg = ctx.createRadialGradient(px, py - ry * 0.25, 2, px, py, rx);
-        cg.addColorStop(0, "rgba(255,255,255,0.62)");
-        cg.addColorStop(0.5, "rgba(242,249,255,0.32)");
+        cg.addColorStop(0, "rgba(255,255,255,0.42)");
+        cg.addColorStop(0.5, "rgba(242,249,255,0.20)");
         cg.addColorStop(1, "rgba(255,255,255,0)");
         ctx.fillStyle = cg;
         ctx.save();
@@ -231,7 +230,7 @@
     // reflective materials receive envRT.texture selectively.
     scene.environment = null;
     scene.background = skyTex;
-    scene.fog = new THREE.FogExp2(0xa6d7fa, 0.00028);
+    scene.fog = new THREE.FogExp2(0x78bef2, 0.00055);
 
     const camera = new THREE.PerspectiveCamera(56, (canvas.clientWidth || 1280) / (canvas.clientHeight || 720), 0.35, 1200);
 
