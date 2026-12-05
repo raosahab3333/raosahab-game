@@ -4747,22 +4747,24 @@
 
     const loader = new THREE.GLTFLoader();
     setModelLoadStatus("Loading Mahindra XUV 7XO 3D model: 0%", 2);
-    _readyPromise = new Promise((resolve, reject) => {
-      loadGlbResilient(
-        loader,
-        "assets/vehicles/xuv_7xo.glb",
-        "Mahindra XUV 7XO",
-        30715000,
-        (gltf) => {
-          setModelLoadStatus(null);
-          if (buildGen !== _buildGeneration) {
-            resolve(parts);
-            return;
-          }
-          const rawScene = gltf.scene;
-          bodyTiltGroup.add(rawScene);
-          bodyTiltGroup.position.set(0, -0.18, 0);
-          carRoot.updateMatrixWorld(true);
+    const loadOne = (url, label, approxBytes) => new Promise((res, rej) => {
+      loadGlbResilient(loader, url, label, approxBytes, res, rej);
+    });
+    _readyPromise = Promise.all([
+      loadOne("assets/vehicles/xuv_7xo.glb", "Mahindra XUV 7XO", 30715000),
+      loadOne("assets/vehicles/xuv_7xo_arch_1b.glb", "XUV 7XO Exterior Trim", 12251000).catch((e) => { console.warn("arch_1b load failed:", e); return null; }),
+      loadOne("assets/vehicles/xuv_7xo_arch_1e.glb", "XUV 7XO Interior & Roof", 23016000).catch((e) => { console.warn("arch_1e load failed:", e); return null; }),
+    ]).then(([gltf, arch1b, arch1e]) => {
+      setModelLoadStatus(null);
+      if (buildGen !== _buildGeneration) {
+        return parts;
+      }
+      const rawScene = gltf.scene;
+      bodyTiltGroup.add(rawScene);
+      if (arch1b && arch1b.scene) bodyTiltGroup.add(arch1b.scene);
+      if (arch1e && arch1e.scene) bodyTiltGroup.add(arch1e.scene);
+      bodyTiltGroup.position.set(0, -0.18, 0);
+      carRoot.updateMatrixWorld(true);
 
           const findExact = (name) => {
             let found = null;
@@ -4919,61 +4921,67 @@
             return origMat;
           };
 
-          rawScene.traverse((obj) => {
-            if (!obj.isMesh || !obj.material) return;
-            obj.castShadow = false;
-            obj.receiveShadow = false;
+          const processScene = (targetScene) => {
+            if (!targetScene) return;
+            targetScene.traverse((obj) => {
+              if (!obj.isMesh || !obj.material) return;
+              obj.castShadow = false;
+              obj.receiveShadow = false;
 
-            const nName = (obj.name || "").toLowerCase();
-            let pName = nName;
-            let cur = obj;
-            while (cur && cur !== rawScene) {
-              const cn = (cur.name || "").toLowerCase();
-              if (
-                cn.startsWith("headlight") || cn.startsWith("taillight") || cn === "tallight" ||
-                cn.startsWith("brakelig") || cn.startsWith("indicator") || cn === "drl" ||
-                cn === "indi" || cn === "ind" || cn.startsWith("extralight") ||
-                cn.startsWith("extra_1") || cn === "android" || cn === "android_glass"
-              ) {
-                pName = cn;
-                break;
-              }
-              cur = cur.parent;
-            }
-
-            if (pName.startsWith("extra_1")) {
-              obj.visible = false;
-              return;
-            }
-
-            if (wheelSet.has(obj)) {
-              const matsArr = Array.isArray(obj.material) ? obj.material : [obj.material];
-              for (const m of matsArr) {
-                if (m) {
-                  m.side = THREE.DoubleSide;
-                  m.needsUpdate = true;
+              const nName = (obj.name || "").toLowerCase();
+              let pName = nName;
+              let cur = obj;
+              while (cur && cur !== targetScene) {
+                const cn = (cur.name || "").toLowerCase();
+                if (
+                  cn.startsWith("headlight") || cn.startsWith("taillight") || cn === "tallight" ||
+                  cn.startsWith("brakelig") || cn.startsWith("indicator") || cn === "drl" ||
+                  cn === "indi" || cn === "ind" || cn.startsWith("extralight") ||
+                  cn.startsWith("extra_1") || cn === "android" || cn === "android_glass"
+                ) {
+                  pName = cn;
+                  break;
                 }
+                cur = cur.parent;
               }
-              return;
-            }
 
-            if (Array.isArray(obj.material)) {
-              obj.material = obj.material.map((m) => handleSingleMat(obj, m, pName, nName));
-            } else {
-              obj.material = handleSingleMat(obj, obj.material, pName, nName);
-            }
+              if (pName.startsWith("extra_1")) {
+                obj.visible = false;
+                return;
+              }
 
-            if (obj.material === clearGlassMat) {
-              obj.userData.baseGlassOpacity = 0.88;
-              obj.renderOrder = 3;
-              glassMeshes.push(obj);
-            } else if (obj.material === lensGlassMat) {
-              obj.renderOrder = 3;
-              shellMeshes.push(obj);
-            } else if (!steerSet.has(obj) && !nName.includes("_int")) {
-              shellMeshes.push(obj);
-            }
-          });
+              if (wheelSet.has(obj)) {
+                const matsArr = Array.isArray(obj.material) ? obj.material : [obj.material];
+                for (const m of matsArr) {
+                  if (m) {
+                    m.side = THREE.DoubleSide;
+                    m.needsUpdate = true;
+                  }
+                }
+                return;
+              }
+
+              if (Array.isArray(obj.material)) {
+                obj.material = obj.material.map((m) => handleSingleMat(obj, m, pName, nName));
+              } else {
+                obj.material = handleSingleMat(obj, obj.material, pName, nName);
+              }
+
+              if (obj.material === clearGlassMat) {
+                obj.userData.baseGlassOpacity = 0.28;
+                obj.renderOrder = 3;
+                glassMeshes.push(obj);
+              } else if (obj.material === lensGlassMat) {
+                obj.renderOrder = 3;
+                shellMeshes.push(obj);
+              } else if (!steerSet.has(obj) && !nName.includes("_int") && nName !== "seats" && nName !== "carpet") {
+                shellMeshes.push(obj);
+              }
+            });
+          };
+          processScene(rawScene);
+          if (arch1b && arch1b.scene) processScene(arch1b.scene);
+          if (arch1e && arch1e.scene) processScene(arch1e.scene);
 
           // Mount all 4 wheels cleanly at (0,0,0) of each corner's spinGroup (zero wobble)
           const mountWheel = (wNode, cornerIdx) => {
@@ -5058,14 +5066,11 @@
           }
 
           if (typeof onReady === "function") onReady(parts);
-          resolve(parts);
-        },
-        (err) => {
-          setModelLoadStatus("Failed to load Mahindra XUV 7XO — please refresh", 100);
-          console.error("Failed to load xuv_7xo.glb:", err);
-          reject(err);
-        }
-      );
+          return parts;
+    }).catch((err) => {
+      setModelLoadStatus("Failed to load Mahindra XUV 7XO — please refresh", 100);
+      console.error("Failed to load xuv_7xo:", err);
+      throw err;
     });
     return parts;
   }
