@@ -1672,6 +1672,10 @@
       mergeAndAdd(manualBoardE, manualSignMat);
       mergeAndAdd(pedestalE, isArch ? canopyOrangeMat : canopyGreenMat);
 
+      for (let bi = 0; bi < barriers.length; bi++) {
+        barriers[bi].userData.dynamic = true;
+        barriers[bi].traverse(ch => { ch.userData.dynamic = true; });
+      }
       activeBarrierGroups[plaza.id] = barriers;
       return grp;
     }
@@ -2600,7 +2604,10 @@
             if (builtThisFrame >= maxBuildPerFrame && frameSeq > 4) continue;
             obj = buildChunk(ci);
             obj.group.traverse((o) => {
-              if (o.isMesh && !o.parent?.parent) o.matrixAutoUpdate = false;
+              if ((o.isMesh || o.isInstancedMesh) && !o.userData?.dynamic) {
+                o.updateMatrix();
+                o.matrixAutoUpdate = false;
+              }
             });
             applyChunkVeg(obj);
             loadedChunks.set(ci, obj);

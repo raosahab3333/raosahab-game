@@ -1968,6 +1968,15 @@
     const setWidth = (el, w) => {
       if (el && el._pW !== w) { el._pW = w; el.style.width = w; }
     };
+    const setToggle = (el, cls, on) => {
+      const b = !!on;
+      const k = "_t_" + cls;
+      if (el && el[k] !== b) { el[k] = b; el.classList.toggle(cls, b); }
+    };
+    const setDisabled = (el, dis) => {
+      const b = !!dis;
+      if (el && el._pDis !== b) { el._pDis = b; el.disabled = b; }
+    };
     const modeBtns = Array.from(document.querySelectorAll(".mode-btn"));
     const rhBtns = Array.from(document.querySelectorAll(".rh-btn"));
     const smBtns = Array.from(document.querySelectorAll(".sm-btn"));
@@ -2007,16 +2016,16 @@
       const isMan = sim.controls.gearboxMode === "manual";
       const gPrefix = isMan ? "M" : "D";
       setText(els.gearVal, drv.shiftTimer > 0 ? "-" : drv.gear === -1 ? "R" : drv.gear === 0 ? "N" : `${gPrefix}${drv.gear}`);
-      els.gearVal.classList.toggle("flash", drv.shiftFlashTimer > 0);
+      setToggle(els.gearVal, "flash", drv.shiftFlashTimer > 0);
       setText(els.txModePill, isMan ? "MAN" : "AUTO");
-      els.txModePill.classList.toggle("orange", isMan);
+      setToggle(els.txModePill, "orange", isMan);
       setText(els.awdPill, drv.transferMode === "4H" ? "AWD" : drv.transferMode);
-      els.shiftHint.classList.toggle("hidden", drv.shiftAdvice !== "UP");
+      setToggle(els.shiftHint, "hidden", drv.shiftAdvice !== "UP");
       if (drv.gearWarning) {
         setText(els.gearWarning, drv.gearWarning);
-        els.gearWarning.classList.remove("hidden");
+        setToggle(els.gearWarning, "hidden", false);
       } else {
-        els.gearWarning.classList.add("hidden");
+        setToggle(els.gearWarning, "hidden", true);
       }
 
       setText(els.torqueVal, String(Math.round(drv.engineTorqueNm)));
@@ -2076,20 +2085,20 @@
       setText(els.dashSteerNote, caps.steerAssist ? "ON" : "OFF");
 
       for (let i = 0; i < modeBtns.length; i++) {
-        modeBtns[i].classList.toggle("active", modeBtns[i].dataset["4wd"] === drv.transferMode);
+        setToggle(modeBtns[i], "active", modeBtns[i].dataset["4wd"] === drv.transferMode);
       }
-      els.btnTxAuto.classList.toggle("active", !isMan);
-      els.btnTxManual.classList.toggle("active", isMan);
+      setToggle(els.btnTxAuto, "active", !isMan);
+      setToggle(els.btnTxManual, "active", isMan);
 
-      els.btnDiffFront.disabled = !caps.frontDiffSupported;
-      els.btnDiffFront.classList.toggle("locked", drv.diffLockFront);
+      setDisabled(els.btnDiffFront, !caps.frontDiffSupported);
+      setToggle(els.btnDiffFront, "locked", drv.diffLockFront);
       setText(els.lblDiffFront, !caps.frontDiffSupported ? "2H N/A" : drv.diffLockFront ? "LOCKED" : "OPEN");
 
-      els.btnDiffRear.classList.toggle("locked", drv.diffLockRear);
+      setToggle(els.btnDiffRear, "locked", drv.diffLockRear);
       setText(els.lblDiffRear, drv.diffLockRear ? "LOCKED" : "MLD LSD");
 
-      els.btnDiffCenter.disabled = !caps.centerDiffSupported;
-      els.btnDiffCenter.classList.toggle("locked", drv.diffLockCenter);
+      setDisabled(els.btnDiffCenter, !caps.centerDiffSupported);
+      setToggle(els.btnDiffCenter, "locked", drv.diffLockCenter);
       setText(els.lblDiffCenter, !caps.centerDiffSupported ? "2H RWD" : drv.diffLockCenter ? "LOCKED" : "AUTO");
 
       if (els.btnEngineStart) {
@@ -2102,8 +2111,8 @@
         setText(els.lblEcoSportMode, dm.toUpperCase());
       }
 
-      els.btnPause.classList.toggle("active", sim.paused);
-      els.pauseBanner.classList.toggle("hidden", !sim.paused);
+      setToggle(els.btnPause, "active", sim.paused);
+      setToggle(els.pauseBanner, "hidden", !sim.paused);
 
       setText(els.vehCamPill, `${sim.spec.shortName.toUpperCase()} · ${camMode.label.toUpperCase()}`);
       if (mobEls.paintDot === undefined) mobEls.paintDot = document.getElementById("mob-paint-dot") || null;

@@ -937,7 +937,7 @@
       const dt = M.clamp((nowMs - lastTimeMs) / 1000, 0.001, 0.05);
       lastTimeMs = nowMs;
 
-      const wallNow = performance.now();
+      const wallNow = nowMs;
       const realDt = Math.max(0.0005, (wallNow - fpsLastMs) / 1000);
       fpsLastMs = wallNow;
       fpsFrames++;
@@ -957,7 +957,7 @@
       if (!inShowroom) {
         if (!inMenuOverlay) readRawInputs();
         ApexSim.Physics.stepFrame(sim, dt);
-        if (traffic) {
+        if (traffic && !sim.paused) {
           traffic.resolvePlayerCollisions(sim);
           const camObj = renderer.getCamera ? renderer.getCamera() : null;
           traffic.update(dt, sim, camObj ? camObj.position : null);
