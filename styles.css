@@ -3301,9 +3301,14 @@ body.cinematic-active #journey-hud,
 body.cinematic-active #mob-left-info,
 body.cinematic-active #mob-road-info,
 body.cinematic-active #mob-top-center,
-body.cinematic-active #mob-top-right,
+body.cinematic-active #mob-top-right #mob-drive-mode,
+body.cinematic-active #mob-top-right #mob-install,
+body.cinematic-active #mob-top-right #mob-menu,
+body.cinematic-active #mob-top-right .mob-action-grid,
 body.cinematic-active #mob-paint-btn,
 body.cinematic-active #mob-cluster { display: none !important; }
+body.cinematic-active #mob-top-right { pointer-events: none; }
+body.cinematic-active #mob-orient { pointer-events: auto; display: inline-flex !important; }
 
 /* In FPP (Cockpit) mode: hide all telemetry/info overlays, keep only driving & vehicle controls */
 body.fpp-active #left-hud,
