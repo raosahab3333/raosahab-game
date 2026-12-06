@@ -19,6 +19,7 @@
     { key: "diesel_idle", url: "assets/audio/diesel_idle.mp3", group: "diesel", rpm: 780 },
     { key: "diesel_tdi", url: "assets/audio/diesel_tdi.mp3", group: "diesel", rpm: 1850 },
     { key: "diesel_field", url: "assets/audio/diesel_field.mp3", group: "suv_diesel", rpm: 780 },
+    { key: "s11_police_siren", url: "assets/audio/s11_police_siren.m4a", group: "siren", rpm: 0 },
   ];
 
   function computeBandWeights(effRpm, bands) {
@@ -125,6 +126,9 @@
       sirenOsc1: null,
       sirenOsc2: null,
       sirenGain: null,
+      sirenSampleBuf: null,
+      sirenSampleSrc: null,
+      sirenSampleGain: null,
       // One-shot & transition state trackers
       lastGear: 1,
       lastIndicatorOn: false,
@@ -246,6 +250,8 @@
           } else if (entry.key === "diesel_tdi") {
             const node = spawnLoop(d.buf, sampleToneFilter);
             engine.sampleDieselLoad = { rpm: entry.rpm, src: node.src, gain: node.gain };
+          } else if (entry.group === "siren") {
+            engine.sirenSampleBuf = d.buf;
           }
         }
 
@@ -1012,13 +1018,35 @@
       // Police Siren (Scorpio S11 exclusive)
       if (engine.sirenGain) {
         const sirenOn = !!(sim.spec && sim.spec.id === "mahindra_scorpio_s11" && sim.lighting && sim.lighting.policeSiren);
-        if (sirenOn) {
-          const hi = ((now * 1.85) % 1.0) < 0.5;
-          engine.sirenOsc1.frequency.setTargetAtTime(hi ? 920 : 660, now, 0.016);
-          engine.sirenOsc2.frequency.setTargetAtTime(hi ? 927 : 666, now, 0.016);
-          engine.sirenGain.gain.setTargetAtTime(0.24, now, 0.02);
+        if (sirenOn && engine.sirenSampleBuf) {
+          if (!engine.sirenSampleSrc) {
+            const sg = engine.ctx.createGain();
+            sg.gain.setValueAtTime(0.01, now);
+            sg.gain.setTargetAtTime(0.70, now, 0.03);
+            const src = engine.ctx.createBufferSource();
+            src.buffer = engine.sirenSampleBuf;
+            src.loop = true;
+            src.connect(sg).connect(engine.master);
+            src.start(0);
+            engine.sirenSampleSrc = src;
+            engine.sirenSampleGain = sg;
+          }
+          engine.sirenGain.gain.setTargetAtTime(0, now, 0.02);
         } else {
-          engine.sirenGain.gain.setTargetAtTime(0, now, 0.025);
+          if (engine.sirenSampleSrc) {
+            try { engine.sirenSampleSrc.stop(); engine.sirenSampleSrc.disconnect(); } catch (_) {}
+            try { if (engine.sirenSampleGain) engine.sirenSampleGain.disconnect(); } catch (_) {}
+            engine.sirenSampleSrc = null;
+            engine.sirenSampleGain = null;
+          }
+          if (sirenOn) {
+            const hi = ((now * 1.85) % 1.0) < 0.5;
+            engine.sirenOsc1.frequency.setTargetAtTime(hi ? 920 : 660, now, 0.016);
+            engine.sirenOsc2.frequency.setTargetAtTime(hi ? 927 : 666, now, 0.016);
+            engine.sirenGain.gain.setTargetAtTime(0.24, now, 0.02);
+          } else {
+            engine.sirenGain.gain.setTargetAtTime(0, now, 0.025);
+          }
         }
       }
 
