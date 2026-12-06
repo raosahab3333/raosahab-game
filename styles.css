@@ -3305,6 +3305,7 @@ body.cinematic-active #mob-top-right #mob-drive-mode,
 body.cinematic-active #mob-top-right #mob-install,
 body.cinematic-active #mob-top-right #mob-menu,
 body.cinematic-active #mob-top-right .mob-action-grid,
+body.cinematic-active #mob-top-right .mob-radio-strip,
 body.cinematic-active #mob-paint-btn,
 body.cinematic-active #mob-cluster { display: none !important; }
 body.cinematic-active #mob-top-right { pointer-events: none; }
