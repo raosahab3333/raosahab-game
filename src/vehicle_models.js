@@ -6618,6 +6618,55 @@
             rawScene.add(rearPlate);
           }
 
+          // Personalised rear name plate fitted inside the black rectangular plate above RAO 0001
+          {
+            const npCanvas = document.createElement("canvas");
+            npCanvas.width = 1024;
+            npCanvas.height = 384;
+            const npCtx = npCanvas.getContext("2d");
+            const bgGrad = npCtx.createLinearGradient(0, 0, 0, 384);
+            bgGrad.addColorStop(0, "#15181e");
+            bgGrad.addColorStop(0.5, "#0d0f13");
+            bgGrad.addColorStop(1, "#181b22");
+            npCtx.fillStyle = bgGrad;
+            npCtx.fillRect(0, 0, 1024, 384);
+            npCtx.strokeStyle = "rgba(210, 220, 235, 0.45)";
+            npCtx.lineWidth = 6;
+            npCtx.strokeRect(14, 14, 996, 356);
+            npCtx.textAlign = "center";
+            npCtx.textBaseline = "middle";
+            npCtx.font = "900 104px 'Segoe UI', Arial, sans-serif";
+            // Subtle drop shadow for 3D depth
+            npCtx.fillStyle = "rgba(0, 0, 0, 0.85)";
+            npCtx.fillText("VISHAL YADAV", 514, 158);
+            // Brushed silver-white metallic gradient fill
+            const txtGrad = npCtx.createLinearGradient(0, 94, 0, 214);
+            txtGrad.addColorStop(0, "#ffffff");
+            txtGrad.addColorStop(0.45, "#e2e8f0");
+            txtGrad.addColorStop(1, "#cbd5e1");
+            npCtx.fillStyle = txtGrad;
+            npCtx.fillText("VISHAL YADAV", 512, 154);
+            const npTex = new THREE.CanvasTexture(npCanvas);
+            npTex.encoding = THREE.sRGBEncoding;
+            npTex.anisotropy = 8;
+            npTex.needsUpdate = true;
+            const swiftNamePlateMat = new THREE.MeshStandardMaterial({
+              map: npTex,
+              emissiveMap: npTex,
+              emissive: new THREE.Color(0xe2e8f0),
+              emissiveIntensity: 0.16,
+              roughness: 0.28,
+              metalness: 0.55,
+              envMap: envTex,
+              envMapIntensity: 1.1,
+            });
+            const namePlateMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.292, 0.106), swiftNamePlateMat);
+            namePlateMesh.position.set(0.00144, -0.34812, 2.00344);
+            namePlateMesh.rotation.x = -0.220;
+            rawScene.add(namePlateMesh);
+            parts.custom.swiftNamePlateMat = swiftNamePlateMat;
+          }
+
           if (typeof onReady === "function") onReady(parts);
           resolve(parts);
         },

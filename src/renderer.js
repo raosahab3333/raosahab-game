@@ -789,6 +789,8 @@
         if (parts.custom && parts.custom.swiftNeedles) {
           const sn = parts.custom.swiftNeedles;
           const engOn = !!(sim.drivetrain && sim.drivetrain.engineRunning);
+          const hlOn = !!(sim.lighting && sim.lighting.headlights > 0);
+          const drlOn = !!(sim.lighting && sim.lighting.drl !== false);
           const tgtRpm = engOn ? Math.max(0, Math.min(1, (sim.drivetrain.rpm || 0) / 8000)) : 0;
           const tgtSpd = engOn ? Math.max(0, Math.min(1, Math.abs(sim.speedKmh || 0) / 220)) : 0;
           sn.rpmSmooth += (tgtRpm - sn.rpmSmooth) * 0.35;
@@ -796,13 +798,20 @@
           const sweepRad = (290 * Math.PI) / 180;
           if (sn.rpmPivot) sn.rpmPivot.rotation.z = Math.PI - sn.rpmSmooth * sweepRad;
           if (sn.speedPivot) sn.speedPivot.rotation.z = Math.PI - sn.spdSmooth * sweepRad;
-          if (sn.bladeMat) sn.bladeMat.emissiveIntensity = engOn ? 0.95 : 0.12;
-          if (sn.tipMat) sn.tipMat.emissiveIntensity = engOn ? 0.85 : 0.10;
+          const bladeEm = hlOn ? (engOn ? 1.30 : 0.90) : (engOn ? 0.85 : 0.08);
+          const tipEm = hlOn ? (engOn ? 1.15 : 0.80) : (engOn ? 0.78 : 0.08);
+          if (sn.bladeMat) sn.bladeMat.emissiveIntensity = bladeEm;
+          if (sn.tipMat) sn.tipMat.emissiveIntensity = tipEm;
           if (parts.custom.swiftBacklightMats) {
+            const opaqueEm = hlOn ? (engOn ? 1.05 : 0.72) : (engOn ? 0.58 : 0.04);
+            const transEm = hlOn ? (engOn ? 0.68 : 0.48) : (engOn ? 0.38 : 0.04);
             for (const bm of parts.custom.swiftBacklightMats) {
               const isOpaque = (bm.name || "").toLowerCase() === "vehicle_dash_emissive_opaque";
-              bm.emissiveIntensity = engOn ? (isOpaque ? 0.78 : 0.45) : 0.08;
+              bm.emissiveIntensity = isOpaque ? opaqueEm : transEm;
             }
+          }
+          if (parts.custom.swiftNamePlateMat) {
+            parts.custom.swiftNamePlateMat.emissiveIntensity = hlOn ? 0.35 : (drlOn ? 0.16 : 0.06);
           }
         }
         state.screenFrameCounter++;
