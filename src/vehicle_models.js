@@ -5470,7 +5470,7 @@
           }
           const rawScene = gltf.scene;
           bodyTiltGroup.add(rawScene);
-          bodyTiltGroup.position.set(0, 0.015, 0.01);
+          bodyTiltGroup.position.set(0, 0.222, 0.0);
           carRoot.updateMatrixWorld(true);
 
           const findExact = (name) => {
@@ -5556,7 +5556,7 @@
           });
 
           parts.bodyPaintMat = stealthMat;
-          parts.custom = { stealthMat, clearGlassMat, envReflectiveMats: [stealthMat, clearGlassMat, lensGlassMat, trimBlackMat], interiorMats: [], isScorpioDisplay: true, renderClusterFn: renderCretaCluster };
+          parts.custom = { stealthMat, clearGlassMat, envReflectiveMats: [stealthMat, clearGlassMat, lensGlassMat, trimBlackMat], interiorMats: [], cockpitEmissiveHex: 0x2a303c, cockpitEmissiveIntensity: 0.38, isScorpioDisplay: true, renderClusterFn: renderCretaCluster };
 
           const makeLightClone = (origMat, hex) => {
             const cm = origMat.clone();
@@ -5649,19 +5649,19 @@
                 if (samplerDiff === "redhr") {
                   origMat.roughness = 0.28;
                   origMat.metalness = 0.15;
-                  if (envTex) { origMat.envMap = envTex; origMat.envMapIntensity = 1.10; }
+                  if (envTex) { origMat.envMap = envTex; origMat.envMapIntensity = 1.25; }
                 } else {
-                  origMat.roughness = 0.44;
-                  origMat.metalness = 0.14;
-                  if (envTex) { origMat.envMap = envTex; origMat.envMapIntensity = 1.15; }
+                  origMat.roughness = 0.38;
+                  origMat.metalness = 0.18;
+                  if (envTex) { origMat.envMap = envTex; origMat.envMapIntensity = 1.45; }
                   // Balanced cabin visibility lift under shaded roof without washing out black leather/trim
                   if (samplerDiff === "mtbhrc" || samplerDiff === "black" || samplerDiff === "blck13hr") {
-                    origMat.emissive = new THREE.Color(0x1b1e25);
-                    origMat.emissiveIntensity = 0.22;
+                    origMat.emissive = new THREE.Color(0x2a303c);
+                    origMat.emissiveIntensity = 0.38;
                     if (origMat.map) origMat.emissiveMap = origMat.map;
                   } else if (!origMat.emissive || origMat.emissive.getHex() === 0) {
-                    origMat.emissive = new THREE.Color(0x101216);
-                    origMat.emissiveIntensity = 0.12;
+                    origMat.emissive = new THREE.Color(0x1b2028);
+                    origMat.emissiveIntensity = 0.22;
                   }
                 }
                 if (!parts.custom.interiorMats.includes(origMat)) parts.custom.interiorMats.push(origMat);
@@ -5774,7 +5774,7 @@
             wNode.getWorldScale(wScale);
             const mount = new THREE.Group();
             mount.quaternion.copy(wQuat);
-            mount.scale.copy(wScale).multiplyScalar(1.06);
+            mount.scale.copy(wScale).multiplyScalar(1.036);
             if (wNode.geometry) {
               const wm = new THREE.Mesh(wNode.geometry, wNode.material);
               wm.castShadow = false;
