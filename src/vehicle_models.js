@@ -6178,7 +6178,7 @@
       forceVectorArrows: null,
       baseWheelRadius: 0.349,
       specWidthMm: 205,
-      custom: { isScorpioDisplay: true, renderClusterFn: renderSwiftCluster },
+      custom: {},
     };
 
     const loader = new THREE.GLTFLoader();
@@ -6358,7 +6358,7 @@
           };
 
           parts.bodyPaintMat = stealthMat;
-          parts.custom = { stealthMat, clearGlassMat, envReflectiveMats: [stealthMat, clearGlassMat, lensGlassMat, trimBlackMat], interiorMats: [], isScorpioDisplay: true, renderClusterFn: renderSwiftCluster };
+          parts.custom = { stealthMat, clearGlassMat, envReflectiveMats: [stealthMat, clearGlassMat, lensGlassMat, trimBlackMat], interiorMats: [] };
 
           rawScene.traverse((obj) => {
             if (!obj.isMesh || !obj.material) return;
@@ -6469,23 +6469,6 @@
             parts.steeringWheel = steerPivot;
             parts.steeringAxis = "z";
             parts.steeringDir = 1;
-          }
-
-          if (cluster && cluster.tex) {
-            const clusterMat = new THREE.MeshStandardMaterial({
-              map: cluster.tex,
-              emissiveMap: cluster.tex,
-              emissive: new THREE.Color(0xffffff),
-              emissiveIntensity: 0.96,
-              roughness: 0.25,
-              metalness: 0.05,
-            });
-            const cPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.09), clusterMat);
-            cPlane.position.set(-0.354, 0.158, -0.638);
-            cPlane.rotation.x = -0.15;
-            rawScene.add(cPlane);
-            parts.clusterPlane = cPlane;
-            parts.custom.clusterMat = clusterMat;
           }
 
           const plateAssets = getIndPlateAssets();

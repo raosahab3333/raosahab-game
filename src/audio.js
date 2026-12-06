@@ -704,13 +704,16 @@
       // Profile classification (used for real sample voicing + debug reporting)
       const isFortuner = (spec.modelId === "fortuner_2021") || (spec.id && spec.id.includes("fortuner"));
       const isCreta = (spec.modelId === "hyundai_creta") || (spec.id && spec.id.includes("creta"));
+      const isSwift = (spec.modelId === "maruti_swift") || (spec.id && spec.id.includes("swift"));
       const profileId = isV8
         ? "defender_octa_tt_v8"
         : isCreta
           ? "creta_15_tgdi"
-          : isDiesel
-            ? (isI6 ? "defender_i6_diesel" : isFortuner ? "fortuner_1gd_diesel" : "scorpio_mhawk_diesel")
-            : "petrol_generic";
+          : isSwift
+            ? "swift_12_k12"
+            : isDiesel
+              ? (isI6 ? "defender_i6_diesel" : isFortuner ? "fortuner_1gd_diesel" : "scorpio_mhawk_diesel")
+              : "petrol_generic";
       const isOcta = profileId === "defender_octa_tt_v8";
       const isDefDiesel = profileId === "defender_i6_diesel";
       const isScorpioDiesel = profileId === "scorpio_mhawk_diesel";
@@ -806,7 +809,9 @@
                 ? 0
                 : isCreta
                   ? (isDecel ? 0.42 : 0.52 + 0.46 * load) * (1 - 0.18 * idleBlend)
-                  : (0.58 + 0.48 * load);
+                  : isSwift
+                    ? (isDecel ? 0.40 : 0.48 + 0.46 * load) * (1 - 0.16 * idleBlend)
+                    : (0.58 + 0.48 * load);
           for (let i = 0; i < engine.sampleEngBands.length; i++) {
             const band = engine.sampleEngBands[i];
             const rate = M.clamp(sampleRpm / band.rpm, 0.42, 2.20);
@@ -819,7 +824,7 @@
         if (engine.sampleExhBands.length > 0) {
           const exhEffRpm = sampleRpm * (isOcta ? 0.74 : isDefDiesel ? 0.88 : isCreta ? 1.14 : 1.04);
           const wExh = computeBandWeights(exhEffRpm, engine.sampleExhBands);
-          const exhWeight = isOcta ? 1.05 : isDefDiesel ? (isDecel ? 0.62 : 0.48) : isSuv4Diesel ? 0 : isCreta ? (isDecel ? 0.45 : 0.56) : 0.68;
+          const exhWeight = isOcta ? 1.05 : isDefDiesel ? (isDecel ? 0.62 : 0.48) : isSuv4Diesel ? 0 : isCreta ? (isDecel ? 0.45 : 0.56) : isSwift ? (isDecel ? 0.38 : 0.48) : 0.68;
           const exhMix = exhWeight * (0.40 + 0.80 * load) * cruiseFactor * (inCabin ? 0.68 : 1.0);
           for (let i = 0; i < engine.sampleExhBands.length; i++) {
             const band = engine.sampleExhBands[i];
@@ -846,17 +851,17 @@
           engine.sampleDieselLoad.gain.gain.setTargetAtTime(loadLayerG, now, 0.04);
         }
 
-        // Induction roar: intake_open.wav is only 0.1s long (looping it causes a 10Hz buzz on diesels!), so gate off on SUV 4-cyl diesels
+        // Induction roar: intake_open.wav is only 0.1s long (looping it causes a 10Hz buzz on diesels!), so gate off on SUV 4-cyl diesels and Swift
         if (engine.sampleIntakeSrc && engine.sampleIntakeGain) {
           const intakeRate = M.clamp((rpm / 3200) * pitchMult, 0.42, 1.95);
-          const intakeAmt = (running && !isSuv4Diesel) ? M.smoothstep(0.30, 0.95, drv.throttleEffective) * (isOcta ? 0.48 : isDefDiesel ? 0.22 : 0.34) : 0;
+          const intakeAmt = (running && !isSuv4Diesel && !isSwift) ? M.smoothstep(0.30, 0.95, drv.throttleEffective) * (isOcta ? 0.48 : isDefDiesel ? 0.22 : 0.34) : 0;
           engine.sampleIntakeSrc.playbackRate.setTargetAtTime(intakeRate, now, 0.035);
           engine.sampleIntakeGain.gain.setTargetAtTime(intakeAmt, now, 0.04);
         }
 
-        // Overrun exhaust burble: suppressed on all diesels (diesels don't pop/crackle on lift-off)
+        // Overrun exhaust burble: suppressed on all diesels and stock Swift (no throttle-lift crackle/pop)
         if (engine.sampleBurbleSrc && engine.sampleBurbleGain) {
-          const burbleScale = isOcta ? 0.07 : isDiesel ? 0 : 0.24;
+          const burbleScale = isOcta ? 0.07 : (isDiesel || isSwift) ? 0 : 0.24;
           const burbleOn = running && isDecel && rpm > 2500 ? burbleScale * (inCabin ? 0.30 : 1.0) : 0;
           engine.sampleBurbleSrc.playbackRate.setTargetAtTime(M.clamp(rpm / 2900, 0.58, 1.25), now, 0.05);
           engine.sampleBurbleGain.gain.setTargetAtTime(burbleOn, now, 0.06);
@@ -878,7 +883,7 @@
 
         const toneMax = isOcta ? 3900 : isDefDiesel ? 1950 : isFortDiesel ? 1450 : isScorpioDiesel ? 1680 : 3400;
         const toneBase = isOcta ? 420 : isFortDiesel ? 380 : isScorpioDiesel ? 440 : isDefDiesel ? 460 : 520;
-        const decelWarm = (isOcta || isSuv4Diesel) && isDecel ? 0.72 : 1.0;
+        const decelWarm = (isOcta || isSuv4Diesel || isSwift) && isDecel ? 0.76 : 1.0;
         engine.sampleToneFilter.frequency.setTargetAtTime((toneBase + rpmNorm * toneMax * (0.42 + 0.58 * load) * cruiseFactor) * decelWarm, now, 0.045);
         engine.sampleMasterGain.gain.setTargetAtTime(spinAudible ? (isOcta ? 0.68 : 0.64) * limiterMod : 0, now, 0.04);
       }
