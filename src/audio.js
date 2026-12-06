@@ -19,6 +19,7 @@
     { key: "diesel_idle", url: "assets/audio/diesel_idle.mp3", group: "diesel", rpm: 780 },
     { key: "diesel_tdi", url: "assets/audio/diesel_tdi.mp3", group: "diesel", rpm: 1850 },
     { key: "diesel_field", url: "assets/audio/diesel_field.mp3", group: "suv_diesel", rpm: 780 },
+    { key: "s11_police_siren", url: "assets/audio/s11_police_siren.wav", group: "siren", rpm: 0 },
   ];
 
   function computeBandWeights(effRpm, bands) {
@@ -121,6 +122,10 @@
       hornOsc1: null,
       hornOsc2: null,
       hornGain: null,
+      // Police Siren (Scorpio S11 exclusive)
+      sirenSampleBuf: null,
+      sirenSampleSrc: null,
+      sirenSampleGain: null,
       // One-shot & transition state trackers
       lastGear: 1,
       lastIndicatorOn: false,
@@ -242,6 +247,8 @@
           } else if (entry.key === "diesel_tdi") {
             const node = spawnLoop(d.buf, sampleToneFilter);
             engine.sampleDieselLoad = { rpm: entry.rpm, src: node.src, gain: node.gain };
+          } else if (entry.group === "siren") {
+            engine.sirenSampleBuf = d.buf;
           }
         }
 
@@ -982,6 +989,28 @@
 
       // Horn
       engine.hornGain.gain.setTargetAtTime(sim.controls.horn ? 0.18 : 0, now, 0.015);
+
+      // Police Siren (Scorpio S11 exclusive, 6s-13s loop)
+      const sirenOn = !!(sim.spec && sim.spec.id === "mahindra_scorpio_s11" && sim.lighting && sim.lighting.policeSiren);
+      if (sirenOn && engine.sirenSampleBuf && engine.masterGain) {
+        if (!engine.sirenSampleSrc) {
+          const sg = engine.ctx.createGain();
+          sg.gain.setValueAtTime(0.01, now);
+          sg.gain.setTargetAtTime(0.75, now, 0.03);
+          const src = engine.ctx.createBufferSource();
+          src.buffer = engine.sirenSampleBuf;
+          src.loop = true;
+          src.connect(sg).connect(engine.masterGain);
+          src.start(0);
+          engine.sirenSampleSrc = src;
+          engine.sirenSampleGain = sg;
+        }
+      } else if (engine.sirenSampleSrc) {
+        try { engine.sirenSampleSrc.stop(); engine.sirenSampleSrc.disconnect(); } catch (_) {}
+        try { if (engine.sirenSampleGain) engine.sirenSampleGain.disconnect(); } catch (_) {}
+        engine.sirenSampleSrc = null;
+        engine.sirenSampleGain = null;
+      }
 
       // Indicator / Hazard relay click
       const indActive = sim.lighting.leftIndicator || sim.lighting.rightIndicator || sim.lighting.hazards;
