@@ -41,7 +41,6 @@
     // Tracking state (locked to user's chosen shotIdx; never auto-changes)
     let shotIdx    = 0;
     let sweepPhase = 0;
-    let shakeTime  = 0;
     let cutSnap    = false;
 
     // Static drive-by world anchor
@@ -241,24 +240,6 @@
         lx = carPos.x + lookRelX; ly = carPos.y + lookRelY; lz = carPos.z + lookRelZ;
       }
       cy = Math.max(0.42, cy);
-
-      // Realistic camera-rig micro-shake for front_zoom_closeup, rolling_left, and rolling_right
-      if (mode === "tracking") {
-        const sid = SHOTS[shotIdx].id;
-        if (sid === "front_zoom_closeup" || sid === "rolling_left" || sid === "rolling_right") {
-          shakeTime += dt;
-          const spdScale = M.clamp(absSpeed / 110, 0.25, 1.0);
-          const n1 = Math.sin(shakeTime * 21.7) * 0.55 + Math.sin(shakeTime * 37.3 + 1.1) * 0.30 + Math.sin(shakeTime * 53.9 + 2.4) * 0.15;
-          const n2 = Math.sin(shakeTime * 17.3 + 0.7) * 0.55 + Math.sin(shakeTime * 31.1 + 2.1) * 0.30 + Math.sin(shakeTime * 47.7 + 0.4) * 0.15;
-          const amp = (sid === "front_zoom_closeup" ? 0.024 : 0.020) * spdScale;
-          cx += rnx * (n1 * amp * 0.75);
-          cy += n2 * amp;
-          cz += rnz * (n1 * amp * 0.75);
-          lx += rnx * (n1 * amp * 0.45);
-          ly += n2 * amp * 0.55;
-          lz += rnz * (n1 * amp * 0.45);
-        }
-      }
 
       camera.position.set(cx, cy, cz);
       camera.up.set(rnx * bankSmooth, 1, rnz * bankSmooth).normalize();
