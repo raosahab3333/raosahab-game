@@ -6354,6 +6354,16 @@
               origMat.emissiveIntensity = 0.28;
               origMat.needsUpdate = true;
             }
+            if (mName === "vehicle_dash_emissive_opaque" || mName === "vehicle_dash_emissive") {
+              origMat.color.setHex(0xffffff);
+              origMat.vertexColors = false;
+              if (origMat.map) origMat.emissiveMap = origMat.map;
+              origMat.emissive = new THREE.Color(0xffffff);
+              origMat.emissiveIntensity = mName === "vehicle_dash_emissive_opaque" ? 0.72 : 0.45;
+              origMat.roughness = 0.35;
+              origMat.metalness = 0.05;
+              origMat.needsUpdate = true;
+            }
             return origMat;
           };
 
@@ -6366,7 +6376,12 @@
             obj.receiveShadow = false;
 
             const nName = (obj.name || "").toLowerCase();
-            if (nName.includes("lowlod") || nName.includes("slipstream") || nName.includes("neon_") || nName === "overheat" || nName === "overheat_2") {
+            if (nName === "dashboard_9" || nName === "computer_2") {
+              if (obj.geometry && obj.geometry.attributes && obj.geometry.attributes.color) {
+                obj.geometry.deleteAttribute("color");
+              }
+            }
+            if (nName === "dials" || nName.includes("lowlod") || nName.includes("slipstream") || nName.includes("neon_") || nName === "overheat" || nName === "overheat_2") {
               obj.visible = false;
               return;
             }
