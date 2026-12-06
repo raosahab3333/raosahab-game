@@ -6443,6 +6443,10 @@
               obj.visible = false;
               return;
             }
+            if (nName.startsWith("bumper_r") && !Array.isArray(obj.material) && (obj.material.name || "").toLowerCase() === "vehicle_licenseplate") {
+              obj.visible = false;
+              return;
+            }
 
             let pName = nName;
             let cur = obj;
@@ -6620,9 +6624,9 @@
             rawScene.add(frontPlate);
 
             const rearPlate = new THREE.Mesh(plateAssets.plateGeo, plateAssets.plateMats);
-            rearPlate.position.set(0.00144, -0.34692, 2.00881);
-            rearPlate.rotation.x = -0.220;
-            rearPlate.scale.set(0.60, 0.60, 1.0);
+            rearPlate.position.set(0.0, -0.352, 2.014);
+            rearPlate.rotation.x = -0.18;
+            rearPlate.scale.set(0.92, 0.92, 1.0);
             rawScene.add(rearPlate);
           }
 
