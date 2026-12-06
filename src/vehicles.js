@@ -1474,7 +1474,7 @@
       compound: "all_terrain",
       front: {
         radiusM: 0.430,
-        widthM: 0.260,
+        widthM: 0.265,
         verticalStiffnessNPerM: 220000,
         verticalDamping: 540,
         coldPsi: 32,
@@ -1482,7 +1482,7 @@
       },
       rear: {
         radiusM: 0.430,
-        widthM: 0.260,
+        widthM: 0.265,
         verticalStiffnessNPerM: 220000,
         verticalDamping: 540,
         coldPsi: 32,

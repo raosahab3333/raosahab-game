@@ -4476,16 +4476,46 @@
                 const rZ = bb ? (bb.max.z - bb.min.z) * 0.5 : 0;
                 const diam = Math.max(rY, rZ) * 2;
                 if (diam < 0.65) continue;
-                // Normalize any slight ovality (e.g. 0.411 vs 0.406) and center Y/Z at 0 so tyre spins true without wobble
+                // Normalize any slight ovality, widen tyre for muscular stance, and remap inner bead for low-profile 23" alloy
                 if (rY > 0 && rZ > 0) {
                   const rAvg = (rY + rZ) * 0.5;
                   const cY = (bb.max.y + bb.min.y) * 0.5;
                   const cZ = (bb.max.z + bb.min.z) * 0.5;
                   const sy = rAvg / rY;
                   const sz = rAvg / rZ;
-                  ch.scale.set(ch.scale.x, ch.scale.y * sy, ch.scale.z * sz);
+                  ch.scale.set(ch.scale.x * 1.15, ch.scale.y * sy, ch.scale.z * sz);
                   ch.position.y -= cY * sy;
                   ch.position.z -= cZ * sz;
+                  const posAttr = ch.geometry.attributes && ch.geometry.attributes.position;
+                  if (posAttr && !ch.geometry.userData._s11LowProf) {
+                    ch.geometry.userData._s11LowProf = true;
+                    let rMin = Infinity, rMax = 0;
+                    for (let vi = 0; vi < posAttr.count; vi++) {
+                      const dy = (posAttr.getY(vi) - cY) * sy;
+                      const dz = (posAttr.getZ(vi) - cZ) * sz;
+                      const rr = Math.hypot(dy, dz);
+                      if (rr < rMin) rMin = rr;
+                      if (rr > rMax) rMax = rr;
+                    }
+                    const targetBeadR = 0.305;
+                    if (rMin > 0.05 && rMin < targetBeadR && rMax > targetBeadR + 0.05) {
+                      for (let vi = 0; vi < posAttr.count; vi++) {
+                        const dy = (posAttr.getY(vi) - cY) * sy;
+                        const dz = (posAttr.getZ(vi) - cZ) * sz;
+                        const rr = Math.hypot(dy, dz);
+                        if (rr > 0.001 && rr < rMax - 0.002) {
+                          const t = (rr - rMin) / (rMax - rMin);
+                          const newR = targetBeadR + t * (rMax - targetBeadR);
+                          const f = newR / rr;
+                          posAttr.setY(vi, cY + (dy * f) / sy);
+                          posAttr.setZ(vi, cZ + (dz * f) / sz);
+                        }
+                      }
+                      posAttr.needsUpdate = true;
+                      ch.geometry.computeBoundingBox();
+                      ch.geometry.computeBoundingSphere();
+                    }
+                  }
                 }
               }
               mount.add(ch);
@@ -4512,12 +4542,12 @@
           mountWheel(wLR, 2);
           mountWheel(wRR, 3);
 
-          // Load optimized alloy rim GLB ONCE and share geometry/materials across all 4 wheels
+          // Load chrome 5-spoke alloy rim GLB ONCE and share geometry/materials across all 4 wheels
           loadGlbResilient(
             loader,
-            "assets/vehicles/s11_alloy.glb",
-            "Scorpio S11 Alloy",
-            6820000,
+            "assets/vehicles/s11_alloy_5spoke.glb",
+            "Scorpio S11 5-Spoke Chrome Alloy",
+            4988280,
             (alloyGltf) => {
               setModelLoadStatus(null);
               const alloyScene = alloyGltf.scene;
@@ -4532,17 +4562,13 @@
                   m.side = THREE.DoubleSide;
                   if (envTex) {
                     m.envMap = envTex;
-                    m.envMapIntensity = 1.45;
+                    m.envMapIntensity = 2.50;
                   }
-                  const mn = (m.name || "").toLowerCase();
-                  if (mn === "metal_white") {
-                    m.color.setHex(0xd4dae3);
-                    m.metalness = 0.85;
-                    m.roughness = 0.16;
-                  } else {
-                    m.metalness = 0.82;
-                    m.roughness = 0.22;
-                  }
+                  m.color.setHex(0xffffff);
+                  m.metalness = 0.68;
+                  m.roughness = 0.14;
+                  m.emissive = new THREE.Color(0x6b7480);
+                  m.emissiveIntensity = 0.32;
                   m.needsUpdate = true;
                   byMat.set(m.uuid, { mat: m, list: [] });
                 }
@@ -4601,21 +4627,20 @@
               const alloyUnit = new THREE.Group();
               mergedGroup.position.set(-aCtr.x, -aCtr.y, -aCtr.z);
               alloyUnit.add(mergedGroup);
-              const radScale = aSz.x > 0 ? (0.512 / aSz.x) : 0.635;
-              const widthScale = aSz.z > 0 ? (0.242 / aSz.z) : 0.677;
-              alloyUnit.scale.set(radScale, radScale, widthScale);
-              // Rotate so +Z outer face points outward on left (-X) and right (+X),
-              // and mount directly at (0,0,0) of each corner's spinGroup so rim & tyre share the exact spin axis.
+              const radScale = aSz.y > 0 ? (0.625 / aSz.y) : 0.630;
+              const widthScale = aSz.x > 0 ? (0.296 / aSz.x) : 0.593;
+              alloyUnit.scale.set(widthScale, radScale, radScale);
+              // 5spokebest.glb has outer spoke face on -X; orient -X outward on left (-X) and right (+X)
               for (let i = 0; i < 4; i++) {
                 if (corners[i] && corners[i].spinGroup) {
                   const rimClone = alloyUnit.clone(true);
-                  rimClone.rotation.y = (i % 2 === 0) ? -Math.PI / 2 : Math.PI / 2;
+                  rimClone.rotation.y = (i % 2 === 0) ? 0 : Math.PI;
                   corners[i].spinGroup.add(rimClone);
                 }
               }
             },
             (err) => {
-              console.warn("Failed to load s11_alloy.glb:", err);
+              console.warn("Failed to load s11_alloy_5spoke.glb:", err);
             }
           );
 
