@@ -696,11 +696,14 @@
 
       // Profile classification (used for real sample voicing + debug reporting)
       const isFortuner = (spec.modelId === "fortuner_2021") || (spec.id && spec.id.includes("fortuner"));
+      const isCreta = (spec.modelId === "hyundai_creta") || (spec.id && spec.id.includes("creta"));
       const profileId = isV8
         ? "defender_octa_tt_v8"
-        : isDiesel
-          ? (isI6 ? "defender_i6_diesel" : isFortuner ? "fortuner_1gd_diesel" : "scorpio_mhawk_diesel")
-          : "petrol_generic";
+        : isCreta
+          ? "creta_15_tgdi"
+          : isDiesel
+            ? (isI6 ? "defender_i6_diesel" : isFortuner ? "fortuner_1gd_diesel" : "scorpio_mhawk_diesel")
+            : "petrol_generic";
       const isOcta = profileId === "defender_octa_tt_v8";
       const isDefDiesel = profileId === "defender_i6_diesel";
       const isScorpioDiesel = profileId === "scorpio_mhawk_diesel";
@@ -710,7 +713,7 @@
 
       // Camera Acoustic Space: realistic laminated cabin acoustic damping vs exterior open exhaust + orbit distance attenuation
       const inCabin = camModeId === "cockpit";
-      const cabCut = isOcta ? 880 : isFortDiesel ? 580 : isScorpioDiesel ? 640 : isDefDiesel ? 680 : 760;
+      const cabCut = isOcta ? 880 : isCreta ? 840 : isFortDiesel ? 580 : isScorpioDiesel ? 640 : isDefDiesel ? 680 : 760;
       engine.cabinFilter.frequency.setTargetAtTime(inCabin ? cabCut : 14500, now, 0.06);
       const distAtten = camModeId === "orbit" ? 1 / (1 + 0.04 * Math.max(0, camDist - 5)) : inCabin ? 0.78 : 1.0;
       engine.extDistGain.gain.setTargetAtTime(distAtten, now, 0.06);
@@ -794,7 +797,9 @@
               ? (isDecel ? 0.46 : 0.40 + 0.42 * load) * (1 - 0.30 * idleBlend)
               : isSuv4Diesel
                 ? 0
-                : (0.58 + 0.48 * load);
+                : isCreta
+                  ? (isDecel ? 0.42 : 0.52 + 0.46 * load) * (1 - 0.18 * idleBlend)
+                  : (0.58 + 0.48 * load);
           for (let i = 0; i < engine.sampleEngBands.length; i++) {
             const band = engine.sampleEngBands[i];
             const rate = M.clamp(sampleRpm / band.rpm, 0.42, 2.20);
@@ -805,9 +810,9 @@
 
         // Equal-power crossfade across recorded exhaust RPM bands (muted on 4-cyl SUV diesels so no petrol exhaust leaks in)
         if (engine.sampleExhBands.length > 0) {
-          const exhEffRpm = sampleRpm * (isOcta ? 0.74 : isDefDiesel ? 0.88 : 1.04);
+          const exhEffRpm = sampleRpm * (isOcta ? 0.74 : isDefDiesel ? 0.88 : isCreta ? 1.14 : 1.04);
           const wExh = computeBandWeights(exhEffRpm, engine.sampleExhBands);
-          const exhWeight = isOcta ? 1.05 : isDefDiesel ? (isDecel ? 0.62 : 0.48) : isSuv4Diesel ? 0 : 0.68;
+          const exhWeight = isOcta ? 1.05 : isDefDiesel ? (isDecel ? 0.62 : 0.48) : isSuv4Diesel ? 0 : isCreta ? (isDecel ? 0.45 : 0.56) : 0.68;
           const exhMix = exhWeight * (0.40 + 0.80 * load) * cruiseFactor * (inCabin ? 0.68 : 1.0);
           for (let i = 0; i < engine.sampleExhBands.length; i++) {
             const band = engine.sampleExhBands[i];

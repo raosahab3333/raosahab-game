@@ -5258,6 +5258,569 @@
     return parts;
   }
 
+  /**
+   * Build the Hyundai Creta (1.5L Turbo-GDi) from assets/vehicles/hyundai_creta.glb (.gz)
+   * Preserves Atlas White paint, panoramic sunroof, black alloys, red accents, original interior,
+   * hrdash digital instrument cluster with live telemetry, and 4 centered wheels.
+   */
+  function buildCretaModel(carRoot, spec, assets, onReady) {
+    const buildGen = _buildGeneration;
+    const bodyRoot = new THREE.Group();
+    bodyRoot.position.y = spec.chassis.cgHeight;
+    carRoot.add(bodyRoot);
+
+    const chassisPivot = new THREE.Group();
+    chassisPivot.position.y = -spec.chassis.cgHeight;
+    bodyRoot.add(chassisPivot);
+
+    const mechFrameGroup = new THREE.Group();
+    mechFrameGroup.visible = false;
+    bodyRoot.add(mechFrameGroup);
+
+    const bodyTiltGroup = new THREE.Group();
+    chassisPivot.add(bodyTiltGroup);
+
+    const wb = spec.chassis.wheelbase;
+    const frontX = wb * spec.chassis.frontWeightBias;
+    const rearX = -(wb - frontX);
+    const halfF = spec.chassis.trackFront * 0.5;
+    const halfR = spec.chassis.trackRear * 0.5;
+
+    const cornerCoords = [
+      { name: "FL", x: frontX, y: halfF, r: spec.tires.front.radiusM },
+      { name: "FR", x: frontX, y: -halfF, r: spec.tires.front.radiusM },
+      { name: "RL", x: rearX, y: halfR, r: spec.tires.rear.radiusM },
+      { name: "RR", x: rearX, y: -halfR, r: spec.tires.rear.radiusM },
+    ];
+
+    const corners = cornerCoords.map((cc) => {
+      const hubGroup = new THREE.Group();
+      hubGroup.position.set(-cc.y, cc.r, -cc.x);
+      carRoot.add(hubGroup);
+      const knuckleYaw = new THREE.Group();
+      hubGroup.add(knuckleYaw);
+      const knuckleCamber = new THREE.Group();
+      knuckleYaw.add(knuckleCamber);
+      const spinGroup = new THREE.Group();
+      knuckleCamber.add(spinGroup);
+      const rotorMat = new THREE.MeshStandardMaterial({ color: 0x6b7280, metalness: 0.78, roughness: 0.35 });
+      return {
+        hubGroup, knuckleYaw, knuckleCamber, spinGroup, rotorMat,
+        inboardLowerF: { x: 0, y: 0, z: 0 }, inboardLowerR: { x: 0, y: 0, z: 0 },
+        inboardUpperF: { x: 0, y: 0, z: 0 }, inboardUpperR: { x: 0, y: 0, z: 0 },
+        shockTower: { x: 0, y: 0, z: 0 },
+        lowerArmF: new THREE.Object3D(), lowerArmR: new THREE.Object3D(),
+        upperArmF: new THREE.Object3D(), upperArmR: new THREE.Object3D(),
+        coilover: new THREE.Object3D(),
+      };
+    });
+
+    const headMats = [];
+    const drlMats = [];
+    const brakeMats = [];
+    const tailMats = [];
+    const reverseMats = [];
+    const indLeftMats = [];
+    const indRightMats = [];
+    const glassMeshes = [];
+    const shellMeshes = [];
+
+    const clusterCanvas = document.createElement("canvas");
+    clusterCanvas.width = 1024;
+    clusterCanvas.height = 400;
+    const clusterCtx = clusterCanvas.getContext("2d");
+    const clusterTex = new THREE.CanvasTexture(clusterCanvas);
+    clusterTex.encoding = THREE.sRGBEncoding;
+    clusterTex.anisotropy = 4;
+    const cluster = { canvas: clusterCanvas, ctx: clusterCtx, tex: clusterTex, bgImg: null };
+
+    const renderCretaCluster = (p, sim) => {
+      const c = p.cluster;
+      if (!c || !c.ctx || !c.tex || !sim) return;
+      const ctx = c.ctx;
+      const W = c.canvas.width;
+      const H = c.canvas.height;
+      const drv = sim.drivetrain || {};
+
+      if (c.bgImg) {
+        ctx.drawImage(c.bgImg, 0, 0, W, H);
+      } else {
+        ctx.fillStyle = "#060910";
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      // Left Speedometer readout & blue-cyan sweep
+      const spCx = 205, spCy = 215;
+      ctx.fillStyle = "#040812";
+      ctx.beginPath();
+      ctx.arc(spCx, spCy, 74, 0, Math.PI * 2);
+      ctx.fill();
+
+      const spd = Math.max(0, Math.round(sim.speedKmh || 0));
+      const spdFrac = M.clamp(spd / 220, 0, 1);
+      const spAng = (135 + spdFrac * 270) * (Math.PI / 180);
+      ctx.save();
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 6;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.arc(spCx, spCy, 92, 135 * Math.PI / 180, spAng);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "600 66px 'Segoe UI', Arial, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(spd), spCx, spCy - 6);
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "500 18px 'Segoe UI', Arial, sans-serif";
+      ctx.fillText("km/h", spCx, spCy + 38);
+
+      // Right Tachometer readout & gear
+      const rpmCx = 815, rpmCy = 215;
+      ctx.fillStyle = "#040812";
+      ctx.beginPath();
+      ctx.arc(rpmCx, rpmCy, 74, 0, Math.PI * 2);
+      ctx.fill();
+
+      const rpm = drv.rpm || 750;
+      const rpmFrac = M.clamp(rpm / 7000, 0, 1);
+      const rpmAng = (135 + rpmFrac * 270) * (Math.PI / 180);
+      ctx.save();
+      ctx.strokeStyle = rpm > 6000 ? "#ef4444" : "#38bdf8";
+      ctx.lineWidth = 6;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.arc(rpmCx, rpmCy, 92, 135 * Math.PI / 180, rpmAng);
+      ctx.stroke();
+      ctx.restore();
+
+      const gearTxt = drv.gear === -1 ? "R" : drv.gear === 0 ? "N" : (sim.controls && sim.controls.gearboxMode === "manual" ? `M${drv.gear}` : `D${drv.gear}`);
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "600 58px 'Segoe UI', Arial, sans-serif";
+      ctx.fillText(gearTxt, rpmCx, rpmCy - 6);
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "500 17px 'Segoe UI', Arial, sans-serif";
+      ctx.fillText(`${Math.round(rpm)} RPM`, rpmCx, rpmCy + 38);
+
+      // Center MID live info
+      ctx.fillStyle = "rgba(4, 8, 16, 0.90)";
+      ctx.fillRect(365, 118, 294, 190);
+      ctx.fillStyle = "#38bdf8";
+      ctx.font = "600 18px 'Segoe UI', Arial, sans-serif";
+      ctx.fillText(`CRETA · ${(drv.driveMode || "normal").toUpperCase()}`, 512, 152);
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "500 16px 'Segoe UI', Arial, sans-serif";
+      ctx.fillText(`BOOST ${(drv.boostBar || 0).toFixed(2)} bar · ${Math.round(drv.coolantTempC || 86)}°C`, 512, 192);
+      ctx.fillStyle = "#94a3b8";
+      ctx.fillText(`ODO ${(drv.odometerKm || 0).toFixed(1)} km`, 512, 234);
+
+      c.tex.needsUpdate = true;
+    };
+
+    const infotainment = (typeof ApexSim !== "undefined" && ApexSim.ScorpioDisplays)
+      ? ApexSim.ScorpioDisplays.createInfotainmentDisplay()
+      : null;
+
+    let _readyPromise = null;
+    const parts = {
+      bodyRoot,
+      chassisPivot,
+      bodyTiltGroup,
+      mechFrameGroup,
+      ready: () => _readyPromise || Promise.resolve(parts),
+      bodyPaintMat: null,
+      paintMat: null,
+      corners,
+      shellMeshes,
+      glassMeshes,
+      headLightMat: headMats,
+      drlMat: drlMats,
+      brakeLightMat: brakeMats,
+      tailLightMat: tailMats,
+      reverseLightMat: reverseMats,
+      indLeftMat: indLeftMats,
+      indRightMat: indRightMats,
+      steeringWheel: null,
+      steeringAxis: "z",
+      steeringDir: 1,
+      gearStickGroup: new THREE.Group(),
+      cluster,
+      infotainment,
+      clusterPlane: null,
+      infoPlane: null,
+      forceVectorArrows: null,
+      custom: { isScorpioDisplay: true, renderClusterFn: renderCretaCluster },
+    };
+
+    const loader = new THREE.GLTFLoader();
+    setModelLoadStatus("Loading Hyundai Creta 3D model: 0%", 2);
+    _readyPromise = new Promise((resolve, reject) => {
+      loadGlbResilient(
+        loader,
+        "assets/vehicles/hyundai_creta.glb",
+        "Hyundai Creta",
+        34580000,
+        (gltf) => {
+          setModelLoadStatus(null);
+          if (buildGen !== _buildGeneration) {
+            resolve(parts);
+            return;
+          }
+          const rawScene = gltf.scene;
+          bodyTiltGroup.add(rawScene);
+          bodyTiltGroup.position.set(0, 0.03, 0);
+          carRoot.updateMatrixWorld(true);
+
+          const findExact = (name) => {
+            let found = null;
+            rawScene.traverse((o) => {
+              if (!found && (o.name || "").toLowerCase() === name.toLowerCase()) found = o;
+            });
+            return found;
+          };
+
+          const wLF = findExact("wheel_lf_wheel");
+          const wRF = findExact("wheel_rf_wheel");
+          const wLR = findExact("wheel_lr_wheel");
+          const wRR = findExact("wheel_rr_wheel");
+          const steerNode = findExact("steeringwheel");
+
+          const wheelSet = new Set();
+          for (const wn of [wLF, wRF, wLR, wRR]) {
+            if (wn) wn.traverse((o) => wheelSet.add(o));
+          }
+          const steerSet = new Set();
+          if (steerNode) steerNode.traverse((o) => steerSet.add(o));
+
+          const envTex = assets && assets.envTex ? assets.envTex : null;
+          const stealthMat = new THREE.MeshPhysicalMaterial({
+            color: new THREE.Color(spec.color || "#f4f6f8"),
+            metalness: 0.20,
+            roughness: 0.16,
+            clearcoat: 0.96,
+            clearcoatRoughness: 0.06,
+            envMap: envTex,
+            envMapIntensity: 1.25,
+            side: THREE.FrontSide,
+          });
+          stealthMat.userData.scorpioS11BlackTuning = true;
+
+          const clearGlassMat = new THREE.MeshPhysicalMaterial({
+            color: 0x0b1118,
+            transparent: true,
+            opacity: 0.34,
+            metalness: 0.12,
+            roughness: 0.03,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.03,
+            envMap: envTex,
+            envMapIntensity: 1.50,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+          });
+          clearGlassMat.userData.exteriorTintHex = 0x0b1118;
+          clearGlassMat.userData.forceExteriorOpacity = 0.34;
+
+          const lensGlassMat = new THREE.MeshPhysicalMaterial({
+            color: 0x0d1117,
+            transparent: true,
+            opacity: 0.16,
+            metalness: 0.15,
+            roughness: 0.02,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.02,
+            envMap: envTex,
+            envMapIntensity: 1.85,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+          });
+
+          const trimBlackMat = new THREE.MeshStandardMaterial({
+            color: 0x14161a,
+            metalness: 0.18,
+            roughness: 0.42,
+            envMap: envTex,
+            envMapIntensity: 0.85,
+            side: THREE.FrontSide,
+          });
+
+          const rubberBlackMat = new THREE.MeshStandardMaterial({
+            color: 0x16181c,
+            metalness: 0.06,
+            roughness: 0.84,
+            side: THREE.DoubleSide,
+          });
+
+          parts.bodyPaintMat = stealthMat;
+          parts.custom = { stealthMat, clearGlassMat, envReflectiveMats: [stealthMat, clearGlassMat, lensGlassMat, trimBlackMat], interiorMats: [], isScorpioDisplay: true, renderClusterFn: renderCretaCluster };
+
+          const makeLightClone = (origMat, hex) => {
+            const cm = origMat.clone();
+            if (cm.map) cm.emissiveMap = cm.map;
+            cm.emissive = new THREE.Color(hex);
+            cm.emissiveIntensity = 0;
+            cm.side = THREE.FrontSide;
+            return cm;
+          };
+          const lightMatsByNode = new Map();
+          const getLightMat = (key, origMat, hex) => {
+            const cacheKey = key + "_" + origMat.uuid;
+            if (!lightMatsByNode.has(cacheKey)) {
+              lightMatsByNode.set(cacheKey, makeLightClone(origMat, hex));
+            }
+            return lightMatsByNode.get(cacheKey);
+          };
+
+          const handleSingleMat = (obj, origMat, pName, nName) => {
+            const mName = (origMat.name || "").toLowerCase();
+            const samplerDiff = (origMat.userData && origMat.userData.samplers && origMat.userData.samplers.DiffuseSampler || "").toLowerCase();
+
+            if (samplerDiff === "hrdash" && origMat.map && origMat.map.image && !cluster.bgImg) {
+              cluster.bgImg = origMat.map.image;
+            }
+            if (mName === "vehicle_paint1") {
+              return stealthMat;
+            }
+            if (mName === "vehicle_paint2") {
+              origMat.color.setHex(0x14161a);
+              origMat.metalness = 0.35;
+              origMat.roughness = 0.22;
+              if (envTex) { origMat.envMap = envTex; origMat.envMapIntensity = 1.15; }
+              origMat.needsUpdate = true;
+              return origMat;
+            }
+            if (mName === "vehicle_vehglass") {
+              if (nName === "gls" || (nName === "glass" && pName !== "glass")) {
+                return lensGlassMat;
+              }
+              return clearGlassMat;
+            }
+            if (mName === "vehicle_licenseplate" || nName === "plate") {
+              return trimBlackMat;
+            }
+            if (mName === "vehicle_lightsemissive") {
+              if (pName.startsWith("headlight")) {
+                const lm = getLightMat("head", origMat, 0xfff4d6);
+                if (!headMats.includes(lm)) headMats.push(lm);
+                return lm;
+              }
+              if (pName.startsWith("taillight")) {
+                const lm = getLightMat("tail", origMat, 0xff1e1e);
+                if (!tailMats.includes(lm)) tailMats.push(lm);
+                return lm;
+              }
+              if (pName.startsWith("brakelight")) {
+                const lm = getLightMat("brake", origMat, 0xff1a1a);
+                if (!brakeMats.includes(lm)) brakeMats.push(lm);
+                return lm;
+              }
+              if (pName.startsWith("reversinglight")) {
+                const lm = getLightMat("rev", origMat, 0xf8fafc);
+                if (!reverseMats.includes(lm)) reverseMats.push(lm);
+                return lm;
+              }
+              if (pName.startsWith("indicator_l")) {
+                const lm = getLightMat("indL", origMat, 0xff9800);
+                if (!indLeftMats.includes(lm)) indLeftMats.push(lm);
+                return lm;
+              }
+              if (pName.startsWith("indicator_r")) {
+                const lm = getLightMat("indR", origMat, 0xff9800);
+                if (!indRightMats.includes(lm)) indRightMats.push(lm);
+                return lm;
+              }
+            }
+
+            if (!origMat.map) {
+              if (samplerDiff === "vehicle_generic_tyrewallblack") {
+                return rubberBlackMat;
+              }
+              if (samplerDiff === "boot_fabric_d" || mName === "vehicle_paint9") {
+                return trimBlackMat;
+              }
+            }
+
+            if (origMat.roughness !== undefined) {
+              if (mName === "vehicle_interior2" || mName === "vehicle_mesh") {
+                origMat.roughness = Math.max(origMat.roughness || 0.55, 0.45);
+                origMat.metalness = Math.min(origMat.metalness || 0.12, 0.18);
+                if (envTex) { origMat.envMap = envTex; origMat.envMapIntensity = 0.72; }
+                if (!parts.custom.interiorMats.includes(origMat)) parts.custom.interiorMats.push(origMat);
+              }
+              origMat.needsUpdate = true;
+            }
+            return origMat;
+          };
+
+          rawScene.traverse((obj) => {
+            if (!obj.isMesh || !obj.material) return;
+            obj.castShadow = false;
+            obj.receiveShadow = false;
+
+            const nName = (obj.name || "").toLowerCase();
+            if (nName.includes("hr&custo") || nName === "pxs&designs" || nName === "pipes&welds") {
+              obj.visible = false;
+              return;
+            }
+
+            let pName = nName;
+            let cur = obj;
+            while (cur && cur !== rawScene) {
+              const cn = (cur.name || "").toLowerCase();
+              if (
+                cn.startsWith("headlight") || cn.startsWith("taillight") || cn.startsWith("brakelight") ||
+                cn.startsWith("reversinglight") || cn.startsWith("indicator") || cn === "dials" || cn === "plate"
+              ) {
+                pName = cn;
+                break;
+              }
+              cur = cur.parent;
+            }
+
+            if (wheelSet.has(obj)) {
+              const matsArr = Array.isArray(obj.material) ? obj.material : [obj.material];
+              const mapped = matsArr.map((m) => {
+                if (!m) return m;
+                const sd = (m.userData && m.userData.samplers && m.userData.samplers.DiffuseSampler || "").toLowerCase();
+                if (!m.map && sd === "vehicle_generic_tyrewallblack") return rubberBlackMat;
+                m.side = THREE.DoubleSide;
+                m.needsUpdate = true;
+                return m;
+              });
+              obj.material = Array.isArray(obj.material) ? mapped : mapped[0];
+              return;
+            }
+
+            if (Array.isArray(obj.material)) {
+              obj.material = obj.material.map((m) => handleSingleMat(obj, m, pName, nName));
+            } else {
+              obj.material = handleSingleMat(obj, obj.material, pName, nName);
+            }
+
+            if (obj.material === clearGlassMat) {
+              obj.userData.baseGlassOpacity = 0.34;
+              obj.renderOrder = 3;
+              glassMeshes.push(obj);
+            } else if (obj.material === lensGlassMat) {
+              obj.renderOrder = 3;
+              shellMeshes.push(obj);
+            } else if (!steerSet.has(obj) && nName !== "seat" && nName !== "seat1") {
+              shellMeshes.push(obj);
+            }
+          });
+
+          // Mount all 4 wheels cleanly at (0,0,0) of each corner's spinGroup
+          const mountWheel = (wNode, cornerIdx) => {
+            if (!wNode) return;
+            const c = corners[cornerIdx];
+            c.spinGroup.updateMatrixWorld(true);
+            wNode.updateMatrixWorld(true);
+            const wQuat = new THREE.Quaternion();
+            const wScale = new THREE.Vector3();
+            wNode.getWorldQuaternion(wQuat);
+            wNode.getWorldScale(wScale);
+            const mount = new THREE.Group();
+            mount.quaternion.copy(wQuat);
+            mount.scale.copy(wScale);
+            if (wNode.geometry) {
+              const wm = new THREE.Mesh(wNode.geometry, wNode.material);
+              wm.castShadow = false;
+              wm.receiveShadow = false;
+              mount.add(wm);
+            }
+            for (const ch of wNode.children.slice()) {
+              mount.add(ch);
+            }
+            if (wNode.parent) wNode.parent.remove(wNode);
+            c.spinGroup.add(mount);
+          };
+
+          mountWheel(wLF, 0);
+          mountWheel(wRF, 1);
+          mountWheel(wLR, 2);
+          mountWheel(wRR, 3);
+
+          // Wire Steering Wheel pivot
+          if (steerNode && steerNode.parent) {
+            const sParent = steerNode.parent;
+            sParent.updateMatrixWorld(true);
+            const sBox = new THREE.Box3().setFromObject(steerNode);
+            const sCenterW = sBox.getCenter(new THREE.Vector3());
+            const steerPivot = new THREE.Group();
+            steerPivot.position.copy(sParent.worldToLocal(sCenterW.clone()));
+            steerPivot.rotation.x = -0.466;
+            sParent.add(steerPivot);
+            steerPivot.attach(steerNode);
+            parts.steeringWheel = steerPivot;
+            parts.steeringAxis = "z";
+            parts.steeringDir = 1;
+          }
+
+          // Mount Creta Instrument Cluster (hrdash live telemetry) & Infotainment
+          if (cluster && cluster.tex) {
+            const clusterMat = new THREE.MeshStandardMaterial({
+              map: cluster.tex,
+              emissiveMap: cluster.tex,
+              emissive: new THREE.Color(0xffffff),
+              emissiveIntensity: 0.96,
+              roughness: 0.25,
+              metalness: 0.05,
+            });
+            const cPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.11), clusterMat);
+            cPlane.position.set(0.37, 0.315, -0.685);
+            cPlane.rotation.x = -0.18;
+            rawScene.add(cPlane);
+            parts.clusterPlane = cPlane;
+            parts.custom.clusterMat = clusterMat;
+          }
+          if (infotainment && infotainment.tex) {
+            const infoMat = new THREE.MeshStandardMaterial({
+              map: infotainment.tex,
+              emissiveMap: infotainment.tex,
+              emissive: new THREE.Color(0xffffff),
+              emissiveIntensity: 0.94,
+              roughness: 0.24,
+              metalness: 0.05,
+            });
+            const iPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.29, 0.11), infoMat);
+            iPlane.position.set(0.03, 0.315, -0.685);
+            iPlane.rotation.x = -0.18;
+            rawScene.add(iPlane);
+            parts.infoPlane = iPlane;
+            parts.custom.infoMat = infoMat;
+          }
+
+          // Mount IND "RAO 0001" plates front & rear
+          const plateAssets = getIndPlateAssets();
+          if (plateAssets) {
+            const frontPlate = new THREE.Mesh(plateAssets.plateGeo, plateAssets.plateMats);
+            frontPlate.position.set(0.0, -0.26, -2.33);
+            frontPlate.rotation.y = Math.PI;
+            frontPlate.scale.set(0.92, 0.92, 1.0);
+            rawScene.add(frontPlate);
+
+            const rearPlate = new THREE.Mesh(plateAssets.plateGeo, plateAssets.plateMats);
+            rearPlate.position.set(0.0, 0.095, 2.25);
+            rearPlate.rotation.x = -0.10;
+            rearPlate.scale.set(0.96, 1.0, 1.0);
+            rawScene.add(rearPlate);
+          }
+
+          if (typeof onReady === "function") onReady(parts);
+          resolve(parts);
+        },
+        (err) => {
+          setModelLoadStatus("Failed to load Hyundai Creta — please refresh", 100);
+          console.error("Failed to load hyundai_creta.glb:", err);
+          reject(err);
+        }
+      );
+    });
+    return parts;
+  }
+
   const REGISTRY = {
     scorpio_n: buildScorpioNModel,
     defender_110: buildDefenderModel,
@@ -5266,6 +5829,7 @@
     mahindra_thar_roxx: buildTharRoxxModel,
     mahindra_scorpio_s11: buildScorpioS11Model,
     mahindra_xuv_7xo: buildXuv7xoModel,
+    hyundai_creta: buildCretaModel,
   };
 
   function buildVehicleModel(carRoot, spec, assets, onReady) {

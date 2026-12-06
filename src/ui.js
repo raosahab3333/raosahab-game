@@ -345,6 +345,7 @@
           ...(ApexSim.VEHICLES.mahindra_thar_roxx ? [{ id: "mahindra_thar_roxx", label: "THAR ROXX 4x4", tag: "4X4 MOD · 177 PS" }] : []),
           ...(ApexSim.VEHICLES.mahindra_scorpio_s11 ? [{ id: "mahindra_scorpio_s11", label: "SCORPIO S11", tag: "RWD · 132 PS" }] : []),
           ...(ApexSim.VEHICLES.mahindra_xuv_7xo ? [{ id: "mahindra_xuv_7xo", label: "XUV 7XO", tag: "AWD · 185 PS" }] : []),
+          ...(ApexSim.VEHICLES.hyundai_creta ? [{ id: "hyundai_creta", label: "CRETA", tag: "TURBO · 160 PS" }] : []),
         ];
         for (const ch of choices) {
           const vSpec = ApexSim.VEHICLES[ch.id];
@@ -524,6 +525,27 @@
         card.querySelector("button").addEventListener("click", () => {
           if (els.vehicleCatalog.dataset.justDragged) return;
           if (callbacks.onSelectVehicle) callbacks.onSelectVehicle(xuv7xo.id);
+        });
+        els.vehicleCatalog.appendChild(card);
+      }
+
+      // 8. Hyundai Creta Card
+      const creta = ApexSim.VEHICLES.hyundai_creta;
+      if (creta) {
+        const isActive = currentCatalogVehicleId === creta.id;
+        const card = document.createElement("div");
+        card.className = `veh-card ${isActive ? "active" : ""}`;
+        card.innerHTML = `
+          <div class="veh-card-head">
+            <span class="veh-card-title-wrap">${suvThumbSvg(creta.accentColor)}<strong>${creta.name}</strong></span>
+            <button class="veh-eng-btn ${isActive ? "active" : ""}" data-vid="${creta.id}">${isActive ? "ACTIVE" : "SELECT & DRIVE"}</button>
+          </div>
+          <div class="veh-card-sub">${creta.subtitle}</div>
+          <div class="veh-card-meta">Length ${creta.dimensions.lengthMm} mm · Wheelbase ${creta.dimensions.wheelbaseMm} mm · Mass ${creta.chassis.massKg} kg · 7-Spd DCT · RHD Cockpit</div>
+        `;
+        card.querySelector("button").addEventListener("click", () => {
+          if (els.vehicleCatalog.dataset.justDragged) return;
+          if (callbacks.onSelectVehicle) callbacks.onSelectVehicle(creta.id);
         });
         els.vehicleCatalog.appendChild(card);
       }
