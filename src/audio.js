@@ -121,6 +121,10 @@
       hornOsc1: null,
       hornOsc2: null,
       hornGain: null,
+      // Police Siren (Scorpio S11 exclusive)
+      sirenOsc1: null,
+      sirenOsc2: null,
+      sirenGain: null,
       // One-shot & transition state trackers
       lastGear: 1,
       lastIndicatorOn: false,
@@ -534,6 +538,28 @@
       engine.hornOsc1 = hornOsc1;
       engine.hornOsc2 = hornOsc2;
       engine.hornGain = hornGain;
+
+      // Police Siren (Scorpio S11 exclusive alternating high-low)
+      const sirenOsc1 = ctx.createOscillator();
+      sirenOsc1.type = "sawtooth";
+      sirenOsc1.frequency.value = 660;
+      const sirenOsc2 = ctx.createOscillator();
+      sirenOsc2.type = "triangle";
+      sirenOsc2.frequency.value = 665;
+      const sirenFilter = ctx.createBiquadFilter();
+      sirenFilter.type = "bandpass";
+      sirenFilter.frequency.value = 980;
+      sirenFilter.Q.value = 0.9;
+      const sirenGain = ctx.createGain();
+      sirenGain.gain.value = 0;
+      sirenOsc1.connect(sirenFilter);
+      sirenOsc2.connect(sirenFilter);
+      sirenFilter.connect(sirenGain).connect(master);
+      sirenOsc1.start();
+      sirenOsc2.start();
+      engine.sirenOsc1 = sirenOsc1;
+      engine.sirenOsc2 = sirenOsc2;
+      engine.sirenGain = sirenGain;
 
       engine.enabled = true;
       loadSampleLoops(ctx);
@@ -982,6 +1008,19 @@
 
       // Horn
       engine.hornGain.gain.setTargetAtTime(sim.controls.horn ? 0.18 : 0, now, 0.015);
+
+      // Police Siren (Scorpio S11 exclusive)
+      if (engine.sirenGain) {
+        const sirenOn = !!(sim.spec && sim.spec.id === "mahindra_scorpio_s11" && sim.lighting && sim.lighting.policeSiren);
+        if (sirenOn) {
+          const hi = ((now * 1.85) % 1.0) < 0.5;
+          engine.sirenOsc1.frequency.setTargetAtTime(hi ? 920 : 660, now, 0.016);
+          engine.sirenOsc2.frequency.setTargetAtTime(hi ? 927 : 666, now, 0.016);
+          engine.sirenGain.gain.setTargetAtTime(0.24, now, 0.02);
+        } else {
+          engine.sirenGain.gain.setTargetAtTime(0, now, 0.025);
+        }
+      }
 
       // Indicator / Hazard relay click
       const indActive = sim.lighting.leftIndicator || sim.lighting.rightIndicator || sim.lighting.hazards;

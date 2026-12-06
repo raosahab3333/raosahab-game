@@ -661,6 +661,37 @@
       setEmissive(parts.indLeftMat, (leftOn && blinkOn) ? 3.4 : 0.0);
       setEmissive(parts.indRightMat, (rightOn && blinkOn) ? 3.4 : 0.0);
 
+      // Scorpio S11 Red/Blue Police Grille Strobe Flasher
+      if (parts.custom && parts.custom.policeStrobe) {
+        const ps = parts.custom.policeStrobe;
+        if (sim.lighting && sim.lighting.policeStrobe) {
+          const cyc = (performance.now() * 0.0032) % 1.0;
+          const rOn = (cyc < 0.12) || (cyc >= 0.18 && cyc < 0.30);
+          const bOn = (cyc >= 0.50 && cyc < 0.62) || (cyc >= 0.68 && cyc < 0.80);
+          ps.redMat.emissiveIntensity = rOn ? 6.5 : 0.0;
+          ps.blueMat.emissiveIntensity = bOn ? 6.5 : 0.0;
+          ps.redGlow.opacity = rOn ? 0.65 : 0.0;
+          ps.blueGlow.opacity = bOn ? 0.65 : 0.0;
+          if (ps.pointLight) {
+            if (rOn) {
+              ps.pointLight.color.setHex(0xff1a1a);
+              ps.pointLight.intensity = 4.5;
+            } else if (bOn) {
+              ps.pointLight.color.setHex(0x1a75ff);
+              ps.pointLight.intensity = 4.5;
+            } else {
+              ps.pointLight.intensity = 0;
+            }
+          }
+        } else {
+          ps.redMat.emissiveIntensity = 0;
+          ps.blueMat.emissiveIntensity = 0;
+          ps.redGlow.opacity = 0;
+          ps.blueGlow.opacity = 0;
+          if (ps.pointLight) ps.pointLight.intensity = 0;
+        }
+      }
+
       // 3D Winch Cable Visualization
       if (sim.winch && sim.winch.active && sim.winch.anchorWorld) {
         const bIso = M.vec3Add(posePos, M.quatRotateVec(poseQuat, { x: sim.spec.style.length * 0.48, y: 0, z: -0.15 }));

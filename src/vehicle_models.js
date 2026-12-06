@@ -4663,6 +4663,55 @@
             parts.steeringDir = 1;
           }
 
+          // Compact Red & Blue Police Grille LED Strobe Modules (Scorpio S11 exclusive)
+          const strobeGroup = new THREE.Group();
+          const housingMat = new THREE.MeshStandardMaterial({ color: 0x111418, roughness: 0.45, metalness: 0.35 });
+          const redLedMat = new THREE.MeshStandardMaterial({ color: 0x3b0808, emissive: 0xff1111, emissiveIntensity: 0, roughness: 0.2, metalness: 0.1 });
+          const blueLedMat = new THREE.MeshStandardMaterial({ color: 0x08193b, emissive: 0x1a75ff, emissiveIntensity: 0, roughness: 0.2, metalness: 0.1 });
+          const glowCanvas = document.createElement("canvas");
+          glowCanvas.width = 64;
+          glowCanvas.height = 64;
+          const gCtx = glowCanvas.getContext("2d");
+          const grad = gCtx.createRadialGradient(32, 32, 2, 32, 32, 30);
+          grad.addColorStop(0, "rgba(255,255,255,0.95)");
+          grad.addColorStop(0.35, "rgba(255,255,255,0.45)");
+          grad.addColorStop(1, "rgba(255,255,255,0)");
+          gCtx.fillStyle = grad;
+          gCtx.fillRect(0, 0, 64, 64);
+          const glowTex = new THREE.CanvasTexture(glowCanvas);
+          const redGlowMat = new THREE.MeshBasicMaterial({ map: glowTex, color: 0xff2222, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+          const blueGlowMat = new THREE.MeshBasicMaterial({ map: glowTex, color: 0x2288ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+          const podGeo = new THREE.BoxGeometry(0.18, 0.042, 0.036);
+          const ledGeo = new THREE.BoxGeometry(0.156, 0.028, 0.014);
+          const glowGeo = new THREE.PlaneGeometry(0.42, 0.24);
+
+          const makeStrobePod = (xPos, ledMat, glowMat) => {
+            const pod = new THREE.Group();
+            pod.position.set(xPos, 0.185, -2.29);
+            const housing = new THREE.Mesh(podGeo, housingMat);
+            const led = new THREE.Mesh(ledGeo, ledMat);
+            led.position.z = -0.016;
+            const glow = new THREE.Mesh(glowGeo, glowMat);
+            glow.position.z = -0.028;
+            glow.rotation.y = Math.PI;
+            pod.add(housing, led, glow);
+            strobeGroup.add(pod);
+          };
+          makeStrobePod(-0.24, redLedMat, redGlowMat);
+          makeStrobePod(0.24, blueLedMat, blueGlowMat);
+
+          const strobeLight = new THREE.PointLight(0xff1a1a, 0, 8.5, 1.8);
+          strobeLight.position.set(0, 0.185, -2.50);
+          strobeGroup.add(strobeLight);
+          carRoot.add(strobeGroup);
+          parts.custom.policeStrobe = {
+            redMat: redLedMat,
+            blueMat: blueLedMat,
+            redGlow: redGlowMat,
+            blueGlow: blueGlowMat,
+            pointLight: strobeLight,
+          };
+
           if (typeof onReady === "function") onReady(parts);
           resolve(parts);
         },
