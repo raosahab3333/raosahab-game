@@ -4483,12 +4483,12 @@
                   const cZ = (bb.max.z + bb.min.z) * 0.5;
                   const sy = rAvg / rY;
                   const sz = rAvg / rZ;
-                  ch.scale.set(ch.scale.x * 1.15, ch.scale.y * sy, ch.scale.z * sz);
+                  ch.scale.set(ch.scale.x * 1.18, ch.scale.y * sy, ch.scale.z * sz);
                   ch.position.y -= cY * sy;
                   ch.position.z -= cZ * sz;
                   const posAttr = ch.geometry.attributes && ch.geometry.attributes.position;
-                  if (posAttr && !ch.geometry.userData._s11LowProf) {
-                    ch.geometry.userData._s11LowProf = true;
+                  if (posAttr && !ch.geometry.userData._s11LowProf2) {
+                    ch.geometry.userData._s11LowProf2 = true;
                     let rMin = Infinity, rMax = 0;
                     for (let vi = 0; vi < posAttr.count; vi++) {
                       const dy = (posAttr.getY(vi) - cY) * sy;
@@ -4497,7 +4497,7 @@
                       if (rr < rMin) rMin = rr;
                       if (rr > rMax) rMax = rr;
                     }
-                    const targetBeadR = 0.305;
+                    const targetBeadR = 0.330 / Math.max(0.5, wScale.y || 1);
                     if (rMin > 0.05 && rMin < targetBeadR && rMax > targetBeadR + 0.05) {
                       for (let vi = 0; vi < posAttr.count; vi++) {
                         const dy = (posAttr.getY(vi) - cY) * sy;
@@ -4559,18 +4559,19 @@
                 if (!o.isMesh || !o.material || !o.geometry) return;
                 const m = o.material;
                 if (!byMat.has(m.uuid)) {
-                  m.side = THREE.DoubleSide;
-                  if (envTex) {
-                    m.envMap = envTex;
-                    m.envMapIntensity = 2.50;
-                  }
-                  m.color.setHex(0xffffff);
-                  m.metalness = 0.68;
-                  m.roughness = 0.14;
-                  m.emissive = new THREE.Color(0x6b7480);
-                  m.emissiveIntensity = 0.32;
-                  m.needsUpdate = true;
-                  byMat.set(m.uuid, { mat: m, list: [] });
+                  const chromeMat = new THREE.MeshPhysicalMaterial({
+                    color: 0xe6ecf5,
+                    metalness: 0.88,
+                    roughness: 0.08,
+                    clearcoat: 1.0,
+                    clearcoatRoughness: 0.04,
+                    envMap: envTex || null,
+                    envMapIntensity: 3.2,
+                    emissive: new THREE.Color(0x94a3b8),
+                    emissiveIntensity: 0.06,
+                    side: THREE.DoubleSide,
+                  });
+                  byMat.set(m.uuid, { mat: chromeMat, list: [] });
                 }
                 byMat.get(m.uuid).list.push(o);
               });
@@ -4627,8 +4628,8 @@
               const alloyUnit = new THREE.Group();
               mergedGroup.position.set(-aCtr.x, -aCtr.y, -aCtr.z);
               alloyUnit.add(mergedGroup);
-              const radScale = aSz.y > 0 ? (0.625 / aSz.y) : 0.630;
-              const widthScale = aSz.x > 0 ? (0.296 / aSz.x) : 0.593;
+              const radScale = aSz.y > 0 ? (0.676 / aSz.y) : 0.681;
+              const widthScale = aSz.x > 0 ? (0.305 / aSz.x) : 0.611;
               alloyUnit.scale.set(widthScale, radScale, radScale);
               // 5spokebest.glb has outer spoke face on -X; orient -X outward on left (-X) and right (+X)
               for (let i = 0; i < 4; i++) {
