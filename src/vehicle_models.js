@@ -6272,19 +6272,27 @@
             side: THREE.FrontSide,
           });
 
-          const makeLightClone = (origMat, hex) => {
+          const makeLightClone = (origMat, hex, baseHex) => {
             const cm = origMat.clone();
-            if (cm.map) cm.emissiveMap = cm.map;
+            cm.vertexColors = false;
+            const sd = (origMat.userData && origMat.userData.samplers && origMat.userData.samplers.DiffuseSampler || "").toLowerCase();
+            if (sd === "blank_normal") {
+              cm.map = null;
+              cm.emissiveMap = null;
+            } else if (cm.map) {
+              cm.emissiveMap = cm.map;
+            }
+            if (baseHex !== undefined) cm.color.setHex(baseHex);
             cm.emissive = new THREE.Color(hex);
             cm.emissiveIntensity = 0;
             cm.side = THREE.FrontSide;
             return cm;
           };
           const lightMatsByNode = new Map();
-          const getLightMat = (key, origMat, hex) => {
+          const getLightMat = (key, origMat, hex, baseHex) => {
             const cacheKey = key + "_" + origMat.uuid;
             if (!lightMatsByNode.has(cacheKey)) {
-              lightMatsByNode.set(cacheKey, makeLightClone(origMat, hex));
+              lightMatsByNode.set(cacheKey, makeLightClone(origMat, hex, baseHex));
             }
             return lightMatsByNode.get(cacheKey);
           };
@@ -6303,7 +6311,7 @@
               return origMat;
             }
             if (mName === "vehicle_vehglass") {
-              if (samplerDiff === "red" || nName.includes("light")) return lensGlassMat;
+              if (samplerDiff === "red") return lensGlassMat;
               return clearGlassMat;
             }
             if (mName === "vehicle_licenseplate") return trimBlackMat;
@@ -6319,27 +6327,27 @@
                 return lm;
               }
               if (pName.startsWith("taillight")) {
-                const lm = getLightMat("tail", origMat, 0xff1e1e);
+                const lm = getLightMat("tail", origMat, 0xff1e1e, 0x8b1111);
                 if (!tailMats.includes(lm)) tailMats.push(lm);
                 return lm;
               }
               if (pName.startsWith("brakelight")) {
-                const lm = getLightMat("brake", origMat, 0xff1a1a);
+                const lm = getLightMat("brake", origMat, 0xff1a1a, 0x991111);
                 if (!brakeMats.includes(lm)) brakeMats.push(lm);
                 return lm;
               }
               if (pName.startsWith("reversinglight")) {
-                const lm = getLightMat("rev", origMat, 0xf8fafc);
+                const lm = getLightMat("rev", origMat, 0xf8fafc, 0xe2e8f0);
                 if (!reverseMats.includes(lm)) reverseMats.push(lm);
                 return lm;
               }
               if (pName.startsWith("indicator_l")) {
-                const lm = getLightMat("indL", origMat, 0xff9800);
+                const lm = getLightMat("indL", origMat, 0xff9800, 0xb45309);
                 if (!indLeftMats.includes(lm)) indLeftMats.push(lm);
                 return lm;
               }
               if (pName.startsWith("indicator_r")) {
-                const lm = getLightMat("indR", origMat, 0xff9800);
+                const lm = getLightMat("indR", origMat, 0xff9800, 0xb45309);
                 if (!indRightMats.includes(lm)) indRightMats.push(lm);
                 return lm;
               }
@@ -6612,59 +6620,10 @@
             rawScene.add(frontPlate);
 
             const rearPlate = new THREE.Mesh(plateAssets.plateGeo, plateAssets.plateMats);
-            rearPlate.position.set(0.0, -0.425, 2.045);
-            rearPlate.rotation.x = -0.08;
-            rearPlate.scale.set(0.92, 0.92, 1.0);
+            rearPlate.position.set(0.00144, -0.34692, 2.00881);
+            rearPlate.rotation.x = -0.220;
+            rearPlate.scale.set(0.60, 0.60, 1.0);
             rawScene.add(rearPlate);
-          }
-
-          // Personalised rear name plate fitted inside the black rectangular plate above RAO 0001
-          {
-            const npCanvas = document.createElement("canvas");
-            npCanvas.width = 1024;
-            npCanvas.height = 384;
-            const npCtx = npCanvas.getContext("2d");
-            const bgGrad = npCtx.createLinearGradient(0, 0, 0, 384);
-            bgGrad.addColorStop(0, "#15181e");
-            bgGrad.addColorStop(0.5, "#0d0f13");
-            bgGrad.addColorStop(1, "#181b22");
-            npCtx.fillStyle = bgGrad;
-            npCtx.fillRect(0, 0, 1024, 384);
-            npCtx.strokeStyle = "rgba(210, 220, 235, 0.45)";
-            npCtx.lineWidth = 6;
-            npCtx.strokeRect(14, 14, 996, 356);
-            npCtx.textAlign = "center";
-            npCtx.textBaseline = "middle";
-            npCtx.font = "900 104px 'Segoe UI', Arial, sans-serif";
-            // Subtle drop shadow for 3D depth
-            npCtx.fillStyle = "rgba(0, 0, 0, 0.85)";
-            npCtx.fillText("VISHAL YADAV", 514, 158);
-            // Brushed silver-white metallic gradient fill
-            const txtGrad = npCtx.createLinearGradient(0, 94, 0, 214);
-            txtGrad.addColorStop(0, "#ffffff");
-            txtGrad.addColorStop(0.45, "#e2e8f0");
-            txtGrad.addColorStop(1, "#cbd5e1");
-            npCtx.fillStyle = txtGrad;
-            npCtx.fillText("VISHAL YADAV", 512, 154);
-            const npTex = new THREE.CanvasTexture(npCanvas);
-            npTex.encoding = THREE.sRGBEncoding;
-            npTex.anisotropy = 8;
-            npTex.needsUpdate = true;
-            const swiftNamePlateMat = new THREE.MeshStandardMaterial({
-              map: npTex,
-              emissiveMap: npTex,
-              emissive: new THREE.Color(0xe2e8f0),
-              emissiveIntensity: 0.16,
-              roughness: 0.28,
-              metalness: 0.55,
-              envMap: envTex,
-              envMapIntensity: 1.1,
-            });
-            const namePlateMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.292, 0.106), swiftNamePlateMat);
-            namePlateMesh.position.set(0.00144, -0.34812, 2.00344);
-            namePlateMesh.rotation.x = -0.220;
-            rawScene.add(namePlateMesh);
-            parts.custom.swiftNamePlateMat = swiftNamePlateMat;
           }
 
           if (typeof onReady === "function") onReady(parts);

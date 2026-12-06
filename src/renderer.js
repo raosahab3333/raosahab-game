@@ -810,9 +810,6 @@
               bm.emissiveIntensity = isOpaque ? opaqueEm : transEm;
             }
           }
-          if (parts.custom.swiftNamePlateMat) {
-            parts.custom.swiftNamePlateMat.emissiveIntensity = hlOn ? 0.35 : (drlOn ? 0.16 : 0.06);
-          }
         }
         state.screenFrameCounter++;
         if (parts.custom && parts.custom.isScorpioDisplay && ApexSim.ScorpioDisplays) {
