@@ -1900,7 +1900,7 @@
       tightDist: 4.0,
       tightHeight: 1.56,
       hoodOffset: { x: 0.62, y: 0, z: 0.44 },
-      cockpitOffset: { x: -0.03, y: -0.415, z: 0.55 },
+      cockpitOffset: { x: 0.04, y: -0.415, z: 0.71 },
       steeringWheelPos: { x: 0.44, y: -0.415, z: 0.27 },
     },
   };

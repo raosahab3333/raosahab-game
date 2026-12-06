@@ -5696,15 +5696,15 @@
               cur = cur.parent;
             }
 
-            // Raise ONLY the RHD driver's seat vertically by +7 cm (0.07 m)
-            if ((nName === "seat" || nName === "seat1") && obj.geometry && obj.geometry.attributes && obj.geometry.attributes.position) {
+            // Raise ONLY the RHD driver's seat (seat1) vertically by +23 cm total (+16 cm above previous +7 cm)
+            if (nName === "seat1" && obj.geometry && obj.geometry.attributes && obj.geometry.attributes.position) {
               const pos = obj.geometry.attributes.position;
               let raised = false;
               for (let vi = 0; vi < pos.count; vi++) {
                 const vx = pos.getX(vi);
                 const vz = pos.getZ(vi);
                 if (vx > 0.12 && vz < 0.45) {
-                  pos.setY(vi, pos.getY(vi) + 0.07);
+                  pos.setY(vi, pos.getY(vi) + 0.23);
                   raised = true;
                 }
               }
@@ -5726,11 +5726,19 @@
                   m.roughness = 0.70;
                   m.metalness = 0.08;
                   if (envTex) { m.envMap = envTex; m.envMapIntensity = 0.70; }
-                } else if (sd === "black" || sd === "gta_chrome" || sd === "brake_disk") {
-                  m.color.setHex(sd === "black" ? 0x2a2f3a : 0xd8dee6);
-                  m.roughness = 0.24;
-                  m.metalness = 0.74;
-                  if (envTex) { m.envMap = envTex; m.envMapIntensity = 1.45; }
+                } else if (sd === "black") {
+                  m.map = null;
+                  m.color.setHex(0x4b5361);
+                  m.roughness = 0.28;
+                  m.metalness = 0.58;
+                  m.emissive = new THREE.Color(0x181c24);
+                  m.emissiveIntensity = 0.16;
+                  if (envTex) { m.envMap = envTex; m.envMapIntensity = 1.70; }
+                } else if (sd === "gta_chrome" || sd === "brake_disk") {
+                  m.color.setHex(0xdce2ea);
+                  m.roughness = 0.20;
+                  m.metalness = 0.80;
+                  if (envTex) { m.envMap = envTex; m.envMapIntensity = 1.75; }
                 } else if (sd === "redhr") {
                   m.roughness = 0.28;
                   m.metalness = 0.20;
