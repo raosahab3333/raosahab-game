@@ -3332,6 +3332,51 @@
             interiorMeshes.push(bCluster);
           }
 
+          // Compact Red & Blue Police Grille LED Strobe Modules (Bolero grille center)
+          const bStrobeGrp = new THREE.Group();
+          const bHousingMat = new THREE.MeshStandardMaterial({ color: 0x111418, roughness: 0.45, metalness: 0.35 });
+          const bRedLedMat = new THREE.MeshStandardMaterial({ color: 0x3b0808, emissive: 0xff1111, emissiveIntensity: 0, roughness: 0.2, metalness: 0.1 });
+          const bBlueLedMat = new THREE.MeshStandardMaterial({ color: 0x08193b, emissive: 0x1a75ff, emissiveIntensity: 0, roughness: 0.2, metalness: 0.1 });
+          const bGlowCvs = document.createElement("canvas");
+          bGlowCvs.width = 64; bGlowCvs.height = 64;
+          const bgCtx = bGlowCvs.getContext("2d");
+          const bGrad = bgCtx.createRadialGradient(32, 32, 2, 32, 32, 30);
+          bGrad.addColorStop(0, "rgba(255,255,255,0.95)");
+          bGrad.addColorStop(0.35, "rgba(255,255,255,0.45)");
+          bGrad.addColorStop(1, "rgba(255,255,255,0)");
+          bgCtx.fillStyle = bGrad; bgCtx.fillRect(0, 0, 64, 64);
+          const bGlowTex = new THREE.CanvasTexture(bGlowCvs);
+          const bRedGlowMat = new THREE.MeshBasicMaterial({ map: bGlowTex, color: 0xff2222, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+          const bBlueGlowMat = new THREE.MeshBasicMaterial({ map: bGlowTex, color: 0x2288ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+          const bPodGeo = new THREE.BoxGeometry(0.145, 0.046, 0.036);
+          const bLedGeo = new THREE.BoxGeometry(0.128, 0.032, 0.016);
+          const bGlowGeo = new THREE.PlaneGeometry(0.36, 0.22);
+          const makeBoleroPod = (xPos, ledMat, glowMat) => {
+            const pod = new THREE.Group();
+            pod.position.set(xPos, 0.065, -2.14);
+            const housing = new THREE.Mesh(bPodGeo, bHousingMat);
+            const led = new THREE.Mesh(bLedGeo, ledMat);
+            led.position.z = -0.016;
+            const glow = new THREE.Mesh(bGlowGeo, glowMat);
+            glow.position.z = -0.028;
+            glow.rotation.y = Math.PI;
+            pod.add(housing, led, glow);
+            bStrobeGrp.add(pod);
+          };
+          makeBoleroPod(-0.085, bBlueLedMat, bBlueGlowMat);
+          makeBoleroPod(0.085, bRedLedMat, bRedGlowMat);
+          const bStrobeLight = new THREE.PointLight(0xff1a1a, 0, 8.5, 1.8);
+          bStrobeLight.position.set(0, 0.0, -2.32);
+          bStrobeGrp.add(bStrobeLight);
+          carRoot.add(bStrobeGrp);
+          parts.custom.policeStrobe = {
+            redMat: bRedLedMat,
+            blueMat: bBlueLedMat,
+            redGlow: bRedGlowMat,
+            blueGlow: bBlueGlowMat,
+            pointLight: bStrobeLight,
+          };
+
           if (typeof onReady === "function") onReady(parts);
           resolve(parts);
         },

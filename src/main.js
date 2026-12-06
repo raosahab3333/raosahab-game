@@ -310,7 +310,7 @@
         refreshHUD();
       },
       onCycleLights() {
-        if (sim.spec.id === "mahindra_scorpio_s11") {
+        if (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero") {
           sim.lighting.policeStrobe = !sim.lighting.policeStrobe;
           sim.lighting.headlights = 0;
         } else {
@@ -376,7 +376,7 @@
       onHornHold(down) {
         const was = touchState.horn;
         touchState.horn = !!down;
-        if (down && !was && sim.spec.id === "mahindra_scorpio_s11") {
+        if (down && !was && (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero")) {
           sim.lighting.policeSiren = !sim.lighting.policeSiren;
         }
       },
@@ -397,7 +397,7 @@
       onTouchInput(name, down) {
         const was = !!touchState[name];
         touchState[name] = !!down;
-        if (name === "horn" && down && !was && sim.spec.id === "mahindra_scorpio_s11") {
+        if (name === "horn" && down && !was && (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero")) {
           sim.lighting.policeSiren = !sim.lighting.policeSiren;
         }
       },
@@ -697,7 +697,7 @@
           ApexSim.Physics.resetToZone(sim, currentZoneId);
           refreshHUD();
         } else if (code === keybinds.lights) {
-          if (sim.spec.id === "mahindra_scorpio_s11") {
+          if (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero") {
             sim.lighting.policeStrobe = !sim.lighting.policeStrobe;
             sim.lighting.headlights = 0;
           } else {
@@ -715,7 +715,7 @@
         } else if (code === keybinds.hazard) {
           sim.lighting.hazards = !sim.lighting.hazards;
           refreshHUD();
-        } else if (code === keybinds.horn && sim.spec.id === "mahindra_scorpio_s11") {
+        } else if (code === keybinds.horn && (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero")) {
           sim.lighting.policeSiren = !sim.lighting.policeSiren;
         } else if (code === keybinds.pause) {
           sim.paused = !sim.paused;
@@ -938,7 +938,7 @@
         }
       }
 
-      const isS11 = sim.spec.id === "mahindra_scorpio_s11";
+      const isS11 = sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero";
       const hornOut = isS11 ? false : horn;
 
       const hasAnyInput = rawThrottle !== 0 || rawBrake !== 0 || rawSteer !== 0 || handbrake !== 0 || horn || sim.cruiseControl.enabled;
