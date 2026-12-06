@@ -93,7 +93,7 @@
         handbrake: 0,
         clutch: 0,
         steer: 0,
-        gearboxMode: spec.drivetrain.transmissionType === "torque_converter_auto" ? "auto" : "manual",
+        gearboxMode: (spec.drivetrain.transmissionType === "torque_converter_auto" || spec.drivetrain.transmissionType === "dct") ? "auto" : "manual",
         autoClutch: true,
         autoBlip: true,
         steerAssist: true,
@@ -278,7 +278,7 @@
       coolingMult: 1.0,
       exhaustType: "stock",
       // Drive & Transmission
-      gearboxMode: spec.drivetrain.transmissionType === "torque_converter_auto" ? "auto" : "manual",
+      gearboxMode: (spec.drivetrain.transmissionType === "torque_converter_auto" || spec.drivetrain.transmissionType === "dct") ? "auto" : "manual",
       gear1Ratio: r[1] || 4.17,
       gear2Ratio: r[2] || 2.34,
       gear3Ratio: r[3] || 1.52,

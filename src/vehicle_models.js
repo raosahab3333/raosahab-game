@@ -5470,7 +5470,7 @@
           }
           const rawScene = gltf.scene;
           bodyTiltGroup.add(rawScene);
-          bodyTiltGroup.position.set(0, 0.03, 0);
+          bodyTiltGroup.position.set(0, 0.015, 0.01);
           carRoot.updateMatrixWorld(true);
 
           const findExact = (name) => {
@@ -5497,12 +5497,12 @@
           const envTex = assets && assets.envTex ? assets.envTex : null;
           const stealthMat = new THREE.MeshPhysicalMaterial({
             color: new THREE.Color(spec.color || "#f4f6f8"),
-            metalness: 0.20,
-            roughness: 0.16,
-            clearcoat: 0.96,
-            clearcoatRoughness: 0.06,
+            metalness: 0.16,
+            roughness: 0.14,
+            clearcoat: 0.98,
+            clearcoatRoughness: 0.05,
             envMap: envTex,
-            envMapIntensity: 1.25,
+            envMapIntensity: 1.35,
             side: THREE.FrontSide,
           });
           stealthMat.userData.scorpioS11BlackTuning = true;
@@ -5510,46 +5510,48 @@
           const clearGlassMat = new THREE.MeshPhysicalMaterial({
             color: 0x0b1118,
             transparent: true,
-            opacity: 0.34,
+            opacity: 0.30,
             metalness: 0.12,
             roughness: 0.03,
             clearcoat: 1.0,
             clearcoatRoughness: 0.03,
             envMap: envTex,
-            envMapIntensity: 1.50,
+            envMapIntensity: 1.55,
             depthWrite: false,
             side: THREE.DoubleSide,
           });
           clearGlassMat.userData.exteriorTintHex = 0x0b1118;
-          clearGlassMat.userData.forceExteriorOpacity = 0.34;
+          clearGlassMat.userData.forceExteriorOpacity = 0.30;
 
           const lensGlassMat = new THREE.MeshPhysicalMaterial({
             color: 0x0d1117,
             transparent: true,
-            opacity: 0.16,
-            metalness: 0.15,
+            opacity: 0.14,
+            metalness: 0.16,
             roughness: 0.02,
             clearcoat: 1.0,
             clearcoatRoughness: 0.02,
             envMap: envTex,
-            envMapIntensity: 1.85,
+            envMapIntensity: 1.90,
             depthWrite: false,
             side: THREE.DoubleSide,
           });
 
           const trimBlackMat = new THREE.MeshStandardMaterial({
-            color: 0x14161a,
-            metalness: 0.18,
-            roughness: 0.42,
+            color: 0x161920,
+            metalness: 0.20,
+            roughness: 0.38,
             envMap: envTex,
-            envMapIntensity: 0.85,
+            envMapIntensity: 0.95,
             side: THREE.FrontSide,
           });
 
           const rubberBlackMat = new THREE.MeshStandardMaterial({
-            color: 0x16181c,
-            metalness: 0.06,
-            roughness: 0.84,
+            color: 0x22262e,
+            metalness: 0.08,
+            roughness: 0.72,
+            envMap: envTex,
+            envMapIntensity: 0.65,
             side: THREE.DoubleSide,
           });
 
@@ -5643,10 +5645,25 @@
             }
 
             if (origMat.roughness !== undefined) {
-              if (mName === "vehicle_interior2" || mName === "vehicle_mesh") {
-                origMat.roughness = Math.max(origMat.roughness || 0.55, 0.45);
-                origMat.metalness = Math.min(origMat.metalness || 0.12, 0.18);
-                if (envTex) { origMat.envMap = envTex; origMat.envMapIntensity = 0.72; }
+              if (mName === "vehicle_interior2" || mName === "vehicle_mesh" || mName === "vehicle_detail2") {
+                if (samplerDiff === "redhr") {
+                  origMat.roughness = 0.28;
+                  origMat.metalness = 0.15;
+                  if (envTex) { origMat.envMap = envTex; origMat.envMapIntensity = 1.10; }
+                } else {
+                  origMat.roughness = 0.44;
+                  origMat.metalness = 0.14;
+                  if (envTex) { origMat.envMap = envTex; origMat.envMapIntensity = 1.15; }
+                  // Balanced cabin visibility lift under shaded roof without washing out black leather/trim
+                  if (samplerDiff === "mtbhrc" || samplerDiff === "black" || samplerDiff === "blck13hr") {
+                    origMat.emissive = new THREE.Color(0x1b1e25);
+                    origMat.emissiveIntensity = 0.22;
+                    if (origMat.map) origMat.emissiveMap = origMat.map;
+                  } else if (!origMat.emissive || origMat.emissive.getHex() === 0) {
+                    origMat.emissive = new THREE.Color(0x101216);
+                    origMat.emissiveIntensity = 0.12;
+                  }
+                }
                 if (!parts.custom.interiorMats.includes(origMat)) parts.custom.interiorMats.push(origMat);
               }
               origMat.needsUpdate = true;
@@ -5679,12 +5696,46 @@
               cur = cur.parent;
             }
 
+            // Raise ONLY the RHD driver's seat vertically by +7 cm (0.07 m)
+            if ((nName === "seat" || nName === "seat1") && obj.geometry && obj.geometry.attributes && obj.geometry.attributes.position) {
+              const pos = obj.geometry.attributes.position;
+              let raised = false;
+              for (let vi = 0; vi < pos.count; vi++) {
+                const vx = pos.getX(vi);
+                const vz = pos.getZ(vi);
+                if (vx > 0.12 && vz < 0.45) {
+                  pos.setY(vi, pos.getY(vi) + 0.07);
+                  raised = true;
+                }
+              }
+              if (raised) {
+                pos.needsUpdate = true;
+                obj.geometry.computeBoundingBox();
+                obj.geometry.computeBoundingSphere();
+              }
+            }
+
             if (wheelSet.has(obj)) {
               const matsArr = Array.isArray(obj.material) ? obj.material : [obj.material];
               const mapped = matsArr.map((m) => {
                 if (!m) return m;
                 const sd = (m.userData && m.userData.samplers && m.userData.samplers.DiffuseSampler || "").toLowerCase();
                 if (!m.map && sd === "vehicle_generic_tyrewallblack") return rubberBlackMat;
+                if (sd === "tirepzero_diff") {
+                  m.color.setHex(0x3a3f4a);
+                  m.roughness = 0.70;
+                  m.metalness = 0.08;
+                  if (envTex) { m.envMap = envTex; m.envMapIntensity = 0.70; }
+                } else if (sd === "black" || sd === "gta_chrome" || sd === "brake_disk") {
+                  m.color.setHex(sd === "black" ? 0x2a2f3a : 0xd8dee6);
+                  m.roughness = 0.24;
+                  m.metalness = 0.74;
+                  if (envTex) { m.envMap = envTex; m.envMapIntensity = 1.45; }
+                } else if (sd === "redhr") {
+                  m.roughness = 0.28;
+                  m.metalness = 0.20;
+                  if (envTex) { m.envMap = envTex; m.envMapIntensity = 1.15; }
+                }
                 m.side = THREE.DoubleSide;
                 m.needsUpdate = true;
                 return m;
@@ -5723,7 +5774,7 @@
             wNode.getWorldScale(wScale);
             const mount = new THREE.Group();
             mount.quaternion.copy(wQuat);
-            mount.scale.copy(wScale);
+            mount.scale.copy(wScale).multiplyScalar(1.06);
             if (wNode.geometry) {
               const wm = new THREE.Mesh(wNode.geometry, wNode.material);
               wm.castShadow = false;

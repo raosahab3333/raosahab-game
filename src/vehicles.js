@@ -1871,7 +1871,7 @@
     tires: {
       compound: "highway_touring",
       front: {
-        radiusM: 0.370,
+        radiusM: 0.392,
         widthM: 0.225,
         verticalStiffnessNPerM: 225000,
         verticalDamping: 490,
@@ -1879,7 +1879,7 @@
         inertiaKgM2: 1.38,
       },
       rear: {
-        radiusM: 0.370,
+        radiusM: 0.392,
         widthM: 0.225,
         verticalStiffnessNPerM: 225000,
         verticalDamping: 490,
@@ -1900,7 +1900,7 @@
       tightDist: 4.0,
       tightHeight: 1.56,
       hoodOffset: { x: 0.62, y: 0, z: 0.44 },
-      cockpitOffset: { x: -0.05, y: -0.415, z: 0.48 },
+      cockpitOffset: { x: -0.03, y: -0.415, z: 0.55 },
       steeringWheelPos: { x: 0.44, y: -0.415, z: 0.27 },
     },
   };
