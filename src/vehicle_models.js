@@ -4115,6 +4115,8 @@
       infoPlane: null,
       forceVectorArrows: null,
       custom: { isScorpioS11Cluster: true },
+      baseWheelRadius: 0.422,
+      specWidthMm: 315,
     };
 
     const loader = new THREE.GLTFLoader();
@@ -4497,7 +4499,7 @@
                       if (rr < rMin) rMin = rr;
                       if (rr > rMax) rMax = rr;
                     }
-                    const targetBeadR = 0.330 / Math.max(0.5, wScale.y || 1);
+                    const targetBeadR = 0.308 / Math.max(0.5, wScale.y || 1);
                     if (rMin > 0.05 && rMin < targetBeadR && rMax > targetBeadR + 0.05) {
                       for (let vi = 0; vi < posAttr.count; vi++) {
                         const dy = (posAttr.getY(vi) - cY) * sy;
@@ -4628,8 +4630,8 @@
               const alloyUnit = new THREE.Group();
               mergedGroup.position.set(-aCtr.x, -aCtr.y, -aCtr.z);
               alloyUnit.add(mergedGroup);
-              const radScale = aSz.y > 0 ? (0.676 / aSz.y) : 0.681;
-              const widthScale = aSz.x > 0 ? (0.305 / aSz.x) : 0.611;
+              const radScale = aSz.y > 0 ? (0.668 / aSz.y) : 0.673;
+              const widthScale = aSz.x > 0 ? (0.312 / aSz.x) : 0.625;
               alloyUnit.scale.set(widthScale, radScale, radScale);
               // 5spokebest.glb has outer spoke face on -X; orient -X outward on left (-X) and right (+X)
               for (let i = 0; i < 4; i++) {
