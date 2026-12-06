@@ -90,6 +90,7 @@
     const refreshHUD = () => {
       const cm = renderer.getCameraMode ? renderer.getCameraMode() : null;
       document.body.classList.toggle("fpp-active", !!(cm && cm.id === "cockpit"));
+      document.body.classList.toggle("swift-active", !!(sim && sim.spec && sim.spec.id === "maruti_swift"));
       ui.updateHUD(sim, cm);
     };
 

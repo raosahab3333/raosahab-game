@@ -786,6 +786,25 @@
           if (fn.rpmPivot) fn.rpmPivot.rotation.z = -fn.rpmSmooth * sweepRad;
           if (fn.speedPivot) fn.speedPivot.rotation.z = -fn.spdSmooth * sweepRad;
         }
+        if (parts.custom && parts.custom.swiftNeedles) {
+          const sn = parts.custom.swiftNeedles;
+          const engOn = !!(sim.drivetrain && sim.drivetrain.engineRunning);
+          const tgtRpm = engOn ? Math.max(0, Math.min(1, (sim.drivetrain.rpm || 0) / 8000)) : 0;
+          const tgtSpd = engOn ? Math.max(0, Math.min(1, Math.abs(sim.speedKmh || 0) / 220)) : 0;
+          sn.rpmSmooth += (tgtRpm - sn.rpmSmooth) * 0.35;
+          sn.spdSmooth += (tgtSpd - sn.spdSmooth) * 0.35;
+          const sweepRad = (290 * Math.PI) / 180;
+          if (sn.rpmPivot) sn.rpmPivot.rotation.z = Math.PI - sn.rpmSmooth * sweepRad;
+          if (sn.speedPivot) sn.speedPivot.rotation.z = Math.PI - sn.spdSmooth * sweepRad;
+          if (sn.bladeMat) sn.bladeMat.emissiveIntensity = engOn ? 0.95 : 0.12;
+          if (sn.tipMat) sn.tipMat.emissiveIntensity = engOn ? 0.85 : 0.10;
+          if (parts.custom.swiftBacklightMats) {
+            for (const bm of parts.custom.swiftBacklightMats) {
+              const isOpaque = (bm.name || "").toLowerCase() === "vehicle_dash_emissive_opaque";
+              bm.emissiveIntensity = engOn ? (isOpaque ? 0.78 : 0.45) : 0.08;
+            }
+          }
+        }
         state.screenFrameCounter++;
         if (parts.custom && parts.custom.isScorpioDisplay && ApexSim.ScorpioDisplays) {
           const hlOn = sim.lighting && sim.lighting.headlights > 0;

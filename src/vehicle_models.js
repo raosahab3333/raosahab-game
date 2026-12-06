@@ -6357,18 +6357,68 @@
             if (mName === "vehicle_dash_emissive_opaque" || mName === "vehicle_dash_emissive") {
               origMat.color.setHex(0xffffff);
               origMat.vertexColors = false;
-              if (origMat.map) origMat.emissiveMap = origMat.map;
+              if (origMat.map) {
+                if (!origMat.map.userData.swiftSharpened && origMat.map.image && origMat.map.image.width) {
+                  try {
+                    const srcImg = origMat.map.image;
+                    const w = srcImg.width * 2;
+                    const h = srcImg.height * 2;
+                    const c = document.createElement("canvas");
+                    c.width = w;
+                    c.height = h;
+                    const ctx = c.getContext("2d");
+                    ctx.imageSmoothingEnabled = true;
+                    ctx.imageSmoothingQuality = "high";
+                    ctx.drawImage(srcImg, 0, 0, w, h);
+                    const id = ctx.getImageData(0, 0, w, h);
+                    const d = id.data;
+                    const copy = new Uint8ClampedArray(d);
+                    const amt = 0.35;
+                    for (let y = 1; y < h - 1; y++) {
+                      for (let x = 1; x < w - 1; x++) {
+                        const i = (y * w + x) * 4;
+                        for (let ch = 0; ch < 3; ch++) {
+                          const blur = (copy[i - 4 + ch] + copy[i + 4 + ch] + copy[i - w * 4 + ch] + copy[i + w * 4 + ch]) * 0.25;
+                          d[i + ch] = Math.max(0, Math.min(255, copy[i + ch] + (copy[i + ch] - blur) * amt));
+                        }
+                      }
+                    }
+                    ctx.putImageData(id, 0, 0);
+                    const sharpTex = new THREE.CanvasTexture(c);
+                    sharpTex.encoding = origMat.map.encoding || THREE.sRGBEncoding;
+                    sharpTex.flipY = origMat.map.flipY;
+                    sharpTex.wrapS = origMat.map.wrapS;
+                    sharpTex.wrapT = origMat.map.wrapT;
+                    sharpTex.anisotropy = 8;
+                    sharpTex.minFilter = THREE.LinearMipmapLinearFilter;
+                    sharpTex.magFilter = THREE.LinearFilter;
+                    sharpTex.generateMipmaps = true;
+                    sharpTex.needsUpdate = true;
+                    sharpTex.userData.swiftSharpened = true;
+                    origMat.map = sharpTex;
+                  } catch (e) {
+                    origMat.map.anisotropy = 8;
+                    origMat.map.minFilter = THREE.LinearMipmapLinearFilter;
+                    origMat.map.magFilter = THREE.LinearFilter;
+                    origMat.map.needsUpdate = true;
+                  }
+                }
+                origMat.emissiveMap = origMat.map;
+              }
               origMat.emissive = new THREE.Color(0xffffff);
-              origMat.emissiveIntensity = mName === "vehicle_dash_emissive_opaque" ? 0.72 : 0.45;
+              origMat.emissiveIntensity = mName === "vehicle_dash_emissive_opaque" ? 0.78 : 0.45;
               origMat.roughness = 0.35;
               origMat.metalness = 0.05;
               origMat.needsUpdate = true;
+              if (parts.custom && parts.custom.swiftBacklightMats && !parts.custom.swiftBacklightMats.includes(origMat)) {
+                parts.custom.swiftBacklightMats.push(origMat);
+              }
             }
             return origMat;
           };
 
           parts.bodyPaintMat = stealthMat;
-          parts.custom = { stealthMat, clearGlassMat, envReflectiveMats: [stealthMat, clearGlassMat, lensGlassMat, trimBlackMat], interiorMats: [] };
+          parts.custom = { stealthMat, clearGlassMat, envReflectiveMats: [stealthMat, clearGlassMat, lensGlassMat, trimBlackMat], interiorMats: [], swiftBacklightMats: [] };
 
           rawScene.traverse((obj) => {
             if (!obj.isMesh || !obj.material) return;
@@ -6485,6 +6535,73 @@
             parts.steeringAxis = "z";
             parts.steeringDir = 1;
           }
+
+          // Original-style 3D Swift ZC83S instrument cluster needles (RPM 0..8 left, Speedo 0..220 right)
+          const swiftNeedleBladeMat = new THREE.MeshStandardMaterial({
+            color: 0xff3b1f,
+            emissive: new THREE.Color(0xff3b1f),
+            emissiveIntensity: 0.95,
+            roughness: 0.25,
+            metalness: 0.1,
+          });
+          const swiftNeedleTipMat = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            emissive: new THREE.Color(0xffffff),
+            emissiveIntensity: 0.85,
+            roughness: 0.2,
+            metalness: 0.1,
+          });
+          const swiftCapMat = new THREE.MeshStandardMaterial({
+            color: 0x111318,
+            roughness: 0.35,
+            metalness: 0.45,
+          });
+          const swiftRingMat = new THREE.MeshStandardMaterial({
+            color: 0xb8bec8,
+            roughness: 0.22,
+            metalness: 0.82,
+          });
+          const makeSwiftNeedle = (cx, cy, cz) => {
+            const holder = new THREE.Group();
+            holder.position.set(cx, cy, cz);
+            holder.rotation.x = -0.2851;
+            const pivot = new THREE.Group();
+            pivot.rotation.z = Math.PI;
+            const bladeShape = new THREE.Shape();
+            bladeShape.moveTo(-0.0017, -0.0075);
+            bladeShape.lineTo(0.0017, -0.0075);
+            bladeShape.lineTo(0.00055, 0.0425);
+            bladeShape.lineTo(-0.00055, 0.0425);
+            bladeShape.closePath();
+            const bladeGeo = new THREE.ShapeGeometry(bladeShape);
+            const blade = new THREE.Mesh(bladeGeo, swiftNeedleBladeMat);
+            blade.position.z = 0.0012;
+            pivot.add(blade);
+            const spineGeo = new THREE.PlaneGeometry(0.0007, 0.033);
+            const spine = new THREE.Mesh(spineGeo, swiftNeedleTipMat);
+            spine.position.set(0, 0.025, 0.0016);
+            pivot.add(spine);
+            const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0068, 0.0074, 0.0026, 24), swiftCapMat);
+            cap.rotation.x = Math.PI / 2;
+            cap.position.z = 0.0018;
+            pivot.add(cap);
+            const ring = new THREE.Mesh(new THREE.RingGeometry(0.0068, 0.0080, 24), swiftRingMat);
+            ring.position.z = 0.0022;
+            pivot.add(ring);
+            holder.add(pivot);
+            rawScene.add(holder);
+            return pivot;
+          };
+          const swiftRpmPivot = makeSwiftNeedle(-0.45165, 0.15826, -0.66252);
+          const swiftSpeedPivot = makeSwiftNeedle(-0.25740, 0.15858, -0.66145);
+          parts.custom.swiftNeedles = {
+            rpmPivot: swiftRpmPivot,
+            speedPivot: swiftSpeedPivot,
+            bladeMat: swiftNeedleBladeMat,
+            tipMat: swiftNeedleTipMat,
+            rpmSmooth: 0,
+            spdSmooth: 0,
+          };
 
           const plateAssets = getIndPlateAssets();
           if (plateAssets) {
