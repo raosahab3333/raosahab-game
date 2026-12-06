@@ -267,8 +267,8 @@
       rearDiffType: spec.drivetrain.rearDiff.type,
       frontDiffType: spec.drivetrain.frontDiff.type,
       absMode: spec.electronics.absMode,
-      tcsLevel: 0,
-      escMode: "off",
+      tcsLevel: spec.id === "hyundai_creta" ? (spec.electronics.tcsLevel || 2) : 0,
+      escMode: spec.id === "hyundai_creta" ? (spec.electronics.escMode || "on") : "off",
       // Engine
       ecuMap: "stock",
       turboBoostBar: spec.engine.turbo ? spec.engine.turbo.maxBoostBar : 0,
