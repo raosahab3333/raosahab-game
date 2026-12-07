@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## v188 — Scorpio S11 Chrome Steering Emblem, Scorpio-N Infotainment & Gloss Black Paint
+- Restored Scorpio S11 steering-wheel emblem (`steerSet` + `vehicle_mesh`) with polished silver-chrome PBR material (`0xe6ecf4`, `metalness: 0.94`, `roughness: 0.14`, `envMapIntensity: 1.85`) visible under cockpit lighting.
+- Installed Scorpio-N's working central radio/infotainment touchscreen (`ApexSim.ScorpioDisplays`, `parts.infoPlane`) fitted inside the S11 center dashboard bezel (`(-0.02588, 0.34123, -0.5536)`, `0.236 x 0.125 m`, `-0.0420 rad`) while preserving S11's original instrument cluster.
+- Tuned Scorpio S11 black exterior paint (`scorpioS11DeepGlossBlack`: `0x101218`, `metalness: 0.62`, `roughness: 0.16`, `clearcoat: 1.0`, `clearcoatRoughness: 0.045`, `envMapIntensity: 1.65`) for deep glossy reflections on rear and side panels.
+
 ## v187 — Thar ROXX Pure Stealth Black & Crisp 4x4 Chrome Badge
 - Removed `richBlackBoost` override (`0x222732`) on `buildTharRoxxModel` `stealthMat` so black paint (`#121419`) matches Scorpio-N's true Stealth Black (`metalness: 0.62`, `roughness: 0.18`, `clearcoat: 0.92`, `envMapIntensity: 1.25`).
 - Enhanced `Text.002` (`4x4` / `THAR ROXX`) badge material (`0xf1f5f9` + subtle `0x28303d` emissive lift) so it remains clearly visible against pure black paint.

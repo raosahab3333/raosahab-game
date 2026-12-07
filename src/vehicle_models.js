@@ -400,7 +400,25 @@
     const c = parts.custom;
     if (c.stealthMat && setup.paintColor) {
       c.stealthMat.color.set(setup.paintColor);
-      if (c.stealthMat.userData && c.stealthMat.userData.scorpioS11BlackTuning) {
+      if (c.stealthMat.userData && c.stealthMat.userData.scorpioS11DeepGlossBlack) {
+        const col = c.stealthMat.color;
+        const lum = 0.2126 * col.r + 0.7152 * col.g + 0.0722 * col.b;
+        if (lum < 0.10) {
+          // Deep obsidian metallic black with crisp clearcoat reflections on rear & side panels
+          col.setHex(0x0a0b0f);
+          c.stealthMat.metalness = 0.56;
+          c.stealthMat.roughness = 0.16;
+          c.stealthMat.clearcoat = 1.0;
+          c.stealthMat.clearcoatRoughness = 0.045;
+          c.stealthMat.envMapIntensity = 1.48;
+        } else {
+          c.stealthMat.metalness = setup.metallic !== undefined ? Math.min(setup.metallic, 0.24) : 0.20;
+          c.stealthMat.roughness = setup.gloss !== undefined ? M.clamp(1 - setup.gloss * 0.85, 0.06, 0.65) : 0.16;
+          c.stealthMat.clearcoat = setup.gloss !== undefined ? setup.gloss : 0.96;
+          c.stealthMat.clearcoatRoughness = setup.gloss !== undefined ? M.clamp(0.45 - setup.gloss * 0.38, 0.04, 0.45) : 0.06;
+          c.stealthMat.envMapIntensity = 1.25;
+        }
+      } else if (c.stealthMat.userData && c.stealthMat.userData.scorpioS11BlackTuning) {
         const col = c.stealthMat.color;
         const lum = 0.2126 * col.r + 0.7152 * col.g + 0.0722 * col.b;
         if (lum < 0.08) {
@@ -4135,7 +4153,8 @@
     const glassMeshes = [];
 
     const cluster = createClusterCanvas();
-    const infotainment = createInfotainmentCanvas();
+    const useScorpioInfo = Boolean(ApexSim.ScorpioDisplays && ApexSim.ScorpioDisplays.createInfotainmentDisplay);
+    const infotainment = useScorpioInfo ? ApexSim.ScorpioDisplays.createInfotainmentDisplay() : createInfotainmentCanvas();
     const attachments = createAttachmentGroup(cgH);
     carRoot.add(attachments.group);
 
@@ -4232,7 +4251,7 @@
             envMapIntensity: 1.25,
             side: THREE.FrontSide,
           });
-          stealthMat.userData.scorpioS11BlackTuning = true;
+          stealthMat.userData.scorpioS11DeepGlossBlack = true;
           const clearGlassMat = new THREE.MeshPhysicalMaterial({
             color: 0x020305,
             transparent: true,
@@ -4384,6 +4403,21 @@
               shellMeshes.push(obj);
               return;
             }
+            if (steerSet.has(obj) && mName === "vehicle_mesh") {
+              obj.material = new THREE.MeshStandardMaterial({
+                color: 0xe6ecf4,
+                metalness: 0.94,
+                roughness: 0.14,
+                emissive: new THREE.Color(0x334155),
+                emissiveIntensity: 0.14,
+                envMap: envTex,
+                envMapIntensity: 1.85,
+                side: THREE.DoubleSide,
+              });
+              parts.custom.envReflectiveMats.push(obj.material);
+              shellMeshes.push(obj);
+              return;
+            }
             if (mName === "vehicle_mesh") {
               origMat.roughness = 0.42;
               origMat.metalness = 0.28;
@@ -4515,6 +4549,30 @@
 
             shellMeshes.push(obj);
           });
+
+          // Mount Scorpio-N central infotainment/radio touchscreen inside S11 center dashboard bezel
+          {
+            const infoMat = new THREE.MeshStandardMaterial({
+              map: parts.infotainment.tex,
+              emissive: 0xffffff,
+              emissiveMap: parts.infotainment.tex,
+              emissiveIntensity: 0.94,
+              roughness: 0.15,
+              metalness: 0.05,
+            });
+            const infoPlane = new THREE.Mesh(
+              new THREE.PlaneGeometry(0.236, 0.125),
+              infoMat
+            );
+            infoPlane.position.set(-0.02588, 0.34123, -0.5536);
+            infoPlane.rotation.x = -0.0420;
+            infoPlane.renderOrder = 1;
+            rawScene.add(infoPlane);
+            interiorMeshes.push(infoPlane);
+            parts.infoPlane = infoPlane;
+            parts.custom.infoMat = infoMat;
+            parts.custom.isScorpioDisplay = true;
+          }
 
           // Mount all 4 wheels cleanly at (0,0,0) of each corner's spinGroup
           const wheelMounts = [null, null, null, null];
