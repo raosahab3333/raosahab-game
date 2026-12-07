@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v190 — Scorpio S11 Smooth Concentric Wheel Rotation (Fix 2π Interpolation Jitter)
+- Fixed `w.spinAngle` `% (Math.PI * 2)` wrap-around inside `stepSubstep()` in `src/physics.js`, which previously caused `M.lerp(w.prevSpinAngle, w.spinAngle, alpha)` to snap ~180° backwards every revolution and made the 5-spoke alloys wobble/bubble.
+- Bounded `w.spinAngle` cleanly only before `w.prevSpinAngle` is captured in `stepFixed()`, keeping `renderSpinAngle` continuous and jitter-free across all speeds, braking, reverse, and steering.
+
 ## v189 — Frame Pacing & Shadow-Pass Smoothness Optimisation
 - Fixed `sun.shadow.autoUpdate` mismatch (`false` to match `renderer.shadowMap.autoUpdate = false`) and throttled driving shadow-map refreshes to every 6 frames (`10 Hz`) to eliminate 3-frame GPU sawtooth micro-stutters.
 - Hoisted `setEmissive` out of the 60 Hz `update()` loop and added dirty-checking to avoid redundant per-frame closure allocations and property writes.

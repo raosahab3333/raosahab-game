@@ -1393,7 +1393,7 @@
       w.rotorTempC = M.clamp(w.rotorTempC + ((brakePowerW * 0.88 - rotorCool) / rotorCap) * dt, 20, 1150);
 
       w.omega = Math.abs(nextOmega) < 1e-4 && _wheelBrakeCaps[i] > 10 ? 0 : nextOmega;
-      w.spinAngle = (w.spinAngle + w.omega * dt) % (Math.PI * 2);
+      w.spinAngle += w.omega * dt;
     }
 
     // 8. Accumulate Forces & Torques on 6-DOF Sprung Body
@@ -1760,6 +1760,9 @@
     sim.prevQuat.x = sim.quat.x; sim.prevQuat.y = sim.quat.y; sim.prevQuat.z = sim.quat.z; sim.prevQuat.w = sim.quat.w;
     for (let i = 0; i < 4; i++) {
       const w = sim.wheels[i];
+      if (Math.abs(w.spinAngle) > 628.3185307179586) {
+        w.spinAngle -= Math.trunc(w.spinAngle / (Math.PI * 2)) * (Math.PI * 2);
+      }
       w.prevU = w.u;
       w.prevSpinAngle = w.spinAngle;
       w.prevSteerAngle = w.steerAngle;
