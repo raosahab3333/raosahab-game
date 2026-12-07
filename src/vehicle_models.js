@@ -7181,8 +7181,8 @@
               rawScene.add(holder);
               return pivot;
             };
-            const balenoRpmPivot = makeBalenoNeedle(0.24795, 0.05036, -0.59855, rpmStartAng);
-            const balenoSpeedPivot = makeBalenoNeedle(0.41083, 0.04979, -0.59836, spdStartAng);
+            const balenoRpmPivot = makeBalenoNeedle(0.23817, 0.05471, -0.59999, rpmStartAng);
+            const balenoSpeedPivot = makeBalenoNeedle(0.41463, 0.05414, -0.59980, spdStartAng);
             parts.custom.balenoNeedles = {
               rpmPivot: balenoRpmPivot,
               speedPivot: balenoSpeedPivot,

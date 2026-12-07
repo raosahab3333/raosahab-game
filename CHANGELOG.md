@@ -1,5 +1,8 @@
 # CHANGELOG.md
 
+## v183 — Baleno Exact Hub Center Alignment (Measured from Cockpit View)
+- Aligned `balenoRpmPivot` `(0.23817, 0.05471, -0.59999)` and `balenoSpeedPivot` `(0.41463, 0.05414, -0.59980)` directly to the visual dial hub centers in cockpit view.
+
 ## v182 — Baleno Per-Gauge Zero & Sweep Calibration
 - Calibrated exact zero angles and angular sweeps independently from `baleno_decals.jpg` + `Node 2 (speedometer)` 3D tick geometry:
   - **RPM (`0..8`)**: `rpmStartAng = 120°`, `rpmSweepRad = 233°` (`120°` at `0 RPM` → `-113°` at `8000 RPM`).
