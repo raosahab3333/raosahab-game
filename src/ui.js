@@ -2352,8 +2352,9 @@
 
       const isMobMode = !!(els.mobileOverlay && !els.mobileOverlay.classList.contains("hidden"));
       const isCineHidden = document.body.classList.contains("cinematic-active");
+      const isSwiftHidden = document.body.classList.contains("swift-active");
       if (!isMobMode && !isCineHidden) {
-        drawTachometer(sim);
+        if (!isSwiftHidden) drawTachometer(sim);
         drawTorqueDial(sim);
       }
       latestSimRef = sim;

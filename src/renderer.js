@@ -381,7 +381,19 @@
     };
 
     function applyGraphicsSettings(patch) {
-      Object.assign(state.graphicsSettings, patch);
+      if (patch && patch.preset && GRAPHICS_PRESETS[patch.preset]) {
+        const pr = GRAPHICS_PRESETS[patch.preset];
+        Object.assign(state.graphicsSettings, {
+          renderScale: pr.pixelRatioScale,
+          shadowQuality: pr.shadowQuality,
+          drawDistance: pr.drawDist,
+          vegetationDensity: pr.vegetationDensity,
+          envDetail: pr.envDetail,
+          antialias: pr.antialias !== false,
+        }, patch);
+      } else {
+        Object.assign(state.graphicsSettings, patch);
+      }
       const gs = state.graphicsSettings;
       const preset = GRAPHICS_PRESETS[gs.preset] || GRAPHICS_PRESETS.medium;
       const scale = gs.renderScale || preset.pixelRatioScale;
@@ -393,14 +405,16 @@
 
       const isMobHw = (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0 && Math.min(global.screen ? global.screen.width : 1280, global.screen ? global.screen.height : 720) <= 900);
       const isMob = isMobHw || !!(document.body && document.body.classList.contains("mobile-mode"));
-      const maxDpr = (gs.preset === "ultra" || scale > 1.0) ? 3.0 : gs.preset === "high" ? 2.0 : gs.preset === "low" ? 1.25 : (isMob ? 1.65 : 1.5);
+      const maxDpr = (gs.preset === "ultra" || scale > 1.0) ? 3.0 : gs.preset === "high" ? 2.0 : gs.preset === "low" ? 1.15 : (isMob ? 1.35 : 1.5);
       const baseDpr = Math.min(global.devicePixelRatio || 1, maxDpr);
       renderer.setPixelRatio(Math.max(0.35, baseDpr * scale));
       const cw = canvas.clientWidth || global.innerWidth;
       const ch = canvas.clientHeight || global.innerHeight;
       if (cw > 0 && ch > 0) renderer.setSize(cw, ch, false);
       renderer.shadowMap.enabled = shEnabled;
+      renderer.shadowMap.autoUpdate = false;
       sun.castShadow = shEnabled;
+      sun.shadow.autoUpdate = shEnabled;
       if (shEnabled && sun.shadow.mapSize.width !== shRes) {
         sun.shadow.mapSize.width = shRes;
         sun.shadow.mapSize.height = shRes;
@@ -431,12 +445,44 @@
       resize();
     }
 
+    const TEX_KEYS = ["map", "emissiveMap", "normalMap", "roughnessMap", "metalnessMap", "alphaMap", "aoMap"];
+    function disposeCarNode(root) {
+      const seenGeo = new Set();
+      const seenMat = new Set();
+      const seenTex = new Set();
+      root.traverse((obj) => {
+        if (obj.geometry && !obj.geometry.userData?.sharedAsset && !seenGeo.has(obj.geometry)) {
+          seenGeo.add(obj.geometry);
+          obj.geometry.dispose();
+        }
+        if (obj.material) {
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          for (let i = 0; i < mats.length; i++) {
+            const m = mats[i];
+            if (!m || m.userData?.sharedAsset || seenMat.has(m)) continue;
+            seenMat.add(m);
+            for (let k = 0; k < TEX_KEYS.length; k++) {
+              const tx = m[TEX_KEYS[k]];
+              if (tx && tx !== state.envTexture && !tx.userData?.sharedAsset && !seenTex.has(tx)) {
+                seenTex.add(tx);
+                tx.dispose();
+              }
+            }
+            m.dispose();
+          }
+        }
+      });
+    }
+
     function rebuildCar(spec, sim) {
-      // Preserve attached headlight/target on carRoot
+      // Preserve attached headlight/target on carRoot and dispose previous vehicle GPU resources
       const keep = [headSpot, headTarget];
       for (let i = carRoot.children.length - 1; i >= 0; i--) {
         const ch = carRoot.children[i];
-        if (!keep.includes(ch)) carRoot.remove(ch);
+        if (!keep.includes(ch)) {
+          carRoot.remove(ch);
+          disposeCarNode(ch);
+        }
       }
       if (spec && spec.id) {
         activeSeatVehicleId = spec.id;

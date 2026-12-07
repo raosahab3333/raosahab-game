@@ -97,14 +97,19 @@
   /**
    * Builds a lightweight 24-triangle LOD 1 silhouette mesh matching the vehicle's exact dimensions and colour.
    */
+  let _sharedLod1Box = null;
+  let _sharedLod1GlassMat = null;
   function createLod1Silhouette(length, width, height, colorHex, cat) {
+    if (!_sharedLod1Box) _sharedLod1Box = new THREE.BoxGeometry(1, 1, 1);
+    if (!_sharedLod1GlassMat) _sharedLod1GlassMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
     const grp = new THREE.Group();
     const bodyMat = new THREE.MeshLambertMaterial({ color: colorHex });
-    const glassMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+    const glassMat = _sharedLod1GlassMat;
 
     const isTall = cat === "bus" || cat === "truck";
     const lowerH = isTall ? height * 0.72 : height * 0.52;
-    const lowerMesh = new THREE.Mesh(new THREE.BoxGeometry(width * 0.94, lowerH, length * 0.96), bodyMat);
+    const lowerMesh = new THREE.Mesh(_sharedLod1Box, bodyMat);
+    lowerMesh.scale.set(width * 0.94, lowerH, length * 0.96);
     lowerMesh.position.y = lowerH * 0.5 + 0.12;
     grp.add(lowerMesh);
 
@@ -112,7 +117,8 @@
       const cabH = height - lowerH - 0.12;
       if (cabH > 0.12) {
         const cabLen = isTall ? length * 0.88 : length * 0.52;
-        const cabMesh = new THREE.Mesh(new THREE.BoxGeometry(width * 0.84, cabH, cabLen), isTall ? bodyMat : glassMat);
+        const cabMesh = new THREE.Mesh(_sharedLod1Box, isTall ? bodyMat : glassMat);
+        cabMesh.scale.set(width * 0.84, cabH, cabLen);
         cabMesh.position.y = lowerH + cabH * 0.5 + 0.10;
         cabMesh.position.z = isTall ? 0 : length * 0.05;
         grp.add(cabMesh);
@@ -828,9 +834,8 @@
 
         v.s += v.dir * v.speedMps * clampedDt;
 
-        // Place vehicle on road surface
+        // Place vehicle on road surface (zero per-frame object allocations)
         const pt = ApexSim.Track.getPointAtS(v.s);
-        const ptAhead = ApexSim.Track.getPointAtS(v.s + v.dir * 2.0);
         const wx = pt.x + pt.nx * v.d;
         const wy = pt.y + pt.ny * v.d;
         const wz = pt.z;
@@ -840,17 +845,17 @@
         v._placed = true;
         v.yaw = v.dir === 1 ? pt.yaw : pt.yaw + Math.PI;
 
-        const p3 = M.isoVecToThree({ x: wx, y: wy, z: wz });
-        v.group.position.set(p3.x, p3.y, p3.z);
-        const dx3 = p3.x - camX;
-        const dz3 = p3.z - camZ;
+        const p3x = -wy, p3y = wz, p3z = -wx;
+        const dx3 = p3x - camX;
+        const dz3 = p3z - camZ;
         const distSq = dx3 * dx3 + dz3 * dz3;
 
         if (distSq > MAX_VISIBLE_DIST * MAX_VISIBLE_DIST) {
-          v.group.visible = false;
+          if (v.group.visible) v.group.visible = false;
           v.lodLevel = 0;
           continue;
         }
+        v.group.position.set(p3x, p3y, p3z);
         v.group.visible = true;
 
         // 3-Tier LOD selection with hysteresis (zero popping/flickering)
@@ -871,11 +876,13 @@
           v.detailMesh.visible = nextLod >= 2;
         }
 
+        const ptAhead = ApexSim.Track.getPointAtS(v.s + v.dir * 2.0);
         const slopePitch = Math.atan2(ptAhead.z - pt.z, 2.0);
-        const qYaw = M.quatFromAxisAngle(0, 0, 1, v.yaw);
-        const qPitch = M.quatFromAxisAngle(0, 1, 0, -slopePitch);
-        const q3 = M.isoQuatToThree(M.quatMul(qYaw, qPitch));
-        v.group.quaternion.set(q3.x, q3.y, q3.z, q3.w);
+        const hy = v.yaw * 0.5, hp = -slopePitch * 0.5;
+        const cy = Math.cos(hy), sy = Math.sin(hy);
+        const cp = Math.cos(hp), sp = Math.sin(hp);
+        // qYaw(Z) * qPitch(Y) -> isoQuatToThree(-qy, qz, -qx, qw)
+        v.group.quaternion.set(-cy * sp, sy * cp, sy * sp, cy * cp);
 
         // LOD 2/3 wheel spin, LOD 3 steering & brake lights
         if (nextLod >= 2 && v.spinWheels.length) {
