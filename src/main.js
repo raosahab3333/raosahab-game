@@ -148,6 +148,14 @@
     const devValY = document.getElementById("dev-val-y");
     const devValZ = document.getElementById("dev-val-z");
     const devValT = document.getElementById("dev-val-t");
+    const devSliderRpmX = document.getElementById("dev-slider-rpm-x");
+    const devSliderRpmY = document.getElementById("dev-slider-rpm-y");
+    const devSliderSpdX = document.getElementById("dev-slider-spd-x");
+    const devSliderSpdY = document.getElementById("dev-slider-spd-y");
+    const devValRpmX = document.getElementById("dev-val-rpm-x");
+    const devValRpmY = document.getElementById("dev-val-rpm-y");
+    const devValSpdX = document.getElementById("dev-val-spd-x");
+    const devValSpdY = document.getElementById("dev-val-spd-y");
     const btnDevCopy = document.getElementById("btn-dev-copy");
     const btnDevReset = document.getElementById("btn-dev-reset");
     let devOrig = null;
@@ -158,12 +166,23 @@
       const y = btg ? btg.position.y : 0.405;
       const z = btg ? btg.position.z : 0.0;
       const t = sim && sim.spec && sim.spec.chassis ? sim.spec.chassis.trackFront : 1.50;
+      const bn = parts && parts.custom && parts.custom.balenoNeedles;
+      const rpmX = bn && bn.rpmHolder ? bn.rpmHolder.position.x : 0.23817;
+      const rpmY = bn && bn.rpmHolder ? bn.rpmHolder.position.y : 0.05518;
+      const rpmZ = bn && bn.rpmHolder ? bn.rpmHolder.position.z : -0.59857;
+      const spdX = bn && bn.speedHolder ? bn.speedHolder.position.x : 0.41463;
+      const spdY = bn && bn.speedHolder ? bn.speedHolder.position.y : 0.05461;
+      const spdZ = bn && bn.speedHolder ? bn.speedHolder.position.z : -0.59838;
       if (!devOrig || devOrig.id !== (sim && sim.spec && sim.spec.id)) {
-        devOrig = { id: sim && sim.spec && sim.spec.id, y, z, t };
+        devOrig = { id: sim && sim.spec && sim.spec.id, y, z, t, rpmX, rpmY, rpmZ, spdX, spdY, spdZ };
       }
       if (devSliderY) { devSliderY.value = y; devValY.textContent = y.toFixed(3) + " m"; }
       if (devSliderZ) { devSliderZ.value = z; devValZ.textContent = z.toFixed(3) + " m"; }
       if (devSliderT) { devSliderT.value = t; devValT.textContent = t.toFixed(3) + " m"; }
+      if (devSliderRpmX) { devSliderRpmX.value = rpmX; devValRpmX.textContent = rpmX.toFixed(4); }
+      if (devSliderRpmY) { devSliderRpmY.value = rpmY; devValRpmY.textContent = rpmY.toFixed(4); }
+      if (devSliderSpdX) { devSliderSpdX.value = spdX; devValSpdX.textContent = spdX.toFixed(4); }
+      if (devSliderSpdY) { devSliderSpdY.value = spdY; devValSpdY.textContent = spdY.toFixed(4); }
     }
     if (btnDevStudio && devPanel) {
       btnDevStudio.addEventListener("click", () => {
@@ -204,9 +223,37 @@
         }
       });
     }
+    const dialSlopeZ = 0.3144 / 0.9493;
+    const wireNeedleSlider = (slider, valEl, key, axis) => {
+      if (!slider) return;
+      slider.addEventListener("input", () => {
+        const v = Number(slider.value);
+        if (valEl) valEl.textContent = v.toFixed(4);
+        const parts = renderer.getCarParts && renderer.getCarParts();
+        const holder = parts && parts.custom && parts.custom.balenoNeedles && parts.custom.balenoNeedles[key];
+        if (!holder) return;
+        if (axis === "x") holder.position.x = v;
+        else {
+          holder.position.y = v;
+          if (devOrig) {
+            const y0 = key === "rpmHolder" ? devOrig.rpmY : devOrig.spdY;
+            const z0 = key === "rpmHolder" ? devOrig.rpmZ : devOrig.spdZ;
+            holder.position.z = z0 - (v - y0) * dialSlopeZ;
+          }
+        }
+      });
+    };
+    wireNeedleSlider(devSliderRpmX, devValRpmX, "rpmHolder", "x");
+    wireNeedleSlider(devSliderRpmY, devValRpmY, "rpmHolder", "y");
+    wireNeedleSlider(devSliderSpdX, devValSpdX, "speedHolder", "x");
+    wireNeedleSlider(devSliderSpdY, devValSpdY, "speedHolder", "y");
     if (btnDevCopy) {
       btnDevCopy.addEventListener("click", () => {
-        const txt = `Y=${Number(devSliderY.value).toFixed(3)}, Z=${Number(devSliderZ.value).toFixed(3)}, Track=${Number(devSliderT.value).toFixed(3)}`;
+        const parts = renderer.getCarParts && renderer.getCarParts();
+        const bn = parts && parts.custom && parts.custom.balenoNeedles;
+        const rZ = bn && bn.rpmHolder ? bn.rpmHolder.position.z : -0.59857;
+        const sZ = bn && bn.speedHolder ? bn.speedHolder.position.z : -0.59838;
+        const txt = `Y=${Number(devSliderY.value).toFixed(3)}, Z=${Number(devSliderZ.value).toFixed(3)}, Track=${Number(devSliderT.value).toFixed(3)} | RPM=(${Number(devSliderRpmX.value).toFixed(5)}, ${Number(devSliderRpmY.value).toFixed(5)}, ${rZ.toFixed(5)}) | SPD=(${Number(devSliderSpdX.value).toFixed(5)}, ${Number(devSliderSpdY.value).toFixed(5)}, ${sZ.toFixed(5)})`;
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).catch(() => {});
         btnDevCopy.textContent = "COPIED!";
         setTimeout(() => { btnDevCopy.textContent = "COPY VALUES"; }, 1200);
@@ -218,6 +265,10 @@
         devSliderY.value = devOrig.y; devSliderY.dispatchEvent(new Event("input"));
         devSliderZ.value = devOrig.z; devSliderZ.dispatchEvent(new Event("input"));
         devSliderT.value = devOrig.t; devSliderT.dispatchEvent(new Event("input"));
+        if (devSliderRpmX) { devSliderRpmX.value = devOrig.rpmX; devSliderRpmX.dispatchEvent(new Event("input")); }
+        if (devSliderRpmY) { devSliderRpmY.value = devOrig.rpmY; devSliderRpmY.dispatchEvent(new Event("input")); }
+        if (devSliderSpdX) { devSliderSpdX.value = devOrig.spdX; devSliderSpdX.dispatchEvent(new Event("input")); }
+        if (devSliderSpdY) { devSliderSpdY.value = devOrig.spdY; devSliderSpdY.dispatchEvent(new Event("input")); }
       });
     }
     /* ─────────────────────────────────────────────────────────────── */

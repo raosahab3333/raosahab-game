@@ -3335,6 +3335,8 @@ body.swift-active.fpp-active #mob-cluster { display: none !important; }
   left: 50%;
   transform: translateX(-50%);
   width: 290px;
+  max-height: 78vh;
+  overflow-y: auto;
   background: rgba(13, 18, 28, 0.92);
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 12px;
@@ -3345,10 +3347,13 @@ body.swift-active.fpp-active #mob-cluster { display: none !important; }
   backdrop-filter: blur(12px);
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
 }
+body.fpp-active .dev-studio-panel {
+  left: 16px;
+  transform: none;
+}
 .dev-studio-panel.hidden,
 body.mobile-mode #btn-dev-studio,
 body.mobile-mode #dev-studio-panel,
-body.fpp-active #dev-studio-panel,
 body.cinematic-active #dev-studio-panel { display: none !important; }
 .dev-studio-head {
   display: flex;

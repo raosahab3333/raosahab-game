@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v184 — Developer Studio Baleno Needle Sliders (X/Y per Needle)
+- Added `RPM Left/Right (X)`, `RPM Up/Down (Y)`, `Speedo Left/Right (X)`, and `Speedo Up/Down (Y)` sliders inside Developer Studio (`#dev-studio-panel`) with live dial-plane Z tracking, `COPY VALUES`, and `RESET`.
+- Allowed `#dev-studio-panel` to open in cockpit/FPP view (`left: 16px`) so both needles can be tuned directly while viewing the cluster.
+
 ## v183 — Baleno Exact Hub Center Alignment (Measured from Cockpit View)
 - Aligned `balenoRpmPivot` `(0.23817, 0.05471, -0.59999)` and `balenoSpeedPivot` `(0.41463, 0.05414, -0.59980)` directly to the visual dial hub centers in cockpit view.
 

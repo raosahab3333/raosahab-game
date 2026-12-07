@@ -13,32 +13,32 @@
   <meta name="apple-mobile-web-app-title" content="BharatSim">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=183">
-  <script defer src="vendor/three.min.js?v=183"></script>
-  <script defer src="vendor/GLTFLoader.js?v=183"></script>
-  <script defer src="src/asset_config.js?v=183"></script>
-  <script defer src="src/math.js?v=183"></script>
-  <script defer src="src/vehicles.js?v=183"></script>
-  <script defer src="src/track.js?v=183"></script>
-  <script defer src="src/toll.js?v=183"></script>
-  <script defer src="src/tire.js?v=183"></script>
-  <script defer src="src/drivetrain.js?v=183"></script>
-  <script defer src="src/physics.js?v=183"></script>
-  <script defer src="src/workshop.js?v=183"></script>
-  <script defer src="src/audio.js?v=183"></script>
-  <script defer src="src/radio.js?v=183"></script>
-  <script defer src="src/world_builder.js?v=183"></script>
-  <script defer src="src/madhwa_mafi.js?v=183"></script>
-  <script defer src="src/scorpio_displays.js?v=183"></script>
-  <script defer src="src/defender_displays.js?v=183"></script>
-  <script defer src="src/fortuner_displays.js?v=183"></script>
-  <script defer src="src/vehicle_models.js?v=183"></script>
-  <script defer src="src/traffic.js?v=183"></script>
-  <script defer src="src/cinematic_camera.js?v=183"></script>
-  <script defer src="src/renderer.js?v=183"></script>
-  <script defer src="src/ui.js?v=183"></script>
-  <script defer src="src/support_modal.js?v=183"></script>
-  <script defer src="src/main.js?v=183"></script>
+  <link rel="stylesheet" href="styles.css?v=184">
+  <script defer src="vendor/three.min.js?v=184"></script>
+  <script defer src="vendor/GLTFLoader.js?v=184"></script>
+  <script defer src="src/asset_config.js?v=184"></script>
+  <script defer src="src/math.js?v=184"></script>
+  <script defer src="src/vehicles.js?v=184"></script>
+  <script defer src="src/track.js?v=184"></script>
+  <script defer src="src/toll.js?v=184"></script>
+  <script defer src="src/tire.js?v=184"></script>
+  <script defer src="src/drivetrain.js?v=184"></script>
+  <script defer src="src/physics.js?v=184"></script>
+  <script defer src="src/workshop.js?v=184"></script>
+  <script defer src="src/audio.js?v=184"></script>
+  <script defer src="src/radio.js?v=184"></script>
+  <script defer src="src/world_builder.js?v=184"></script>
+  <script defer src="src/madhwa_mafi.js?v=184"></script>
+  <script defer src="src/scorpio_displays.js?v=184"></script>
+  <script defer src="src/defender_displays.js?v=184"></script>
+  <script defer src="src/fortuner_displays.js?v=184"></script>
+  <script defer src="src/vehicle_models.js?v=184"></script>
+  <script defer src="src/traffic.js?v=184"></script>
+  <script defer src="src/cinematic_camera.js?v=184"></script>
+  <script defer src="src/renderer.js?v=184"></script>
+  <script defer src="src/ui.js?v=184"></script>
+  <script defer src="src/support_modal.js?v=184"></script>
+  <script defer src="src/main.js?v=184"></script>
   <script>
     // Service Worker registration + automatic, non-disruptive update manager
     if ('serviceWorker' in navigator) {
@@ -412,6 +412,22 @@
     <div class="dev-studio-row">
       <div class="dev-studio-lbl"><span>Track Width (L / R)</span><strong id="dev-val-t">1.505 m</strong></div>
       <input id="dev-slider-t" type="range" min="1.250" max="1.750" step="0.005" value="1.505">
+    </div>
+    <div class="dev-studio-row" style="border-top:1px solid rgba(255,255,255,0.12);padding-top:8px;margin-top:6px;">
+      <div class="dev-studio-lbl"><span>RPM Left / Right (X)</span><strong id="dev-val-rpm-x">0.2382</strong></div>
+      <input id="dev-slider-rpm-x" type="range" min="0.2050" max="0.2750" step="0.0005" value="0.2382">
+    </div>
+    <div class="dev-studio-row">
+      <div class="dev-studio-lbl"><span>RPM Up / Down (Y)</span><strong id="dev-val-rpm-y">0.0552</strong></div>
+      <input id="dev-slider-rpm-y" type="range" min="0.0300" max="0.0800" step="0.0005" value="0.0552">
+    </div>
+    <div class="dev-studio-row">
+      <div class="dev-studio-lbl"><span>Speedo Left / Right (X)</span><strong id="dev-val-spd-x">0.4146</strong></div>
+      <input id="dev-slider-spd-x" type="range" min="0.3800" max="0.4500" step="0.0005" value="0.4146">
+    </div>
+    <div class="dev-studio-row">
+      <div class="dev-studio-lbl"><span>Speedo Up / Down (Y)</span><strong id="dev-val-spd-y">0.0546</strong></div>
+      <input id="dev-slider-spd-y" type="range" min="0.0300" max="0.0800" step="0.0005" value="0.0546">
     </div>
     <div class="dev-studio-actions">
       <button id="btn-dev-copy" type="button">COPY VALUES</button>

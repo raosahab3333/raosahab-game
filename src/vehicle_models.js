@@ -7186,6 +7186,8 @@
             parts.custom.balenoNeedles = {
               rpmPivot: balenoRpmPivot,
               speedPivot: balenoSpeedPivot,
+              rpmHolder: balenoRpmPivot.parent,
+              speedHolder: balenoSpeedPivot.parent,
               bladeMat: bBladeMat,
               tipMat: bTipMat,
               rpmStartAng,
