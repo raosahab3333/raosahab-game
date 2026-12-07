@@ -4635,6 +4635,7 @@
                     emissiveIntensity: 0.06,
                     side: THREE.DoubleSide,
                   });
+
                   byMat.set(m.uuid, { mat: chromeMat, list: [] });
                 }
                 byMat.get(m.uuid).list.push(o);
@@ -6758,7 +6759,7 @@
           }
           const rawScene = gltf.scene;
           bodyTiltGroup.add(rawScene);
-          bodyTiltGroup.position.set(0, 0.345, -(frontX - 1.1435) + 0.075);
+          bodyTiltGroup.position.set(0, 0.320, 0.0);
           carRoot.updateMatrixWorld(true);
 
           const findExact = (name) => {
@@ -7004,10 +7005,29 @@
                   if (envTex) { m.envMap = envTex; m.envMapIntensity = 1.2; }
                 } else if (sd === "vehicle_generic_tyrewallblack") {
                   keepWheelPart = true;
-                  m.color.setHex(0x22262c);
-                  m.roughness = 0.74;
+                  m.color.setHex(0x1e2228);
+                  m.roughness = 0.72;
                   m.metalness = 0.08;
                   if (envTex) { m.envMap = envTex; m.envMapIntensity = 0.55; }
+                  // Remap inner bead radius (0.2114..0.3295 -> 0.264..0.3295) for sporty low-profile tyre sidewall
+                  if (obj.geometry && !obj.geometry.userData._balenoLowProf && obj.geometry.attributes && obj.geometry.attributes.position) {
+                    const posAttr = obj.geometry.attributes.position;
+                    const rIn = 0.2114, rOut = 0.3295, rNewIn = 0.264;
+                    for (let vi = 0; vi < posAttr.count; vi++) {
+                      const vy = posAttr.getY(vi), vz = posAttr.getZ(vi);
+                      const rr = Math.hypot(vy, vz);
+                      if (rr > 0.05 && rr < rOut) {
+                        const t = Math.max(0, Math.min(1, (rr - rIn) / (rOut - rIn)));
+                        const rTarget = rNewIn + t * (rOut - rNewIn);
+                        const s = rTarget / rr;
+                        posAttr.setY(vi, vy * s);
+                        posAttr.setZ(vi, vz * s);
+                      }
+                    }
+                    posAttr.needsUpdate = true;
+                    obj.geometry.computeVertexNormals();
+                    obj.geometry.userData._balenoLowProf = true;
+                  }
                 }
                 m.side = THREE.DoubleSide;
                 m.needsUpdate = true;
@@ -7048,7 +7068,7 @@
             wNode.getWorldScale(wScale);
             const mount = new THREE.Group();
             mount.quaternion.copy(wQuat);
-            mount.scale.copy(wScale).multiplyScalar(0.94);
+            mount.scale.copy(wScale).multiplyScalar(0.90);
             if (wNode.geometry) {
               const wm = new THREE.Mesh(wNode.geometry, wNode.material);
               wm.castShadow = false;
@@ -7115,15 +7135,15 @@
                 const m = o.material;
                 if (!byMat.has(m.uuid)) {
                   const chromeMat = new THREE.MeshPhysicalMaterial({
-                    color: 0xe6ecf5,
-                    metalness: 0.88,
-                    roughness: 0.08,
+                    color: 0xffffff,
+                    metalness: 0.96,
+                    roughness: 0.04,
                     clearcoat: 1.0,
-                    clearcoatRoughness: 0.04,
+                    clearcoatRoughness: 0.02,
                     envMap: envTex || null,
-                    envMapIntensity: 3.2,
-                    emissive: new THREE.Color(0x94a3b8),
-                    emissiveIntensity: 0.06,
+                    envMapIntensity: 3.6,
+                    emissive: new THREE.Color(0x334155),
+                    emissiveIntensity: 0.05,
                     side: THREE.DoubleSide,
                   });
                   byMat.set(m.uuid, { mat: chromeMat, list: [] });
@@ -7183,8 +7203,8 @@
               const alloyUnit = new THREE.Group();
               mergedGroup.position.set(-aCtr.x, -aCtr.y, -aCtr.z);
               alloyUnit.add(mergedGroup);
-              const radScale = aSz.y > 0 ? (0.422 / aSz.y) : 0.425;
-              const widthScale = aSz.x > 0 ? (0.168 / aSz.x) : 0.340;
+              const radScale = aSz.y > 0 ? (0.490 / aSz.y) : 0.492;
+              const widthScale = aSz.x > 0 ? (0.186 / aSz.x) : 0.375;
               alloyUnit.scale.set(widthScale, radScale, radScale);
               for (let i = 0; i < 4; i++) {
                 if (corners[i] && corners[i].spinGroup) {
