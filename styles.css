@@ -3324,9 +3324,9 @@ body.fpp-active #mob-paint-btn,
 body.fpp-active #mob-cluster,
 body.fpp-active .mob-radio-strip { display: none !important; }
 
-/* Hide duplicate generic speedometer HUD for Swift only (physical 3D needles active) */
-body.swift-active #cluster-panel .cluster-primary,
-body.swift-active #mob-cluster { display: none !important; }
+/* Hide duplicate generic speedometer HUD for Swift only in cockpit (physical 3D needles active) */
+body.swift-active.fpp-active #cluster-panel .cluster-primary,
+body.swift-active.fpp-active #mob-cluster { display: none !important; }
 
 /* Cinematic overlay – fixed bottom-centre strip */
 .cinematic-overlay {
