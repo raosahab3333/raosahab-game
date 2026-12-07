@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v187 — Thar ROXX Pure Stealth Black & Crisp 4x4 Chrome Badge
+- Removed `richBlackBoost` override (`0x222732`) on `buildTharRoxxModel` `stealthMat` so black paint (`#121419`) matches Scorpio-N's true Stealth Black (`metalness: 0.62`, `roughness: 0.18`, `clearcoat: 0.92`, `envMapIntensity: 1.25`).
+- Enhanced `Text.002` (`4x4` / `THAR ROXX`) badge material (`0xf1f5f9` + subtle `0x28303d` emissive lift) so it remains clearly visible against pure black paint.
+
 ## v186 — Routine Per-Frame FPS & CPU Optimisation
 - Fixed per-frame `camera.near` ping-pong (`0.07/0.15` vs `0.12/0.38`) in `src/renderer.js` that was triggering two redundant `camera.updateProjectionMatrix()` calls every frame.
 - Added fast-path skip in `updateSkidAndSmoke()` when stationary (`speedMps < 0.25`) and tracked `smokePool.activeCount` to avoid idle particle loops and vector allocations.

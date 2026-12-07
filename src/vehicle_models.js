@@ -3621,7 +3621,6 @@
             envMapIntensity: 1.25,
             side: THREE.FrontSide,
           });
-          stealthMat.userData.richBlackBoost = true;
           const tireBlackMat = new THREE.MeshStandardMaterial({
             color: 0x16181c,
             roughness: 0.86,
@@ -3814,11 +3813,13 @@
               chosenMat = stealthMat;
             } else if (oName.includes("text002") || oName.includes("text.002")) {
               chosenMat = new THREE.MeshStandardMaterial({
-                color: 0xe8edf4,
+                color: 0xf1f5f9,
+                emissive: new THREE.Color(0x28303d),
+                emissiveIntensity: 0.22,
                 metalness: 0.96,
                 roughness: 0.12,
                 envMap: envTex,
-                envMapIntensity: 1.8,
+                envMapIntensity: 1.85,
                 side: THREE.FrontSide,
               });
             } else if (mName === "tir") {
