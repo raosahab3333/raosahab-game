@@ -6251,15 +6251,18 @@
           clearGlassMat.userData.forceExteriorOpacity = 0.30;
 
           const lensGlassMat = new THREE.MeshPhysicalMaterial({
-            color: 0x8b1111,
+            color: 0x990c12,
+            emissive: new THREE.Color(0x3a0305),
+            emissiveIntensity: 0.28,
             transparent: true,
-            opacity: 0.38,
-            metalness: 0.14,
-            roughness: 0.04,
+            opacity: 0.90,
+            metalness: 0.18,
+            roughness: 0.06,
             clearcoat: 1.0,
+            clearcoatRoughness: 0.04,
             envMap: envTex,
             envMapIntensity: 1.80,
-            depthWrite: false,
+            depthWrite: true,
             side: THREE.DoubleSide,
           });
 
@@ -6285,7 +6288,9 @@
             if (baseHex !== undefined) cm.color.setHex(baseHex);
             cm.emissive = new THREE.Color(hex);
             cm.emissiveIntensity = 0;
-            cm.side = THREE.FrontSide;
+            cm.roughness = 0.16;
+            cm.metalness = 0.22;
+            cm.side = THREE.DoubleSide;
             return cm;
           };
           const lightMatsByNode = new Map();
@@ -6327,12 +6332,12 @@
                 return lm;
               }
               if (pName.startsWith("taillight")) {
-                const lm = getLightMat("tail", origMat, 0xff1e1e, 0x8b1111);
+                const lm = getLightMat("tail", origMat, 0xe60000, 0x990c12);
                 if (!tailMats.includes(lm)) tailMats.push(lm);
                 return lm;
               }
               if (pName.startsWith("brakelight")) {
-                const lm = getLightMat("brake", origMat, 0xff1a1a, 0x991111);
+                const lm = getLightMat("brake", origMat, 0xe60000, 0xa80d14);
                 if (!brakeMats.includes(lm)) brakeMats.push(lm);
                 return lm;
               }
