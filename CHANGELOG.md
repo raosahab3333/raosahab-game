@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v175 — Baleno Precision Wheel Fitment & Wide Low-Profile Alloys
+- Measured exact factory wheel-arch centers in `balenoda_hi.glb` (`front -1.1532 m`, `rear +1.3132 m`) and aligned `VEHICLES.maruti_baleno` (`wheelbase: 2.4664`, `frontWeightBias: 0.4676`, `trackFront: 1.445`, `trackRear: 1.455`, `radiusM: 0.313`, `widthM: 0.260`) with zero body/fender changes.
+- Widened Baleno tyres (`1.10x` lateral, `0.95x` radial), remapped inner bead (`0.270..0.3295`) for low-profile sidewall, and scaled `s11_alloy_5spoke.glb` to `0.526 m` diameter × `0.220 m` width with mirror-chrome finish.
+
 ## v171 — Add Complete Maruti Suzuki Baleno
 - Compressed `balenoda_hi.glb` (`29,196,284` bytes) to `assets/vehicles/maruti_baleno.glb.gz` (`13,847,287` bytes).
 - Added `VEHICLES.maruti_baleno` in `src/vehicles.js` (`1.2L K12N` petrol, 5-Spd AMT `AUTO` default, FWD, `0.327 m` tyres, `2.515 m` wheelbase, RHD cockpit).
