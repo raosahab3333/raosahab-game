@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v191 — Scorpio S11 Tyre Lateral De-Tilt (Eliminate Baked-In Toe Wobble)
+- Diagnosed a `1.4°` (`~1 cm` peak-to-peak) baked-in Y-axis toe tilt in `phys_wheel_lf_9` inside `scorpio_s11.glb`, which caused all four tyres to wobble side-to-side around the concentric 5-spoke alloys during rotation.
+- Added least-squares axle de-tilting (`deTiltQ`) on `phys_wheel_lf_9` in `buildScorpioS11Model()` so both tyre and alloy spin perfectly true around the X axle with zero lateral or radial wobble.
+
 ## v190 — Scorpio S11 Smooth Concentric Wheel Rotation (Fix 2π Interpolation Jitter)
 - Fixed `w.spinAngle` `% (Math.PI * 2)` wrap-around inside `stepSubstep()` in `src/physics.js`, which previously caused `M.lerp(w.prevSpinAngle, w.spinAngle, alpha)` to snap ~180° backwards every revolution and made the 5-spoke alloys wobble/bubble.
 - Bounded `w.spinAngle` cleanly only before `w.prevSpinAngle` is captured in `stepFixed()`, keeping `renderSpinAngle` continuous and jitter-free across all speeds, braking, reverse, and steering.

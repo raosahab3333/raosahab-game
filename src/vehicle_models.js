@@ -4610,8 +4610,50 @@
                   ch.position.y -= cY * sy;
                   ch.position.z -= cZ * sz;
                   const posAttr = ch.geometry.attributes && ch.geometry.attributes.position;
+                  const normAttr = ch.geometry.attributes && ch.geometry.attributes.normal;
                   if (posAttr && !ch.geometry.userData._s11LowProf2) {
                     ch.geometry.userData._s11LowProf2 = true;
+                    // 1. De-tilt any baked-in toe/camber in (x vs y,z) so tyre spins with zero lateral wobble
+                    let sumY = 0, sumZ = 0, sumX = 0, sumYY = 0, sumZZ = 0, sumYZ = 0, sumXY = 0, sumXZ = 0, nFit = 0;
+                    for (let vi = 0; vi < posAttr.count; vi++) {
+                      const vy = (posAttr.getY(vi) - cY) * sy;
+                      const vz = (posAttr.getZ(vi) - cZ) * sz;
+                      const rr = Math.hypot(vy, vz);
+                      if (rr > 0.36) {
+                        const vx = posAttr.getX(vi);
+                        sumX += vx; sumY += vy; sumZ += vz;
+                        sumYY += vy * vy; sumZZ += vz * vz; sumYZ += vy * vz;
+                        sumXY += vx * vy; sumXZ += vx * vz;
+                        nFit++;
+                      }
+                    }
+                    if (nFit > 16) {
+                      const mY = sumY / nFit, mZ = sumZ / nFit, mX = sumX / nFit;
+                      const sYY = sumYY - nFit * mY * mY;
+                      const sZZ = sumZZ - nFit * mZ * mZ;
+                      const sYZ = sumYZ - nFit * mY * mZ;
+                      const sXY = sumXY - nFit * mX * mY;
+                      const sXZ = sumXZ - nFit * mX * mZ;
+                      const det = sYY * sZZ - sYZ * sYZ;
+                      if (Math.abs(det) > 1e-9) {
+                        const slopeY = (sXY * sZZ - sXZ * sYZ) / det;
+                        const slopeZ = (sXZ * sYY - sXY * sYZ) / det;
+                        const deTiltEuler = new THREE.Euler(0, -Math.atan(slopeZ), Math.atan(slopeY), "XYZ");
+                        const deTiltQ = new THREE.Quaternion().setFromEuler(deTiltEuler);
+                        const tmpV = new THREE.Vector3();
+                        for (let vi = 0; vi < posAttr.count; vi++) {
+                          tmpV.set(posAttr.getX(vi), (posAttr.getY(vi) - cY) * sy, (posAttr.getZ(vi) - cZ) * sz);
+                          tmpV.applyQuaternion(deTiltQ);
+                          posAttr.setXYZ(vi, tmpV.x, cY + tmpV.y / sy, cZ + tmpV.z / sz);
+                          if (normAttr) {
+                            tmpV.set(normAttr.getX(vi), normAttr.getY(vi), normAttr.getZ(vi)).applyQuaternion(deTiltQ).normalize();
+                            normAttr.setXYZ(vi, tmpV.x, tmpV.y, tmpV.z);
+                          }
+                        }
+                        if (normAttr) normAttr.needsUpdate = true;
+                      }
+                    }
+                    // 2. Remap inner bead to fit 23" chrome alloy cleanly & make outer profile concentric
                     let rMin = Infinity, rMax = 0;
                     for (let vi = 0; vi < posAttr.count; vi++) {
                       const dy = (posAttr.getY(vi) - cY) * sy;
@@ -4634,10 +4676,10 @@
                           posAttr.setZ(vi, cZ + (dz * f) / sz);
                         }
                       }
-                      posAttr.needsUpdate = true;
-                      ch.geometry.computeBoundingBox();
-                      ch.geometry.computeBoundingSphere();
                     }
+                    posAttr.needsUpdate = true;
+                    ch.geometry.computeBoundingBox();
+                    ch.geometry.computeBoundingSphere();
                   }
                 }
               }
