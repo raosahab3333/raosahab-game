@@ -137,6 +137,89 @@
       toggleCinematic(true);
       btnCineExit.blur();
     });
+
+    /* ── Developer Studio (PC Wheel & Clearance Sliders) ───── */
+    const btnDevStudio = document.getElementById("btn-dev-studio");
+    const devPanel = document.getElementById("dev-studio-panel");
+    const btnDevClose = document.getElementById("btn-dev-close");
+    const devSliderY = document.getElementById("dev-slider-y");
+    const devSliderZ = document.getElementById("dev-slider-z");
+    const devSliderT = document.getElementById("dev-slider-t");
+    const devValY = document.getElementById("dev-val-y");
+    const devValZ = document.getElementById("dev-val-z");
+    const devValT = document.getElementById("dev-val-t");
+    const btnDevCopy = document.getElementById("btn-dev-copy");
+    const btnDevReset = document.getElementById("btn-dev-reset");
+    let devOrig = null;
+
+    function syncDevSliders() {
+      const parts = renderer.getCarParts ? renderer.getCarParts() : null;
+      const btg = parts && parts.bodyTiltGroup;
+      const y = btg ? btg.position.y : 0.405;
+      const z = btg ? btg.position.z : 0.0;
+      const t = sim && sim.spec && sim.spec.chassis ? sim.spec.chassis.trackFront : 1.50;
+      if (!devOrig || devOrig.id !== (sim && sim.spec && sim.spec.id)) {
+        devOrig = { id: sim && sim.spec && sim.spec.id, y, z, t };
+      }
+      if (devSliderY) { devSliderY.value = y; devValY.textContent = y.toFixed(3) + " m"; }
+      if (devSliderZ) { devSliderZ.value = z; devValZ.textContent = z.toFixed(3) + " m"; }
+      if (devSliderT) { devSliderT.value = t; devValT.textContent = t.toFixed(3) + " m"; }
+    }
+    if (btnDevStudio && devPanel) {
+      btnDevStudio.addEventListener("click", () => {
+        const opening = devPanel.classList.contains("hidden");
+        devPanel.classList.toggle("hidden", !opening);
+        if (opening) syncDevSliders();
+        btnDevStudio.blur();
+      });
+    }
+    if (btnDevClose && devPanel) btnDevClose.addEventListener("click", () => devPanel.classList.add("hidden"));
+    if (devSliderY) {
+      devSliderY.addEventListener("input", () => {
+        const v = Number(devSliderY.value);
+        devValY.textContent = v.toFixed(3) + " m";
+        const parts = renderer.getCarParts && renderer.getCarParts();
+        if (parts && parts.bodyTiltGroup) parts.bodyTiltGroup.position.y = v;
+      });
+    }
+    if (devSliderZ) {
+      devSliderZ.addEventListener("input", () => {
+        const v = Number(devSliderZ.value);
+        devValZ.textContent = v.toFixed(3) + " m";
+        const parts = renderer.getCarParts && renderer.getCarParts();
+        if (parts && parts.bodyTiltGroup) parts.bodyTiltGroup.position.z = v;
+      });
+    }
+    if (devSliderT) {
+      devSliderT.addEventListener("input", () => {
+        const v = Number(devSliderT.value);
+        devValT.textContent = v.toFixed(3) + " m";
+        if (sim && sim.spec && sim.spec.chassis && sim.wheels) {
+          sim.spec.chassis.trackFront = v;
+          sim.spec.chassis.trackRear = v;
+          const half = v * 0.5;
+          for (let i = 0; i < sim.wheels.length; i++) {
+            sim.wheels[i].y = (i % 2 === 0) ? half : -half;
+          }
+        }
+      });
+    }
+    if (btnDevCopy) {
+      btnDevCopy.addEventListener("click", () => {
+        const txt = `Y=${Number(devSliderY.value).toFixed(3)}, Z=${Number(devSliderZ.value).toFixed(3)}, Track=${Number(devSliderT.value).toFixed(3)}`;
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).catch(() => {});
+        btnDevCopy.textContent = "COPIED!";
+        setTimeout(() => { btnDevCopy.textContent = "COPY VALUES"; }, 1200);
+      });
+    }
+    if (btnDevReset) {
+      btnDevReset.addEventListener("click", () => {
+        if (!devOrig) return;
+        devSliderY.value = devOrig.y; devSliderY.dispatchEvent(new Event("input"));
+        devSliderZ.value = devOrig.z; devSliderZ.dispatchEvent(new Event("input"));
+        devSliderT.value = devOrig.t; devSliderT.dispatchEvent(new Event("input"));
+      });
+    }
     /* ─────────────────────────────────────────────────────────────── */
 
     function selectVehicle(vehicleId) {
