@@ -6759,7 +6759,7 @@
           }
           const rawScene = gltf.scene;
           bodyTiltGroup.add(rawScene);
-          bodyTiltGroup.position.set(0, 0.332, 0.0);
+          bodyTiltGroup.position.set(0, 0.345, -0.14);
           carRoot.updateMatrixWorld(true);
 
           const findExact = (name) => {
@@ -7068,7 +7068,7 @@
             wNode.getWorldScale(wScale);
             const mount = new THREE.Group();
             mount.quaternion.copy(wQuat);
-            mount.scale.set(wScale.x * 1.10, wScale.y * 0.95, wScale.z * 0.95);
+            mount.scale.set(wScale.x * 1.14, wScale.y * 0.90, wScale.z * 0.90);
             if (wNode.geometry) {
               const wm = new THREE.Mesh(wNode.geometry, wNode.material);
               wm.castShadow = false;
@@ -7203,8 +7203,8 @@
               const alloyUnit = new THREE.Group();
               mergedGroup.position.set(-aCtr.x, -aCtr.y, -aCtr.z);
               alloyUnit.add(mergedGroup);
-              const radScale = aSz.y > 0 ? (0.526 / aSz.y) : 0.528;
-              const widthScale = aSz.x > 0 ? (0.220 / aSz.x) : 0.440;
+              const radScale = aSz.y > 0 ? (0.500 / aSz.y) : 0.502;
+              const widthScale = aSz.x > 0 ? (0.228 / aSz.x) : 0.455;
               alloyUnit.scale.set(widthScale, radScale, radScale);
               for (let i = 0; i < 4; i++) {
                 if (corners[i] && corners[i].spinGroup) {
