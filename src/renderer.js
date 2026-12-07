@@ -858,6 +858,24 @@
             }
           }
         }
+        if (parts.custom && parts.custom.balenoNeedles) {
+          const bn = parts.custom.balenoNeedles;
+          const engOn = !!(sim.drivetrain && sim.drivetrain.engineRunning);
+          const hlOn = !!(sim.lighting && sim.lighting.headlights > 0);
+          const tgtRpm = engOn ? Math.max(0, Math.min(1, (sim.drivetrain.rpm || 0) / 8000)) : 0;
+          const tgtSpd = engOn ? Math.max(0, Math.min(1, Math.abs(sim.speedKmh || 0) / 220)) : 0;
+          bn.rpmSmooth += (tgtRpm - bn.rpmSmooth) * 0.35;
+          bn.spdSmooth += (tgtSpd - bn.spdSmooth) * 0.35;
+          const sweepRad = (240 * Math.PI) / 180;
+          if (bn.rpmPivot) bn.rpmPivot.rotation.z = bn.startAng - bn.rpmSmooth * sweepRad;
+          if (bn.speedPivot) bn.speedPivot.rotation.z = bn.startAng - bn.spdSmooth * sweepRad;
+          if (bn.bladeMat) bn.bladeMat.emissiveIntensity = hlOn ? (engOn ? 1.25 : 0.85) : (engOn ? 0.85 : 0.08);
+          if (bn.tipMat) bn.tipMat.emissiveIntensity = hlOn ? (engOn ? 1.15 : 0.80) : (engOn ? 0.80 : 0.08);
+          if (parts.custom.balenoBacklightMats) {
+            const em = hlOn ? (engOn ? 0.95 : 0.65) : (engOn ? 0.62 : 0.05);
+            for (const bm of parts.custom.balenoBacklightMats) bm.emissiveIntensity = em;
+          }
+        }
         state.screenFrameCounter++;
         if (parts.custom && parts.custom.isScorpioDisplay && ApexSim.ScorpioDisplays) {
           const hlOn = sim.lighting && sim.lighting.headlights > 0;

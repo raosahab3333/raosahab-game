@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v180 — Baleno Working 3D Gauge Needles & Chrome Steering Logo
+- Added lightweight 3D factory-style RPM (`0..8`) and Speedometer (`0..220 km/h`) needles (`balenoNeedles`) positioned at exact `speedometer` dial centers (`0.22617` and `0.42771`, `-0.320 rad` tilt, `240°` clockwise sweep from `150°`), returning to `0` when engine is OFF.
+- Restored polished silver-chrome Suzuki steering emblem (`steerSet` chrome material lift) so it gleams clearly in cockpit lighting.
+
 ## v175 — Baleno Precision Wheel Fitment & Wide Low-Profile Alloys
 - Measured exact factory wheel-arch centers in `balenoda_hi.glb` (`front -1.1532 m`, `rear +1.3132 m`) and aligned `VEHICLES.maruti_baleno` (`wheelbase: 2.4664`, `frontWeightBias: 0.4676`, `trackFront: 1.445`, `trackRear: 1.455`, `radiusM: 0.313`, `widthM: 0.260`) with zero body/fender changes.
 - Widened Baleno tyres (`1.10x` lateral, `0.95x` radial), remapped inner bead (`0.270..0.3295`) for low-profile sidewall, and scaled `s11_alloy_5spoke.glb` to `0.526 m` diameter × `0.220 m` width with mirror-chrome finish.

@@ -6926,6 +6926,18 @@
                 origMat.roughness = 0.48;
                 origMat.metalness = 0.12;
               } else if (samplerDiff === "chrome") {
+                if (steerSet.has(obj)) {
+                  const scMat = origMat.clone();
+                  scMat.map = null;
+                  scMat.color.setHex(0xf8fafc);
+                  scMat.roughness = 0.14;
+                  scMat.metalness = 0.82;
+                  if (envTex) { scMat.envMap = envTex; scMat.envMapIntensity = 2.8; }
+                  scMat.emissive = new THREE.Color(0xcbd5e1);
+                  scMat.emissiveIntensity = 0.24;
+                  scMat.needsUpdate = true;
+                  return scMat;
+                }
                 origMat.color.setHex(0xd8dde4);
                 origMat.roughness = 0.16;
                 origMat.metalness = 0.85;
@@ -6948,12 +6960,15 @@
               origMat.roughness = 0.35;
               origMat.metalness = 0.05;
               origMat.needsUpdate = true;
+              if (parts.custom && parts.custom.balenoBacklightMats && !parts.custom.balenoBacklightMats.includes(origMat)) {
+                parts.custom.balenoBacklightMats.push(origMat);
+              }
             }
             return origMat;
           };
 
           parts.bodyPaintMat = stealthMat;
-          parts.custom = { stealthMat, clearGlassMat, envReflectiveMats: [stealthMat, clearGlassMat, lensGlassMat, trimBlackMat], interiorMats: [] };
+          parts.custom = { stealthMat, clearGlassMat, envReflectiveMats: [stealthMat, clearGlassMat, lensGlassMat, trimBlackMat], interiorMats: [], balenoBacklightMats: [] };
 
           rawScene.traverse((obj) => {
             if (!obj.isMesh || !obj.material) return;
@@ -7100,6 +7115,75 @@
             parts.steeringWheel = steerPivot;
             parts.steeringAxis = "z";
             parts.steeringDir = 1;
+          }
+
+          // Original-style 3D Baleno instrument cluster needles (RPM 0..8 left, Speedo 0..220 right)
+          {
+            const bBladeMat = new THREE.MeshStandardMaterial({
+              color: 0xff3b1f,
+              emissive: new THREE.Color(0xff3b1f),
+              emissiveIntensity: 0.95,
+              roughness: 0.25,
+              metalness: 0.1,
+            });
+            const bTipMat = new THREE.MeshStandardMaterial({
+              color: 0xffffff,
+              emissive: new THREE.Color(0xffffff),
+              emissiveIntensity: 0.90,
+              roughness: 0.2,
+              metalness: 0.1,
+            });
+            const bCapMat = new THREE.MeshStandardMaterial({
+              color: 0x111318,
+              roughness: 0.35,
+              metalness: 0.45,
+            });
+            const bRingMat = new THREE.MeshStandardMaterial({
+              color: 0xcbd5e1,
+              roughness: 0.20,
+              metalness: 0.85,
+            });
+            const startAng = (150 * Math.PI) / 180;
+            const makeBalenoNeedle = (cx, cy, cz) => {
+              const holder = new THREE.Group();
+              holder.position.set(cx, cy, cz);
+              holder.rotation.x = -0.320;
+              const pivot = new THREE.Group();
+              pivot.rotation.z = startAng;
+              const bladeShape = new THREE.Shape();
+              bladeShape.moveTo(-0.0020, -0.0090);
+              bladeShape.lineTo(0.0020, -0.0090);
+              bladeShape.lineTo(0.00065, 0.0520);
+              bladeShape.lineTo(-0.00065, 0.0520);
+              bladeShape.closePath();
+              const blade = new THREE.Mesh(new THREE.ShapeGeometry(bladeShape), bBladeMat);
+              blade.position.z = 0.0012;
+              pivot.add(blade);
+              const spine = new THREE.Mesh(new THREE.PlaneGeometry(0.0008, 0.041), bTipMat);
+              spine.position.set(0, 0.030, 0.0016);
+              pivot.add(spine);
+              const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0082, 0.0088, 0.0028, 24), bCapMat);
+              cap.rotation.x = Math.PI / 2;
+              cap.position.z = 0.0018;
+              pivot.add(cap);
+              const ring = new THREE.Mesh(new THREE.RingGeometry(0.0082, 0.0096, 24), bRingMat);
+              ring.position.z = 0.0022;
+              pivot.add(ring);
+              holder.add(pivot);
+              rawScene.add(holder);
+              return pivot;
+            };
+            const balenoRpmPivot = makeBalenoNeedle(0.22617, 0.0598, -0.5985);
+            const balenoSpeedPivot = makeBalenoNeedle(0.42771, 0.0598, -0.5985);
+            parts.custom.balenoNeedles = {
+              rpmPivot: balenoRpmPivot,
+              speedPivot: balenoSpeedPivot,
+              bladeMat: bBladeMat,
+              tipMat: bTipMat,
+              startAng,
+              rpmSmooth: 0,
+              spdSmooth: 0,
+            };
           }
 
           const plateAssets = getIndPlateAssets();
