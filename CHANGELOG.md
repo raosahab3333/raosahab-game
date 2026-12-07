@@ -1,5 +1,8 @@
 # CHANGELOG.md
 
+## v185 — Lock Exact Baleno Needle Hub Positions
+- Locked `balenoRpmPivot` `(0.23950, 0.05150, -0.59735)` and `balenoSpeedPivot` `(0.41450, 0.05200, -0.59752)` from Developer Studio tuning.
+
 ## v184 — Developer Studio Baleno Needle Sliders (X/Y per Needle)
 - Added `RPM Left/Right (X)`, `RPM Up/Down (Y)`, `Speedo Left/Right (X)`, and `Speedo Up/Down (Y)` sliders inside Developer Studio (`#dev-studio-panel`) with live dial-plane Z tracking, `COPY VALUES`, and `RESET`.
 - Allowed `#dev-studio-panel` to open in cockpit/FPP view (`left: 16px`) so both needles can be tuned directly while viewing the cluster.

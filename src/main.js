@@ -167,12 +167,12 @@
       const z = btg ? btg.position.z : 0.0;
       const t = sim && sim.spec && sim.spec.chassis ? sim.spec.chassis.trackFront : 1.50;
       const bn = parts && parts.custom && parts.custom.balenoNeedles;
-      const rpmX = bn && bn.rpmHolder ? bn.rpmHolder.position.x : 0.23817;
-      const rpmY = bn && bn.rpmHolder ? bn.rpmHolder.position.y : 0.05518;
-      const rpmZ = bn && bn.rpmHolder ? bn.rpmHolder.position.z : -0.59857;
-      const spdX = bn && bn.speedHolder ? bn.speedHolder.position.x : 0.41463;
-      const spdY = bn && bn.speedHolder ? bn.speedHolder.position.y : 0.05461;
-      const spdZ = bn && bn.speedHolder ? bn.speedHolder.position.z : -0.59838;
+      const rpmX = bn && bn.rpmHolder ? bn.rpmHolder.position.x : 0.23950;
+      const rpmY = bn && bn.rpmHolder ? bn.rpmHolder.position.y : 0.05150;
+      const rpmZ = bn && bn.rpmHolder ? bn.rpmHolder.position.z : -0.59735;
+      const spdX = bn && bn.speedHolder ? bn.speedHolder.position.x : 0.41450;
+      const spdY = bn && bn.speedHolder ? bn.speedHolder.position.y : 0.05200;
+      const spdZ = bn && bn.speedHolder ? bn.speedHolder.position.z : -0.59752;
       if (!devOrig || devOrig.id !== (sim && sim.spec && sim.spec.id)) {
         devOrig = { id: sim && sim.spec && sim.spec.id, y, z, t, rpmX, rpmY, rpmZ, spdX, spdY, spdZ };
       }
