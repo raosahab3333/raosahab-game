@@ -7143,14 +7143,17 @@
               roughness: 0.20,
               metalness: 0.85,
             });
-            const startAng = (150 * Math.PI) / 180;
-            const makeBalenoNeedle = (cx, cy, cz) => {
+            const rpmStartAng = (120 * Math.PI) / 180;
+            const rpmSweepRad = (233 * Math.PI) / 180;
+            const spdStartAng = (110.5 * Math.PI) / 180;
+            const spdSweepRad = (219 * Math.PI) / 180;
+            const makeBalenoNeedle = (cx, cy, cz, zeroAng) => {
               const holder = new THREE.Group();
               // Seat directly on speedometer dial face (+0.0015m along dial normal (0, 0.3144, 0.9493)), underneath cluster glass (z ~ -0.575)
               holder.position.set(cx, cy + 0.00047, cz + 0.00142);
               holder.rotation.x = -0.320;
               const pivot = new THREE.Group();
-              pivot.rotation.z = startAng;
+              pivot.rotation.z = zeroAng;
               const bladeShape = new THREE.Shape();
               bladeShape.moveTo(-0.0018, -0.0080);
               bladeShape.lineTo(0.0018, -0.0080);
@@ -7178,14 +7181,17 @@
               rawScene.add(holder);
               return pivot;
             };
-            const balenoRpmPivot = makeBalenoNeedle(0.24795, 0.05036, -0.59855);
-            const balenoSpeedPivot = makeBalenoNeedle(0.41083, 0.04979, -0.59836);
+            const balenoRpmPivot = makeBalenoNeedle(0.24795, 0.05036, -0.59855, rpmStartAng);
+            const balenoSpeedPivot = makeBalenoNeedle(0.41083, 0.04979, -0.59836, spdStartAng);
             parts.custom.balenoNeedles = {
               rpmPivot: balenoRpmPivot,
               speedPivot: balenoSpeedPivot,
               bladeMat: bBladeMat,
               tipMat: bTipMat,
-              startAng,
+              rpmStartAng,
+              rpmSweepRad,
+              spdStartAng,
+              spdSweepRad,
               rpmSmooth: 0,
               spdSmooth: 0,
             };

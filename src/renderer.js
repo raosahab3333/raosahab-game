@@ -866,9 +866,8 @@
           const tgtSpd = engOn ? Math.max(0, Math.min(1, Math.abs(sim.speedKmh || 0) / 220)) : 0;
           bn.rpmSmooth += (tgtRpm - bn.rpmSmooth) * 0.35;
           bn.spdSmooth += (tgtSpd - bn.spdSmooth) * 0.35;
-          const sweepRad = (240 * Math.PI) / 180;
-          if (bn.rpmPivot) bn.rpmPivot.rotation.z = bn.startAng - bn.rpmSmooth * sweepRad;
-          if (bn.speedPivot) bn.speedPivot.rotation.z = bn.startAng - bn.spdSmooth * sweepRad;
+          if (bn.rpmPivot) bn.rpmPivot.rotation.z = bn.rpmStartAng - bn.rpmSmooth * bn.rpmSweepRad;
+          if (bn.speedPivot) bn.speedPivot.rotation.z = bn.spdStartAng - bn.spdSmooth * bn.spdSweepRad;
           if (bn.bladeMat) bn.bladeMat.emissiveIntensity = hlOn ? (engOn ? 1.25 : 0.85) : (engOn ? 0.85 : 0.08);
           if (bn.tipMat) bn.tipMat.emissiveIntensity = hlOn ? (engOn ? 1.15 : 0.80) : (engOn ? 0.80 : 0.08);
           if (parts.custom.balenoBacklightMats) {

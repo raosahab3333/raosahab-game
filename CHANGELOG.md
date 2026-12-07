@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## v182 — Baleno Per-Gauge Zero & Sweep Calibration
+- Calibrated exact zero angles and angular sweeps independently from `baleno_decals.jpg` + `Node 2 (speedometer)` 3D tick geometry:
+  - **RPM (`0..8`)**: `rpmStartAng = 120°`, `rpmSweepRad = 233°` (`120°` at `0 RPM` → `-113°` at `8000 RPM`).
+  - **Speedometer (`0..220 km/h`)**: `spdStartAng = 110.5°`, `spdSweepRad = 219°` (`110.5°` at `0 km/h` → `-108.5°` at `220 km/h`).
+- Updated `src/renderer.js` to drive `rpmPivot` and `speedPivot` with their respective zero angles and sweeps.
+
 ## v181 — Baleno Exact Gauge Needle Alignment & Cluster Glass Depth
 - Projected exact circular dial hub centers from `baleno_decals.jpg` onto `Node 2: speedometer` via barycentric UV→3D interpolation (`RPM`: `(0.24795, 0.05036, -0.59855)`, `Speedo`: `(0.41083, 0.04979, -0.59836)`), correcting the earlier `~2 cm` horizontal / `~1 cm` vertical offset.
 - Seated both needles `+0.0015 m` along the dial normal (`renderOrder = 1`) directly on the gauge face and underneath the `vehicle_vehglass` cluster cover (`z ≈ -0.575`, `renderOrder = 3`), and sized needle length (`0.0435 m`) to match the `0.044–0.045 m` outer tick rings.
