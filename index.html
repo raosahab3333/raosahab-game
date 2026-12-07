@@ -13,33 +13,32 @@
   <meta name="apple-mobile-web-app-title" content="BharatSim">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=168">
-  <script defer src="vendor/three.min.js?v=168"></script>
-  <script defer src="vendor/GLTFLoader.js?v=168"></script>
-  <script defer src="src/asset_config.js?v=168"></script>
-  <script defer src="src/math.js?v=168"></script>
-  <script defer src="src/vehicles.js?v=168"></script>
-  <script defer src="src/track.js?v=168"></script>
-  <script defer src="src/toll.js?v=168"></script>
-  <script defer src="src/tire.js?v=168"></script>
-  <script defer src="src/drivetrain.js?v=168"></script>
-  <script defer src="src/physics.js?v=168"></script>
-  <script defer src="src/workshop.js?v=168"></script>
-  <script defer src="src/audio.js?v=168"></script>
-  <script defer src="src/radio.js?v=168"></script>
-  <script defer src="src/world_builder.js?v=168"></script>
-  <script defer src="src/madhwa_mafi.js?v=168"></script>
-  <script defer src="src/scorpio_displays.js?v=168"></script>
-  <script defer src="src/defender_displays.js?v=168"></script>
-  <script defer src="src/fortuner_displays.js?v=168"></script>
-  <script defer src="src/vehicle_models.js?v=168"></script>
-  <script defer src="src/traffic.js?v=168"></script>
-  <script defer src="src/cinematic_camera.js?v=168"></script>
-  <script defer src="src/reel_director.js?v=168"></script>
-  <script defer src="src/renderer.js?v=168"></script>
-  <script defer src="src/ui.js?v=168"></script>
-  <script defer src="src/support_modal.js?v=168"></script>
-  <script defer src="src/main.js?v=168"></script>
+  <link rel="stylesheet" href="styles.css?v=169">
+  <script defer src="vendor/three.min.js?v=169"></script>
+  <script defer src="vendor/GLTFLoader.js?v=169"></script>
+  <script defer src="src/asset_config.js?v=169"></script>
+  <script defer src="src/math.js?v=169"></script>
+  <script defer src="src/vehicles.js?v=169"></script>
+  <script defer src="src/track.js?v=169"></script>
+  <script defer src="src/toll.js?v=169"></script>
+  <script defer src="src/tire.js?v=169"></script>
+  <script defer src="src/drivetrain.js?v=169"></script>
+  <script defer src="src/physics.js?v=169"></script>
+  <script defer src="src/workshop.js?v=169"></script>
+  <script defer src="src/audio.js?v=169"></script>
+  <script defer src="src/radio.js?v=169"></script>
+  <script defer src="src/world_builder.js?v=169"></script>
+  <script defer src="src/madhwa_mafi.js?v=169"></script>
+  <script defer src="src/scorpio_displays.js?v=169"></script>
+  <script defer src="src/defender_displays.js?v=169"></script>
+  <script defer src="src/fortuner_displays.js?v=169"></script>
+  <script defer src="src/vehicle_models.js?v=169"></script>
+  <script defer src="src/traffic.js?v=169"></script>
+  <script defer src="src/cinematic_camera.js?v=169"></script>
+  <script defer src="src/renderer.js?v=169"></script>
+  <script defer src="src/ui.js?v=169"></script>
+  <script defer src="src/support_modal.js?v=169"></script>
+  <script defer src="src/main.js?v=169"></script>
   <script>
     // Service Worker registration + automatic, non-disruptive update manager
     if ('serviceWorker' in navigator) {
@@ -369,13 +368,6 @@
         <line x1="15" y1="6" x2="15" y2="21"/>
       </svg>
       <span>MAP</span>
-    </button>
-    <button id="btn-reel" class="sq-btn" title="Automatic 9:16 Reel Director">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-        <rect x="6" y="2" width="12" height="20" rx="2"/>
-        <polygon points="10 9 15 12 10 15" fill="currentColor"/>
-      </svg>
-      <span>REEL</span>
     </button>
     <button id="btn-menu" class="sq-btn" title="Settings & Menu [Esc]">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -766,7 +758,6 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
           </button>
           <button id="mob-install" class="mob-util-btn mob-glass-btn hidden" title="Install App" onclick="window._triggerPwaInstall()">⬇</button>
-          <button id="mob-reel" class="mob-util-btn mob-glass-btn" title="Automatic 9:16 Reel Director">REEL</button>
           <button id="mob-menu" class="mob-util-btn mob-util-menu mob-glass-btn" title="Menu &amp; Pause">MENU</button>
         </div>
       </div>
@@ -1243,12 +1234,6 @@
     <button id="btn-cine-next" class="cine-next-btn" title="Change Cinematic Camera Type">ANGLE</button>
     <button id="btn-cine-shoot" class="cine-next-btn" title="Switch to Cinematic Shoot Mode">SHOOT</button>
     <button id="btn-cine-exit" class="cine-exit-btn" title="Exit Cinematic Camera">✕ EXIT</button>
-  </div>
-
-  <!-- Reel Director Overlay (9:16 Portrait Only) -->
-  <div id="reel-overlay" class="reel-overlay hidden">
-    <div class="cine-shot-label" id="reel-shot-label">REEL 9:16 · Static Entrance</div>
-    <button id="btn-reel-exit" class="cine-exit-btn" title="Exit Reel Director">✕ EXIT</button>
   </div>
 
   <!-- Pause Banner -->

@@ -3328,50 +3328,6 @@ body.fpp-active .mob-radio-strip { display: none !important; }
 body.swift-active.fpp-active #cluster-panel .cluster-primary,
 body.swift-active.fpp-active #mob-cluster { display: none !important; }
 
-/* Reel Director (Portrait 9:16 Only) */
-body.reel-active { background: #05070b !important; }
-body.reel-active #sim-canvas {
-  position: fixed !important;
-  top: 50% !important;
-  left: 50% !important;
-  transform: translate(-50%, -50%) !important;
-  width: min(100vw, calc(100vh * 9 / 16)) !important;
-  height: min(100vh, calc(100vw * 16 / 9)) !important;
-  border-radius: 10px;
-  box-shadow: 0 0 40px rgba(0, 0, 0, 0.85);
-}
-body.reel-active #left-hud,
-body.reel-active #right-hud,
-body.reel-active #bottom-hud,
-body.reel-active #top-right-toolbar,
-body.reel-active #upper-right-stack,
-body.reel-active #top-right-bar,
-body.reel-active #top-actions,
-body.reel-active #cluster-panel,
-body.reel-active #fps-counter,
-body.reel-active #perf-monitor,
-body.reel-active #journey-hud,
-body.reel-active #mobile-overlay,
-body.reel-active #cinematic-overlay,
-body.reel-active #mob-top-right,
-body.reel-active #mob-left-info,
-body.reel-active #mob-road-info,
-body.reel-active #mob-top-center,
-body.reel-active #mob-paint-btn,
-body.reel-active #mob-cluster { display: none !important; }
-.reel-overlay {
-  position: fixed;
-  bottom: 20px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  z-index: 10000;
-  pointer-events: auto;
-}
-.reel-overlay.hidden { display: none !important; }
-
 /* Cinematic overlay – fixed bottom-centre strip */
 .cinematic-overlay {
   position: fixed;
