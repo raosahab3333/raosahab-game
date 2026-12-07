@@ -203,6 +203,17 @@
     return true;
   }
 
+  function setEmissive(matOrList, val) {
+    if (!matOrList) return;
+    if (Array.isArray(matOrList)) {
+      for (let k = 0; k < matOrList.length; k++) {
+        if (matOrList[k].emissiveIntensity !== val) matOrList[k].emissiveIntensity = val;
+      }
+    } else if (matOrList.emissiveIntensity !== val) {
+      matOrList.emissiveIntensity = val;
+    }
+  }
+
   function createRenderer(canvas) {
     const initialAA = readInitialAA();
     const renderer = new THREE.WebGLRenderer({
@@ -411,7 +422,7 @@
       renderer.shadowMap.enabled = shEnabled;
       renderer.shadowMap.autoUpdate = false;
       sun.castShadow = shEnabled;
-      sun.shadow.autoUpdate = shEnabled;
+      sun.shadow.autoUpdate = false;
       if (shEnabled && sun.shadow.mapSize.width !== shRes) {
         sun.shadow.mapSize.width = shRes;
         sun.shadow.mapSize.height = shRes;
@@ -666,15 +677,6 @@
         sun.position.set(px3 + 6, py3 + 82, pz3 + 6);
         sun.target.position.set(px3, py3, pz3);
       }
-
-      const setEmissive = (matOrList, val) => {
-        if (!matOrList) return;
-        if (Array.isArray(matOrList)) {
-          for (let k = 0; k < matOrList.length; k++) matOrList[k].emissiveIntensity = val;
-        } else {
-          matOrList.emissiveIntensity = val;
-        }
-      };
 
       const parts = state.carParts;
       const braking = sim.controls.brake > 0.05 || sim.controls.handbrake > 0.1 || sim.escActive;
@@ -972,7 +974,7 @@
       if (renderer.shadowMap.enabled) {
         state._shadowSkip = (state._shadowSkip || 0) + 1;
         const moving = Math.abs(sim.speedKmh) > 0.4 || state.showroomMode;
-        if (state.showroomMode || (moving && (state._shadowSkip % 3 === 0)) || !state._shadowInitDone) {
+        if (state.showroomMode || (moving && (state._shadowSkip % 6 === 0)) || !state._shadowInitDone) {
           renderer.shadowMap.needsUpdate = true;
           state._shadowInitDone = true;
         }

@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v189 — Frame Pacing & Shadow-Pass Smoothness Optimisation
+- Fixed `sun.shadow.autoUpdate` mismatch (`false` to match `renderer.shadowMap.autoUpdate = false`) and throttled driving shadow-map refreshes to every 6 frames (`10 Hz`) to eliminate 3-frame GPU sawtooth micro-stutters.
+- Hoisted `setEmissive` out of the 60 Hz `update()` loop and added dirty-checking to avoid redundant per-frame closure allocations and property writes.
+
 ## v188 — Scorpio S11 Chrome Steering Emblem, Scorpio-N Infotainment & Gloss Black Paint
 - Restored Scorpio S11 steering-wheel emblem (`steerSet` + `vehicle_mesh`) with polished silver-chrome PBR material (`0xe6ecf4`, `metalness: 0.94`, `roughness: 0.14`, `envMapIntensity: 1.85`) visible under cockpit lighting.
 - Installed Scorpio-N's working central radio/infotainment touchscreen (`ApexSim.ScorpioDisplays`, `parts.infoPlane`) fitted inside the S11 center dashboard bezel (`(-0.02588, 0.34123, -0.5536)`, `0.236 x 0.125 m`, `-0.0420 rad`) while preserving S11's original instrument cluster.
