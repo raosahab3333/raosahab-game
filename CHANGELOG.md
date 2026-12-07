@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## v186 — Routine Per-Frame FPS & CPU Optimisation
+- Fixed per-frame `camera.near` ping-pong (`0.07/0.15` vs `0.12/0.38`) in `src/renderer.js` that was triggering two redundant `camera.updateProjectionMatrix()` calls every frame.
+- Added fast-path skip in `updateSkidAndSmoke()` when stationary (`speedMps < 0.25`) and tracked `smokePool.activeCount` to avoid idle particle loops and vector allocations.
+- Replaced per-frame `document.body.classList` lookups in `src/ui.js` `updateHUD()` with direct `camMode.id` / `sim.spec.id` checks, and throttled `farGround`/`horizonRidge` position writes in `src/world_builder.js`.
+
 ## v185 — Lock Exact Baleno Needle Hub Positions
 - Locked `balenoRpmPivot` `(0.23950, 0.05150, -0.59735)` and `balenoSpeedPivot` `(0.41450, 0.05200, -0.59752)` from Developer Studio tuning.
 

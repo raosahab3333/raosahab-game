@@ -760,12 +760,6 @@
       // Zero-cost cockpit brightness lift (replaces PointLight so Intel UHD keeps clean single-light shader path)
       state.hemiLight.intensity = isCockpit ? 1.12 : 0.84;
 
-      const targetNear = isCockpit ? 0.07 : 0.15;
-      if (Math.abs(camera.near - targetNear) > 0.01) {
-        camera.near = targetNear;
-        camera.updateProjectionMatrix();
-      }
-
       if (parts.interiorMeshes && (state.lastInteriorShown !== showInt || state.lastCockpitVisibility !== isCockpit)) {
         state.lastInteriorShown = showInt;
         state.lastCockpitVisibility = isCockpit;
@@ -1290,59 +1284,66 @@
   }
 
   function updateSkidAndSmoke(state, sim, dt) {
-    const rightIso = M.quatRotateVec(sim.quat, { x: 0, y: -1, z: 0 });
-    const right3 = M.isoVecToThree(rightIso);
+    const moving = Math.abs(sim.speedMps) >= 0.25;
+    if (moving || state.lastSkidPos[0] || state.lastSkidPos[1] || state.lastSkidPos[2] || state.lastSkidPos[3]) {
+      const rightIso = M.quatRotateVec(sim.quat, { x: 0, y: -1, z: 0 });
+      const right3 = M.isoVecToThree(rightIso);
 
-    for (let i = 0; i < 4; i++) {
-      const w = sim.wheels[i];
-      const wheelSpec = w.isFront ? sim.spec.tires.front : sim.spec.tires.rear;
-      const cp3 = M.isoVecToThree(w.worldContactPos);
-      const offroad = w.surfaceType === "dirt" || w.surfaceType === "gravel" || w.surfaceType === "mud" || w.surfaceType === "grass";
-      const slipping = w.tire.fz > 100 && (w.tire.slipPowerW > 3200 || (offroad && sim.speedMps > 4.5));
+      for (let i = 0; i < 4; i++) {
+        const w = sim.wheels[i];
+        const wheelSpec = w.isFront ? sim.spec.tires.front : sim.spec.tires.rear;
+        const cp3 = M.isoVecToThree(w.worldContactPos);
+        const offroad = w.surfaceType === "dirt" || w.surfaceType === "gravel" || w.surfaceType === "mud" || w.surfaceType === "grass";
+        const slipping = moving && w.tire.fz > 100 && (w.tire.slipPowerW > 3200 || (offroad && sim.speedMps > 4.5));
 
-      if (slipping && state.lastSkidPos[i]) {
-        const prev = state.lastSkidPos[i];
-        const dist = Math.hypot(cp3.x - prev.x, cp3.z - prev.z);
-        if (dist > 0.16 && dist < 4.0) {
-          const shade = offroad ? 0.22 : 0.06;
-          emitSkidQuad(state.skidPool, prev, cp3, right3, wheelSpec.widthM, shade);
-          state.lastSkidPos[i] = cp3;
+        if (slipping && state.lastSkidPos[i]) {
+          const prev = state.lastSkidPos[i];
+          const dist = Math.hypot(cp3.x - prev.x, cp3.z - prev.z);
+          if (dist > 0.16 && dist < 4.0) {
+            const shade = offroad ? 0.22 : 0.06;
+            emitSkidQuad(state.skidPool, prev, cp3, right3, wheelSpec.widthM, shade);
+            state.lastSkidPos[i] = cp3;
 
-          if ((w.tire.slipPowerW > 6500 || (offroad && sim.speedMps > 6.5)) && Math.random() < 0.42) {
-            const p = state.smokePool.particles[state.smokePool.cursor];
-            state.smokePool.cursor = (state.smokePool.cursor + 1) % state.smokePool.particles.length;
-            p.life = 0.01;
-            p.maxLife = 0.75 + Math.random() * 0.45;
-            p.mesh.visible = true;
-            p.mesh.position.set(cp3.x, cp3.y + 0.18, cp3.z);
-            p.mesh.scale.setScalar(0.65);
-            p.vx = (Math.random() - 0.5) * 1.2;
-            p.vy = 0.6 + Math.random() * 0.8;
-            p.vz = (Math.random() - 0.5) * 1.2;
-            p.mat.color.setHex(offroad ? 0xb89668 : 0xe2e8f0);
+            if ((w.tire.slipPowerW > 6500 || (offroad && sim.speedMps > 6.5)) && Math.random() < 0.42) {
+              const p = state.smokePool.particles[state.smokePool.cursor];
+              state.smokePool.cursor = (state.smokePool.cursor + 1) % state.smokePool.particles.length;
+              if (p.life <= 0) state.smokePool.activeCount = (state.smokePool.activeCount || 0) + 1;
+              p.life = 0.01;
+              p.maxLife = 0.75 + Math.random() * 0.45;
+              p.mesh.visible = true;
+              p.mesh.position.set(cp3.x, cp3.y + 0.18, cp3.z);
+              p.mesh.scale.setScalar(0.65);
+              p.vx = (Math.random() - 0.5) * 1.2;
+              p.vy = 0.6 + Math.random() * 0.8;
+              p.vz = (Math.random() - 0.5) * 1.2;
+              p.mat.color.setHex(offroad ? 0xb89668 : 0xe2e8f0);
+            }
           }
+        } else if (slipping) {
+          state.lastSkidPos[i] = cp3;
+        } else {
+          state.lastSkidPos[i] = null;
         }
-      } else if (slipping) {
-        state.lastSkidPos[i] = cp3;
-      } else {
-        state.lastSkidPos[i] = null;
       }
     }
 
-    for (const p of state.smokePool.particles) {
-      if (p.life <= 0) continue;
-      p.life += dt;
-      if (p.life >= p.maxLife) {
-        p.life = 0;
-        p.mesh.visible = false;
-        continue;
+    if ((state.smokePool.activeCount || 0) > 0) {
+      for (const p of state.smokePool.particles) {
+        if (p.life <= 0) continue;
+        p.life += dt;
+        if (p.life >= p.maxLife) {
+          p.life = 0;
+          p.mesh.visible = false;
+          state.smokePool.activeCount = Math.max(0, (state.smokePool.activeCount || 1) - 1);
+          continue;
+        }
+        const u = p.life / p.maxLife;
+        p.mesh.position.x += p.vx * dt;
+        p.mesh.position.y += p.vy * dt;
+        p.mesh.position.z += p.vz * dt;
+        p.mesh.scale.setScalar(0.65 + u * 2.8);
+        p.mat.opacity = 0.26 * (1 - u);
       }
-      const u = p.life / p.maxLife;
-      p.mesh.position.x += p.vx * dt;
-      p.mesh.position.y += p.vy * dt;
-      p.mesh.position.z += p.vz * dt;
-      p.mesh.scale.setScalar(0.65 + u * 2.8);
-      p.mat.opacity = 0.26 * (1 - u);
     }
   }
 

@@ -2373,8 +2373,8 @@
       }
 
       const isMobMode = !!(els.mobileOverlay && !els.mobileOverlay.classList.contains("hidden"));
-      const isCineHidden = document.body.classList.contains("cinematic-active");
-      const isSwiftHidden = document.body.classList.contains("swift-active") && document.body.classList.contains("fpp-active");
+      const isCineHidden = camMode.id === "cinematic" || camMode.id === "cinematic_shoot";
+      const isSwiftHidden = sim.spec.id === "maruti_swift" && camMode.id === "cockpit";
       if (!isMobMode && !isCineHidden) {
         if (!isSwiftHidden) drawTachometer(sim);
         drawTorqueDial(sim);

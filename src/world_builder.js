@@ -507,10 +507,12 @@
 
     function update(camPos3, gs, force = false, sim = null, camFrustum = null) {
       if (!camPos3) return;
-      farGround.position.x = camPos3.x;
-      farGround.position.z = camPos3.z;
-      horizonRidge.position.x = camPos3.x;
-      horizonRidge.position.z = camPos3.z;
+      if (Math.abs(camPos3.x - farGround.position.x) > 4 || Math.abs(camPos3.z - farGround.position.z) > 4) {
+        farGround.position.x = camPos3.x;
+        farGround.position.z = camPos3.z;
+        horizonRidge.position.x = camPos3.x;
+        horizonRidge.position.z = camPos3.z;
+      }
 
       if (expStreamer) {
         expStreamer.update(camPos3, gs, currentDetailLevel, sim, camFrustum);
