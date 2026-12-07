@@ -673,7 +673,10 @@
         sun.target.position.set(px3, py3, pz3);
         studioRimLight.position.set(px3 - 6, py3 + 4.5, pz3 - 6);
         studioRimLight.target.position.set(px3, py3, pz3);
-      } else {
+      } else if (!state._sunInit || Math.abs(px3 - state._lastSunX) > 0.25 || Math.abs(pz3 - state._lastSunZ) > 0.25) {
+        state._sunInit = true;
+        state._lastSunX = px3;
+        state._lastSunZ = pz3;
         sun.position.set(px3 + 6, py3 + 82, pz3 + 6);
         sun.target.position.set(px3, py3, pz3);
       }
@@ -694,7 +697,11 @@
       setEmissive(parts.drlMat, fogOn ? 3.2 : (drlOn ? (hlMode > 0 ? 2.2 : 1.5) : 0.05));
       const spotInt = (hlMode === 2 ? 5.2 : hlMode === 1 ? 2.6 : 0) + (fogOn ? 1.2 : 0) + (auxBar && sim.setup && sim.setup.roofLightBar ? 2.8 : 0);
       headSpot.visible = spotInt > 0;
-      if (headSpot.visible) {
+      if (headSpot.visible && (state._lastHlHex !== hlHex || state._lastSpotInt !== spotInt || state._lastHlMode !== hlMode || state._lastAuxBar !== auxBar)) {
+        state._lastHlHex = hlHex;
+        state._lastSpotInt = spotInt;
+        state._lastHlMode = hlMode;
+        state._lastAuxBar = auxBar;
         headSpot.color.setHex(hlHex);
         headSpot.intensity = spotInt;
         headSpot.distance = hlMode === 2 || auxBar ? 130 : 80;

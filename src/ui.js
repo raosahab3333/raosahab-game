@@ -2072,6 +2072,7 @@
     const psiBoxes = [0, 1, 2, 3].map((i) => document.getElementById(`psi-${i}`));
 
     let lastFpsShown = -1;
+    let lastTransferModeShown = "";
     let pmTick = 0;
     function updateHUD(sim, camMode, fpsVal, perfData) {
       activeSimRef = sim;
@@ -2172,8 +2173,11 @@
       setClass(els.btnSteerTile, `th-toggle-tile ${caps.steerAssist ? "active" : "warn-on"}`);
       setText(els.dashSteerNote, caps.steerAssist ? "ON" : "OFF");
 
-      for (let i = 0; i < modeBtns.length; i++) {
-        setToggle(modeBtns[i], "active", modeBtns[i].dataset["4wd"] === drv.transferMode);
+      if (drv.transferMode !== lastTransferModeShown) {
+        lastTransferModeShown = drv.transferMode;
+        for (let i = 0; i < modeBtns.length; i++) {
+          setToggle(modeBtns[i], "active", modeBtns[i].dataset["4wd"] === drv.transferMode);
+        }
       }
       setToggle(els.btnTxAuto, "active", !isMan);
       setToggle(els.btnTxManual, "active", isMan);

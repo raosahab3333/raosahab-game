@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v192 — Routine HUD & Light Uniform Optimisation
+- Cached `transferMode` button-group DOM updates in `src/ui.js` `updateHUD()` so 4WD mode buttons are only updated when `transferMode` changes.
+- Guarded `sun.position` (`> 0.25 m` movement threshold) and `headSpot` light uniform writes (`color`/`intensity`/`distance`) in `src/renderer.js` `update()` to avoid redundant per-frame light dirtying.
+
 ## v191 — Scorpio S11 Tyre Lateral De-Tilt (Eliminate Baked-In Toe Wobble)
 - Diagnosed a `1.4°` (`~1 cm` peak-to-peak) baked-in Y-axis toe tilt in `phys_wheel_lf_9` inside `scorpio_s11.glb`, which caused all four tyres to wobble side-to-side around the concentric 5-spoke alloys during rotation.
 - Added least-squares axle de-tilting (`deTiltQ`) on `phys_wheel_lf_9` in `buildScorpioS11Model()` so both tyre and alloy spin perfectly true around the X axle with zero lateral or radial wobble.
