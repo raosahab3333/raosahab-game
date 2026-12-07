@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v181 — Baleno Exact Gauge Needle Alignment & Cluster Glass Depth
+- Projected exact circular dial hub centers from `baleno_decals.jpg` onto `Node 2: speedometer` via barycentric UV→3D interpolation (`RPM`: `(0.24795, 0.05036, -0.59855)`, `Speedo`: `(0.41083, 0.04979, -0.59836)`), correcting the earlier `~2 cm` horizontal / `~1 cm` vertical offset.
+- Seated both needles `+0.0015 m` along the dial normal (`renderOrder = 1`) directly on the gauge face and underneath the `vehicle_vehglass` cluster cover (`z ≈ -0.575`, `renderOrder = 3`), and sized needle length (`0.0435 m`) to match the `0.044–0.045 m` outer tick rings.
+
 ## v180 — Baleno Working 3D Gauge Needles & Chrome Steering Logo
 - Added lightweight 3D factory-style RPM (`0..8`) and Speedometer (`0..220 km/h`) needles (`balenoNeedles`) positioned at exact `speedometer` dial centers (`0.22617` and `0.42771`, `-0.320 rad` tilt, `240°` clockwise sweep from `150°`), returning to `0` when engine is OFF.
 - Restored polished silver-chrome Suzuki steering emblem (`steerSet` chrome material lift) so it gleams clearly in cockpit lighting.

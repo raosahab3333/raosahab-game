@@ -7146,35 +7146,40 @@
             const startAng = (150 * Math.PI) / 180;
             const makeBalenoNeedle = (cx, cy, cz) => {
               const holder = new THREE.Group();
-              holder.position.set(cx, cy, cz);
+              // Seat directly on speedometer dial face (+0.0015m along dial normal (0, 0.3144, 0.9493)), underneath cluster glass (z ~ -0.575)
+              holder.position.set(cx, cy + 0.00047, cz + 0.00142);
               holder.rotation.x = -0.320;
               const pivot = new THREE.Group();
               pivot.rotation.z = startAng;
               const bladeShape = new THREE.Shape();
-              bladeShape.moveTo(-0.0020, -0.0090);
-              bladeShape.lineTo(0.0020, -0.0090);
-              bladeShape.lineTo(0.00065, 0.0520);
-              bladeShape.lineTo(-0.00065, 0.0520);
+              bladeShape.moveTo(-0.0018, -0.0080);
+              bladeShape.lineTo(0.0018, -0.0080);
+              bladeShape.lineTo(0.00060, 0.0435);
+              bladeShape.lineTo(-0.00060, 0.0435);
               bladeShape.closePath();
               const blade = new THREE.Mesh(new THREE.ShapeGeometry(bladeShape), bBladeMat);
-              blade.position.z = 0.0012;
+              blade.position.z = 0.0005;
+              blade.renderOrder = 1;
               pivot.add(blade);
-              const spine = new THREE.Mesh(new THREE.PlaneGeometry(0.0008, 0.041), bTipMat);
-              spine.position.set(0, 0.030, 0.0016);
+              const spine = new THREE.Mesh(new THREE.PlaneGeometry(0.00075, 0.034), bTipMat);
+              spine.position.set(0, 0.0245, 0.0008);
+              spine.renderOrder = 1;
               pivot.add(spine);
-              const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0082, 0.0088, 0.0028, 24), bCapMat);
+              const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0074, 0.0080, 0.0022, 24), bCapMat);
               cap.rotation.x = Math.PI / 2;
-              cap.position.z = 0.0018;
+              cap.position.z = 0.0011;
+              cap.renderOrder = 1;
               pivot.add(cap);
-              const ring = new THREE.Mesh(new THREE.RingGeometry(0.0082, 0.0096, 24), bRingMat);
-              ring.position.z = 0.0022;
+              const ring = new THREE.Mesh(new THREE.RingGeometry(0.0074, 0.0088, 24), bRingMat);
+              ring.position.z = 0.0014;
+              ring.renderOrder = 1;
               pivot.add(ring);
               holder.add(pivot);
               rawScene.add(holder);
               return pivot;
             };
-            const balenoRpmPivot = makeBalenoNeedle(0.22617, 0.0598, -0.5985);
-            const balenoSpeedPivot = makeBalenoNeedle(0.42771, 0.0598, -0.5985);
+            const balenoRpmPivot = makeBalenoNeedle(0.24795, 0.05036, -0.59855);
+            const balenoSpeedPivot = makeBalenoNeedle(0.41083, 0.04979, -0.59836);
             parts.custom.balenoNeedles = {
               rpmPivot: balenoRpmPivot,
               speedPivot: balenoSpeedPivot,
