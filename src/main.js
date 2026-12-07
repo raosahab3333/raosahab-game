@@ -387,7 +387,7 @@
       },
       onEnsureCockpitView() {
         if (renderer.getCameraMode().id !== "cockpit") {
-          renderer.setCameraIndex(3);
+          renderer.setCameraIndex(1);
           refreshHUD();
         }
       },

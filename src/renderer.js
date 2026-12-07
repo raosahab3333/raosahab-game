@@ -5,11 +5,8 @@
   const M = ApexSim.Math;
 
   const CAMERA_MODES = [
-    { id: "chase", label: "Third-Person Chase" },
-    { id: "tight", label: "Close Chase" },
-    { id: "hood", label: "Bonnet Cam" },
-    { id: "cockpit", label: "Cockpit (RHD)" },
     { id: "orbit", label: "Free Camera" },
+    { id: "cockpit", label: "Cockpit (RHD)" },
     { id: "cinematic", label: "Cinematic" },
     { id: "cinematic_shoot", label: "Cinematic Shoot" },
   ];
@@ -353,7 +350,7 @@
       },
       xRayMode: false,
       showForceVectors: false,
-      camIdx: 4,
+      camIdx: 0,
       camPosSmooth: new THREE.Vector3(0, 3, 8),
       camLookSmooth: new THREE.Vector3(0, 1, 0),
       orbitYaw: 0.72,
@@ -551,7 +548,7 @@
     }
 
     function syncCinematicMode(prevIdx) {
-      const prevId = CAMERA_MODES[prevIdx] ? CAMERA_MODES[prevIdx].id : "chase";
+      const prevId = CAMERA_MODES[prevIdx] ? CAMERA_MODES[prevIdx].id : "orbit";
       const nextId = CAMERA_MODES[state.camIdx].id;
       if (prevId !== "cinematic" && prevId !== "cinematic_shoot") {
         state.cinematicPrevCamIdx = prevIdx;
