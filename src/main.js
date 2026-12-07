@@ -121,6 +121,28 @@
       if (!cinematicActive) refreshHUD();
     }
 
+    const reelOverlay = document.getElementById("reel-overlay");
+    const reelShotLbl = document.getElementById("reel-shot-label");
+    const btnReel = document.getElementById("btn-reel");
+    const mobReel = document.getElementById("mob-reel");
+    const btnReelExit = document.getElementById("btn-reel-exit");
+    let reelActive = false;
+
+    function toggleReelMode(forceOff) {
+      const next = forceOff === true ? false : !reelActive;
+      if (next && cinematicActive) toggleCinematic(true);
+      if (renderer.setReelMode) renderer.setReelMode(next, sim);
+      reelActive = !!(renderer.isReelMode && renderer.isReelMode());
+      if (reelOverlay) reelOverlay.classList.toggle("hidden", !reelActive);
+      if (reelActive && reelShotLbl && renderer.getReelLabel) {
+        reelShotLbl.textContent = "REEL 9:16 · " + renderer.getReelLabel();
+      }
+      if (!reelActive) refreshHUD();
+    }
+    if (btnReel) btnReel.addEventListener("click", () => { toggleReelMode(); btnReel.blur(); });
+    if (mobReel) mobReel.addEventListener("click", () => { toggleReelMode(); mobReel.blur(); });
+    if (btnReelExit) btnReelExit.addEventListener("click", () => { toggleReelMode(true); btnReelExit.blur(); });
+
     if (btnCineNext) btnCineNext.addEventListener("click", () => {
       if (renderer.nextCinematicShot && cineShotLbl) {
         const lbl = renderer.nextCinematicShot();
@@ -994,10 +1016,14 @@
         const camNow = renderer.getCameraMode();
         audio.update(sim, camNow ? camNow.id : "chase", renderer.getOrbitDist ? renderer.getOrbitDist() : 6.4);
 
-        /* Update cinematic shot label */
+        /* Update cinematic / reel shot label */
         if (cinematicActive && cineShotLbl) {
           const lbl = renderer.getCinematicLabel ? renderer.getCinematicLabel() : "";
           cineShotLbl.textContent = "CINEMATIC · " + (lbl || "Showcase");
+        }
+        if (reelActive && reelShotLbl) {
+          const rlbl = renderer.getReelLabel ? renderer.getReelLabel() : "";
+          reelShotLbl.textContent = "REEL 9:16 · " + (rlbl || "Auto");
         }
 
         const perfData = ui.isPerfMonitorOpen()

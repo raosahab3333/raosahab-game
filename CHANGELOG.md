@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## v168 — Automatic Reel Director (9:16 Portrait)
+- Added `src/reel_director.js` (`ApexSim.ReelDirector`): lightweight automatic automotive cinematographer with 8 stationary shots (`Static Entrance`, `Front Hero`, `Grille Reveal`, `Interior Reveal`, `Wheel Close-Up`, `Side Profile`, `360° Orbit`, `Rear Reveal`) and 7 driving shots (`Side Tracking`, `Front Low-Angle`, `Rear Chase`, `Moving Wheel`, `Elevated Drone`, `Wide Establishing`, `Follow-Away`).
+- Added automatic stationary/driving detection with speed hysteresis (`6.5 km/h` enter / `2.0 km/h` exit, `0.75 s` dwell), vehicle size scaling, interior visibility toggling, and collision avoidance.
+- Added `#btn-reel` (desktop), `#mob-reel` (mobile), `#reel-overlay`, and `body.reel-active` 9:16 portrait canvas framing in `index.html`, `styles.css`, `src/renderer.js`, and `src/main.js`, restoring original camera/viewport on exit.
+
 ## v165 — Performance & Smoothness Optimisation
 - Added `disposeCarNode()` in `src/renderer.js` `rebuildCar()` to dispose previous vehicle geometries, materials, and non-shared textures on vehicle switches (eliminating VRAM leaks).
 - Fixed `applyGraphicsSettings()` preset propagation, disabled `shadowMap.autoUpdate` / `sun.shadow.autoUpdate` when shadows are off, and capped low-preset DPR at `1.15` (`1.35` mobile medium).

@@ -367,6 +367,8 @@
       cinematic: ApexSim.CinematicCamera.create(),
       cinematicShoot: ApexSim.CinematicCamera.createShoot(),
       cinematicPrevCamIdx: 0,
+      reelDirector: ApexSim.ReelDirector ? ApexSim.ReelDirector.create() : null,
+      reelPrevFov: 60,
       winchLine: (() => {
         const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
         const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xf97316, linewidth: 2 }));
@@ -751,8 +753,9 @@
 
       // Toggle high-poly interior + cockpit screens ONLY when camera is inside/close; show 2-draw-call sculpted cabin in 3rd-person
       const camModeId = CAMERA_MODES[state.camIdx].id;
-      const isCockpit = camModeId === "cockpit";
-      const showInt = state.xRayMode || isCockpit || camModeId === "hood" || (camModeId === "orbit" && state.orbitDist < 5.2);
+      const reelInt = !!(state.reelDirector && state.reelDirector.isActive() && state.reelDirector.wantsInterior());
+      const isCockpit = camModeId === "cockpit" || reelInt;
+      const showInt = state.xRayMode || isCockpit || camModeId === "hood" || (camModeId === "orbit" && state.orbitDist < 5.2) || !!(state.reelDirector && state.reelDirector.isActive());
       if (parts.chaseInteriorGroup) {
         parts.chaseInteriorGroup.visible = !showInt && !state.xRayMode;
       }
@@ -1074,6 +1077,32 @@
       getCarParts: () => state.carParts,
       getCamera: () => state.camera,
       pickInfotainmentClick,
+      getReelLabel: () => (state.reelDirector ? state.reelDirector.getLabel() : ""),
+      isReelMode: () => !!(state.reelDirector && state.reelDirector.isActive()),
+      nextReelShot: () => (state.reelDirector ? state.reelDirector.nextShot() : ""),
+      getReelDirector: () => state.reelDirector,
+      setReelMode(enabled, sim) {
+        if (!state.reelDirector) return;
+        if (enabled && !state.reelDirector.isActive()) {
+          state.reelPrevFov = state.camera.fov || 60;
+          if (state.cinematic.isActive()) state.cinematic.disable();
+          if (state.cinematicShoot && state.cinematicShoot.isActive()) state.cinematicShoot.disable();
+          const p = sim ? (sim.renderPos || sim.pos) : null;
+          const q = sim ? (sim.renderQuat || sim.quat) : null;
+          const cp = p ? M.isoVecToThree(p) : state.carRoot.position.clone();
+          const fw = q ? M.isoVecToThree(M.quatRotateVec(q, { x: 1, y: 0, z: 0 })) : new THREE.Vector3(0, 0, -1);
+          state.reelDirector.enable(state.camera, cp, fw, sim ? sim.speedKmh : 0);
+          document.body.classList.add("reel-active");
+          resize();
+        } else if (!enabled && state.reelDirector.isActive()) {
+          state.reelDirector.disable();
+          document.body.classList.remove("reel-active");
+          state.camera.fov = state.reelPrevFov || 60;
+          state.camera.updateProjectionMatrix();
+          state.lastInteriorShown = null;
+          resize();
+        }
+      },
       setCinematic(enabled) {
         const cineIdx = CAMERA_MODES.findIndex((m) => m.id === "cinematic");
         const orbitIdx = CAMERA_MODES.findIndex((m) => m.id === "orbit");
@@ -1374,6 +1403,17 @@
       state.camera.position.set(cx, Math.max(0.45, cy), cz);
       state.camera.up.set(0, 1, 0);
       state.camera.lookAt(carPos3.x, carPos3.y + 0.15, carPos3.z);
+      return;
+    }
+
+    /* ── Reel Director 9:16 portrait override ──────────────── */
+    if (state.reelDirector && state.reelDirector.isActive()) {
+      state.reelDirector.update(state.camera, carPos3, fwd3, up3, sim, dt);
+      if (!state.reelDirector.wantsInterior()) {
+        avoidCameraCollisions(state.camera.position, carPos3);
+      }
+      state.camPosSmooth.copy(state.camera.position);
+      state.camLookSmooth.set(carPos3.x, carPos3.y + 0.5, carPos3.z);
       return;
     }
 
