@@ -568,7 +568,11 @@
 
     function cycleCamera() {
       const prevIdx = state.camIdx;
-      state.camIdx = (state.camIdx + 1) % CAMERA_MODES.length;
+      const curId = CAMERA_MODES[prevIdx] ? CAMERA_MODES[prevIdx].id : "orbit";
+      // Cycle the 3 main camera modes: Free Camera (0) -> Cockpit (1) -> Cinematic (2) -> Free Camera (0)
+      if (curId === "orbit") state.camIdx = 1;
+      else if (curId === "cockpit") state.camIdx = 2;
+      else state.camIdx = 0;
       syncCinematicMode(prevIdx);
       return CAMERA_MODES[state.camIdx];
     }
@@ -1079,12 +1083,7 @@
           setCameraIndex(cineIdx >= 0 ? cineIdx : 0);
         } else if (!enabled) {
           if (curId === "cinematic" || curId === "cinematic_shoot") {
-            const prevIdx = state.cinematicPrevCamIdx;
-            const prevId = CAMERA_MODES[prevIdx] ? CAMERA_MODES[prevIdx].id : "";
-            const restoreIdx = (prevId && prevId !== "cinematic" && prevId !== "cinematic_shoot" && prevIdx !== orbitIdx)
-              ? prevIdx
-              : 0;
-            setCameraIndex(restoreIdx);
+            setCameraIndex(orbitIdx >= 0 ? orbitIdx : 0);
           } else {
             state.cinematic.disable();
             state.cinematicShoot.disable();
