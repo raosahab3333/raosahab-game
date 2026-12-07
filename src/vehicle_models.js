@@ -6759,7 +6759,7 @@
           }
           const rawScene = gltf.scene;
           bodyTiltGroup.add(rawScene);
-          bodyTiltGroup.position.set(0, 0.405, -0.175);
+          bodyTiltGroup.position.set(0, 0.418, -0.180);
           carRoot.updateMatrixWorld(true);
 
           const findExact = (name) => {
