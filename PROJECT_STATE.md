@@ -1,6 +1,6 @@
 # PROJECT_STATE.md — BharatDrive-3D (RaoSahab Game)
 
-- **Active Live Version**: `v169` (`cloudflare-pages`)
+- **Active Live Version**: `v171` (`cloudflare-pages`)
 - **Integrated Vehicles**:
   - `scorpio_n_z8l_4wd` (Mahindra Scorpio-N Z8L 4WD)
   - `fortuner_2021` (Toyota Fortuner 4x4)
@@ -11,3 +11,4 @@
   - `mahindra_xuv_7xo` (Mahindra XUV 7XO)
   - `hyundai_creta` (Hyundai Creta N Line 1.5L Turbo-GDi, `AUTO` default, TCS/ESC ON)
   - `maruti_swift` (Maruti Suzuki Swift 1.2L K-Series DualJet Petrol 5-Spd AMT, `AUTO` default)
+  - `maruti_baleno` (Maruti Suzuki Baleno 1.2L K-Series DualJet Petrol 5-Spd AMT, `AUTO` default, RHD cockpit)

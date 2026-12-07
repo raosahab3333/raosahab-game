@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## v171 — Add Complete Maruti Suzuki Baleno
+- Compressed `balenoda_hi.glb` (`29,196,284` bytes) to `assets/vehicles/maruti_baleno.glb.gz` (`13,847,287` bytes).
+- Added `VEHICLES.maruti_baleno` in `src/vehicles.js` (`1.2L K12N` petrol, 5-Spd AMT `AUTO` default, FWD, `0.327 m` tyres, `2.515 m` wheelbase, RHD cockpit).
+- Added `buildBalenoModel` in `src/vehicle_models.js` with 4 mounted wheels, steering wheel pivot, headlight/DRL/tail/brake/reverse/indicator lights, `blank_normal` purple-tint fix, solid ruby-red tail lens, illuminated original cluster, and `RAO 0001` front/rear plates.
+- Registered Baleno in `src/ui.js` quick-select pills (`BALENO`) and Garage catalog.
+
 ## v168 — Automatic Reel Director (9:16 Portrait)
 - Added `src/reel_director.js` (`ApexSim.ReelDirector`): lightweight automatic automotive cinematographer with 8 stationary shots (`Static Entrance`, `Front Hero`, `Grille Reveal`, `Interior Reveal`, `Wheel Close-Up`, `Side Profile`, `360° Orbit`, `Rear Reveal`) and 7 driving shots (`Side Tracking`, `Front Low-Angle`, `Rear Chase`, `Moving Wheel`, `Elevated Drone`, `Wide Establishing`, `Follow-Away`).
 - Added automatic stationary/driving detection with speed hysteresis (`6.5 km/h` enter / `2.0 km/h` exit, `0.75 s` dwell), vehicle size scaling, interior visibility toggling, and collision avoidance.
