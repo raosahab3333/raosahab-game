@@ -6759,7 +6759,7 @@
           }
           const rawScene = gltf.scene;
           bodyTiltGroup.add(rawScene);
-          bodyTiltGroup.position.set(0, 0.345, -0.14);
+          bodyTiltGroup.position.set(0, 0.372, -0.175);
           carRoot.updateMatrixWorld(true);
 
           const findExact = (name) => {
@@ -7124,6 +7124,7 @@
             "Scorpio S11 5-Spoke Chrome Alloy",
             4988280,
             (alloyGltf) => {
+              setModelLoadStatus(null);
               if (buildGen !== _buildGeneration) return;
               const alloyScene = alloyGltf.scene;
               alloyScene.updateMatrixWorld(true);
@@ -7215,6 +7216,7 @@
               }
             },
             (err) => {
+              setModelLoadStatus(null);
               console.warn("Failed to load s11_alloy_5spoke.glb for Baleno:", err);
             }
           );
