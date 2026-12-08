@@ -1,5 +1,5 @@
 name = "raosahab-game"
-pages_build_output_dir = "."
+pages_build_output_dir = "dist"
 compatibility_date = "2026-06-01"
 
 # Bind your Cloudflare D1 database after creating it:
