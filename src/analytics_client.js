@@ -50,7 +50,7 @@
   }
 
   async function startSession(googleIdToken) {
-    if (_started) return;
+    if (_started && !googleIdToken) return;
     if (typeof location !== "undefined" && (location.hostname === "127.0.0.1" || location.hostname === "localhost") && !global.__ENABLE_LOCAL_ANALYTICS__) {
       return;
     }

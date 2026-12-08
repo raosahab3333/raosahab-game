@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v194 — Opening Screen Guest / Google Sign-In & Player ID Pill
+- Added `#lux-auth-bar` on the opening screen (`#lux-main-menu`) displaying the player's persistent device ID (`ID: BH-XXXXXX · Saved`), `GUEST` option, and `GOOGLE SIGN IN` option.
+- Added `GET /api/analytics/auth-config` (`functions/api/analytics/auth-config.js`) and wired `src/player_profile.js` + `src/analytics_client.js` for Google Identity Services login when `GOOGLE_CLIENT_ID` is configured.
+
 ## v193 — Private Owner Analytics Dashboard & Per-Player Device Saves
 - Created Cloudflare D1 database `bharatdrive-analytics` (`1061bd39-db40-47ce-bd0b-403b425cc48b`), applied `analytics/schema.sql`, and bound `DB`, `ANALYTICS_SALT`, and `ANALYTICS_ADMIN_SECRET` on `raosahab-game`.
 - Added separate private owner-only dashboard `admin.html` (`/admin.html`, gated by `ANALYTICS_ADMIN_SECRET`, zero links from game UI) displaying live online players (90s window), today's metrics, and 30-day history.
