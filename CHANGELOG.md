@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v198 — Monetag Onclick Tag (Zone 12449061)
+- Added Monetag Onclick `<script>(function(s){s.dataset.zone='12449061',s.src='https://al5sm.com/tag.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>` in `index.html` after `<head>`.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"198"`.
+
 ## v197 — Monetag Multitag Ad Integration (Zones 322087 & 12448968)
 - Added Monetag Multitag `<script src="https://quge5.com/88/tag.min.js" data-zone="322087" async data-cfasync="false"></script>` immediately after `<head>` in `index.html`.
 - Updated `sw.js` with Monetag Multitag service worker config (`domain: "5gvci.com"`, `zoneId: 12448968`, guarded `importScripts`) and bumped `APP_VERSION` to `"197"`.
