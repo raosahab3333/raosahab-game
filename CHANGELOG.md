@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## v201 — Toyota Innova Machined Alloy Wheels & Original Animated Dials
+- Fixed Innova wheel primitive materials so tyres stay dark rubber (`0x1e2228`) while inner barrels (`0x4b5563`) and outer machined alloy spokes (`0xe2e8f0`) render with metallic reflections.
+- Removed white emissive washout on Innova's `dials` mesh (`0x282d36` base), removed extra 3D needles, and animated the original dial needles live via `CanvasTexture` (`updateInnovaDials`).
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"201"`.
+
 ## v200 — Toyota Innova, Studio Sliders & FPS Optimizations
 - Added **Toyota Innova** (`assets/vehicles/toyota_innova.glb.gz`, `VEHICLES.toyota_innova`, `buildInnovaModel`, Baleno-style 3D cluster needles, and `INNOVA` menu pill / Garage card).
 - Generalized Developer Studio tyre (`Y`, `Z`, `Track Width`) & needle (`RPM`, `Speedo`) sliders across all vehicles.
