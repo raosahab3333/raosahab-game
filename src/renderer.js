@@ -880,6 +880,20 @@
             for (const bm of parts.custom.balenoBacklightMats) bm.emissiveIntensity = em;
           }
         }
+        if (parts.custom && parts.custom.innovaCluster) {
+          const ic = parts.custom.innovaCluster;
+          const engOn = !!(sim.drivetrain && sim.drivetrain.engineRunning);
+          const hlOn = !!(sim.lighting && sim.lighting.headlights > 0);
+          const tgtRpm = engOn ? Math.max(0, Math.min(1, (sim.drivetrain.rpm || 0) / 6000)) : 0;
+          const tgtSpd = Math.max(0, Math.min(1, Math.abs(sim.speedKmh || 0) / 200));
+          const alpha = 1 - Math.exp(-16 * Math.min(0.05, frameDt || 0.016));
+          ic.rpmSmooth += (tgtRpm - ic.rpmSmooth) * alpha;
+          ic.spdSmooth += (tgtSpd - ic.spdSmooth) * alpha;
+          if (ic.rpmPivot) ic.rpmPivot.rotation.z = ic.rpmStartAng - ic.rpmSmooth * ic.rpmSweepRad;
+          if (ic.speedPivot) ic.speedPivot.rotation.z = ic.spdStartAng - ic.spdSmooth * ic.spdSweepRad;
+          if (ic.needleMat) ic.needleMat.emissiveIntensity = engOn ? (hlOn ? 1.45 : 1.10) : 0.08;
+          if (ic.dialMat) ic.dialMat.emissiveIntensity = engOn ? (hlOn ? 1.05 : 0.85) : 0.12;
+        }
         state.screenFrameCounter++;
         if (parts.custom && parts.custom.isScorpioDisplay && ApexSim.ScorpioDisplays) {
           const hlOn = sim.lighting && sim.lighting.headlights > 0;

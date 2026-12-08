@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## v203 — Toyota Innova Crysta Interior, Chrome Logo & Optitron Cluster
+- `src/vehicle_models.js`: Replaced the placeholder GTA `dials` mesh (`script_rt_dials_gen_taxi.jpg` with baked static needles) with a 2016–2020 Toyota Innova Crysta Optitron instrument cluster: glowing blue-ring 0–6k tachometer (left), 0–200 km/h speedometer (right), calibrated 3D needles, and a live 4.2" central TFT MID (`updateInnovaMid`).
+- `src/vehicle_models.js`: Restored polished chrome (`metalness: 0.96, roughness: 0.08`) on the 3D Toyota steering-wheel emblem (`steeringwheel -> vehicle_mesh`) and upgraded interior woodgrain, satin silver (`graze`/`sliver4`), charcoal trim, and backlit `INNOVA_STICKER`/`INNOVA_DECALS` materials.
+- `src/renderer.js`: Synchronized `parts.custom.innovaCluster` directly every frame to `sim.drivetrain.rpm`, `sim.drivetrain.engineRunning`, and `sim.speedKmh` with frame-rate-independent damping.
+
 ## v202 — Toyota Innova Tuned Wheel & Clearance Fitment
 - Applied tuned Studio fitment values for Toyota Innova (`Y = 0.457`, `Z = 0.394`, `Track = 1.600`).
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"202"`.

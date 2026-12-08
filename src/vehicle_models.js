@@ -569,57 +569,75 @@
     return { canvas: c, ctx: c.getContext("2d"), tex };
   }
 
-  function updateInnovaDials(id, sim) {
-    if (!id || !id.ctx || !id.baseCanvas || !id.tex) return;
+  function updateInnovaMid(mid, sim) {
+    if (!mid || !mid.ctx || !mid.tex) return;
+    const ctx = mid.ctx;
+    const w = mid.w, h = mid.h;
     const drv = (sim && sim.drivetrain) || {};
     const engOn = !!drv.engineRunning;
-    const hlOn = !!(sim && sim.lighting && sim.lighting.headlights > 0);
-    const tgtRpm = engOn ? Math.max(0, Math.min(1, (drv.rpm || 0) / 7000)) : 0;
-    const tgtSpd = engOn ? Math.max(0, Math.min(1, Math.abs(sim.speedKmh || 0) / 220)) : 0;
-    id.rpmSmooth += (tgtRpm - id.rpmSmooth) * 0.45;
-    id.spdSmooth += (tgtSpd - id.spdSmooth) * 0.45;
+    const spd = Math.round(Math.abs((sim && sim.speedKmh) || 0));
+    const odo = ((sim && sim.odometerKm) || 0).toFixed(1);
+    const isMan = sim && sim.controls && sim.controls.gearboxMode === "manual";
+    const gTxt = !engOn ? "P" : drv.gear === -1 ? "R" : drv.gear === 0 ? "N" : (isMan ? `M${drv.gear}` : `D${drv.gear}`);
+    const ecoOn = engOn && spd > 15 && spd < 105 && (drv.rpm || 0) < 2300;
 
-    const ctx = id.ctx;
-    ctx.clearRect(0, 0, id.w, id.h);
-    ctx.drawImage(id.baseCanvas, 0, 0);
+    ctx.fillStyle = "#040812";
+    ctx.fillRect(0, 0, w, h);
 
-    const drawNeedle = (cx, cy, ang, len, capR) => {
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(ang);
-      ctx.beginPath();
-      ctx.moveTo(-10, -2.2);
-      ctx.lineTo(len, -0.7);
-      ctx.lineTo(len, 0.7);
-      ctx.lineTo(-10, 2.2);
-      ctx.closePath();
-      ctx.fillStyle = "#dc2626";
-      ctx.fill();
-      ctx.lineWidth = 0.9;
-      ctx.strokeStyle = "#111111";
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(0, 0, capR, 0, Math.PI * 2);
-      ctx.fillStyle = "#080808";
-      ctx.fill();
-      ctx.restore();
-    };
-
-    // Original dial zero angle (~125 deg in canvas space) sweeping clockwise ~245 deg
-    const zeroAng = (125 * Math.PI) / 180;
-    const sweepAng = (245 * Math.PI) / 180;
-    drawNeedle(id.rpmCx, id.rpmCy, zeroAng + id.rpmSmooth * sweepAng, id.rpmLen, id.rpmCapR);
-    drawNeedle(id.spdCx, id.spdCy, zeroAng + id.spdSmooth * sweepAng, id.spdLen, id.spdCapR);
-
-    if (id.mat) {
-      id.mat.emissiveIntensity = hlOn ? 0.16 : 0.06;
+    if (!engOn) {
+      ctx.fillStyle = "#38bdf8";
+      ctx.font = "bold 20px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("INNOVA CRYSTA", w * 0.5, h * 0.48);
+      ctx.fillStyle = "#64748b";
+      ctx.font = "14px sans-serif";
+      ctx.fillText("IGNITION OFF", w * 0.5, h * 0.68);
+      mid.tex.needsUpdate = true;
+      return;
     }
-    id.tex.needsUpdate = true;
+
+    // Top bar: Outside temp + ECO badge
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "bold 15px sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText("29°C", 14, 24);
+    if (ecoOn) {
+      ctx.fillStyle = "#10b981";
+      ctx.fillRect(w - 64, 9, 52, 20);
+      ctx.fillStyle = "#022c22";
+      ctx.font = "bold 13px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("ECO", w - 38, 24);
+    }
+
+    // Center digital speed
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "bold 52px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(String(spd), w * 0.5, h * 0.58);
+    ctx.fillStyle = "#38bdf8";
+    ctx.font = "bold 14px sans-serif";
+    ctx.fillText("km/h", w * 0.5, h * 0.72);
+
+    // Bottom bar: Gear + ODO
+    ctx.fillStyle = "#0ea5e9";
+    ctx.fillRect(12, h - 34, 38, 24);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 16px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(gTxt, 31, h - 16);
+
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "14px sans-serif";
+    ctx.textAlign = "right";
+    ctx.fillText(`ODO ${odo} km`, w - 12, h - 16);
+
+    mid.tex.needsUpdate = true;
   }
 
   function updateInteriorScreens(parts, sim) {
-    if (parts.custom && parts.custom.innovaDials) {
-      updateInnovaDials(parts.custom.innovaDials, sim);
+    if (parts.custom && parts.custom.innovaMid) {
+      updateInnovaMid(parts.custom.innovaMid, sim);
       return;
     }
     if (!parts.cluster || !parts.infotainment) return;
@@ -7734,79 +7752,61 @@
             }
 
             if (mName === "vehicle_dash_emissive") {
-              origMat.color.setHex(0x282d36);
-              origMat.vertexColors = false;
-              if (origMat.map && origMat.map.image) {
-                const img = origMat.map.image;
-                const w = img.width || 512;
-                const h = img.height || 256;
-                const baseCanvas = document.createElement("canvas");
-                baseCanvas.width = w;
-                baseCanvas.height = h;
-                const bCtx = baseCanvas.getContext("2d");
-                bCtx.drawImage(img, 0, 0, w, h);
-
-                const rpmCx = w * 0.1469, rpmCy = h * 0.5659;
-                const spdCx = w * 0.4926, spdCy = h * 0.4853;
-                const coverStaticNeedle = (cx, cy, rCover) => {
-                  const px = bCtx.getImageData(Math.round(cx + rCover * 0.65), Math.round(cy - rCover * 0.35), 1, 1).data;
-                  const fillCol = `rgb(${px[0]},${px[1]},${px[2]})`;
-                  bCtx.save();
-                  bCtx.beginPath();
-                  bCtx.arc(cx, cy, rCover, 0, Math.PI * 2);
-                  bCtx.fillStyle = fillCol;
-                  bCtx.fill();
-                  bCtx.restore();
-                };
-                coverStaticNeedle(rpmCx, rpmCy, w * (35 / 512));
-                coverStaticNeedle(spdCx, spdCy, w * (39 / 512));
-
-                const liveCanvas = document.createElement("canvas");
-                liveCanvas.width = w;
-                liveCanvas.height = h;
-                const lCtx = liveCanvas.getContext("2d");
-                const tex = new THREE.CanvasTexture(liveCanvas);
-                tex.flipY = false;
-                if (origMat.map.encoding !== undefined) tex.encoding = origMat.map.encoding;
-                tex.anisotropy = 8;
-                origMat.map = tex;
-                origMat.emissiveMap = tex;
-                parts.custom.innovaDials = {
-                  w, h, baseCanvas, ctx: lCtx, tex, mat: origMat,
-                  rpmCx, rpmCy, rpmLen: w * (42 / 512), rpmCapR: w * (8.5 / 512),
-                  spdCx, spdCy, spdLen: w * (48 / 512), spdCapR: w * (10.0 / 512),
-                  rpmSmooth: 0, spdSmooth: 0,
-                };
-                updateInnovaDials(parts.custom.innovaDials, spec ? { drivetrain: { engineRunning: false, rpm: 0 }, speedKmh: 0, lighting: { headlights: 0 } } : null);
-              }
-              origMat.emissive = new THREE.Color(0xffffff);
-              origMat.emissiveIntensity = 0.22;
-              origMat.roughness = 0.45;
-              origMat.metalness = 0.02;
-              origMat.needsUpdate = true;
               return origMat;
             }
 
+            if (steerSet.has(obj) && mName === "vehicle_mesh") {
+              // Polished chrome Toyota steering-wheel emblem (preserving exact 3D logo mesh)
+              const logoMat = new THREE.MeshStandardMaterial({
+                color: 0xf8fafc,
+                metalness: 0.96,
+                roughness: 0.08,
+                envMap: envTex,
+                envMapIntensity: 2.35,
+                side: THREE.DoubleSide,
+              });
+              return logoMat;
+            }
+
             if (origMat.roughness !== undefined && (mName === "vehicle_interior2" || mName === "vehicle_mesh" || mName === "vehicle_detail2" || mName === "decal")) {
-              if (samplerDiff === "black" || samplerDiff === "blaak") {
-                origMat.color.setHex(0x161920);
-                origMat.roughness = 0.48;
-                origMat.metalness = 0.14;
-              } else if (samplerDiff === "sliver4" || samplerDiff === "chrome") {
-                origMat.roughness = 0.20;
-                origMat.metalness = 0.80;
+              if (samplerDiff === "innova_sticker") {
+                if (origMat.map) { origMat.map.anisotropy = 8; origMat.emissiveMap = origMat.map; }
+                origMat.emissive = new THREE.Color(0xffffff);
+                origMat.emissiveIntensity = 0.42;
+                origMat.roughness = 0.28;
+                origMat.metalness = 0.05;
+              } else if (samplerDiff === "innova_decals") {
+                if (origMat.map) { origMat.map.anisotropy = 8; origMat.emissiveMap = origMat.map; }
+                origMat.emissive = new THREE.Color(0xe0f2fe);
+                origMat.emissiveIntensity = 0.45;
+                origMat.roughness = 0.35;
+                origMat.metalness = 0.08;
+              } else if (samplerDiff === "wood") {
+                origMat.roughness = 0.24;
+                origMat.metalness = 0.06;
+                if (envTex) { origMat.envMap = envTex; origMat.envMapIntensity = 1.25; }
+              } else if (samplerDiff === "black" || samplerDiff === "blaak") {
+                origMat.color.setHex(0x1a1e26);
+                origMat.roughness = 0.54;
+                origMat.metalness = 0.08;
+                if (envTex) { origMat.envMap = envTex; origMat.envMapIntensity = 0.85; }
+              } else if (samplerDiff === "graze" || samplerDiff === "sliver4" || samplerDiff === "chrome") {
+                origMat.color.setHex(0xd1d5db);
+                origMat.roughness = 0.28;
+                origMat.metalness = 0.65;
+                if (envTex) { origMat.envMap = envTex; origMat.envMapIntensity = 1.35; }
               } else {
-                origMat.roughness = 0.52;
+                origMat.roughness = 0.50;
                 origMat.metalness = 0.10;
+                if (envTex) { origMat.envMap = envTex; origMat.envMapIntensity = 1.00; }
               }
-              if (envTex) { origMat.envMap = envTex; origMat.envMapIntensity = 1.05; }
               origMat.needsUpdate = true;
             }
             return origMat;
           };
 
           parts.bodyPaintMat = stealthMat;
-          parts.custom = { stealthMat, clearGlassMat, envReflectiveMats: [stealthMat, clearGlassMat, lensGlassMat], interiorMats: [], balenoBacklightMats: [] };
+          parts.custom = { stealthMat, clearGlassMat, envReflectiveMats: [stealthMat, clearGlassMat, lensGlassMat], interiorMats: [] };
 
           let innovaTyreMat = null;
           const innovaSpokeMat = new THREE.MeshStandardMaterial({
@@ -7832,7 +7832,7 @@
             obj.receiveShadow = false;
 
             const nName = (obj.name || "").toLowerCase();
-            if (nName.includes("lowlod") || nName.includes("slipstream") || nName.includes("neon_") || nName === "overheat" || nName === "overheat_2") {
+            if (nName === "dials" || nName.includes("lowlod") || nName.includes("slipstream") || nName.includes("neon_") || nName === "overheat" || nName === "overheat_2") {
               obj.visible = false;
               return;
             }
@@ -7950,6 +7950,220 @@
             parts.steeringWheel = steerPivot;
             parts.steeringAxis = "z";
             parts.steeringDir = 1;
+          }
+
+          // 2016-2020 Toyota Innova Crysta Optitron Cluster (Left Tachometer 0..6, Central 4.2" TFT MID, Right Speedometer 0..200 km/h)
+          {
+            const makeOptitronDialTex = (kind) => {
+              const sz = 512;
+              const c = document.createElement("canvas");
+              c.width = sz;
+              c.height = sz;
+              const ctx = c.getContext("2d");
+              const cx = sz / 2, cy = sz / 2;
+
+              // Deep Optitron dark background
+              const bgGrad = ctx.createRadialGradient(cx, cy, 40, cx, cy, 248);
+              bgGrad.addColorStop(0, "#050914");
+              bgGrad.addColorStop(0.75, "#070d1c");
+              bgGrad.addColorStop(1, "#03060e");
+              ctx.fillStyle = bgGrad;
+              ctx.beginPath();
+              ctx.arc(cx, cy, 250, 0, Math.PI * 2);
+              ctx.fill();
+
+              // Iconic Innova Crysta blue illuminated Optitron outer ring
+              ctx.save();
+              ctx.strokeStyle = "#0ea5e9";
+              ctx.lineWidth = 10;
+              ctx.shadowColor = "#38bdf8";
+              ctx.shadowBlur = 16;
+              ctx.beginPath();
+              ctx.arc(cx, cy, 232, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.strokeStyle = "#7dd3fc";
+              ctx.lineWidth = 2.5;
+              ctx.shadowBlur = 0;
+              ctx.beginPath();
+              ctx.arc(cx, cy, 224, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.restore();
+
+              // Calibrated 270 deg sweep (-225 deg to +45 deg in canvas 0-right coords, i.e. 7:30 to 4:30)
+              const startA = (135 * Math.PI) / 180;
+              const sweepA = (270 * Math.PI) / 180;
+
+              if (kind === "rpm") {
+                const maxVal = 6;
+                for (let i = 0; i <= 24; i++) {
+                  const f = i / 24;
+                  const a = startA + f * sweepA;
+                  const val = f * maxVal;
+                  const isMajor = i % 4 === 0;
+                  const isRed = val >= 4.5;
+                  const rOut = 212;
+                  const rIn = isMajor ? 186 : 198;
+                  ctx.strokeStyle = isRed ? "#ef4444" : "#f8fafc";
+                  ctx.lineWidth = isMajor ? 4.5 : 2;
+                  ctx.beginPath();
+                  ctx.moveTo(cx + Math.cos(a) * rIn, cy + Math.sin(a) * rIn);
+                  ctx.lineTo(cx + Math.cos(a) * rOut, cy + Math.sin(a) * rOut);
+                  ctx.stroke();
+                  if (isMajor) {
+                    const rTxt = 158;
+                    ctx.fillStyle = isRed ? "#f87171" : "#f8fafc";
+                    ctx.font = "bold 34px sans-serif";
+                    ctx.textAlign = "center";
+                    ctx.textBaseline = "middle";
+                    ctx.fillText(String(Math.round(val)), cx + Math.cos(a) * rTxt, cy + Math.sin(a) * rTxt);
+                  }
+                }
+                ctx.fillStyle = "#94a3b8";
+                ctx.font = "bold 18px sans-serif";
+                ctx.textAlign = "center";
+                ctx.fillText("x1000 r/min", cx, cy + 78);
+              } else {
+                const maxVal = 200;
+                for (let i = 0; i <= 40; i++) {
+                  const f = i / 40;
+                  const a = startA + f * sweepA;
+                  const val = f * maxVal;
+                  const isMajor = i % 4 === 0;
+                  const isHalf = i % 2 === 0;
+                  const rOut = 212;
+                  const rIn = isMajor ? 186 : isHalf ? 195 : 202;
+                  ctx.strokeStyle = "#f8fafc";
+                  ctx.lineWidth = isMajor ? 4.5 : 2;
+                  ctx.beginPath();
+                  ctx.moveTo(cx + Math.cos(a) * rIn, cy + Math.sin(a) * rIn);
+                  ctx.lineTo(cx + Math.cos(a) * rOut, cy + Math.sin(a) * rOut);
+                  ctx.stroke();
+                  if (isMajor) {
+                    const rTxt = 154;
+                    ctx.fillStyle = "#f8fafc";
+                    ctx.font = "bold 28px sans-serif";
+                    ctx.textAlign = "center";
+                    ctx.textBaseline = "middle";
+                    ctx.fillText(String(Math.round(val)), cx + Math.cos(a) * rTxt, cy + Math.sin(a) * rTxt);
+                  }
+                }
+                ctx.fillStyle = "#38bdf8";
+                ctx.font = "bold 20px sans-serif";
+                ctx.textAlign = "center";
+                ctx.fillText("km/h", cx, cy + 78);
+              }
+
+              const tex = new THREE.CanvasTexture(c);
+              tex.anisotropy = 8;
+              return tex;
+            };
+
+            const rpmDialTex = makeOptitronDialTex("rpm");
+            const spdDialTex = makeOptitronDialTex("speed");
+            const rpmDialMat = new THREE.MeshStandardMaterial({
+              map: rpmDialTex,
+              emissiveMap: rpmDialTex,
+              emissive: new THREE.Color(0xffffff),
+              emissiveIntensity: 0.90,
+              roughness: 0.35,
+              metalness: 0.05,
+            });
+            const spdDialMat = new THREE.MeshStandardMaterial({
+              map: spdDialTex,
+              emissiveMap: spdDialTex,
+              emissive: new THREE.Color(0xffffff),
+              emissiveIntensity: 0.90,
+              roughness: 0.35,
+              metalness: 0.05,
+            });
+            const dialGeo = new THREE.CircleGeometry(0.049, 48);
+            const rpmDialMesh = new THREE.Mesh(dialGeo, rpmDialMat);
+            rpmDialMesh.position.set(0.29225, 0.05455, -1.0534);
+            rpmDialMesh.rotation.x = -0.48;
+            rawScene.add(rpmDialMesh);
+
+            const spdDialMesh = new THREE.Mesh(dialGeo, spdDialMat);
+            spdDialMesh.position.set(0.48475, 0.05425, -1.0539);
+            spdDialMesh.rotation.x = -0.48;
+            rawScene.add(spdDialMesh);
+
+            // Calibrated 3D Optitron Needles (Three.js rotation.z: +135 deg = 0, sweeping -270 deg clockwise)
+            const needleMat = new THREE.MeshStandardMaterial({
+              color: 0xff2e1f,
+              emissive: new THREE.Color(0xff2e1f),
+              emissiveIntensity: 1.15,
+              roughness: 0.20,
+              metalness: 0.10,
+            });
+            const capMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.30, metalness: 0.55 });
+            const ringMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.16, metalness: 0.88 });
+            const startAng = (135 * Math.PI) / 180;
+            const sweepRad = (270 * Math.PI) / 180;
+            const makeCrystalNeedle = (cx, cy, cz) => {
+              const holder = new THREE.Group();
+              holder.position.set(cx, cy, cz);
+              holder.rotation.x = -0.48;
+              const pivot = new THREE.Group();
+              pivot.rotation.z = startAng;
+              const bShape = new THREE.Shape();
+              bShape.moveTo(-0.0017, -0.0085);
+              bShape.lineTo(0.0017, -0.0085);
+              bShape.lineTo(0.00055, 0.0410);
+              bShape.lineTo(-0.00055, 0.0410);
+              bShape.closePath();
+              const blade = new THREE.Mesh(new THREE.ShapeGeometry(bShape), needleMat);
+              blade.position.z = 0.0005;
+              blade.renderOrder = 2;
+              pivot.add(blade);
+              const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0068, 0.0074, 0.0022, 24), capMat);
+              cap.rotation.x = Math.PI / 2;
+              cap.position.z = 0.0011;
+              cap.renderOrder = 2;
+              pivot.add(cap);
+              const ring = new THREE.Mesh(new THREE.RingGeometry(0.0068, 0.0082, 24), ringMat);
+              ring.position.z = 0.0014;
+              ring.renderOrder = 2;
+              pivot.add(ring);
+              holder.add(pivot);
+              rawScene.add(holder);
+              return pivot;
+            };
+            const rpmPivot = makeCrystalNeedle(0.29225, 0.05455, -1.0510);
+            const speedPivot = makeCrystalNeedle(0.48475, 0.05425, -1.0510);
+            parts.custom.innovaCluster = {
+              rpmPivot,
+              speedPivot,
+              rpmStartAng: startAng,
+              rpmSweepRad: sweepRad,
+              spdStartAng: startAng,
+              spdSweepRad: sweepRad,
+              needleMat,
+              dialMat: spdDialMat,
+              rpmSmooth: 0,
+              spdSmooth: 0,
+            };
+
+            // Central 4.2" TFT Multi-Information Display (MID)
+            const midCanvas = document.createElement("canvas");
+            midCanvas.width = 256;
+            midCanvas.height = 160;
+            const midTex = new THREE.CanvasTexture(midCanvas);
+            midTex.anisotropy = 8;
+            const midMat = new THREE.MeshStandardMaterial({
+              map: midTex,
+              emissiveMap: midTex,
+              emissive: new THREE.Color(0xffffff),
+              emissiveIntensity: 0.92,
+              roughness: 0.30,
+              metalness: 0.05,
+            });
+            const midMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.058, 0.036), midMat);
+            midMesh.position.set(0.3883, 0.0410, -1.0528);
+            midMesh.rotation.x = -0.48;
+            midMesh.renderOrder = 2;
+            rawScene.add(midMesh);
+            parts.custom.innovaMid = { w: 256, h: 160, ctx: midCanvas.getContext("2d"), tex: midTex };
+            updateInnovaMid(parts.custom.innovaMid, spec ? { drivetrain: { engineRunning: false, rpm: 0 }, speedKmh: 0 } : null);
           }
 
           // Lightweight 1-draw-call shadow proxy for crisp ground shadow under Innova
