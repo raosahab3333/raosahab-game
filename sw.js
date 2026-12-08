@@ -1,12 +1,5 @@
-self.options = {
-    "domain": "5gvci.com",
-    "zoneId": 12448968
-}
-self.lary = ""
-try { importScripts('https://5gvci.com/act/files/service-worker.min.js?r=sw'); } catch (_) {}
-
 // BharatDrive / Bharat Simulator — Service Worker (Atomic versioned precache + safe auto-update)
-const APP_VERSION = "198";
+const APP_VERSION = "199";
 const CACHE = `bharatdrive-v${APP_VERSION}`;
 const PRESERVE_CACHES = new Set([CACHE, "bharatdrive-glb-v2"]);
 

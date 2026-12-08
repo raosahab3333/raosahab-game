@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v199 — Remove All Ads (Clean Baseline Before Minimal Ad Setup)
+- Removed Monetag Multitag (`322087`), Onclick (`12449061`), and service-worker push/tag snippet (`12448968`) from `index.html` and `sw.js`.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"199"`.
+
 ## v198 — Monetag Onclick Tag (Zone 12449061)
 - Added Monetag Onclick `<script>(function(s){s.dataset.zone='12449061',s.src='https://al5sm.com/tag.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>` in `index.html` after `<head>`.
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"198"`.
