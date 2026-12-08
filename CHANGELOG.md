@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## v204 — Toyota Innova Roof Carrier Removal, Scorpio-N Rear Plate & S11 Grille Flasher
+- `src/vehicle_models.js`: Hid Innova roof carrier, rails, mounts, and luggage (`extra_2`, `extra_3`) to restore a clean roof.
+- `src/vehicle_models.js`: Replaced Innova's yellow rear plate (`extra_1`) with Scorpio-N's `getIndPlateAssets()` (`IND RAO 0001`) aligned to the boot plate recess.
+- `src/vehicle_models.js` & `src/main.js`: Reused Scorpio Classic's (`mahindra_scorpio_s11`) alternating red/blue grille flasher (`parts.custom.policeStrobe`) adapted to Innova's front grille (`z = -2.605`), toggled via the headlight switch (`onCycleLights` / `KeyL`).
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"204"`.
+
 ## v203 — Toyota Innova Crysta Interior, Chrome Logo & Optitron Cluster
 - `src/vehicle_models.js`: Replaced the placeholder GTA `dials` mesh (`script_rt_dials_gen_taxi.jpg` with baked static needles) with a 2016–2020 Toyota Innova Crysta Optitron instrument cluster: glowing blue-ring 0–6k tachometer (left), 0–200 km/h speedometer (right), calibrated 3D needles, and a live 4.2" central TFT MID (`updateInnovaMid`).
 - `src/vehicle_models.js`: Restored polished chrome (`metalness: 0.96, roughness: 0.08`) on the 3D Toyota steering-wheel emblem (`steeringwheel -> vehicle_mesh`) and upgraded interior woodgrain, satin silver (`graze`/`sliver4`), charcoal trim, and backlit `INNOVA_STICKER`/`INNOVA_DECALS` materials.

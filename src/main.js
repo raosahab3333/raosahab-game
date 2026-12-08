@@ -478,7 +478,7 @@
         refreshHUD();
       },
       onCycleLights() {
-        if (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero") {
+        if (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero" || sim.spec.id === "toyota_innova") {
           sim.lighting.policeStrobe = !sim.lighting.policeStrobe;
           sim.lighting.headlights = 0;
         } else {
@@ -865,7 +865,7 @@
           ApexSim.Physics.resetToZone(sim, currentZoneId);
           refreshHUD();
         } else if (code === keybinds.lights) {
-          if (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero") {
+          if (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero" || sim.spec.id === "toyota_innova") {
             sim.lighting.policeStrobe = !sim.lighting.policeStrobe;
             sim.lighting.headlights = 0;
           } else {
