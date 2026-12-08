@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+## v196 — Monetag Service Worker Verification (Zone 12448926)
+- Added Monetag verification (`domain: "3nbf4.com"`, `zoneId: 12448926`, guarded `importScripts`) at the top of `sw.js` while preserving the atomic PWA precache service worker.
+
+## v195 — Fixed IP Player Identity & Server-Authoritative Car Unlocks (No On-Screen Login/ID)
+- Removed Google Sign-In and Guest login UI from `index.html` and `styles.css` (zero ID or login UI shown in-game), and removed `auth-config.js`.
+- Updated `functions/api/analytics/session/start.js` & `functions/_lib/analytics.js` to assign a fixed deterministic `player_key` per client IP (`CF-Connecting-IP` hashed with `ANALYTICS_SALT`).
+- Added `player_unlocks` table in D1 (`analytics/schema.sql`) and `GET /api/player/unlocks` (`functions/api/player/unlocks.js`) to store and serve car unlocks per fixed IP for future paid vehicles.
+
 ## v194 — Opening Screen Guest / Google Sign-In & Player ID Pill
 - Added `#lux-auth-bar` on the opening screen (`#lux-main-menu`) displaying the player's persistent device ID (`ID: BH-XXXXXX · Saved`), `GUEST` option, and `GOOGLE SIGN IN` option.
 - Added `GET /api/analytics/auth-config` (`functions/api/analytics/auth-config.js`) and wired `src/player_profile.js` + `src/analytics_client.js` for Google Identity Services login when `GOOGLE_CLIENT_ID` is configured.
