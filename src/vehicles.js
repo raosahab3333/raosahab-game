@@ -2365,7 +2365,7 @@
     },
     drivetrain: {
       driveType: "RWD",
-      transmissionType: "auto",
+      transmissionType: "torque_converter_auto",
       gearRatios: [-3.38, 3.60, 2.09, 1.49, 1.00, 0.69, 0.58],
       finalDrive: 3.91,
       lowRangeRatio: 1.0,

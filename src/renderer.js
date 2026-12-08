@@ -997,7 +997,7 @@
       if (renderer.shadowMap.enabled) {
         state._shadowSkip = (state._shadowSkip || 0) + 1;
         const moving = Math.abs(sim.speedKmh) > 0.4 || state.showroomMode;
-        if (state.showroomMode || (moving && (state._shadowSkip % 6 === 0)) || !state._shadowInitDone) {
+        if (state.showroomMode || (moving && (state._shadowSkip % 8 === 0)) || !state._shadowInitDone) {
           renderer.shadowMap.needsUpdate = true;
           state._shadowInitDone = true;
         }

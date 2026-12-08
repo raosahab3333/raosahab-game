@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## v205 — Innova Default AUTO Gearbox & Expressway Triangle/Shadow Optimization
+- `src/vehicles.js`: Changed `VEHICLES.toyota_innova.drivetrain.transmissionType` to `"torque_converter_auto"` so Toyota Innova starts in `AUTO` gearbox mode by default.
+- `src/world_builder.js`: Added distance culling (`baseDist: 320`m) on hub `residence_palm.glb` instanced meshes (`80,960` triangles) so they cull cleanly when driving down the expressway.
+- `src/renderer.js`: Reduced moving shadow-map refresh cadence from every 6th frame to every 8th frame (`_shadowSkip % 8 === 0`).
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"205"`.
+
 ## v204 — Toyota Innova Roof Carrier Removal, Scorpio-N Rear Plate & S11 Grille Flasher
 - `src/vehicle_models.js`: Hid Innova roof carrier, rails, mounts, and luggage (`extra_2`, `extra_3`) to restore a clean roof.
 - `src/vehicle_models.js`: Replaced Innova's yellow rear plate (`extra_1`) with Scorpio-N's `getIndPlateAssets()` (`IND RAO 0001`) aligned to the boot plate recess.

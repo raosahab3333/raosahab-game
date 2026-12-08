@@ -1049,6 +1049,11 @@
           im.instanceMatrix.needsUpdate = true;
           grp.add(im);
           reg.vegInstancedMeshes.push({ mesh: im, baseCount: palmSpots.length });
+          reg.detailGroups.push({
+            group: im,
+            center3: M.isoVecToThree({ x: -60, y: 0, z: 0 }),
+            baseDist: 320,
+          });
         }
       });
     }
