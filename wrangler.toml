@@ -1,0 +1,11 @@
+name = "raosahab-game"
+pages_build_output_dir = "."
+compatibility_date = "2026-06-01"
+
+# Bind your Cloudflare D1 database after creating it:
+#   npx wrangler d1 create bharatdrive-analytics
+#   npx wrangler d1 execute bharatdrive-analytics --remote --file=analytics/schema.sql
+[[d1_databases]]
+binding = "DB"
+database_name = "bharatdrive-analytics"
+database_id = "1061bd39-db40-47ce-bd0b-403b425cc48b"

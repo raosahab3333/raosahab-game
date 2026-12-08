@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## v193 — Private Owner Analytics Dashboard & Per-Player Device Saves
+- Created Cloudflare D1 database `bharatdrive-analytics` (`1061bd39-db40-47ce-bd0b-403b425cc48b`), applied `analytics/schema.sql`, and bound `DB`, `ANALYTICS_SALT`, and `ANALYTICS_ADMIN_SECRET` on `raosahab-game`.
+- Added separate private owner-only dashboard `admin.html` (`/admin.html`, gated by `ANALYTICS_ADMIN_SECRET`, zero links from game UI) displaying live online players (90s window), today's metrics, and 30-day history.
+- Added `src/player_profile.js` to assign each player a unique persistent Player ID (`BH-XXXXXX`) and save progress (`odometerKm`, `topSpeedKmh`, `walletInr`, `selectedVehicle`, `totalPlaytimeSec`) locally on their device, wired with `src/analytics_client.js`.
+
 ## v192 — Routine HUD & Light Uniform Optimisation
 - Cached `transferMode` button-group DOM updates in `src/ui.js` `updateHUD()` so 4WD mode buttons are only updated when `transferMode` changes.
 - Guarded `sun.position` (`> 0.25 m` movement threshold) and `headSpot` light uniform writes (`color`/`intensity`/`distance`) in `src/renderer.js` `update()` to avoid redundant per-frame light dirtying.

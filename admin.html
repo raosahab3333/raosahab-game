@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Owner Analytics · Bharat by Vishal Yadav</title>
+  <style>
+    :root {
+      --bg: #080b10;
+      --card: rgba(17, 23, 34, 0.92);
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, #111b2e, var(--bg) 55%);
+      color: var(--text);
+      padding: 24px 18px 48px;
+    }
+    .wrap { max-width: 1040px; margin: 0 auto; }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    h1 { margin: 0; font-size: 20px; letter-spacing: 0.4px; }
+    .sub { color: var(--muted); font-size: 13px; margin-top: 3px; }
+    .actions { display: flex; gap: 8px; align-items: center; }
+    button {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 13px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: rgba(255, 255, 255, 0.14); }
+    button.primary { background: #0284c7; border-color: #38bdf8; }
+    button.primary:hover { background: #0369a1; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      backdrop-filter: blur(10px);
+    }
+    .login-box { max-width: 420px; margin: 72px auto; }
+    .login-box h2 { margin: 0 0 8px; font-size: 18px; }
+    .login-box p { margin: 0 0 16px; color: var(--muted); font-size: 13px; }
+    input[type="password"] {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(0, 0, 0, 0.35);
+      color: var(--text);
+      font-size: 14px;
+      margin-bottom: 12px;
+    }
+    .err { color: var(--red); font-size: 13px; margin-top: 8px; min-height: 18px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .kpi-lbl { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; }
+    .kpi-val { font-size: 32px; font-weight: 700; margin: 6px 0 4px; }
+    .kpi-sub { font-size: 12px; color: var(--muted); }
+    .live-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+      margin-right: 6px;
+    }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; }
+    .hidden { display: none !important; }
+    .status-pill { font-size: 12px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div id="login-view" class="card login-box">
+      <h2>Owner Analytics Login</h2>
+      <p>Private dashboard for Bharat by Vishal Yadav. Enter your Admin Secret to view live player counts and daily analytics.</p>
+      <form id="login-form">
+        <input id="secret-input" type="password" placeholder="Enter ANALYTICS_ADMIN_SECRET" autocomplete="off" required>
+        <button type="submit" class="primary" style="width:100%;">Unlock Dashboard</button>
+      </form>
+      <div id="login-err" class="err"></div>
+    </div>
+
+    <div id="dash-view" class="hidden">
+      <div class="topbar">
+        <div>
+          <h1><span class="live-dot"></span>Bharat Analytics (Owner Only)</h1>
+          <div class="sub">Active online window: 90s heartbeat · Updated <span id="last-updated">--</span></div>
+        </div>
+        <div class="actions">
+          <span id="auto-status" class="status-pill">Auto-refresh: ON (30s)</span>
+          <button id="btn-refresh" type="button" class="primary">Refresh</button>
+          <button id="btn-logout" type="button">Sign Out</button>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <div class="kpi-lbl">Playing Right Now</div>
+          <div id="k-online" class="kpi-val" style="color:var(--green);">0</div>
+          <div id="k-online-sub" class="kpi-sub">0 guests · 0 registered</div>
+        </div>
+        <div class="card">
+          <div class="kpi-lbl">Today Unique Players</div>
+          <div id="k-unique" class="kpi-val" style="color:var(--accent);">0</div>
+          <div id="k-unique-sub" class="kpi-sub">0 guests · 0 registered</div>
+        </div>
+        <div class="card">
+          <div class="kpi-lbl">Today Total Sessions</div>
+          <div id="k-sessions" class="kpi-val">0</div>
+          <div id="k-sessions-sub" class="kpi-sub">--</div>
+        </div>
+        <div class="card">
+          <div class="kpi-lbl">Registered Google Users</div>
+          <div id="k-reg" class="kpi-val" style="color:var(--amber);">0</div>
+          <div class="kpi-sub">All-time unique Google accounts</div>
+        </div>
+        <div class="card">
+          <div class="kpi-lbl">Today Avg Playtime</div>
+          <div id="k-avg" class="kpi-val">0m 0s</div>
+          <div id="k-date" class="kpi-sub">IST Date: --</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="kpi-lbl">Last 30 Days History</div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Date (IST)</th>
+                <th>Unique Players</th>
+                <th>Guests</th>
+                <th>Registered</th>
+                <th>Total Sessions</th>
+                <th>Avg Playtime</th>
+              </tr>
+            </thead>
+            <tbody id="daily-body">
+              <tr><td colspan="6" style="color:var(--muted);">No daily records yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const KEY = "bharatdrive_admin_secret_ss";
+      const loginView = document.getElementById("login-view");
+      const dashView = document.getElementById("dash-view");
+      const loginForm = document.getElementById("login-form");
+      const secretInput = document.getElementById("secret-input");
+      const loginErr = document.getElementById("login-err");
+      const btnRefresh = document.getElementById("btn-refresh");
+      const btnLogout = document.getElementById("btn-logout");
+      let timer = null;
+
+      function fmtDur(sec) {
+        const s = Math.max(0, Math.round(sec || 0));
+        const m = Math.floor(s / 60);
+        const r = s % 60;
+        return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m ${r}s`;
+      }
+
+      async function loadSummary(secret) {
+        const res = await fetch("/api/analytics/summary", {
+          method: "GET",
+          headers: { Authorization: "Bearer " + secret },
+          cache: "no-store",
+        });
+        if (res.status === 401) throw new Error("Invalid admin secret");
+        if (!res.ok) throw new Error("Server error (" + res.status + ")");
+        return res.json();
+      }
+
+      function render(data) {
+        const op = data.onlinePlayers || {};
+        const td = data.today || {};
+        document.getElementById("k-online").textContent = op.total ?? 0;
+        document.getElementById("k-online-sub").textContent = `${op.guests ?? 0} guests · ${op.google ?? 0} registered`;
+        document.getElementById("k-unique").textContent = td.uniquePlayers ?? 0;
+        document.getElementById("k-unique-sub").textContent = `${td.uniqueGuests ?? 0} guests · ${td.uniqueGoogleUsers ?? 0} registered`;
+        document.getElementById("k-sessions").textContent = td.totalSessions ?? 0;
+        document.getElementById("k-sessions-sub").textContent = `${td.guestSessions ?? 0} guest · ${td.googleSessions ?? 0} registered`;
+        document.getElementById("k-reg").textContent = data.registeredUsers ?? 0;
+        document.getElementById("k-avg").textContent = fmtDur(td.avgPlaytimeSec);
+        document.getElementById("k-date").textContent = "IST Date: " + (td.date || "--");
+        document.getElementById("last-updated").textContent = new Date().toLocaleTimeString();
+
+        const tbody = document.getElementById("daily-body");
+        const rows = Array.isArray(data.daily) ? data.daily : [];
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="6" style="color:var(--muted);">No completed daily rollups yet (today is shown in the KPI cards above).</td></tr>';
+          return;
+        }
+        tbody.innerHTML = rows.map(r => `
+          <tr>
+            <td>${r.stat_date}</td>
+            <td><strong>${r.unique_players}</strong></td>
+            <td>${r.unique_guests}</td>
+            <td>${r.unique_google_users}</td>
+            <td>${r.total_sessions}</td>
+            <td>${fmtDur(r.avg_playtime_sec)}</td>
+          </tr>
+        `).join("");
+      }
+
+      async function openDashboard(secret) {
+        const data = await loadSummary(secret);
+        sessionStorage.setItem(KEY, secret);
+        loginErr.textContent = "";
+        loginView.classList.add("hidden");
+        dashView.classList.remove("hidden");
+        render(data);
+        if (timer) clearInterval(timer);
+        timer = setInterval(() => {
+          const s = sessionStorage.getItem(KEY);
+          if (s) loadSummary(s).then(render).catch(() => {});
+        }, 30000);
+      }
+
+      loginForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const s = secretInput.value.trim();
+        if (!s) return;
+        loginErr.textContent = "Checking...";
+        try {
+          await openDashboard(s);
+          secretInput.value = "";
+        } catch (err) {
+          loginErr.textContent = err.message || "Unauthorized";
+        }
+      });
+
+      btnRefresh.addEventListener("click", async () => {
+        const s = sessionStorage.getItem(KEY);
+        if (!s) return;
+        try { render(await loadSummary(s)); } catch (_) {}
+      });
+
+      btnLogout.addEventListener("click", () => {
+        sessionStorage.removeItem(KEY);
+        if (timer) { clearInterval(timer); timer = null; }
+        dashView.classList.add("hidden");
+        loginView.classList.remove("hidden");
+      });
+
+      const saved = sessionStorage.getItem(KEY);
+      if (saved) {
+        openDashboard(saved).catch(() => {
+          sessionStorage.removeItem(KEY);
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

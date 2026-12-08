@@ -1,0 +1,78 @@
+import {
+  clampNum,
+  isValidSessionId,
+  isValidSessionToken,
+  jsonResponse,
+  nowSec,
+  readJsonBody,
+  refreshDailyRollup,
+  sanitizeMapZone,
+  sanitizeVehicleId,
+  sha256Hex,
+  timingSafeEqual,
+} from "../../../_lib/analytics.js";
+
+export async function onRequestPost(context) {
+  const { request, env } = context;
+  if (!env || !env.DB) {
+    return jsonResponse({ ok: false, error: "Analytics database not bound" }, 503);
+  }
+
+  const parsed = await readJsonBody(request, 2048);
+  if (!parsed.ok) {
+    return jsonResponse({ ok: false, error: parsed.error }, parsed.status);
+  }
+  const body = parsed.body;
+
+  if (!isValidSessionId(body.sessionId) || !isValidSessionToken(body.sessionToken)) {
+    return jsonResponse({ ok: false, error: "Invalid session credentials" }, 400);
+  }
+
+  const row = await env.DB
+    .prepare(
+      `SELECT session_token_hash, started_at, ended_at, activity_date
+       FROM analytics_sessions
+       WHERE session_id = ?`
+    )
+    .bind(body.sessionId)
+    .first();
+
+  if (!row) {
+    return jsonResponse({ ok: false, error: "Session not found" }, 404);
+  }
+
+  const providedHash = await sha256Hex(body.sessionToken);
+  if (!timingSafeEqual(providedHash, row.session_token_hash)) {
+    return jsonResponse({ ok: false, error: "Unauthorized session token" }, 401);
+  }
+
+  if (row.ended_at !== null) {
+    return jsonResponse({ ok: true, alreadyEnded: true });
+  }
+
+  const now = nowSec();
+  const durationSec = Math.max(0, now - row.started_at);
+  const vehicleId = sanitizeVehicleId(body.vehicleId);
+  const mapZone = sanitizeMapZone(body.mapZone);
+  const maxSpeedKmh = Math.round(clampNum(body.maxSpeedKmh, 0, 450, 0));
+  const distanceKm = Math.round(clampNum(body.distanceKm, 0, 5000, 0) * 100) / 100;
+
+  await env.DB
+    .prepare(
+      `UPDATE analytics_sessions
+       SET ended_at = ?,
+           last_heartbeat_at = ?,
+           duration_sec = ?,
+           vehicle_id = COALESCE(?, vehicle_id),
+           map_zone = COALESCE(?, map_zone),
+           max_speed_kmh = MAX(max_speed_kmh, ?),
+           distance_km = MAX(distance_km, ?)
+       WHERE session_id = ? AND ended_at IS NULL`
+    )
+    .bind(now, now, durationSec, vehicleId, mapZone, maxSpeedKmh, distanceKm, body.sessionId)
+    .run();
+
+  await refreshDailyRollup(env.DB, row.activity_date, now);
+
+  return jsonResponse({ ok: true, durationSec });
+}
