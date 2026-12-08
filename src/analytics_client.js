@@ -1,10 +1,9 @@
-// Lightweight Phase 1 Private Analytics Client for Bharat by Vishal Yadav
-// Zero secrets, zero PII, visibility-aware 45s heartbeat, sendBeacon on exit.
+// Lightweight Silent Analytics & Server Unlock Sync Client for Bharat by Vishal Yadav
+// Fixed IP identity is assigned server-side; zero secrets, zero PII, zero UI.
 (function (global) {
   "use strict";
 
   const ApexSim = (global.ApexSim = global.ApexSim || {});
-  const GUEST_KEY_STORAGE = "bharatdrive_guest_token_v1";
   const ENDPOINT_BASE = "/api/analytics/session";
 
   let _sessionId = null;
@@ -34,23 +33,8 @@
     };
   }
 
-  function readGuestToken() {
-    try {
-      return global.localStorage.getItem(GUEST_KEY_STORAGE) || undefined;
-    } catch (_) {
-      return undefined;
-    }
-  }
-
-  function saveGuestToken(tok) {
-    if (!tok) return;
-    try {
-      global.localStorage.setItem(GUEST_KEY_STORAGE, tok);
-    } catch (_) {}
-  }
-
-  async function startSession(googleIdToken) {
-    if (_started && !googleIdToken) return;
+  async function startSession() {
+    if (_started) return;
     if (typeof location !== "undefined" && (location.hostname === "127.0.0.1" || location.hostname === "localhost") && !global.__ENABLE_LOCAL_ANALYTICS__) {
       return;
     }
@@ -58,26 +42,23 @@
     _ended = false;
     try {
       const snap = getActivitySnapshot();
-      const payload = {
-        platform: detectPlatform(),
-        vehicleId: snap.vehicleId,
-        mapZone: snap.mapZone,
-        guestToken: readGuestToken(),
-      };
-      if (typeof googleIdToken === "string" && googleIdToken.length > 0) {
-        payload.googleIdToken = googleIdToken;
-      }
       const res = await fetch(`${ENDPOINT_BASE}/start`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          platform: detectPlatform(),
+          vehicleId: snap.vehicleId,
+          mapZone: snap.mapZone,
+        }),
       });
       if (!res.ok) return;
       const data = await res.json();
       if (data && data.ok) {
         _sessionId = data.sessionId;
         _sessionToken = data.sessionToken;
-        if (data.guestToken) saveGuestToken(data.guestToken);
+        if (Array.isArray(data.unlockedVehicles) && ApexSim.PlayerProfile && ApexSim.PlayerProfile.setServerUnlocks) {
+          ApexSim.PlayerProfile.setServerUnlocks(data.unlockedVehicles);
+        }
         const intervalMs = Math.max(20, Number(data.heartbeatIntervalSec) || 45) * 1000;
         if (_hbTimer) clearInterval(_hbTimer);
         _hbTimer = setInterval(sendHeartbeat, intervalMs);

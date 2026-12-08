@@ -118,31 +118,28 @@ export function isValidSessionToken(val) {
   return typeof val === "string" && TOKEN_RE.test(val);
 }
 
-// Verify Google ID Token server-side; never trust browser-submitted user IDs or emails.
-export async function verifyGoogleIdToken(idToken, expectedClientId) {
-  if (typeof idToken !== "string" || idToken.length < 20 || idToken.length > 4096) {
-    return { ok: false, error: "Invalid Google token format" };
-  }
-  if (!expectedClientId) {
-    return { ok: false, error: "Google OAuth not configured on server" };
-  }
-  try {
-    const url = `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`;
-    const resp = await fetch(url, { method: "GET" });
-    if (!resp.ok) {
-      return { ok: false, error: "Google token verification failed" };
-    }
-    const info = await resp.json();
-    const issOk = info.iss === "https://accounts.google.com" || info.iss === "accounts.google.com";
-    const audOk = info.aud === expectedClientId;
-    const expOk = Number(info.exp) > nowSec();
-    if (!issOk || !audOk || !expOk || !info.sub) {
-      return { ok: false, error: "Google token claims invalid or expired" };
-    }
-    return { ok: true, sub: String(info.sub) };
-  } catch (_) {
-    return { ok: false, error: "Google token verification error" };
-  }
+export function getClientIp(request) {
+  const cfIp = request.headers.get("CF-Connecting-IP");
+  if (cfIp && cfIp.trim()) return cfIp.trim();
+  const xff = request.headers.get("X-Forwarded-For");
+  if (xff && xff.trim()) return xff.split(",")[0].trim();
+  return "0.0.0.0";
+}
+
+// Fixed deterministic server-derived player key per IP (never stores raw IP in D1).
+export async function deriveFixedIpPlayerKey(request, env) {
+  const ip = getClientIp(request);
+  const salt = typeof env.ANALYTICS_SALT === "string" && env.ANALYTICS_SALT ? env.ANALYTICS_SALT : "bharatdrive-default-salt";
+  const hash = await sha256Hex(`${salt}:ip:${ip}`);
+  return "ip_" + hash;
+}
+
+export async function getPlayerUnlockedVehicles(db, playerKey) {
+  const res = await db
+    .prepare(`SELECT vehicle_id, source, unlocked_at FROM player_unlocks WHERE player_key = ? ORDER BY unlocked_at ASC`)
+    .bind(playerKey)
+    .all();
+  return (res?.results || []).map((r) => r.vehicle_id);
 }
 
 export async function refreshDailyRollup(db, statDate, updatedAtSec) {

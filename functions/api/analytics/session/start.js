@@ -1,6 +1,8 @@
 import {
   HEARTBEAT_INTERVAL_SEC,
   START_COOLDOWN_SEC,
+  deriveFixedIpPlayerKey,
+  getPlayerUnlockedVehicles,
   jsonResponse,
   nowSec,
   randomHex,
@@ -10,10 +12,7 @@ import {
   sanitizeVehicleId,
   sha256Hex,
   toIstDateStr,
-  verifyGoogleIdToken,
 } from "../../../_lib/analytics.js";
-
-const GUEST_TOKEN_RE = /^[0-9a-f]{32,64}$/i;
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -21,35 +20,18 @@ export async function onRequestPost(context) {
     return jsonResponse({ ok: false, error: "Analytics database not bound" }, 503);
   }
 
-  const parsed = await readJsonBody(request, 6144);
+  const parsed = await readJsonBody(request, 4096);
   if (!parsed.ok) {
     return jsonResponse({ ok: false, error: parsed.error }, parsed.status);
   }
   const body = parsed.body;
   const now = nowSec();
-  const salt = typeof env.ANALYTICS_SALT === "string" && env.ANALYTICS_SALT ? env.ANALYTICS_SALT : "bharatdrive-default-salt";
 
-  let playerType = "guest";
-  let playerKey = "";
-  let guestTokenOut = null;
+  // Assign a fixed deterministic player_key per IP (never trusts browser-supplied identity)
+  const playerType = "guest";
+  const playerKey = await deriveFixedIpPlayerKey(request, env);
 
-  if (typeof body.googleIdToken === "string" && body.googleIdToken.trim().length > 0) {
-    const verified = await verifyGoogleIdToken(body.googleIdToken.trim(), env.GOOGLE_CLIENT_ID);
-    if (!verified.ok) {
-      return jsonResponse({ ok: false, error: verified.error }, 401);
-    }
-    playerType = "google";
-    playerKey = "g_" + (await sha256Hex(`${salt}:google:${verified.sub}`));
-  } else {
-    const rawGuest = typeof body.guestToken === "string" && GUEST_TOKEN_RE.test(body.guestToken.trim())
-      ? body.guestToken.trim().toLowerCase()
-      : randomHex(24);
-    guestTokenOut = rawGuest;
-    playerType = "guest";
-    playerKey = "a_" + (await sha256Hex(`${salt}:guest:${rawGuest}`));
-  }
-
-  // Prevent rapid duplicate session starts for the same player
+  // Prevent rapid duplicate session starts for the same IP/player
   const existing = await env.DB
     .prepare(
       `SELECT session_id, last_heartbeat_at
@@ -62,13 +44,14 @@ export async function onRequestPost(context) {
     .first();
 
   if (existing && now - existing.last_heartbeat_at < START_COOLDOWN_SEC) {
+    const unlockedVehicles = await getPlayerUnlockedVehicles(env.DB, playerKey);
     return jsonResponse(
-      { ok: false, error: "Active session already started recently", retryAfterSec: START_COOLDOWN_SEC },
+      { ok: false, error: "Active session already started recently", retryAfterSec: START_COOLDOWN_SEC, unlockedVehicles },
       429
     );
   }
 
-  // Close any stale un-ended sessions for this player so online_players stays 1-per-player
+  // Close any stale un-ended sessions for this IP so online_players stays 1-per-IP
   await env.DB
     .prepare(
       `UPDATE analytics_sessions
@@ -93,7 +76,6 @@ export async function onRequestPost(context) {
         `INSERT INTO analytics_players (player_key, player_type, first_seen_at, last_seen_at, total_sessions)
          VALUES (?, ?, ?, ?, 1)
          ON CONFLICT(player_key) DO UPDATE SET
-           player_type = excluded.player_type,
            last_seen_at = excluded.last_seen_at,
            total_sessions = analytics_players.total_sessions + 1`
       )
@@ -110,13 +92,14 @@ export async function onRequestPost(context) {
       .bind(sessionId, sessionTokenHash, playerType, playerKey, now, now, activityDate, vehicleId, mapZone, platform),
   ]);
 
+  const unlockedVehicles = await getPlayerUnlockedVehicles(env.DB, playerKey);
+
   return jsonResponse(
     {
       ok: true,
       sessionId,
       sessionToken,
-      guestToken: guestTokenOut,
-      playerType,
+      unlockedVehicles,
       heartbeatIntervalSec: HEARTBEAT_INTERVAL_SEC,
     },
     201

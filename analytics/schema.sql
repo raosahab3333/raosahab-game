@@ -54,3 +54,15 @@ CREATE TABLE IF NOT EXISTS analytics_daily_stats (
   avg_playtime_sec REAL NOT NULL DEFAULT 0,
   updated_at INTEGER NOT NULL
 );
+
+-- Server-authoritative car unlocks per fixed IP player_key (ready for future paid vehicles)
+CREATE TABLE IF NOT EXISTS player_unlocks (
+  player_key TEXT NOT NULL,
+  vehicle_id TEXT NOT NULL,
+  source TEXT NOT NULL DEFAULT 'free' CHECK (source IN ('free', 'paid', 'admin')),
+  unlocked_at INTEGER NOT NULL,
+  PRIMARY KEY (player_key, vehicle_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_unlocks_player
+  ON player_unlocks(player_key);
