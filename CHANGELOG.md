@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v197 — Monetag Multitag Ad Integration (Zones 322087 & 12448968)
+- Added Monetag Multitag `<script src="https://quge5.com/88/tag.min.js" data-zone="322087" async data-cfasync="false"></script>` immediately after `<head>` in `index.html`.
+- Updated `sw.js` with Monetag Multitag service worker config (`domain: "5gvci.com"`, `zoneId: 12448968`, guarded `importScripts`) and bumped `APP_VERSION` to `"197"`.
+
 ## v196 — Monetag Service Worker Verification (Zone 12448926)
 - Added Monetag verification (`domain: "3nbf4.com"`, `zoneId: 12448926`, guarded `importScripts`) at the top of `sw.js` while preserving the atomic PWA precache service worker.
 

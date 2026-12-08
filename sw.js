@@ -1,12 +1,12 @@
 self.options = {
-    "domain": "3nbf4.com",
-    "zoneId": 12448926
+    "domain": "5gvci.com",
+    "zoneId": 12448968
 }
 self.lary = ""
-try { importScripts('https://3nbf4.com/act/files/service-worker.min.js?r=sw'); } catch (_) {}
+try { importScripts('https://5gvci.com/act/files/service-worker.min.js?r=sw'); } catch (_) {}
 
 // BharatDrive / Bharat Simulator — Service Worker (Atomic versioned precache + safe auto-update)
-const APP_VERSION = "196";
+const APP_VERSION = "197";
 const CACHE = `bharatdrive-v${APP_VERSION}`;
 const PRESERVE_CACHES = new Set([CACHE, "bharatdrive-glb-v2"]);
 
