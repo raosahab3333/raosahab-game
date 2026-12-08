@@ -3,6 +3,8 @@
 
   const ApexSim = (global.ApexSim = global.ApexSim || {});
   const M = ApexSim.Math;
+  const _tmpTrafficPt = {};
+  const _tmpTrafficPtAhead = {};
 
   // Streaming & LOD distances (metres)
   const MAX_VISIBLE_DIST = 760;
@@ -835,7 +837,7 @@
         v.s += v.dir * v.speedMps * clampedDt;
 
         // Place vehicle on road surface (zero per-frame object allocations)
-        const pt = ApexSim.Track.getPointAtS(v.s);
+        const pt = ApexSim.Track.getPointAtS(v.s, _tmpTrafficPt);
         const wx = pt.x + pt.nx * v.d;
         const wy = pt.y + pt.ny * v.d;
         const wz = pt.z;
@@ -876,7 +878,7 @@
           v.detailMesh.visible = nextLod >= 2;
         }
 
-        const ptAhead = ApexSim.Track.getPointAtS(v.s + v.dir * 2.0);
+        const ptAhead = ApexSim.Track.getPointAtS(v.s + v.dir * 2.0, _tmpTrafficPtAhead);
         const slopePitch = Math.atan2(ptAhead.z - pt.z, 2.0);
         const hy = v.yaw * 0.5, hp = -slopePitch * 0.5;
         const cy = Math.cos(hy), sy = Math.sin(hy);

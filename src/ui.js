@@ -348,6 +348,7 @@
           ...(ApexSim.VEHICLES.hyundai_creta ? [{ id: "hyundai_creta", label: "CRETA", tag: "TURBO · 160 PS" }] : []),
           ...(ApexSim.VEHICLES.maruti_swift ? [{ id: "maruti_swift", label: "SWIFT", tag: "1.2L · 90 PS" }] : []),
           ...(ApexSim.VEHICLES.maruti_baleno ? [{ id: "maruti_baleno", label: "BALENO", tag: "1.2L · 90 PS" }] : []),
+          ...(ApexSim.VEHICLES.toyota_innova ? [{ id: "toyota_innova", label: "INNOVA", tag: "2.4L · 150 PS" }] : []),
         ];
         for (const ch of choices) {
           const vSpec = ApexSim.VEHICLES[ch.id];
@@ -590,6 +591,27 @@
         card.querySelector("button").addEventListener("click", () => {
           if (els.vehicleCatalog.dataset.justDragged) return;
           if (callbacks.onSelectVehicle) callbacks.onSelectVehicle(baleno.id);
+        });
+        els.vehicleCatalog.appendChild(card);
+      }
+
+      // 11. Toyota Innova Card
+      const innova = ApexSim.VEHICLES.toyota_innova;
+      if (innova) {
+        const isActive = currentCatalogVehicleId === innova.id;
+        const card = document.createElement("div");
+        card.className = `veh-card ${isActive ? "active" : ""}`;
+        card.innerHTML = `
+          <div class="veh-card-head">
+            <span class="veh-card-title-wrap">${suvThumbSvg(innova.accentColor)}<strong>${innova.name}</strong></span>
+            <button class="veh-eng-btn ${isActive ? "active" : ""}" data-vid="${innova.id}">${isActive ? "ACTIVE" : "SELECT & DRIVE"}</button>
+          </div>
+          <div class="veh-card-sub">${innova.subtitle}</div>
+          <div class="veh-card-meta">Length ${innova.dimensions.lengthMm} mm · Wheelbase ${innova.dimensions.wheelbaseMm} mm · Mass ${innova.chassis.massKg} kg · 6-Spd AT · RHD Cockpit</div>
+        `;
+        card.querySelector("button").addEventListener("click", () => {
+          if (els.vehicleCatalog.dataset.justDragged) return;
+          if (callbacks.onSelectVehicle) callbacks.onSelectVehicle(innova.id);
         });
         els.vehicleCatalog.appendChild(card);
       }

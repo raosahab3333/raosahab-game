@@ -158,22 +158,22 @@
   }
   const EXPRESSWAY_LENGTH_M = _expTotalLen; // 55,040 m (55.04 km)
 
-  function getPointAtS(targetS) {
+  function getPointAtS(targetS, out) {
     const sClamped = M.clamp(targetS, 0, EXPRESSWAY_LENGTH_M);
     const i = M.clamp(Math.floor(sClamped / STEP_M), 0, EXPRESSWAY_SEGS.length - 1);
     const seg = EXPRESSWAY_SEGS[i];
     const f = M.clamp((sClamped - seg.sStart) / Math.max(1e-6, seg.sEnd - seg.sStart), 0, 1);
-    return {
-      x: M.lerp(seg.a.x, seg.b.x, f),
-      y: M.lerp(seg.a.y, seg.b.y, f),
-      z: M.lerp(seg.a.z, seg.b.z, f),
-      nx: seg.nx,
-      ny: seg.ny,
-      tx: seg.ny,
-      ty: -seg.nx,
-      yaw: seg.yaw,
-      s: sClamped,
-    };
+    const res = out || {};
+    res.x = M.lerp(seg.a.x, seg.b.x, f);
+    res.y = M.lerp(seg.a.y, seg.b.y, f);
+    res.z = M.lerp(seg.a.z, seg.b.z, f);
+    res.nx = seg.nx;
+    res.ny = seg.ny;
+    res.tx = seg.ny;
+    res.ty = -seg.nx;
+    res.yaw = seg.yaw;
+    res.s = sClamped;
+    return res;
   }
 
   // O(1) Spatial Hash Grid for fast 55 km road lookup

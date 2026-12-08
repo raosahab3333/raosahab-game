@@ -160,22 +160,42 @@
     const btnDevReset = document.getElementById("btn-dev-reset");
     let devOrig = null;
 
+    function getActiveNeedlesObj(parts) {
+      if (!parts || !parts.custom) return null;
+      return parts.custom.balenoNeedles || parts.custom.fortunerNeedles || null;
+    }
+
+    function setSliderBounds(slider, center, halfSpan) {
+      if (!slider) return;
+      slider.min = (center - halfSpan).toFixed(4);
+      slider.max = (center + halfSpan).toFixed(4);
+    }
+
     function syncDevSliders() {
       const parts = renderer.getCarParts ? renderer.getCarParts() : null;
       const btg = parts && parts.bodyTiltGroup;
       const y = btg ? btg.position.y : 0.405;
       const z = btg ? btg.position.z : 0.0;
       const t = sim && sim.spec && sim.spec.chassis ? sim.spec.chassis.trackFront : 1.50;
-      const bn = parts && parts.custom && parts.custom.balenoNeedles;
-      const rpmX = bn && bn.rpmHolder ? bn.rpmHolder.position.x : 0.23950;
-      const rpmY = bn && bn.rpmHolder ? bn.rpmHolder.position.y : 0.05150;
-      const rpmZ = bn && bn.rpmHolder ? bn.rpmHolder.position.z : -0.59735;
-      const spdX = bn && bn.speedHolder ? bn.speedHolder.position.x : 0.41450;
-      const spdY = bn && bn.speedHolder ? bn.speedHolder.position.y : 0.05200;
-      const spdZ = bn && bn.speedHolder ? bn.speedHolder.position.z : -0.59752;
+      const bn = getActiveNeedlesObj(parts);
+      const rpmNode = bn ? (bn.rpmHolder || bn.rpmPivot) : null;
+      const spdNode = bn ? (bn.speedHolder || bn.speedPivot) : null;
+      const rpmX = rpmNode ? rpmNode.position.x : 0.23950;
+      const rpmY = rpmNode ? rpmNode.position.y : 0.05150;
+      const rpmZ = rpmNode ? rpmNode.position.z : -0.59735;
+      const spdX = spdNode ? spdNode.position.x : 0.41450;
+      const spdY = spdNode ? spdNode.position.y : 0.05200;
+      const spdZ = spdNode ? spdNode.position.z : -0.59752;
       if (!devOrig || devOrig.id !== (sim && sim.spec && sim.spec.id)) {
         devOrig = { id: sim && sim.spec && sim.spec.id, y, z, t, rpmX, rpmY, rpmZ, spdX, spdY, spdZ };
       }
+      setSliderBounds(devSliderY, devOrig.y, 0.25);
+      setSliderBounds(devSliderZ, devOrig.z, 0.35);
+      setSliderBounds(devSliderT, devOrig.t, 0.35);
+      setSliderBounds(devSliderRpmX, devOrig.rpmX, 0.08);
+      setSliderBounds(devSliderRpmY, devOrig.rpmY, 0.08);
+      setSliderBounds(devSliderSpdX, devOrig.spdX, 0.08);
+      setSliderBounds(devSliderSpdY, devOrig.spdY, 0.08);
       if (devSliderY) { devSliderY.value = y; devValY.textContent = y.toFixed(3) + " m"; }
       if (devSliderZ) { devSliderZ.value = z; devValZ.textContent = z.toFixed(3) + " m"; }
       if (devSliderT) { devSliderT.value = t; devValT.textContent = t.toFixed(3) + " m"; }
@@ -224,13 +244,14 @@
       });
     }
     const dialSlopeZ = 0.3144 / 0.9493;
-    const wireNeedleSlider = (slider, valEl, key, axis) => {
+    const wireNeedleSlider = (slider, valEl, key, fallbackKey, axis) => {
       if (!slider) return;
       slider.addEventListener("input", () => {
         const v = Number(slider.value);
         if (valEl) valEl.textContent = v.toFixed(4);
         const parts = renderer.getCarParts && renderer.getCarParts();
-        const holder = parts && parts.custom && parts.custom.balenoNeedles && parts.custom.balenoNeedles[key];
+        const bn = getActiveNeedlesObj(parts);
+        const holder = bn && (bn[key] || bn[fallbackKey]);
         if (!holder) return;
         if (axis === "x") holder.position.x = v;
         else {
@@ -243,16 +264,18 @@
         }
       });
     };
-    wireNeedleSlider(devSliderRpmX, devValRpmX, "rpmHolder", "x");
-    wireNeedleSlider(devSliderRpmY, devValRpmY, "rpmHolder", "y");
-    wireNeedleSlider(devSliderSpdX, devValSpdX, "speedHolder", "x");
-    wireNeedleSlider(devSliderSpdY, devValSpdY, "speedHolder", "y");
+    wireNeedleSlider(devSliderRpmX, devValRpmX, "rpmHolder", "rpmPivot", "x");
+    wireNeedleSlider(devSliderRpmY, devValRpmY, "rpmHolder", "rpmPivot", "y");
+    wireNeedleSlider(devSliderSpdX, devValSpdX, "speedHolder", "speedPivot", "x");
+    wireNeedleSlider(devSliderSpdY, devValSpdY, "speedHolder", "speedPivot", "y");
     if (btnDevCopy) {
       btnDevCopy.addEventListener("click", () => {
         const parts = renderer.getCarParts && renderer.getCarParts();
-        const bn = parts && parts.custom && parts.custom.balenoNeedles;
-        const rZ = bn && bn.rpmHolder ? bn.rpmHolder.position.z : -0.59857;
-        const sZ = bn && bn.speedHolder ? bn.speedHolder.position.z : -0.59838;
+        const bn = getActiveNeedlesObj(parts);
+        const rpmNode = bn ? (bn.rpmHolder || bn.rpmPivot) : null;
+        const spdNode = bn ? (bn.speedHolder || bn.speedPivot) : null;
+        const rZ = rpmNode ? rpmNode.position.z : -0.59857;
+        const sZ = spdNode ? spdNode.position.z : -0.59838;
         const txt = `Y=${Number(devSliderY.value).toFixed(3)}, Z=${Number(devSliderZ.value).toFixed(3)}, Track=${Number(devSliderT.value).toFixed(3)} | RPM=(${Number(devSliderRpmX.value).toFixed(5)}, ${Number(devSliderRpmY.value).toFixed(5)}, ${rZ.toFixed(5)}) | SPD=(${Number(devSliderSpdX.value).toFixed(5)}, ${Number(devSliderSpdY.value).toFixed(5)}, ${sZ.toFixed(5)})`;
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).catch(() => {});
         btnDevCopy.textContent = "COPIED!";
@@ -299,6 +322,16 @@
 
       renderer.rebuildCar(sim.spec, sim);
       renderer.applyCustomization(sim.setup, sim);
+      const newParts = renderer.getCarParts ? renderer.getCarParts() : null;
+      if (newParts && typeof newParts.readyPromise === "function") {
+        newParts.readyPromise().then(() => {
+          devOrig = null;
+          syncDevSliders();
+        }).catch(() => {});
+      } else {
+        devOrig = null;
+        syncDevSliders();
+      }
       ui.renderVehicleCatalog(vehicleId);
       ui.buildSetupControls(sim);
       ui.syncSeatControls();

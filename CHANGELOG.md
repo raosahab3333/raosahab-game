@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## v200 — Toyota Innova, Studio Sliders & FPS Optimizations
+- Added **Toyota Innova** (`assets/vehicles/toyota_innova.glb.gz`, `VEHICLES.toyota_innova`, `buildInnovaModel`, Baleno-style 3D cluster needles, and `INNOVA` menu pill / Garage card).
+- Generalized Developer Studio tyre (`Y`, `Z`, `Track Width`) & needle (`RPM`, `Speedo`) sliders across all vehicles.
+- FPS & memory optimizations: instanced smoke pool, `MeshStandardMaterial` for instanced palms, zero-alloc skid/smoke & `Track.getPointAtS` reuse.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"200"`.
+
 ## v199 — Remove All Ads (Clean Baseline Before Minimal Ad Setup)
 - Removed Monetag Multitag (`322087`), Onclick (`12449061`), and service-worker push/tag snippet (`12448968`) from `index.html` and `sw.js`.
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"199"`.

@@ -10,3 +10,9 @@
 - `src/vehicles.js`: `VEHICLES.maruti_baleno` (1.2L K12N DualJet Petrol, 90 PS / 113 Nm, 5-Spd AMT `AUTO` default, FWD, 955 kg, 2515 mm wheelbase, 327 mm tyre radius).
 - `src/vehicle_models.js`: `buildBalenoModel` (4 mounted wheels, steering pivot, `blank_normal` purple-tint fix on lights, glossy ruby-red tail lens, `speedometer` cluster illumination, IND `RAO 0001` front/rear plates).
 - `src/ui.js`: Quick-select pill (`BALENO`) and Garage catalog card.
+
+## Toyota Innova Addition
+- `assets/vehicles/toyota_innova.glb.gz` (`12,585,654` bytes compressed from `C:\Users\vy807\OneDrive\Desktop\all cars\innova\innova22da_hi.glb`, `25,280,568` bytes): Complete exterior (roof carrier, mirrors, doors, license plate), RHD cabin, tan/black interior, woodgrain dash, infotainment, illuminated dials, steering wheel, glass, headlights/taillights/brake/reverse/indicators, and original alloy wheels & tyres.
+- `src/vehicles.js`: `VEHICLES.toyota_innova` (2.4L 2GD-FTV Turbo Diesel, 150 PS / 360 Nm, 6-Spd AT, RWD, 1845 kg, 2850 mm wheelbase, 352 mm tyre radius, RHD `cockpitOffset`).
+- `src/vehicle_models.js`: `buildInnovaModel` (4 mounted original wheels, steering pivot, head/tail/brake/reverse/indicator light mats, illuminated `dials`, 1-draw-call shadow proxy).
+- `src/ui.js`: Quick-select pill (`INNOVA`) and Garage catalog card.

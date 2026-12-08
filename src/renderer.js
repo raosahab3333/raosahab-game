@@ -3,6 +3,8 @@
 
   const ApexSim = (global.ApexSim = global.ApexSim || {});
   const M = ApexSim.Math;
+  const _smokeDummy = new THREE.Object3D();
+  const _smokeColor = new THREE.Color();
 
   const CAMERA_MODES = [
     { id: "orbit", label: "Free Camera" },
@@ -673,7 +675,7 @@
         sun.target.position.set(px3, py3, pz3);
         studioRimLight.position.set(px3 - 6, py3 + 4.5, pz3 - 6);
         studioRimLight.target.position.set(px3, py3, pz3);
-      } else if (!state._sunInit || Math.abs(px3 - state._lastSunX) > 0.25 || Math.abs(pz3 - state._lastSunZ) > 0.25) {
+      } else if (!state._sunInit || Math.abs(px3 - state._lastSunX) > 1.0 || Math.abs(pz3 - state._lastSunZ) > 1.0) {
         state._sunInit = true;
         state._lastSunX = px3;
         state._lastSunZ = pz3;
@@ -1263,16 +1265,22 @@
   function emitSkidQuad(pool, p0, p1, rightVec, width, shade) {
     const idx = pool.cursor * 18;
     const hw = width * 0.45;
-    const ax = p0.x - rightVec.x * hw, ay = p0.y + 0.032, az = p0.z - rightVec.z * hw;
-    const bx = p0.x + rightVec.x * hw, by = p0.y + 0.032, bz = p0.z + rightVec.z * hw;
-    const cx = p1.x + rightVec.x * hw, cy = p1.y + 0.032, cz = p1.z + rightVec.z * hw;
-    const dx = p1.x - rightVec.x * hw, dy = p1.y + 0.032, dz = p1.z - rightVec.z * hw;
+    const rx = rightVec.x * hw, rz = rightVec.z * hw;
+    const ax = p0.x - rx, ay = p0.y + 0.032, az = p0.z - rz;
+    const bx = p0.x + rx, by = p0.y + 0.032, bz = p0.z + rz;
+    const cx = p1.x + rx, cy = p1.y + 0.032, cz = p1.z + rz;
+    const dx = p1.x - rx, dy = p1.y + 0.032, dz = p1.z - rz;
+    const pos = pool.positions;
+    const col = pool.colors;
 
-    const verts = [ax, ay, az, bx, by, bz, cx, cy, cz, ax, ay, az, cx, cy, cz, dx, dy, dz];
-    for (let k = 0; k < 18; k++) {
-      pool.positions[idx + k] = verts[k];
-      pool.colors[idx + k] = shade;
-    }
+    pos[idx] = ax; pos[idx + 1] = ay; pos[idx + 2] = az;
+    pos[idx + 3] = bx; pos[idx + 4] = by; pos[idx + 5] = bz;
+    pos[idx + 6] = cx; pos[idx + 7] = cy; pos[idx + 8] = cz;
+    pos[idx + 9] = ax; pos[idx + 10] = ay; pos[idx + 11] = az;
+    pos[idx + 12] = cx; pos[idx + 13] = cy; pos[idx + 14] = cz;
+    pos[idx + 15] = dx; pos[idx + 16] = dy; pos[idx + 17] = dz;
+    for (let k = 0; k < 18; k++) col[idx + k] = shade;
+
     pool.cursor = (pool.cursor + 1) % pool.maxSegs;
     pool.mesh.geometry.attributes.position.needsUpdate = true;
     pool.mesh.geometry.attributes.color.needsUpdate = true;
@@ -1281,15 +1289,21 @@
   function createSmokePool(scene) {
     const maxP = 90;
     const geo = new THREE.DodecahedronGeometry(0.30, 0);
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, depthWrite: false });
+    const mesh = new THREE.InstancedMesh(geo, mat, maxP);
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.frustumCulled = false;
+    mesh.count = 0;
+    mesh.visible = false;
+    _smokeColor.setHex(0xe2e8f0);
+    for (let i = 0; i < maxP; i++) mesh.setColorAt(i, _smokeColor);
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    scene.add(mesh);
     const particles = [];
     for (let i = 0; i < maxP; i++) {
-      const mat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0, depthWrite: false });
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.visible = false;
-      scene.add(mesh);
-      particles.push({ mesh, mat, life: 0, maxLife: 1, vx: 0, vy: 0, vz: 0 });
+      particles.push({ life: 0, maxLife: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, colorHex: 0xe2e8f0 });
     }
-    return { particles, cursor: 0 };
+    return { mesh, particles, cursor: 0, activeCount: 0 };
   }
 
   function updateSkidAndSmoke(state, sim, dt) {
@@ -1301,17 +1315,19 @@
       for (let i = 0; i < 4; i++) {
         const w = sim.wheels[i];
         const wheelSpec = w.isFront ? sim.spec.tires.front : sim.spec.tires.rear;
-        const cp3 = M.isoVecToThree(w.worldContactPos);
+        const wc = w.worldContactPos;
+        const cpx = -wc.y, cpy = wc.z, cpz = -wc.x;
         const offroad = w.surfaceType === "dirt" || w.surfaceType === "gravel" || w.surfaceType === "mud" || w.surfaceType === "grass";
         const slipping = moving && w.tire.fz > 100 && (w.tire.slipPowerW > 3200 || (offroad && sim.speedMps > 4.5));
 
         if (slipping && state.lastSkidPos[i]) {
           const prev = state.lastSkidPos[i];
-          const dist = Math.hypot(cp3.x - prev.x, cp3.z - prev.z);
+          const dist = Math.hypot(cpx - prev.x, cpz - prev.z);
           if (dist > 0.16 && dist < 4.0) {
             const shade = offroad ? 0.22 : 0.06;
-            emitSkidQuad(state.skidPool, prev, cp3, right3, wheelSpec.widthM, shade);
-            state.lastSkidPos[i] = cp3;
+            const cur = { x: cpx, y: cpy, z: cpz };
+            emitSkidQuad(state.skidPool, prev, cur, right3, wheelSpec.widthM, shade);
+            state.lastSkidPos[i] = cur;
 
             if ((w.tire.slipPowerW > 6500 || (offroad && sim.speedMps > 6.5)) && Math.random() < 0.42) {
               const p = state.smokePool.particles[state.smokePool.cursor];
@@ -1319,40 +1335,59 @@
               if (p.life <= 0) state.smokePool.activeCount = (state.smokePool.activeCount || 0) + 1;
               p.life = 0.01;
               p.maxLife = 0.75 + Math.random() * 0.45;
-              p.mesh.visible = true;
-              p.mesh.position.set(cp3.x, cp3.y + 0.18, cp3.z);
-              p.mesh.scale.setScalar(0.65);
+              p.x = cpx;
+              p.y = cpy + 0.18;
+              p.z = cpz;
               p.vx = (Math.random() - 0.5) * 1.2;
               p.vy = 0.6 + Math.random() * 0.8;
               p.vz = (Math.random() - 0.5) * 1.2;
-              p.mat.color.setHex(offroad ? 0xb89668 : 0xe2e8f0);
+              p.colorHex = offroad ? 0xb89668 : 0xe2e8f0;
             }
           }
         } else if (slipping) {
-          state.lastSkidPos[i] = cp3;
+          state.lastSkidPos[i] = { x: cpx, y: cpy, z: cpz };
         } else {
           state.lastSkidPos[i] = null;
         }
       }
     }
 
-    if ((state.smokePool.activeCount || 0) > 0) {
-      for (const p of state.smokePool.particles) {
+    const pool = state.smokePool;
+    if ((pool.activeCount || 0) > 0) {
+      let writeIdx = 0;
+      const plist = pool.particles;
+      for (let i = 0; i < plist.length; i++) {
+        const p = plist[i];
         if (p.life <= 0) continue;
         p.life += dt;
         if (p.life >= p.maxLife) {
           p.life = 0;
-          p.mesh.visible = false;
-          state.smokePool.activeCount = Math.max(0, (state.smokePool.activeCount || 1) - 1);
+          pool.activeCount = Math.max(0, pool.activeCount - 1);
           continue;
         }
         const u = p.life / p.maxLife;
-        p.mesh.position.x += p.vx * dt;
-        p.mesh.position.y += p.vy * dt;
-        p.mesh.position.z += p.vz * dt;
-        p.mesh.scale.setScalar(0.65 + u * 2.8);
-        p.mat.opacity = 0.26 * (1 - u);
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.z += p.vz * dt;
+        const fade = u < 0.65 ? 1.0 : Math.max(0, 1 - (u - 0.65) / 0.35);
+        const sc = (0.65 + u * 2.8) * fade;
+        _smokeDummy.position.set(p.x, p.y, p.z);
+        _smokeDummy.scale.setScalar(sc);
+        _smokeDummy.updateMatrix();
+        pool.mesh.setMatrixAt(writeIdx, _smokeDummy.matrix);
+        _smokeColor.setHex(p.colorHex);
+        pool.mesh.setColorAt(writeIdx, _smokeColor);
+        writeIdx++;
       }
+      pool.mesh.count = writeIdx;
+      pool.mesh.visible = writeIdx > 0;
+      if (writeIdx > 0) {
+        pool.mesh.instanceMatrix.needsUpdate = true;
+        if (pool.mesh.instanceColor) pool.mesh.instanceColor.needsUpdate = true;
+      }
+    } else if (pool.mesh.visible) {
+      pool.mesh.count = 0;
+      pool.mesh.visible = false;
     }
   }
 

@@ -1010,8 +1010,24 @@
         for (const src of mList) {
           const g = src.geometry.clone();
           g.applyMatrix4(src.matrixWorld);
-          const mat = src.material;
-          if (mat && mat.transparent) {
+          const srcMat = src.material;
+          let mat = srcMat;
+          if (srcMat && srcMat.isMeshPhysicalMaterial) {
+            mat = new THREE.MeshStandardMaterial({
+              color: srcMat.color ? srcMat.color.clone() : 0xffffff,
+              map: srcMat.map || null,
+              normalMap: srcMat.normalMap || null,
+              roughnessMap: srcMat.roughnessMap || null,
+              alphaMap: srcMat.alphaMap || null,
+              roughness: srcMat.roughness !== undefined ? srcMat.roughness : 0.86,
+              metalness: srcMat.metalness !== undefined ? srcMat.metalness : 0.0,
+              alphaTest: srcMat.transparent ? 0.42 : (srcMat.alphaTest || 0),
+              transparent: false,
+              depthWrite: true,
+              side: THREE.DoubleSide,
+            });
+            srcMat.dispose();
+          } else if (mat && mat.transparent) {
             mat.alphaTest = 0.42;
             mat.transparent = false;
             mat.depthWrite = true;
