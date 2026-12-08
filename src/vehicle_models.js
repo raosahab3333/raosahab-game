@@ -7595,7 +7595,7 @@
           const rawScene = gltf.scene;
           bodyTiltGroup.add(rawScene);
           // Ground tire bottom (-1.059 -> 0 world, i.e. 1.059 - cgHeight(0.660) = 0.399) and align axles
-          bodyTiltGroup.position.set(0, 0.399, 0.169);
+          bodyTiltGroup.position.set(0, 0.457, 0.394);
           carRoot.updateMatrixWorld(true);
 
           const findExact = (name) => {

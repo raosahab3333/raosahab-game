@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v202 — Toyota Innova Tuned Wheel & Clearance Fitment
+- Applied tuned Studio fitment values for Toyota Innova (`Y = 0.457`, `Z = 0.394`, `Track = 1.600`).
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"202"`.
+
 ## v201 — Toyota Innova Machined Alloy Wheels & Original Animated Dials
 - Fixed Innova wheel primitive materials so tyres stay dark rubber (`0x1e2228`) while inner barrels (`0x4b5563`) and outer machined alloy spokes (`0xe2e8f0`) render with metallic reflections.
 - Removed white emissive washout on Innova's `dials` mesh (`0x282d36` base), removed extra 3D needles, and animated the original dial needles live via `CanvasTexture` (`updateInnovaDials`).
