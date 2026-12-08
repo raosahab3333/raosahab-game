@@ -12,8 +12,8 @@
   const SPAWN_MAX_AHEAD = 750;
   const DESPAWN_AHEAD = 790;
   const DESPAWN_BEHIND = 320;
-  const LOD2_ENTER_DIST = 350;
-  const LOD2_EXIT_DIST = 370;
+  const LOD2_ENTER_DIST = 260;
+  const LOD2_EXIT_DIST = 285;
   const LOD3_ENTER_DIST = 135;
   const LOD3_EXIT_DIST = 145;
   const SPATIAL_CELL_M = 40;
@@ -878,13 +878,15 @@
           v.detailMesh.visible = nextLod >= 2;
         }
 
-        const ptAhead = ApexSim.Track.getPointAtS(v.s + v.dir * 2.0, _tmpTrafficPtAhead);
-        const slopePitch = Math.atan2(ptAhead.z - pt.z, 2.0);
-        const hy = v.yaw * 0.5, hp = -slopePitch * 0.5;
-        const cy = Math.cos(hy), sy = Math.sin(hy);
-        const cp = Math.cos(hp), sp = Math.sin(hp);
-        // qYaw(Z) * qPitch(Y) -> isoQuatToThree(-qy, qz, -qx, qw)
-        v.group.quaternion.set(-cy * sp, sy * cp, sy * sp, cy * cp);
+        if (nextLod !== 1 || ((i + state.frameCounter) & 3) === 0) {
+          const ptAhead = ApexSim.Track.getPointAtS(v.s + v.dir * 2.0, _tmpTrafficPtAhead);
+          const slopePitch = Math.atan2(ptAhead.z - pt.z, 2.0);
+          const hy = v.yaw * 0.5, hp = -slopePitch * 0.5;
+          const cy = Math.cos(hy), sy = Math.sin(hy);
+          const cp = Math.cos(hp), sp = Math.sin(hp);
+          // qYaw(Z) * qPitch(Y) -> isoQuatToThree(-qy, qz, -qx, qw)
+          v.group.quaternion.set(-cy * sp, sy * cp, sy * sp, cy * cp);
+        }
 
         // LOD 2/3 wheel spin, LOD 3 steering & brake lights
         if (nextLod >= 2 && v.spinWheels.length) {

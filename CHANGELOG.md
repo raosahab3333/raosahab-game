@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## v206 — Static Matrix Freeze, Traffic LOD & Shadow Cadence Optimization
+- `src/world_builder.js`: Froze `matrixAutoUpdate = false` on all static hub `distanceZones` meshes/instanced meshes after world construction to eliminate redundant per-frame matrix recalculations.
+- `src/traffic.js`: Tuned LOD2 distance (`260m` enter / `285m` exit) and throttled far LOD1 slope-pitch quaternion updates to every 4th frame.
+- `src/renderer.js`: Reduced moving shadow-map refresh cadence to every 10th frame (`_shadowSkip % 10 === 0`).
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"206"`.
+
 ## v205 — Innova Default AUTO Gearbox & Expressway Triangle/Shadow Optimization
 - `src/vehicles.js`: Changed `VEHICLES.toyota_innova.drivetrain.transmissionType` to `"torque_converter_auto"` so Toyota Innova starts in `AUTO` gearbox mode by default.
 - `src/world_builder.js`: Added distance culling (`baseDist: 320`m) on hub `residence_palm.glb` instanced meshes (`80,960` triangles) so they cull cleanly when driving down the expressway.

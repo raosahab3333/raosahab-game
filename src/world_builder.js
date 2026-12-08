@@ -505,6 +505,15 @@
       lastCullTick = 999;
     }
 
+    for (let i = 0; i < distanceZones.length; i++) {
+      distanceZones[i].group.traverse((o) => {
+        if ((o.isMesh || o.isInstancedMesh) && !o.userData?.dynamic) {
+          o.updateMatrix();
+          o.matrixAutoUpdate = false;
+        }
+      });
+    }
+
     function update(camPos3, gs, force = false, sim = null, camFrustum = null) {
       if (!camPos3) return;
       if (Math.abs(camPos3.x - farGround.position.x) > 4 || Math.abs(camPos3.z - farGround.position.z) > 4) {
