@@ -1,5 +1,12 @@
 # CHANGELOG.md
 
+## v229 — Ford Endeavour 3.2L 4x4 AT Integration
+- Added `assets/vehicles/ford_endeavour.glb.gz` (`5,891,690` bytes) compressed from `C:\Users\vy807\OneDrive\Desktop\all cars\endeavor\everest_hi.glb`.
+- `src/vehicles.js`: Added `VEHICLES.ford_endeavour` (3.2L 5-Cyl TDCi `200 PS / 470 Nm`, 6-Spd AT, 4WD, `2831 mm` wheelbase, `1570 mm` track, `0.395 m` tyres, body-on-frame coil suspension).
+- `src/vehicle_models.js`: Added `buildFordEndeavourModel` with centered 4-wheel rotation & front steering, `steeringwheel` pivot, headlights, brake/tail lights, reverse lights, L/R indicators, tinted glass, and lightweight 2-box shadow proxy.
+- `src/ui.js`: Added `ENDEAVOUR` selection pill and catalog card.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"229"`.
+
 ## v228 — Sheru Bhai 2-Bone Footpeg & Handlebar IK Lock
 - `src/vehicle_models.js`: Added exact Bullet 350 black footpeg (`pegLMarker`/`pegRMarker` at `X=±0.220, Y=-0.175, Z=-0.095`) and stationary ground (`groundLMarker`/`groundRMarker`) markers with 2-bone `solveLegIK` so both feet lock squarely onto the footpegs when moving (`>= 2 km/h`) and lower naturally when stopped; enhanced `solveArmIK` with adaptive torso lean so both hands remain firmly attached to their respective handlebar grips across all speeds, steering angles, and rider heights.
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"228"`.

@@ -9092,6 +9092,283 @@
     return parts;
   }
 
+  function buildFordEndeavourModel(carRoot, spec, assets, onReady) {
+    const buildGen = _buildGeneration;
+    const L = spec.chassis.wheelbase;
+    const wf = spec.chassis.frontWeightBias;
+    const a = L * (1 - wf);
+    const b = L * wf;
+    const cgH = spec.chassis.cgHeight;
+    const len = spec.style.length;
+
+    const bodyTiltGroup = new THREE.Group();
+    bodyTiltGroup.position.set(0, -0.072, 0);
+    carRoot.add(bodyTiltGroup);
+
+    const corners = [0, 1, 2, 3].map(() => ({
+      hubGroup: new THREE.Group(),
+      knuckleYaw: new THREE.Group(),
+      knuckleCamber: new THREE.Group(),
+      spinGroup: new THREE.Group(),
+      rotorMat: new THREE.MeshStandardMaterial({ color: 0x565e69 }),
+    }));
+    const tf = spec.chassis.trackFront * 0.5;
+    const tr = spec.chassis.trackRear * 0.5;
+    const cornerPos = [
+      { x: -tf, y: spec.tires.front.radiusM - cgH, z: -b },
+      { x: tf, y: spec.tires.front.radiusM - cgH, z: -b },
+      { x: -tr, y: spec.tires.rear.radiusM - cgH, z: a },
+      { x: tr, y: spec.tires.rear.radiusM - cgH, z: a },
+    ];
+    for (let i = 0; i < 4; i++) {
+      corners[i].hubGroup.position.set(cornerPos[i].x, cornerPos[i].y, cornerPos[i].z);
+      corners[i].hubGroup.add(corners[i].knuckleYaw);
+      corners[i].knuckleYaw.add(corners[i].knuckleCamber);
+      corners[i].knuckleCamber.add(corners[i].spinGroup);
+      carRoot.add(corners[i].hubGroup);
+    }
+
+    const attachments = createAttachmentGroup(cgH);
+    carRoot.add(attachments.group);
+
+    const shadowProxyGrp = new THREE.Group();
+    const shadowProxyMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+    const proxyHull = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.58, len * 0.84), shadowProxyMat);
+    proxyHull.position.set(0, 0.78 - cgH, 0.04);
+    proxyHull.castShadow = true;
+    const proxyCabin = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.54, len * 0.48), shadowProxyMat);
+    proxyCabin.position.set(0, 1.40 - cgH, 0.36);
+    proxyCabin.castShadow = true;
+    shadowProxyGrp.add(proxyHull, proxyCabin);
+    carRoot.add(shadowProxyGrp);
+
+    const aoShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.42, len + 0.55),
+      new THREE.MeshBasicMaterial({ map: assets && assets.aoBlobTex ? assets.aoBlobTex : null, transparent: true, opacity: 0.78, depthWrite: false })
+    );
+    aoShadow.rotation.x = -Math.PI / 2;
+    aoShadow.position.set(0, 0.025 - cgH, 0.04);
+    aoShadow.visible = false;
+    carRoot.add(aoShadow);
+
+    const mechFrameGroup = new THREE.Group();
+    mechFrameGroup.visible = false;
+    carRoot.add(mechFrameGroup);
+
+    const wireOverlay = new THREE.Group();
+    wireOverlay.visible = false;
+    carRoot.add(wireOverlay);
+
+    const shellMeshes = [], glassMeshes = [], interiorMeshes = [];
+    const headMats = [], drlMats = [], brakeMats = [], tailMats = [], revMats = [], indLeftMats = [], indRightMats = [];
+
+    let _readyPromise = null;
+    const parts = {
+      bodyTiltGroup,
+      corners,
+      baseWheelRadius: spec.tires.front.radiusM,
+      specWidthMm: Math.round((spec.tires.front.widthM || 0.282) * 1000),
+      shellMeshes,
+      glassMeshes,
+      interiorMeshes,
+      shadowProxyGrp,
+      aoShadow,
+      mechFrameGroup,
+      wireOverlay,
+      attachments,
+      headLightMat: headMats,
+      drlMat: drlMats,
+      brakeLightMat: brakeMats,
+      tailLightMat: tailMats,
+      reverseLightMat: revMats,
+      indLeftMat: indLeftMats,
+      indRightMat: indRightMats,
+      steeringWheel: null,
+      steeringAxis: "z",
+      steeringDir: -1,
+      gearStickGroup: new THREE.Group(),
+      bodyPaintMat: null,
+      readyPromise: () => _readyPromise,
+      custom: {},
+    };
+
+    const loader = new THREE.GLTFLoader();
+    setModelLoadStatus("Loading Ford Endeavour 3D model: 0%", 2);
+    _readyPromise = new Promise((resolve, reject) => {
+      loadGlbResilient(
+        loader,
+        "assets/vehicles/ford_endeavour.glb",
+        "Ford Endeavour",
+        10877120,
+        (gltf) => {
+          setModelLoadStatus(null);
+          if (buildGen !== _buildGeneration) { resolve(parts); return; }
+          const rawScene = gltf.scene;
+          bodyTiltGroup.add(rawScene);
+          carRoot.updateMatrixWorld(true);
+
+          const findExact = (name) => {
+            let found = null;
+            rawScene.traverse((o) => {
+              if (!found && (o.name || "").toLowerCase() === name.toLowerCase()) found = o;
+            });
+            return found;
+          };
+
+          const wLF = findExact("wheel_lf_wheel");
+          const wRF = findExact("wheel_rf_wheel");
+          const wLR = findExact("wheel_lr_wheel");
+          const wRR = findExact("wheel_rr_wheel");
+          const wheelSet = new Set();
+          for (const wn of [wLF, wRF, wLR, wRR]) {
+            if (wn) wn.traverse((o) => wheelSet.add(o));
+          }
+
+          const envTex = assets && assets.envTex ? assets.envTex : null;
+          const bodyPaintMat = new THREE.MeshPhysicalMaterial({
+            color: new THREE.Color(spec.color || "#1c2430"),
+            metalness: 0.28,
+            roughness: 0.16,
+            clearcoat: 0.94,
+            clearcoatRoughness: 0.06,
+            envMap: envTex,
+            envMapIntensity: 1.40,
+            side: THREE.DoubleSide,
+          });
+          const glassExtMat = new THREE.MeshPhysicalMaterial({
+            color: 0x0e1722, metalness: 0.08, roughness: 0.06,
+            transparent: true, opacity: 0.42, envMap: envTex, envMapIntensity: 1.5, side: THREE.DoubleSide,
+          });
+          const glassFrontMat = new THREE.MeshPhysicalMaterial({
+            color: 0x162230, metalness: 0.05, roughness: 0.05,
+            transparent: true, opacity: 0.24, envMap: envTex, envMapIntensity: 1.3, side: THREE.DoubleSide,
+          });
+          const makeLightClone = (origMat, hex, baseHex) => {
+            const cm = origMat.clone();
+            cm.vertexColors = false;
+            if (cm.map) cm.emissiveMap = cm.map;
+            if (baseHex !== undefined) cm.color.setHex(baseHex);
+            cm.emissive = new THREE.Color(hex);
+            cm.emissiveIntensity = 0;
+            cm.roughness = 0.18;
+            cm.metalness = 0.20;
+            cm.side = THREE.DoubleSide;
+            return cm;
+          };
+
+          const handleMat = (obj, m, pName) => {
+            const mName = (m.name || "").toLowerCase();
+            if (mName === "vehicle_paint1") return bodyPaintMat;
+            if (mName === "vehicle_vehglass" || mName === "vehicle_vehglass_inner") {
+              const g = (pName === "windscreen" || pName.startsWith("window_")) ? glassFrontMat : glassExtMat;
+              glassMeshes.push(obj);
+              return g;
+            }
+            if (mName === "vehicle_lightsemissive") {
+              if (pName.startsWith("headlight")) { const lm = makeLightClone(m, 0xfff4d6); headMats.push(lm); return lm; }
+              if (pName.startsWith("brakelight")) { const lm = makeLightClone(m, 0xe60000, 0x990c12); brakeMats.push(lm); return lm; }
+              if (pName.startsWith("taillight")) { const lm = makeLightClone(m, 0xe60000, 0x990c12); tailMats.push(lm); brakeMats.push(lm); return lm; }
+              if (pName.startsWith("reversinglight")) { const lm = makeLightClone(m, 0xffffff, 0xcbd5e1); revMats.push(lm); return lm; }
+              if (pName.startsWith("indicator_l")) { const lm = makeLightClone(m, 0xff9800, 0xb45309); indLeftMats.push(lm); return lm; }
+              if (pName.startsWith("indicator_r")) { const lm = makeLightClone(m, 0xff9800, 0xb45309); indRightMats.push(lm); return lm; }
+            }
+            if (mName === "vehicle_dash_emissive") {
+              m.color.setHex(0xffffff);
+              if (m.map) m.emissiveMap = m.map;
+              m.emissive = new THREE.Color(0x93c5fd);
+              m.emissiveIntensity = 0.35;
+              return m;
+            }
+            if (m.roughness !== undefined) {
+              m.vertexColors = false;
+              if (envTex) { m.envMap = envTex; m.envMapIntensity = 1.05; }
+              m.side = THREE.DoubleSide;
+              m.needsUpdate = true;
+            }
+            return m;
+          };
+
+          parts.bodyPaintMat = bodyPaintMat;
+          parts.custom = { paintMat: bodyPaintMat, envReflectiveMats: [bodyPaintMat], interiorMats: [] };
+
+          rawScene.traverse((obj) => {
+            if (wheelSet.has(obj)) {
+              if (!obj.isMesh || !obj.material) return;
+              obj.castShadow = false;
+              obj.receiveShadow = false;
+              return;
+            }
+            const nm = (obj.name || "").toLowerCase();
+            if (nm.startsWith("phys_wheel") || nm.includes("lowlod") || nm.includes("slipstream") || nm.includes("neon_") || nm === "overheat" || nm === "overheat_2") {
+              obj.visible = false;
+              return;
+            }
+            if (!obj.isMesh || !obj.material) return;
+            obj.castShadow = false;
+            obj.receiveShadow = false;
+            let pName = nm, cur = obj;
+            while (cur && cur !== rawScene) {
+              const cn = (cur.name || "").toLowerCase();
+              if (
+                cn.startsWith("headlight") || cn.startsWith("brakelight") || cn.startsWith("taillight") ||
+                cn.startsWith("reversinglight") || cn.startsWith("indicator_") || cn === "windscreen" || cn.startsWith("window_")
+              ) { pName = cn; break; }
+              cur = cur.parent;
+            }
+            if (Array.isArray(obj.material)) obj.material = obj.material.map((m) => handleMat(obj, m, pName));
+            else obj.material = handleMat(obj, obj.material, pName);
+            shellMeshes.push(obj);
+          });
+
+          const mountWheel = (wNode, idx) => {
+            if (!wNode) return;
+            if (wNode.parent) wNode.parent.remove(wNode);
+            wNode.position.set(0, 0, 0);
+            wNode.rotation.set(0, 0, 0);
+            wNode.scale.set(1, 1, 1);
+            let minX = 1e9, maxX = -1e9;
+            wNode.traverse((o) => {
+              if (o.isMesh && o.geometry) {
+                if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+                if (o.geometry.boundingBox) {
+                  minX = Math.min(minX, o.geometry.boundingBox.min.x);
+                  maxX = Math.max(maxX, o.geometry.boundingBox.max.x);
+                }
+              }
+            });
+            if (minX < maxX) wNode.position.x = -((minX + maxX) * 0.5);
+            corners[idx].spinGroup.add(wNode);
+          };
+          mountWheel(wLF, 0);
+          mountWheel(wRF, 1);
+          mountWheel(wLR, 2);
+          mountWheel(wRR, 3);
+
+          const sw = findExact("steeringwheel");
+          if (sw && sw.parent) {
+            const sParent = sw.parent;
+            const swPivot = new THREE.Group();
+            swPivot.position.set(-0.4245, 0.4675, -0.517);
+            sParent.add(swPivot);
+            swPivot.attach(sw);
+            parts.steeringWheel = swPivot;
+            parts.steeringAxis = "z";
+            parts.steeringDir = -1;
+          }
+
+          if (typeof onReady === "function") onReady(parts);
+          resolve(parts);
+        },
+        (err) => {
+          setModelLoadStatus("Failed to load Ford Endeavour 3D model — please refresh", 100);
+          console.error("Failed to load ford_endeavour.glb:", err);
+          reject(err);
+        }
+      );
+    });
+    return parts;
+  }
+
   const REGISTRY = {
     scorpio_n: buildScorpioNModel,
     defender_110: buildDefenderModel,
@@ -9105,6 +9382,7 @@
     maruti_baleno: buildBalenoModel,
     toyota_innova: buildInnovaModel,
     re_bullet_350: buildBullet350Model,
+    ford_endeavour: buildFordEndeavourModel,
   };
 
   function buildVehicleModel(carRoot, spec, assets, onReady) {

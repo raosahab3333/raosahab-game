@@ -350,6 +350,7 @@
           ...(ApexSim.VEHICLES.maruti_baleno ? [{ id: "maruti_baleno", label: "BALENO", tag: "1.2L · 90 PS" }] : []),
           ...(ApexSim.VEHICLES.toyota_innova ? [{ id: "toyota_innova", label: "INNOVA", tag: "2.4L · 150 PS" }] : []),
           ...(ApexSim.VEHICLES.re_bullet_350 ? [{ id: "re_bullet_350", label: "BULLET 350", tag: "349cc · 20.2 PS" }] : []),
+          ...(ApexSim.VEHICLES.ford_endeavour ? [{ id: "ford_endeavour", label: "ENDEAVOUR", tag: "4x4 · 200 PS" }] : []),
         ];
         for (const ch of choices) {
           const vSpec = ApexSim.VEHICLES[ch.id];
@@ -450,7 +451,25 @@
         els.vehicleCatalog.appendChild(card);
       }
 
-      // 4. Mahindra Bolero Card
+      // Ford Endeavour Card
+      const endeavour = ApexSim.VEHICLES.ford_endeavour;
+      if (endeavour) {
+        const isActive = currentCatalogVehicleId === endeavour.id;
+        const card = document.createElement("div");
+        card.className = `veh-card ${isActive ? "active" : ""}`;
+        card.innerHTML = `
+          <div class="veh-card-head">
+            <strong>${endeavour.name}</strong>
+            <button class="veh-eng-btn ${isActive ? "active" : ""}" data-vid="${endeavour.id}">${isActive ? "ACTIVE" : "SELECT & DRIVE"}</button>
+          </div>
+          <div class="veh-card-sub">${endeavour.subtitle}</div>
+          <div class="veh-card-meta">Length ${endeavour.dimensions.lengthMm} mm · Wheelbase ${endeavour.dimensions.wheelbaseMm} mm · Mass ${endeavour.chassis.massKg} kg · 6-Spd AT · 4WD</div>
+        `;
+        card.querySelector("button").addEventListener("click", () => {
+          if (callbacks.onSelectVehicle) callbacks.onSelectVehicle(endeavour.id);
+        });
+        els.vehicleCatalog.appendChild(card);
+      }
       const bolero = ApexSim.VEHICLES.mahindra_bolero;
       if (bolero) {
         const isActive = currentCatalogVehicleId === bolero.id;
