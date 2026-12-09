@@ -8810,6 +8810,185 @@
             parts.steeringDir = 1;
           }
 
+          // Attach Sheru Bhai rider (skinned in-place with 10-bone skeleton, analytic handlebar grip IK, & stationary/riding leg transitions)
+          const gripLMarker = new THREE.Object3D();
+          const gripRMarker = new THREE.Object3D();
+          gripLMarker.position.set(-0.385, 0.556, -0.333);
+          gripRMarker.position.set(0.385, 0.556, -0.333);
+          if (handlebars) {
+            handlebars.add(gripLMarker);
+            handlebars.add(gripRMarker);
+          } else {
+            rawScene.add(gripLMarker);
+            rawScene.add(gripRMarker);
+          }
+
+          loadGlbResilient(
+            loader,
+            "assets/vehicles/sheru_bhai.glb",
+            "Sheru Bhai Rider",
+            5838264,
+            (sGltf) => {
+              if (buildGen !== _buildGeneration) return;
+              const sScene = sGltf.scene;
+              let sMesh = null;
+              sScene.traverse((o) => {
+                if (!sMesh && o.isMesh && o.geometry) sMesh = o;
+              });
+              if (!sMesh) return;
+
+              // Preserve Sheru's original materials/textures; ensure clean PBR & double-sided rendering
+              if (sMesh.material) {
+                const sm = sMesh.material;
+                if (envTex) { sm.envMap = envTex; sm.envMapIntensity = 0.65; }
+                sm.side = THREE.DoubleSide;
+                sm.needsUpdate = true;
+              }
+
+              // Compute smooth vertex weights for 10-bone rider skeleton on Sheru's normalized (0..1) T/A-pose
+              const geo = sMesh.geometry;
+              const posAttr = geo.attributes.position;
+              const nVerts = posAttr.count;
+              const skinIdx = new Uint16Array(nVerts * 4);
+              const skinWts = new Float32Array(nVerts * 4);
+              const smStep = (e0, e1, v) => {
+                const t = Math.max(0, Math.min(1, (v - e0) / (e1 - e0)));
+                return t * t * (3 - 2 * t);
+              };
+
+              for (let i = 0; i < nVerts; i++) {
+                const vx = posAttr.getX(i), vy = posAttr.getY(i), vz = posAttr.getZ(i);
+                let b0 = 0, b1 = 0, w0 = 1, w1 = 0;
+                if (vy >= 0.64 && vz > 0.105) {
+                  // Left arm (+Z)
+                  const tArm = smStep(0.105, 0.155, vz);
+                  const tElb = smStep(0.245, 0.305, vz);
+                  if (tArm < 0.999) { b0 = 1; b1 = 2; w0 = 1 - tArm; w1 = tArm; }
+                  else { b0 = 2; b1 = 3; w0 = 1 - tElb; w1 = tElb; }
+                } else if (vy >= 0.64 && vz < -0.105) {
+                  // Right arm (-Z)
+                  const tArm = smStep(-0.105, -0.155, vz);
+                  const tElb = smStep(-0.245, -0.305, vz);
+                  if (tArm < 0.999) { b0 = 1; b1 = 4; w0 = 1 - tArm; w1 = tArm; }
+                  else { b0 = 4; b1 = 5; w0 = 1 - tElb; w1 = tElb; }
+                } else if (vy < 0.54) {
+                  // Legs: left (+Z) uses 6/7, right (-Z) uses 8/9
+                  const isL = vz >= 0;
+                  const hipB = isL ? 6 : 8;
+                  const kneeB = isL ? 7 : 9;
+                  const tHip = smStep(0.54, 0.45, vy) * smStep(0.0, 0.025, Math.abs(vz));
+                  const tKnee = smStep(0.30, 0.24, vy);
+                  if (vy > 0.34) { b0 = 0; b1 = hipB; w0 = 1 - tHip; w1 = tHip; }
+                  else { b0 = hipB; b1 = kneeB; w0 = 1 - tKnee; w1 = tKnee; }
+                } else {
+                  // Torso / head
+                  const tSp = smStep(0.50, 0.58, vy);
+                  b0 = 0; b1 = 1; w0 = 1 - tSp; w1 = tSp;
+                }
+                const o4 = i * 4;
+                skinIdx[o4] = b0; skinIdx[o4 + 1] = b1;
+                skinWts[o4] = w0; skinWts[o4 + 1] = w1;
+              }
+              geo.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(skinIdx, 4));
+              geo.setAttribute("skinWeight", new THREE.Float32BufferAttribute(skinWts, 4));
+
+              // Build 10-bone hierarchy matching Sheru's exact T/A-pose coordinates
+              const bones = Array.from({ length: 10 }, () => new THREE.Bone());
+              bones[0].position.set(0.125, 0.50, 0.0);    // pelvis
+              bones[1].position.set(0.0, 0.08, 0.0);      // spine
+              bones[2].position.set(0.0, 0.185, 0.132);   // shoulderL
+              bones[3].position.set(0.0, 0.0, 0.143);     // elbowL
+              bones[4].position.set(0.0, 0.185, -0.132);  // shoulderR
+              bones[5].position.set(0.0, 0.0, -0.143);    // elbowR
+              bones[6].position.set(0.0, -0.02, 0.072);   // hipL
+              bones[7].position.set(0.0, -0.21, 0.0);     // kneeL
+              bones[8].position.set(0.0, -0.02, -0.072);  // hipR
+              bones[9].position.set(0.0, -0.21, 0.0);     // kneeR
+
+              bones[0].add(bones[1], bones[6], bones[8]);
+              bones[1].add(bones[2], bones[4]);
+              bones[2].add(bones[3]);
+              bones[4].add(bones[5]);
+              bones[6].add(bones[7]);
+              bones[8].add(bones[9]);
+
+              const skinned = new THREE.SkinnedMesh(geo, sMesh.material);
+              skinned.castShadow = false;
+              skinned.receiveShadow = false;
+              skinned.frustumCulled = false;
+              skinned.add(bones[0]);
+              const skeleton = new THREE.Skeleton(bones);
+              skinned.bind(skeleton);
+
+              const sheruMount = new THREE.Group();
+              sheruMount.position.set(0, -0.57, 0.39);
+              sheruMount.rotation.y = Math.PI * 0.5;
+              sheruMount.scale.setScalar(1.66);
+              sheruMount.add(skinned);
+              rawScene.add(sheruMount);
+
+              // Reusable vectors for zero-GC 2-bone analytical arm IK
+              const _tgtW = new THREE.Vector3();
+              const _shPos = new THREE.Vector3();
+              const _dir = new THREE.Vector3();
+              const _uDir = new THREE.Vector3();
+              const _axis = new THREE.Vector3();
+              const _restL = new THREE.Vector3(0, 0, 1);
+              const _restR = new THREE.Vector3(0, 0, -1);
+              const _qBase = new THREE.Quaternion();
+              const _qBend = new THREE.Quaternion();
+              const _bendAxis = new THREE.Vector3(0, 1, 0);
+              let rideBlend = 0;
+
+              const solveArmIK = (shoulder, elbow, gripMarker, isLeft) => {
+                gripMarker.getWorldPosition(_tgtW);
+                bones[1].worldToLocal(_tgtW);
+                _shPos.copy(shoulder.position);
+                _dir.subVectors(_tgtW, _shPos);
+                const L1 = 0.143, L2 = 0.150;
+                const d = Math.max(0.06, Math.min(L1 + L2 - 0.004, _dir.length()));
+                _uDir.copy(_dir).normalize();
+                const cosA = Math.max(-1, Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)));
+                const cosB = Math.max(-1, Math.min(1, (L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2)));
+                const angSh = Math.acos(cosA);
+                const angEl = Math.PI - Math.acos(cosB);
+                _qBase.setFromUnitVectors(isLeft ? _restL : _restR, _uDir);
+                // Slight natural elbow drop downward/outward
+                _axis.set(0, isLeft ? -1 : 1, 0);
+                _qBend.setFromAxisAngle(_axis, angSh * 0.65);
+                shoulder.quaternion.copy(_qBase).multiply(_qBend);
+                elbow.quaternion.setFromAxisAngle(_bendAxis, isLeft ? -angEl : angEl);
+              };
+
+              const updateSheruRig = (steerAngle, speedKmh, dt) => {
+                const targetRide = Math.abs(speedKmh || 0) >= 2.0 ? 1.0 : 0.0;
+                const alpha = Math.min(1, Math.max(0.016, dt || 0.016) * 4.5);
+                rideBlend = rideBlend + (targetRide - rideBlend) * alpha;
+
+                // Torso gentle riding forward lean + subtle steering follow
+                bones[1].rotation.set(Math.max(-0.06, Math.min(0.06, (steerAngle || 0) * 0.10)), 0, -0.26);
+
+                // Smooth stationary (feet lowered toward ground) <-> riding (feet tucked on footrests) leg transition
+                const hipFwd = 0.34 + 0.58 * rideBlend;
+                const hipOut = 0.34 - 0.10 * rideBlend;
+                const kneeBend = -(0.45 + 0.90 * rideBlend);
+                bones[6].rotation.set(hipOut, 0, hipFwd);
+                bones[7].rotation.set(0, 0, kneeBend);
+                bones[8].rotation.set(-hipOut, 0, hipFwd);
+                bones[9].rotation.set(0, 0, kneeBend);
+
+                // Keep both hands glued onto handlebar grips during steering
+                sheruMount.updateMatrixWorld(true);
+                solveArmIK(bones[2], bones[3], gripLMarker, true);
+                solveArmIK(bones[4], bones[5], gripRMarker, false);
+              };
+
+              updateSheruRig(0, 0, 0.016);
+              parts.custom.sheruRig = { update: updateSheruRig, mesh: skinned, bones };
+            },
+            (sErr) => { console.warn("Sheru Bhai rider load skipped:", sErr); }
+          );
+
           // Lightweight 1-draw-call ground shadow proxy
           const spMat = new THREE.MeshBasicMaterial({ color: 0x000000, colorWrite: false, depthWrite: false });
           const spMesh = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.92, 1.82), spMat);

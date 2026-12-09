@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## v221 — Sheru Bhai Rider on Royal Enfield Bullet 350
+- Added `assets/vehicles/sheru_bhai.glb.gz` (`5,259,794` bytes) compressed from `C:\Users\vy807\Downloads\sheru_bhai.glb`.
+- `src/vehicle_models.js` & `src/renderer.js`: Rigged Sheru Bhai in-place with a 10-bone `THREE.SkinnedMesh` skeleton, seated naturally on the Bullet 350 saddle, wired 2-bone analytical arm IK to `handlebars` grip markers so both hands stay attached while steering, and added smooth transitions between stationary feet-down and riding feet-on-footrests poses.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"221"`.
+
 ## v220 — Bullet 350 Clean Denoised Audio & No Background Noise
 - `assets/audio/bullet_350_idle.wav` & `bullet_350_rev.wav`: Applied 70 Hz–2600 Hz bandpass + downward noise-floor gate to strip background street hiss/wind rumble from the recording.
 - `src/audio.js`: Muted `roadRumbleGain`, `tireGain`, `gravelGain`, and `windGain` for `isMotorcycle` (`re_bullet_350`) so only the clean Bullet 350 exhaust thump plays.

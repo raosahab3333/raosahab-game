@@ -839,6 +839,10 @@
             sim.drivetrain ? sim.drivetrain.odometerKm : 0
           );
         }
+        if (parts.custom && parts.custom.sheruRig) {
+          const stA = state.showroomMode ? 0 : (sim.wheels[0].renderSteerAngle !== undefined ? sim.wheels[0].renderSteerAngle : sim.wheels[0].steerAngle);
+          parts.custom.sheruRig.update(stA, state.showroomMode ? 0 : (sim.speedKmh || 0), frameDt);
+        }
         if (parts.gearStickGroup) {
           parts.gearStickGroup.rotation.x = sim.drivetrain.gear === -1 ? -0.22 : sim.drivetrain.gear === 0 ? 0.0 : 0.22;
         }
