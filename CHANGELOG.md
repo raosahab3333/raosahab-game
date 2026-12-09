@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v219 — Bullet 350 Double-Sound Fix
+- `src/audio.js`: Muted `v8PulseGain` whenever `useBulletAudio` is active (`isOcta || (isMoto && !useBulletAudio)`) and tightened `bullet_350_idle` -> `bullet_350_rev` equal-power crossfade to `2100–2700 RPM` so only one clean Bullet 350 exhaust voice plays at a time.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"219"`.
+
 ## v218 — Dedicated Royal Enfield Bullet 350 Exhaust Audio
 - Added seamless 24 kHz mono WAV loops converted & crossfaded from the Bullet 350 OPUS recording: `assets/audio/bullet_350_idle.wav` (`85,004` bytes) and `assets/audio/bullet_350_rev.wav` (`85,004` bytes).
 - `src/audio.js`: Integrated dedicated `bulletMasterGain` -> `bulletToneFilter` audio bus for `isMotorcycle` (`re_bullet_350`) with RPM-proportional playback rates (`0.75–1.65x` idle, `0.68–1.62x` rev), idle-to-rev crossfade, throttle load & deceleration filtering, and strict gating on engine OFF, pause, mute, and vehicle switching (zero impact on cars).

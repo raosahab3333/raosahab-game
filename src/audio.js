@@ -819,23 +819,23 @@
       const useBulletAudio = isMoto && !!engine.bulletIdle && !!engine.bulletRev && !!engine.bulletMasterGain;
       if (useBulletAudio) {
         const rpmSpan = M.clamp((rpm - 1150) / 4800, 0, 1);
-        const idleRate = M.clamp(0.88 + 0.72 * Math.pow(rpmSpan, 0.85), 0.75, 1.65);
-        const revRate = M.clamp(0.74 + 0.84 * Math.pow(rpmSpan, 0.88), 0.68, 1.62);
+        const idleRate = M.clamp(0.92 + 0.62 * Math.pow(rpmSpan, 0.85), 0.82, 1.55);
+        const revRate = M.clamp(0.76 + 0.78 * Math.pow(rpmSpan, 0.88), 0.70, 1.55);
         engine.bulletIdle.src.playbackRate.setTargetAtTime(idleRate, now, 0.035);
         engine.bulletRev.src.playbackRate.setTargetAtTime(revRate, now, 0.035);
 
-        const motoIdleBlend = 1 - M.smoothstep(1450, 3200, rpm);
-        const motoRevBlend = M.smoothstep(1300, 2900, rpm) * (0.45 + 0.55 * load);
-        const idleG = spinAudible ? (0.42 + 0.58 * motoIdleBlend) * (isDecel ? 0.78 : 1.0) : 0;
-        const revG = spinAudible ? motoRevBlend * (isDecel ? 0.45 : 1.0) : 0;
+        // Clean single-voice equal-power crossfade (idle below 2100 RPM, rev above 2700 RPM -> zero double-thump overlap)
+        const xfade = M.smoothstep(2100, 2700, rpm);
+        const idleG = running ? Math.sqrt(Math.max(0, 1 - xfade)) : 0;
+        const revG = running ? Math.sqrt(xfade) * (0.65 + 0.35 * load) : 0;
         engine.bulletIdle.gain.gain.setTargetAtTime(idleG, now, 0.04);
         engine.bulletRev.gain.gain.setTargetAtTime(revG, now, 0.04);
 
-        const motoCut = (720 + rpmSpan * 1850 * (0.50 + 0.50 * load)) * (isDecel ? 0.75 : 1.0);
+        const motoCut = (780 + rpmSpan * 1850 * (0.50 + 0.50 * load)) * (isDecel ? 0.75 : 1.0);
         engine.bulletToneFilter.frequency.setTargetAtTime(motoCut, now, 0.035);
 
         const bulletMaster = (running && !sim.paused)
-          ? (0.48 + 0.36 * load) * (inCabin ? 0.68 : 1.0) * limiterMod
+          ? (0.50 + 0.36 * load) * (inCabin ? 0.68 : 1.0) * limiterMod
           : 0;
         engine.bulletMasterGain.gain.setTargetAtTime(bulletMaster, now, 0.03);
       } else if (engine.bulletMasterGain) {
@@ -950,7 +950,7 @@
         engine.v8PulseOscA.frequency.setTargetAtTime(v8FundHz * 0.5, now, 0.025);
         engine.v8PulseOscB.frequency.setTargetAtTime(v8FundHz * 0.25, now, 0.025);
         engine.v8PulseFilter.frequency.setTargetAtTime(95 + rpmNorm * 280 * (0.5 + 0.5 * load), now, 0.03);
-        const v8PulseAmt = (isOcta || isMoto) && spinAudible ? ((isMoto ? 0.095 : 0.042) + (isMoto ? 0.095 : 0.068) * load) * (inCabin ? 0.65 : 1.0) * cruiseFactor * limiterMod : 0;
+        const v8PulseAmt = (isOcta || (isMoto && !useBulletAudio)) && spinAudible ? ((isMoto ? 0.095 : 0.042) + (isMoto ? 0.095 : 0.068) * load) * (inCabin ? 0.65 : 1.0) * cruiseFactor * limiterMod : 0;
         engine.v8PulseGain.gain.setTargetAtTime(v8PulseAmt, now, 0.035);
       }
 
