@@ -19,6 +19,8 @@
     { key: "diesel_idle", url: "assets/audio/diesel_idle.mp3", group: "diesel", rpm: 780 },
     { key: "diesel_tdi", url: "assets/audio/diesel_tdi.mp3", group: "diesel", rpm: 1850 },
     { key: "diesel_field", url: "assets/audio/diesel_field.mp3", group: "suv_diesel", rpm: 780 },
+    { key: "bullet_350_idle", url: "assets/audio/bullet_350_idle.wav", group: "bullet", rpm: 1250 },
+    { key: "bullet_350_rev", url: "assets/audio/bullet_350_rev.wav", group: "bullet", rpm: 3200 },
     { key: "s11_police_siren", url: "assets/audio/s11_police_siren.wav", group: "siren", rpm: 0 },
   ];
 
@@ -88,6 +90,10 @@
       suvDieselBuf: null,
       suvShotSrc: null,
       suvStartTime: -1,
+      bulletMasterGain: null,
+      bulletToneFilter: null,
+      bulletIdle: null,
+      bulletRev: null,
       hasBooted: false,
       // Fallback oscillator layers (auto-fades to 0 once real samples decode)
       idleOsc: null,
@@ -179,6 +185,16 @@
       engine.scorpioMasterGain = scorpioMasterGain;
       engine.scorpioToneFilter = scorpioToneFilter;
 
+      const bulletMasterGain = ctx.createGain();
+      bulletMasterGain.gain.value = 0;
+      const bulletToneFilter = ctx.createBiquadFilter();
+      bulletToneFilter.type = "lowpass";
+      bulletToneFilter.frequency.value = 1100;
+      bulletToneFilter.Q.value = 0.70;
+      bulletToneFilter.connect(bulletMasterGain).connect(engine.worldBus);
+      engine.bulletMasterGain = bulletMasterGain;
+      engine.bulletToneFilter = bulletToneFilter;
+
       const decoded = {};
       Promise.all(
         SAMPLE_ASSET_MANIFEST.map(async (item) => {
@@ -247,6 +263,18 @@
           } else if (entry.key === "diesel_tdi") {
             const node = spawnLoop(d.buf, sampleToneFilter);
             engine.sampleDieselLoad = { rpm: entry.rpm, src: node.src, gain: node.gain };
+          } else if (entry.key === "bullet_350_idle") {
+            if (engine.bulletIdle && engine.bulletIdle.src) {
+              try { engine.bulletIdle.src.stop(); engine.bulletIdle.src.disconnect(); } catch (_) {}
+            }
+            const node = spawnLoop(d.buf, bulletToneFilter);
+            engine.bulletIdle = { rpm: entry.rpm, src: node.src, gain: node.gain };
+          } else if (entry.key === "bullet_350_rev") {
+            if (engine.bulletRev && engine.bulletRev.src) {
+              try { engine.bulletRev.src.stop(); engine.bulletRev.src.disconnect(); } catch (_) {}
+            }
+            const node = spawnLoop(d.buf, bulletToneFilter);
+            engine.bulletRev = { rpm: entry.rpm, src: node.src, gain: node.gain };
           } else if (entry.group === "siren") {
             engine.sirenSampleBuf = d.buf;
           }
@@ -265,7 +293,7 @@
 
         engine.sampleEngBands = engBands.sort((a, b) => a.rpm - b.rpm);
         engine.sampleExhBands = exhBands.sort((a, b) => a.rpm - b.rpm);
-        engine.samplesReady = engine.sampleEngBands.length > 0 || !!engine.sampleDieselIdle || !!engine.scorpioOptSrc;
+        engine.samplesReady = engine.sampleEngBands.length > 0 || !!engine.sampleDieselIdle || !!engine.scorpioOptSrc || !!engine.bulletIdle;
       });
     }
 
@@ -787,6 +815,33 @@
         engine.sampleMasterGain.gain.setTargetAtTime(0, now, 0.03);
       }
 
+      // Dedicated Royal Enfield Bullet 350 exhaust/thump audio (Bullet 350 only; zero effect on cars)
+      const useBulletAudio = isMoto && !!engine.bulletIdle && !!engine.bulletRev && !!engine.bulletMasterGain;
+      if (useBulletAudio) {
+        const rpmSpan = M.clamp((rpm - 1150) / 4800, 0, 1);
+        const idleRate = M.clamp(0.88 + 0.72 * Math.pow(rpmSpan, 0.85), 0.75, 1.65);
+        const revRate = M.clamp(0.74 + 0.84 * Math.pow(rpmSpan, 0.88), 0.68, 1.62);
+        engine.bulletIdle.src.playbackRate.setTargetAtTime(idleRate, now, 0.035);
+        engine.bulletRev.src.playbackRate.setTargetAtTime(revRate, now, 0.035);
+
+        const motoIdleBlend = 1 - M.smoothstep(1450, 3200, rpm);
+        const motoRevBlend = M.smoothstep(1300, 2900, rpm) * (0.45 + 0.55 * load);
+        const idleG = spinAudible ? (0.42 + 0.58 * motoIdleBlend) * (isDecel ? 0.78 : 1.0) : 0;
+        const revG = spinAudible ? motoRevBlend * (isDecel ? 0.45 : 1.0) : 0;
+        engine.bulletIdle.gain.gain.setTargetAtTime(idleG, now, 0.04);
+        engine.bulletRev.gain.gain.setTargetAtTime(revG, now, 0.04);
+
+        const motoCut = (720 + rpmSpan * 1850 * (0.50 + 0.50 * load)) * (isDecel ? 0.75 : 1.0);
+        engine.bulletToneFilter.frequency.setTargetAtTime(motoCut, now, 0.035);
+
+        const bulletMaster = (running && !sim.paused)
+          ? (0.48 + 0.36 * load) * (inCabin ? 0.68 : 1.0) * limiterMod
+          : 0;
+        engine.bulletMasterGain.gain.setTargetAtTime(bulletMaster, now, 0.03);
+      } else if (engine.bulletMasterGain) {
+        engine.bulletMasterGain.gain.setTargetAtTime(0, now, 0.03);
+      }
+
       // Real Sampled Multi-RPM Engine + Exhaust + Diesel Playback (Defender, Generic)
       if (!isSuv4Diesel && !isMoto && engine.samplesReady && engine.sampleMasterGain) {
         const pitchMult = isOcta
@@ -900,7 +955,7 @@
       }
 
       // Legacy synth fallback (muted cleanly to 0 once sample loops finish decoding, and always 0 for Scorpio-N & Fortuner)
-      const synthGate = isMoto ? 1.35 : (engine.samplesReady || isSuv4Diesel) ? 0 : 1;
+      const synthGate = isMoto ? (useBulletAudio ? 0 : 1.35) : (engine.samplesReady || isSuv4Diesel) ? 0 : 1;
       const fireHz = (rpm / 60) * (cyl * 0.5);
       engine.idleOsc.frequency.setTargetAtTime(isV8 ? fireHz * 0.75 : fireHz * 2.0, now, 0.025);
       engine.oscSub.frequency.setTargetAtTime(isV8 ? fireHz * 0.5 : fireHz, now, 0.025);
@@ -1049,6 +1104,10 @@
         scorpioPreset: "diesel_field",
         scorpioMasterGain: engine.scorpioMasterGain ? Number(engine.scorpioMasterGain.gain.value.toFixed(4)) : 0,
         scorpioHasPrimary: !!engine.scorpioOptSrc,
+        bulletHasSamples: !!(engine.bulletIdle && engine.bulletRev),
+        bulletMasterGain: engine.bulletMasterGain ? Number(engine.bulletMasterGain.gain.value.toFixed(4)) : 0,
+        bulletIdleGain: engine.bulletIdle ? Number(engine.bulletIdle.gain.gain.value.toFixed(4)) : 0,
+        bulletRevGain: engine.bulletRev ? Number(engine.bulletRev.gain.gain.value.toFixed(4)) : 0,
         outputRms: (() => {
           if (!engine.analyser || !engine.analyserBuf) return 0;
           engine.analyser.getFloatTimeDomainData(engine.analyserBuf);

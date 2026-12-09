@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## v218 — Dedicated Royal Enfield Bullet 350 Exhaust Audio
+- Added seamless 24 kHz mono WAV loops converted & crossfaded from the Bullet 350 OPUS recording: `assets/audio/bullet_350_idle.wav` (`85,004` bytes) and `assets/audio/bullet_350_rev.wav` (`85,004` bytes).
+- `src/audio.js`: Integrated dedicated `bulletMasterGain` -> `bulletToneFilter` audio bus for `isMotorcycle` (`re_bullet_350`) with RPM-proportional playback rates (`0.75–1.65x` idle, `0.68–1.62x` rev), idle-to-rev crossfade, throttle load & deceleration filtering, and strict gating on engine OFF, pause, mute, and vehicle switching (zero impact on cars).
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"218"`.
+
 ## v217 — Bullet 350 Steering Pivot, Authentic Speedo & No Skid/Smoke
 - `src/vehicle_models.js` & `src/renderer.js`: Placed `steerHead` at the true `25°` steering stem `(0, 0.548, -0.366)` and added `frontWheelAnchor` so forks, mudguard, caliper, handlebars, headlamp, dials, and front wheel steer together 1:1 while spinning independently.
 - `src/vehicle_models.js` & `src/renderer.js`: Replaced the whitish `vehicle_dash_emissive` car gauge texture with a `512x512` 2023+ Royal Enfield Bullet 350 round black analogue dial (`0–160 km/h` white ticks/numbers, lower LCD gear/speed/ODO inset, and live red needle driven 1:1 by `sim.speedKmh`).
