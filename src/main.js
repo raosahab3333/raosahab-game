@@ -145,10 +145,14 @@
     const devSliderY = document.getElementById("dev-slider-y");
     const devSliderZ = document.getElementById("dev-slider-z");
     const devSliderT = document.getElementById("dev-slider-t");
-    const devSliderFz = document.getElementById("dev-slider-fz");
+    const devSliderFlz = document.getElementById("dev-slider-flz");
+    const devSliderFrz = document.getElementById("dev-slider-frz");
+    const devRowFrz = document.getElementById("dev-row-frz");
     const devSliderFy = document.getElementById("dev-slider-fy");
     const devSliderFs = document.getElementById("dev-slider-fs");
-    const devSliderRz = document.getElementById("dev-slider-rz");
+    const devSliderRlz = document.getElementById("dev-slider-rlz");
+    const devSliderRrz = document.getElementById("dev-slider-rrz");
+    const devRowRrz = document.getElementById("dev-row-rrz");
     const devSliderRy = document.getElementById("dev-slider-ry");
     const devSliderRs = document.getElementById("dev-slider-rs");
     const devRiderHeightRow = document.getElementById("dev-rider-height-row");
@@ -158,10 +162,12 @@
     const devValY = document.getElementById("dev-val-y");
     const devValZ = document.getElementById("dev-val-z");
     const devValT = document.getElementById("dev-val-t");
-    const devValFz = document.getElementById("dev-val-fz");
+    const devValFlz = document.getElementById("dev-val-flz");
+    const devValFrz = document.getElementById("dev-val-frz");
     const devValFy = document.getElementById("dev-val-fy");
     const devValFs = document.getElementById("dev-val-fs");
-    const devValRz = document.getElementById("dev-val-rz");
+    const devValRlz = document.getElementById("dev-val-rlz");
+    const devValRrz = document.getElementById("dev-val-rrz");
     const devValRy = document.getElementById("dev-val-ry");
     const devValRs = document.getElementById("dev-val-rs");
     const devSliderRpmX = document.getElementById("dev-slider-rpm-x");
@@ -181,20 +187,133 @@
       return parts.custom.balenoNeedles || parts.custom.fortunerNeedles || null;
     }
 
-    function setSliderBounds(slider, center, halfSpan) {
+    function setSliderBounds(slider, center, halfSpan, currentVal) {
       if (!slider) return;
-      slider.min = (center - halfSpan).toFixed(4);
-      slider.max = (center + halfSpan).toFixed(4);
+      const cur = Number.isFinite(currentVal) ? currentVal : center;
+      slider.min = Math.min(center - halfSpan, cur - 0.05).toFixed(4);
+      slider.max = Math.max(center + halfSpan, cur + 0.05).toFixed(4);
     }
 
-    function syncDevSliders() {
+    function studioStorageKey(vid) {
+      return "bharatdrive_studio_tyres_v1_" + (vid || "default");
+    }
+
+    function captureDevOrig() {
+      const vid = sim && sim.spec && sim.spec.id;
+      if (devOrig && devOrig.id === vid) return;
       const parts = renderer.getCarParts ? renderer.getCarParts() : null;
       const btg = parts && parts.bodyTiltGroup;
       const y = btg ? btg.position.y : 0.405;
       const z = btg ? btg.position.z : 0.0;
       const t = sim && sim.spec && sim.spec.chassis ? sim.spec.chassis.trackFront : 1.50;
-      const fz = sim && sim.wheels && sim.wheels[0] ? -sim.wheels[0].mountX : -0.697;
-      const rz = sim && sim.wheels && sim.wheels[2] ? -sim.wheels[2].mountX : 0.786;
+      const getBaseZ = (idx, fb) => {
+        const w = sim && sim.wheels && sim.wheels[idx];
+        if (!w) return fb;
+        return -(w.baseMountX !== undefined ? w.baseMountX : w.mountX);
+      };
+      const flz = getBaseZ(0, -0.697);
+      const frz = getBaseZ(1, -0.697);
+      const rlz = getBaseZ(2, 0.786);
+      const rrz = getBaseZ(3, 0.786);
+      const fy = parts && parts.corners && parts.corners[0] ? parts.corners[0].spinGroup.position.y : 0;
+      const ry = parts && parts.corners && parts.corners[2] ? parts.corners[2].spinGroup.position.y : 0;
+      const fs = parts && parts.corners && parts.corners[0] ? parts.corners[0].spinGroup.scale.x : 1;
+      const rs = parts && parts.corners && parts.corners[2] ? parts.corners[2].spinGroup.scale.x : 1;
+      const bn = getActiveNeedlesObj(parts);
+      const rpmNode = bn ? (bn.rpmHolder || bn.rpmPivot) : null;
+      const spdNode = bn ? (bn.speedHolder || bn.speedPivot) : null;
+      const rpmX = rpmNode ? rpmNode.position.x : 0.23950;
+      const rpmY = rpmNode ? rpmNode.position.y : 0.05150;
+      const rpmZ = rpmNode ? rpmNode.position.z : -0.59735;
+      const spdX = spdNode ? spdNode.position.x : 0.41450;
+      const spdY = spdNode ? spdNode.position.y : 0.05200;
+      const spdZ = spdNode ? spdNode.position.z : -0.59752;
+      devOrig = { id: vid, y, z, t, flz, frz, rlz, rrz, fy, fs, ry, rs, rpmX, rpmY, rpmZ, spdX, spdY, spdZ };
+    }
+
+    function saveStudioTyres() {
+      const vid = sim && sim.spec && sim.spec.id;
+      if (!vid) return;
+      const parts = renderer.getCarParts ? renderer.getCarParts() : null;
+      const btg = parts && parts.bodyTiltGroup;
+      const data = {
+        y: btg ? btg.position.y : (devOrig ? devOrig.y : 0),
+        z: btg ? btg.position.z : (devOrig ? devOrig.z : 0),
+        t: sim && sim.spec && sim.spec.chassis ? sim.spec.chassis.trackFront : (devOrig ? devOrig.t : 1.5),
+        flz: sim && sim.wheels && sim.wheels[0] ? -sim.wheels[0].mountX : (devOrig ? devOrig.flz : -0.7),
+        frz: sim && sim.wheels && sim.wheels[1] ? -sim.wheels[1].mountX : (devOrig ? devOrig.frz : -0.7),
+        rlz: sim && sim.wheels && sim.wheels[2] ? -sim.wheels[2].mountX : (devOrig ? devOrig.rlz : 0.7),
+        rrz: sim && sim.wheels && sim.wheels[3] ? -sim.wheels[3].mountX : (devOrig ? devOrig.rrz : 0.7),
+        fy: parts && parts.corners && parts.corners[0] ? parts.corners[0].spinGroup.position.y : 0,
+        fs: parts && parts.corners && parts.corners[0] ? parts.corners[0].spinGroup.scale.x : 1,
+        ry: parts && parts.corners && parts.corners[2] ? parts.corners[2].spinGroup.position.y : 0,
+        rs: parts && parts.corners && parts.corners[2] ? parts.corners[2].spinGroup.scale.x : 1,
+      };
+      try { localStorage.setItem(studioStorageKey(vid), JSON.stringify(data)); } catch (_) {}
+    }
+
+    function applySavedStudioTyres() {
+      captureDevOrig();
+      const vid = sim && sim.spec && sim.spec.id;
+      if (!vid) return;
+      let saved = null;
+      try {
+        const raw = localStorage.getItem(studioStorageKey(vid));
+        if (raw) saved = JSON.parse(raw);
+      } catch (_) {}
+      if (!saved || typeof saved !== "object") return;
+      const parts = renderer.getCarParts ? renderer.getCarParts() : null;
+      if (parts && parts.bodyTiltGroup) {
+        if (Number.isFinite(saved.y)) parts.bodyTiltGroup.position.y = saved.y;
+        if (Number.isFinite(saved.z)) parts.bodyTiltGroup.position.z = saved.z;
+      }
+      if (Number.isFinite(saved.t) && sim && sim.spec && sim.spec.chassis && sim.wheels) {
+        sim.spec.chassis.trackFront = saved.t;
+        sim.spec.chassis.trackRear = saved.t;
+        const half = saved.t * 0.5;
+        for (let i = 0; i < sim.wheels.length; i++) {
+          sim.wheels[i].mountY = (i % 2 === 0) ? half : -half;
+        }
+      }
+      const zKeys = ["flz", "frz", "rlz", "rrz"];
+      if (sim && sim.wheels) {
+        for (let i = 0; i < 4; i++) {
+          if (sim.wheels[i] && Number.isFinite(saved[zKeys[i]])) {
+            sim.wheels[i].mountX = -saved[zKeys[i]];
+          }
+        }
+      }
+      if (parts && parts.corners) {
+        if (Number.isFinite(saved.fy)) {
+          if (parts.corners[0]) parts.corners[0].spinGroup.position.y = saved.fy;
+          if (parts.corners[1]) parts.corners[1].spinGroup.position.y = saved.fy;
+        }
+        if (Number.isFinite(saved.fs)) {
+          if (parts.corners[0]) parts.corners[0].spinGroup.scale.set(saved.fs, saved.fs, saved.fs);
+          if (parts.corners[1]) parts.corners[1].spinGroup.scale.set(saved.fs, saved.fs, saved.fs);
+        }
+        if (Number.isFinite(saved.ry)) {
+          if (parts.corners[2]) parts.corners[2].spinGroup.position.y = saved.ry;
+          if (parts.corners[3]) parts.corners[3].spinGroup.position.y = saved.ry;
+        }
+        if (Number.isFinite(saved.rs)) {
+          if (parts.corners[2]) parts.corners[2].spinGroup.scale.set(saved.rs, saved.rs, saved.rs);
+          if (parts.corners[3]) parts.corners[3].spinGroup.scale.set(saved.rs, saved.rs, saved.rs);
+        }
+      }
+    }
+
+    function syncDevSliders() {
+      captureDevOrig();
+      const parts = renderer.getCarParts ? renderer.getCarParts() : null;
+      const btg = parts && parts.bodyTiltGroup;
+      const y = btg ? btg.position.y : 0.405;
+      const z = btg ? btg.position.z : 0.0;
+      const t = sim && sim.spec && sim.spec.chassis ? sim.spec.chassis.trackFront : 1.50;
+      const flz = sim && sim.wheels && sim.wheels[0] ? -sim.wheels[0].mountX : -0.697;
+      const frz = sim && sim.wheels && sim.wheels[1] ? -sim.wheels[1].mountX : -0.697;
+      const rlz = sim && sim.wheels && sim.wheels[2] ? -sim.wheels[2].mountX : 0.786;
+      const rrz = sim && sim.wheels && sim.wheels[3] ? -sim.wheels[3].mountX : 0.786;
       const fy = parts && parts.corners && parts.corners[0] ? parts.corners[0].spinGroup.position.y : 0;
       const ry = parts && parts.corners && parts.corners[2] ? parts.corners[2].spinGroup.position.y : 0;
       const fs = parts && parts.corners && parts.corners[0] ? parts.corners[0].spinGroup.scale.x : 1;
@@ -208,7 +327,10 @@
           if (sry !== null && sry !== "" && Number.isFinite(Number(sry))) riderY = Math.max(-0.25, Math.min(0.25, Number(sry)));
         } catch (_) {}
       }
-      if (devRiderHeightRow) devRiderHeightRow.style.display = (sim && sim.spec && sim.spec.isMotorcycle) ? "" : "none";
+      const isMoto = !!(sim && sim.spec && sim.spec.isMotorcycle);
+      if (devRiderHeightRow) devRiderHeightRow.style.display = isMoto ? "" : "none";
+      if (devRowFrz) devRowFrz.style.display = isMoto ? "none" : "";
+      if (devRowRrz) devRowRrz.style.display = isMoto ? "none" : "";
       if (devSliderRiderY && devValRiderY) {
         devSliderRiderY.value = riderY.toFixed(3);
         devValRiderY.textContent = (riderY >= 0 ? "+" : "") + riderY.toFixed(3) + " m";
@@ -218,29 +340,28 @@
       const spdNode = bn ? (bn.speedHolder || bn.speedPivot) : null;
       const rpmX = rpmNode ? rpmNode.position.x : 0.23950;
       const rpmY = rpmNode ? rpmNode.position.y : 0.05150;
-      const rpmZ = rpmNode ? rpmNode.position.z : -0.59735;
       const spdX = spdNode ? spdNode.position.x : 0.41450;
       const spdY = spdNode ? spdNode.position.y : 0.05200;
-      const spdZ = spdNode ? spdNode.position.z : -0.59752;
-      if (!devOrig || devOrig.id !== (sim && sim.spec && sim.spec.id)) {
-        devOrig = { id: sim && sim.spec && sim.spec.id, y, z, t, fz, fy, fs, rz, ry, rs, rpmX, rpmY, rpmZ, spdX, spdY, spdZ };
-      }
-      setSliderBounds(devSliderY, devOrig.y, 0.25);
-      setSliderBounds(devSliderZ, devOrig.z, 0.35);
-      setSliderBounds(devSliderT, devOrig.t, 0.35);
-      setSliderBounds(devSliderFz, devOrig.fz, 0.35);
-      setSliderBounds(devSliderRz, devOrig.rz, 0.35);
-      setSliderBounds(devSliderRpmX, devOrig.rpmX, 0.08);
-      setSliderBounds(devSliderRpmY, devOrig.rpmY, 0.08);
-      setSliderBounds(devSliderSpdX, devOrig.spdX, 0.08);
-      setSliderBounds(devSliderSpdY, devOrig.spdY, 0.08);
+      setSliderBounds(devSliderY, devOrig.y, 0.25, y);
+      setSliderBounds(devSliderZ, devOrig.z, 0.35, z);
+      setSliderBounds(devSliderT, devOrig.t, 0.35, t);
+      setSliderBounds(devSliderFlz, devOrig.flz, 0.35, flz);
+      setSliderBounds(devSliderFrz, devOrig.frz, 0.35, frz);
+      setSliderBounds(devSliderRlz, devOrig.rlz, 0.35, rlz);
+      setSliderBounds(devSliderRrz, devOrig.rrz, 0.35, rrz);
+      setSliderBounds(devSliderRpmX, devOrig.rpmX, 0.08, rpmX);
+      setSliderBounds(devSliderRpmY, devOrig.rpmY, 0.08, rpmY);
+      setSliderBounds(devSliderSpdX, devOrig.spdX, 0.08, spdX);
+      setSliderBounds(devSliderSpdY, devOrig.spdY, 0.08, spdY);
       if (devSliderY) { devSliderY.value = y; devValY.textContent = y.toFixed(3) + " m"; }
       if (devSliderZ) { devSliderZ.value = z; devValZ.textContent = z.toFixed(3) + " m"; }
       if (devSliderT) { devSliderT.value = t; devValT.textContent = t.toFixed(3) + " m"; }
-      if (devSliderFz) { devSliderFz.value = fz; devValFz.textContent = fz.toFixed(3) + " m"; }
+      if (devSliderFlz) { devSliderFlz.value = flz; devValFlz.textContent = flz.toFixed(3) + " m"; }
+      if (devSliderFrz) { devSliderFrz.value = frz; devValFrz.textContent = frz.toFixed(3) + " m"; }
       if (devSliderFy) { devSliderFy.value = fy; devValFy.textContent = fy.toFixed(3) + " m"; }
       if (devSliderFs) { devSliderFs.value = fs; devValFs.textContent = fs.toFixed(3) + "x"; }
-      if (devSliderRz) { devSliderRz.value = rz; devValRz.textContent = rz.toFixed(3) + " m"; }
+      if (devSliderRlz) { devSliderRlz.value = rlz; devValRlz.textContent = rlz.toFixed(3) + " m"; }
+      if (devSliderRrz) { devSliderRrz.value = rrz; devValRrz.textContent = rrz.toFixed(3) + " m"; }
       if (devSliderRy) { devSliderRy.value = ry; devValRy.textContent = ry.toFixed(3) + " m"; }
       if (devSliderRs) { devSliderRs.value = rs; devValRs.textContent = rs.toFixed(3) + "x"; }
       if (devSliderRpmX) { devSliderRpmX.value = rpmX; devValRpmX.textContent = rpmX.toFixed(4); }
@@ -294,6 +415,7 @@
         devValY.textContent = v.toFixed(3) + " m";
         const parts = renderer.getCarParts && renderer.getCarParts();
         if (parts && parts.bodyTiltGroup) parts.bodyTiltGroup.position.y = v;
+        saveStudioTyres();
       });
     }
     if (devSliderZ) {
@@ -302,6 +424,7 @@
         devValZ.textContent = v.toFixed(3) + " m";
         const parts = renderer.getCarParts && renderer.getCarParts();
         if (parts && parts.bodyTiltGroup) parts.bodyTiltGroup.position.z = v;
+        saveStudioTyres();
       });
     }
     if (devSliderT) {
@@ -313,20 +436,21 @@
           sim.spec.chassis.trackRear = v;
           const half = v * 0.5;
           for (let i = 0; i < sim.wheels.length; i++) {
-            sim.wheels[i].y = (i % 2 === 0) ? half : -half;
+            sim.wheels[i].mountY = (i % 2 === 0) ? half : -half;
           }
         }
+        saveStudioTyres();
       });
     }
-    const wireAxleZ = (slider, valEl, i0, i1) => {
+    const wireWheelZ = (slider, valEl, wheelIdx) => {
       if (!slider) return;
       slider.addEventListener("input", () => {
         const v = Number(slider.value);
         if (valEl) valEl.textContent = v.toFixed(3) + " m";
-        if (sim && sim.wheels) {
-          if (sim.wheels[i0]) sim.wheels[i0].mountX = -v;
-          if (sim.wheels[i1]) sim.wheels[i1].mountX = -v;
+        if (sim && sim.wheels && sim.wheels[wheelIdx]) {
+          sim.wheels[wheelIdx].mountX = -v;
         }
+        saveStudioTyres();
       });
     };
     const wireAxleY = (slider, valEl, i0, i1) => {
@@ -339,6 +463,7 @@
           if (parts.corners[i0]) parts.corners[i0].spinGroup.position.y = v;
           if (parts.corners[i1]) parts.corners[i1].spinGroup.position.y = v;
         }
+        saveStudioTyres();
       });
     };
     const wireAxleScale = (slider, valEl, i0, i1) => {
@@ -351,12 +476,15 @@
           if (parts.corners[i0]) parts.corners[i0].spinGroup.scale.set(v, v, v);
           if (parts.corners[i1]) parts.corners[i1].spinGroup.scale.set(v, v, v);
         }
+        saveStudioTyres();
       });
     };
-    wireAxleZ(devSliderFz, devValFz, 0, 1);
+    wireWheelZ(devSliderFlz, devValFlz, 0);
+    wireWheelZ(devSliderFrz, devValFrz, 1);
     wireAxleY(devSliderFy, devValFy, 0, 1);
     wireAxleScale(devSliderFs, devValFs, 0, 1);
-    wireAxleZ(devSliderRz, devValRz, 2, 3);
+    wireWheelZ(devSliderRlz, devValRlz, 2);
+    wireWheelZ(devSliderRrz, devValRrz, 3);
     wireAxleY(devSliderRy, devValRy, 2, 3);
     wireAxleScale(devSliderRs, devValRs, 2, 3);
     if (devSliderRiderY) {
@@ -416,7 +544,7 @@
         const rZ = rpmNode ? rpmNode.position.z : -0.59857;
         const sZ = spdNode ? spdNode.position.z : -0.59838;
         const riderTxt = (sim && sim.spec && sim.spec.isMotorcycle && devSliderRiderY) ? ` | RiderY=${Number(devSliderRiderY.value).toFixed(3)}` : "";
-        const txt = `Y=${Number(devSliderY.value).toFixed(3)}, Z=${Number(devSliderZ.value).toFixed(3)}, Track=${Number(devSliderT.value).toFixed(3)} | Front=(Z:${Number(devSliderFz.value).toFixed(3)}, Y:${Number(devSliderFy.value).toFixed(3)}, S:${Number(devSliderFs.value).toFixed(3)}) | Rear=(Z:${Number(devSliderRz.value).toFixed(3)}, Y:${Number(devSliderRy.value).toFixed(3)}, S:${Number(devSliderRs.value).toFixed(3)})${riderTxt} | RPM=(${Number(devSliderRpmX.value).toFixed(5)}, ${Number(devSliderRpmY.value).toFixed(5)}, ${rZ.toFixed(5)}) | SPD=(${Number(devSliderSpdX.value).toFixed(5)}, ${Number(devSliderSpdY.value).toFixed(5)}, ${sZ.toFixed(5)})`;
+        const txt = `Y=${Number(devSliderY.value).toFixed(3)}, Z=${Number(devSliderZ.value).toFixed(3)}, Track=${Number(devSliderT.value).toFixed(3)} | FL_Z=${Number(devSliderFlz.value).toFixed(3)}, FR_Z=${Number(devSliderFrz.value).toFixed(3)}, RL_Z=${Number(devSliderRlz.value).toFixed(3)}, RR_Z=${Number(devSliderRrz.value).toFixed(3)} | Front=(Y:${Number(devSliderFy.value).toFixed(3)}, S:${Number(devSliderFs.value).toFixed(3)}) | Rear=(Y:${Number(devSliderRy.value).toFixed(3)}, S:${Number(devSliderRs.value).toFixed(3)})${riderTxt} | RPM=(${Number(devSliderRpmX.value).toFixed(5)}, ${Number(devSliderRpmY.value).toFixed(5)}, ${rZ.toFixed(5)}) | SPD=(${Number(devSliderSpdX.value).toFixed(5)}, ${Number(devSliderSpdY.value).toFixed(5)}, ${sZ.toFixed(5)})`;
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).catch(() => {});
         btnDevCopy.textContent = "COPIED!";
         setTimeout(() => { btnDevCopy.textContent = "COPY VALUES"; }, 1200);
@@ -425,13 +553,16 @@
     if (btnDevReset) {
       btnDevReset.addEventListener("click", () => {
         if (!devOrig) return;
+        try { localStorage.removeItem(studioStorageKey(sim && sim.spec && sim.spec.id)); } catch (_) {}
         devSliderY.value = devOrig.y; devSliderY.dispatchEvent(new Event("input"));
         devSliderZ.value = devOrig.z; devSliderZ.dispatchEvent(new Event("input"));
         devSliderT.value = devOrig.t; devSliderT.dispatchEvent(new Event("input"));
-        if (devSliderFz) { devSliderFz.value = devOrig.fz; devSliderFz.dispatchEvent(new Event("input")); }
+        if (devSliderFlz) { devSliderFlz.value = devOrig.flz; devSliderFlz.dispatchEvent(new Event("input")); }
+        if (devSliderFrz) { devSliderFrz.value = devOrig.frz; devSliderFrz.dispatchEvent(new Event("input")); }
         if (devSliderFy) { devSliderFy.value = devOrig.fy; devSliderFy.dispatchEvent(new Event("input")); }
         if (devSliderFs) { devSliderFs.value = devOrig.fs; devSliderFs.dispatchEvent(new Event("input")); }
-        if (devSliderRz) { devSliderRz.value = devOrig.rz; devSliderRz.dispatchEvent(new Event("input")); }
+        if (devSliderRlz) { devSliderRlz.value = devOrig.rlz; devSliderRlz.dispatchEvent(new Event("input")); }
+        if (devSliderRrz) { devSliderRrz.value = devOrig.rrz; devSliderRrz.dispatchEvent(new Event("input")); }
         if (devSliderRy) { devSliderRy.value = devOrig.ry; devSliderRy.dispatchEvent(new Event("input")); }
         if (devSliderRs) { devSliderRs.value = devOrig.rs; devSliderRs.dispatchEvent(new Event("input")); }
         if (devSliderRiderY && sim && sim.spec && sim.spec.isMotorcycle) { devSliderRiderY.value = "0.000"; devSliderRiderY.dispatchEvent(new Event("input")); }
@@ -439,7 +570,14 @@
         if (devSliderRpmY) { devSliderRpmY.value = devOrig.rpmY; devSliderRpmY.dispatchEvent(new Event("input")); }
         if (devSliderSpdX) { devSliderSpdX.value = devOrig.spdX; devSliderSpdX.dispatchEvent(new Event("input")); }
         if (devSliderSpdY) { devSliderSpdY.value = devOrig.spdY; devSliderSpdY.dispatchEvent(new Event("input")); }
+        try { localStorage.removeItem(studioStorageKey(sim && sim.spec && sim.spec.id)); } catch (_) {}
       });
+    }
+    const initParts = renderer.getCarParts ? renderer.getCarParts() : null;
+    if (initParts && typeof initParts.readyPromise === "function") {
+      initParts.readyPromise().then(() => { devOrig = null; applySavedStudioTyres(); syncDevSliders(); }).catch(() => {});
+    } else {
+      devOrig = null; applySavedStudioTyres(); syncDevSliders();
     }
     /* ─────────────────────────────────────────────────────────────── */
 
@@ -473,10 +611,12 @@
       if (newParts && typeof newParts.readyPromise === "function") {
         newParts.readyPromise().then(() => {
           devOrig = null;
+          applySavedStudioTyres();
           syncDevSliders();
         }).catch(() => {});
       } else {
         devOrig = null;
+        applySavedStudioTyres();
         syncDevSliders();
       }
       ui.renderVehicleCatalog(vehicleId);

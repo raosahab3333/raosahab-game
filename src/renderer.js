@@ -985,7 +985,8 @@
           parts.frontWheelAnchor.getWorldPosition(_tmpMotoAxleW);
           parts.motoLeanGroup.worldToLocal(_tmpMotoAxleW);
           _tmpHubThree.x = _tmpMotoAxleW.x;
-          _tmpHubThree.z = _tmpMotoAxleW.z;
+          const motoFzDelta = (w.baseMountX !== undefined) ? (-w.mountX - (-w.baseMountX)) : 0;
+          _tmpHubThree.z = _tmpMotoAxleW.z + motoFzDelta;
         }
 
         cp.hubGroup.position.set(_tmpHubThree.x, _tmpHubThree.y, _tmpHubThree.z);

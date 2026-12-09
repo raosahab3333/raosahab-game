@@ -585,6 +585,8 @@
 
       w.mountX = sp.x;
       w.mountY = sp.y;
+      w.baseMountX = sp.x;
+      w.baseMountY = sp.y;
       w.isFront = sp.isFront;
       w.side = WHEEL_SIDES[i];
       w.unsprungMass = sp.mu;

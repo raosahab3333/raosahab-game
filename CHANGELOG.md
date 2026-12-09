@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## v232 — Studio Mode Per-Wheel (FL/FR/RL/RR) Z Sliders & Persistence Fix
+- `index.html` & `src/main.js`: Replaced shared front/rear Z sliders with 4 independent longitudinal sliders (`FL`, `FR`, `RL`, `RR`), fixed `Track Width` (`mountY` instead of `.y`), added `localStorage` per-vehicle persistence (`bharatdrive_studio_tyres_v1_<id>`) with `Reset` cleanup and non-accumulating `devOrig` baseline.
+- `src/physics.js` & `src/renderer.js`: Saved `baseMountX`/`baseMountY` on `sim.wheels` and applied exact longitudinal delta on `Bullet 350` front wheel (`frontWheelAnchor` + `motoFzDelta`) without breaking steering, wheel spin, scale, or suspension.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"232"`.
+
 ## v231 — Ford Endeavour Refined Studio Wheel & Body Offsets
 - `src/vehicles.js`: Updated `VEHICLES.ford_endeavour` wheelbase (`2.793 m`) and `frontWeightBias` (`0.53312`, placing front axle at `-1.489 m` and rear axle at `+1.304 m`).
 - `src/vehicle_models.js`: Updated `bodyTiltGroup.position.y = -0.072` (`Z=0.000`, `Track=1.570`, `S=1.000` on `1.025x` base).
