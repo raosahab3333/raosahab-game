@@ -8383,18 +8383,21 @@
 
     const makeMotoTyreGeo = (rOuter, rRim, halfW) => {
       const pts = [];
-      const steps = 20;
+      const steps = 22;
+      // Inner bead lip gripping alloy rim barrel cleanly with zero gap
+      pts.push(new THREE.Vector2(rRim - 0.024, -halfW * 0.84));
+      pts.push(new THREE.Vector2(rRim, -halfW * 0.94));
       for (let i = 0; i <= steps; i++) {
         const u = i / steps;
         const t = (u - 0.5) * 2; // -1 .. +1 across tyre width
         const x = t * halfW;
         // Smooth rounded motorcycle sidewall + crowned tread
-        const crown = Math.pow(Math.max(0, 1 - t * t), 0.42);
+        const crown = Math.pow(Math.max(0, 1 - t * t), 0.44);
         const r = rRim + (rOuter - rRim) * crown;
         pts.push(new THREE.Vector2(r, x));
       }
-      pts.push(new THREE.Vector2(rRim - 0.008, halfW * 0.86));
-      pts.push(new THREE.Vector2(rRim - 0.008, -halfW * 0.86));
+      pts.push(new THREE.Vector2(rRim, halfW * 0.94));
+      pts.push(new THREE.Vector2(rRim - 0.024, halfW * 0.84));
       const geo = new THREE.LatheGeometry(pts, 48);
       geo.rotateZ(Math.PI / 2);
       geo.computeVertexNormals();
@@ -8601,24 +8604,45 @@
             shellMeshes.push(obj);
           });
 
-          // Mount repaired wheels (exact original alloy + calibrated symmetrical motorcycle tyre) at centered X=0 axles
-          const mountMotoWheel = (wNode, cornerIdx, rOuter, halfW) => {
+          // Mount repaired wheels (exact centered original alloy + tight-seated motorcycle tyre) at X=0 axles
+          const mountMotoWheel = (wNode, cornerIdx, rOuter, rRim, halfW) => {
             const c = corners[cornerIdx];
             const mount = new THREE.Group();
             if (wNode) {
+              if (wNode.parent) wNode.parent.remove(wNode);
               wNode.position.set(0, 0, 0);
               wNode.rotation.set(0, 0, 0);
               wNode.scale.set(1, 1, 1);
-              if (wNode.parent) wNode.parent.remove(wNode);
+              let minX = 1e9, maxX = -1e9;
+              wNode.traverse((o) => {
+                if (o.isMesh && o.visible && o.geometry) {
+                  if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+                  if (o.geometry.boundingBox) {
+                    minX = Math.min(minX, o.geometry.boundingBox.min.x);
+                    maxX = Math.max(maxX, o.geometry.boundingBox.max.x);
+                  }
+                }
+              });
+              if (minX < maxX) wNode.position.x = -((minX + maxX) * 0.5);
               mount.add(wNode);
             }
-            const tyreMesh = new THREE.Mesh(makeMotoTyreGeo(rOuter, 0.278, halfW), motoTyreMat);
+            const tyreMesh = new THREE.Mesh(makeMotoTyreGeo(rOuter, rRim, halfW), motoTyreMat);
             mount.add(tyreMesh);
             c.spinGroup.add(mount);
           };
 
-          mountMotoWheel(wLF, 0, spec.tires.front.radiusM, spec.tires.front.widthM * 0.5);
-          mountMotoWheel(wLR, 2, spec.tires.rear.radiusM, spec.tires.rear.widthM * 0.5);
+          mountMotoWheel(wLF, 0, spec.tires.front.radiusM, 0.292, Math.max(spec.tires.front.widthM * 0.5, 0.064));
+          mountMotoWheel(wLR, 2, spec.tires.rear.radiusM, 0.295, spec.tires.rear.widthM * 0.5);
+
+          // Bring rear mudguard (bodyshell / bodyshellg) down slightly for realistic factory Bullet 350 tyre clearance
+          // while preserving full rear suspension compression travel
+          for (const fName of ["bodyshell", "bodyshellg"]) {
+            const fender = findExact(fName);
+            if (fender) {
+              fender.position.y -= 0.048;
+              fender.position.z -= 0.025;
+            }
+          }
 
           // Group forks + handlebars so they steer around the steering head in 1:1 sync with front wheel
           if (forksU && forksU.parent) {

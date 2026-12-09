@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v210 — Bullet 350 Alloy-to-Tyre Bead Fitment & Rear Mudguard Clearance
+- `src/vehicle_models.js`: Centered Bullet 350 front/rear original alloys on `X = 0` inside `mountMotoWheel`, seated `makeMotoTyreGeo` inner bead tightly onto the alloy rim barrel (`rRim = 0.284 m` front / `0.287 m` rear with `0.024 m` inward bead lip), and lowered `bodyshell` / `bodyshellg` rear mudguard (`-0.048 m` Y, `-0.025 m` Z) for factory Bullet 350 clearance with full suspension travel.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"210"`.
+
 ## v209 — Bullet 350 Meaty 100/90-19 & 120/80-18 Tyres + Active Upright Balance
 - `src/vehicle_models.js`: Replaced `treadTex` sidewall artifacts with dedicated `makeMotoTyreTexture()` matte charcoal-black rubber (`roughness: 0.88`, subtle directional chevron tread) and meaty rounded `100/90-19` front (`365 mm` / `110 mm`) & `120/80-18` rear (`372 mm` / `136 mm`) tyre geometry tucked seamlessly onto the original alloy rims (`rRim = 0.278 m`).
 - `src/physics.js`: Added active upright-balance roll stabilization and roll-rate damping for `isMotorcycle` inside `stepFixed` so the bike never tips or falls while stationary, turning, reversing, or colliding, while preserving smooth cornering lean (`motoLeanRad`).
