@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v212 — Separate Front & Rear Wheel Sliders in Developer Studio
+- `index.html` & `src/main.js`: Added independent Front Wheel (`Fore / Aft Z`, `Up / Down Y`, `Scale`) and Rear Wheel (`Fore / Aft Z`, `Up / Down Y`, `Scale`) sliders to the Developer Studio panel, wired to `sim.wheels[0..3].mountX`, `corners[0..3].spinGroup.position.y`, and `corners[0..3].spinGroup.scale`, plus `COPY VALUES` and `RESET` support.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"212"`.
+
 ## v211 — Bullet 350 Root-Cause Wheel & Tyre Geometry Repair
 - **Root cause fixed**: `wheel_lf_wheel prim 0` and `wheel_lr_wheel prim 0` in `b350ptg_hi.glb` contained a 128-triangle single-sided detached outer ring at `R = 0.290–0.297 m` (`X = +0.0729 / +0.0700`) floating `~4.2 cm` outside the real alloy rim (`R = 0.2484 m` front / `0.2511 m` rear), which also skewed wheel centering by `+6 mm` and caused prior `rRim = 0.292 / 0.295` tyres to leave an open gap around the alloy.
 - `src/vehicle_models.js`: Stripped the 128-triangle detached ring (`R > 0.268`) from `wLF`/`wLR` `prim 0` while preserving all 5,777 original alloy spoke/hub/brake triangles, seated `makeMotoTyreGeo` directly onto the true alloy rim outer edges (`rRim = 0.2465 m` front / `0.2495 m` rear with `0.016 m` inner bead lip), and set `bodyTiltGroup.position.z = 0.1245` to align `forks_l` (`z = -0.8210`) and `swingarm` (`z = +0.6610`) axles to `0.0 mm`.

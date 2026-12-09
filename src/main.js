@@ -145,9 +145,21 @@
     const devSliderY = document.getElementById("dev-slider-y");
     const devSliderZ = document.getElementById("dev-slider-z");
     const devSliderT = document.getElementById("dev-slider-t");
+    const devSliderFz = document.getElementById("dev-slider-fz");
+    const devSliderFy = document.getElementById("dev-slider-fy");
+    const devSliderFs = document.getElementById("dev-slider-fs");
+    const devSliderRz = document.getElementById("dev-slider-rz");
+    const devSliderRy = document.getElementById("dev-slider-ry");
+    const devSliderRs = document.getElementById("dev-slider-rs");
     const devValY = document.getElementById("dev-val-y");
     const devValZ = document.getElementById("dev-val-z");
     const devValT = document.getElementById("dev-val-t");
+    const devValFz = document.getElementById("dev-val-fz");
+    const devValFy = document.getElementById("dev-val-fy");
+    const devValFs = document.getElementById("dev-val-fs");
+    const devValRz = document.getElementById("dev-val-rz");
+    const devValRy = document.getElementById("dev-val-ry");
+    const devValRs = document.getElementById("dev-val-rs");
     const devSliderRpmX = document.getElementById("dev-slider-rpm-x");
     const devSliderRpmY = document.getElementById("dev-slider-rpm-y");
     const devSliderSpdX = document.getElementById("dev-slider-spd-x");
@@ -177,6 +189,12 @@
       const y = btg ? btg.position.y : 0.405;
       const z = btg ? btg.position.z : 0.0;
       const t = sim && sim.spec && sim.spec.chassis ? sim.spec.chassis.trackFront : 1.50;
+      const fz = sim && sim.wheels && sim.wheels[0] ? -sim.wheels[0].mountX : -0.697;
+      const rz = sim && sim.wheels && sim.wheels[2] ? -sim.wheels[2].mountX : 0.786;
+      const fy = parts && parts.corners && parts.corners[0] ? parts.corners[0].spinGroup.position.y : 0;
+      const ry = parts && parts.corners && parts.corners[2] ? parts.corners[2].spinGroup.position.y : 0;
+      const fs = parts && parts.corners && parts.corners[0] ? parts.corners[0].spinGroup.scale.x : 1;
+      const rs = parts && parts.corners && parts.corners[2] ? parts.corners[2].spinGroup.scale.x : 1;
       const bn = getActiveNeedlesObj(parts);
       const rpmNode = bn ? (bn.rpmHolder || bn.rpmPivot) : null;
       const spdNode = bn ? (bn.speedHolder || bn.speedPivot) : null;
@@ -187,11 +205,13 @@
       const spdY = spdNode ? spdNode.position.y : 0.05200;
       const spdZ = spdNode ? spdNode.position.z : -0.59752;
       if (!devOrig || devOrig.id !== (sim && sim.spec && sim.spec.id)) {
-        devOrig = { id: sim && sim.spec && sim.spec.id, y, z, t, rpmX, rpmY, rpmZ, spdX, spdY, spdZ };
+        devOrig = { id: sim && sim.spec && sim.spec.id, y, z, t, fz, fy, fs, rz, ry, rs, rpmX, rpmY, rpmZ, spdX, spdY, spdZ };
       }
       setSliderBounds(devSliderY, devOrig.y, 0.25);
       setSliderBounds(devSliderZ, devOrig.z, 0.35);
       setSliderBounds(devSliderT, devOrig.t, 0.35);
+      setSliderBounds(devSliderFz, devOrig.fz, 0.35);
+      setSliderBounds(devSliderRz, devOrig.rz, 0.35);
       setSliderBounds(devSliderRpmX, devOrig.rpmX, 0.08);
       setSliderBounds(devSliderRpmY, devOrig.rpmY, 0.08);
       setSliderBounds(devSliderSpdX, devOrig.spdX, 0.08);
@@ -199,6 +219,12 @@
       if (devSliderY) { devSliderY.value = y; devValY.textContent = y.toFixed(3) + " m"; }
       if (devSliderZ) { devSliderZ.value = z; devValZ.textContent = z.toFixed(3) + " m"; }
       if (devSliderT) { devSliderT.value = t; devValT.textContent = t.toFixed(3) + " m"; }
+      if (devSliderFz) { devSliderFz.value = fz; devValFz.textContent = fz.toFixed(3) + " m"; }
+      if (devSliderFy) { devSliderFy.value = fy; devValFy.textContent = fy.toFixed(3) + " m"; }
+      if (devSliderFs) { devSliderFs.value = fs; devValFs.textContent = fs.toFixed(3) + "x"; }
+      if (devSliderRz) { devSliderRz.value = rz; devValRz.textContent = rz.toFixed(3) + " m"; }
+      if (devSliderRy) { devSliderRy.value = ry; devValRy.textContent = ry.toFixed(3) + " m"; }
+      if (devSliderRs) { devSliderRs.value = rs; devValRs.textContent = rs.toFixed(3) + "x"; }
       if (devSliderRpmX) { devSliderRpmX.value = rpmX; devValRpmX.textContent = rpmX.toFixed(4); }
       if (devSliderRpmY) { devSliderRpmY.value = rpmY; devValRpmY.textContent = rpmY.toFixed(4); }
       if (devSliderSpdX) { devSliderSpdX.value = spdX; devValSpdX.textContent = spdX.toFixed(4); }
@@ -243,6 +269,47 @@
         }
       });
     }
+    const wireAxleZ = (slider, valEl, i0, i1) => {
+      if (!slider) return;
+      slider.addEventListener("input", () => {
+        const v = Number(slider.value);
+        if (valEl) valEl.textContent = v.toFixed(3) + " m";
+        if (sim && sim.wheels) {
+          if (sim.wheels[i0]) sim.wheels[i0].mountX = -v;
+          if (sim.wheels[i1]) sim.wheels[i1].mountX = -v;
+        }
+      });
+    };
+    const wireAxleY = (slider, valEl, i0, i1) => {
+      if (!slider) return;
+      slider.addEventListener("input", () => {
+        const v = Number(slider.value);
+        if (valEl) valEl.textContent = v.toFixed(3) + " m";
+        const parts = renderer.getCarParts && renderer.getCarParts();
+        if (parts && parts.corners) {
+          if (parts.corners[i0]) parts.corners[i0].spinGroup.position.y = v;
+          if (parts.corners[i1]) parts.corners[i1].spinGroup.position.y = v;
+        }
+      });
+    };
+    const wireAxleScale = (slider, valEl, i0, i1) => {
+      if (!slider) return;
+      slider.addEventListener("input", () => {
+        const v = Number(slider.value);
+        if (valEl) valEl.textContent = v.toFixed(3) + "x";
+        const parts = renderer.getCarParts && renderer.getCarParts();
+        if (parts && parts.corners) {
+          if (parts.corners[i0]) parts.corners[i0].spinGroup.scale.set(v, v, v);
+          if (parts.corners[i1]) parts.corners[i1].spinGroup.scale.set(v, v, v);
+        }
+      });
+    };
+    wireAxleZ(devSliderFz, devValFz, 0, 1);
+    wireAxleY(devSliderFy, devValFy, 0, 1);
+    wireAxleScale(devSliderFs, devValFs, 0, 1);
+    wireAxleZ(devSliderRz, devValRz, 2, 3);
+    wireAxleY(devSliderRy, devValRy, 2, 3);
+    wireAxleScale(devSliderRs, devValRs, 2, 3);
     const dialSlopeZ = 0.3144 / 0.9493;
     const wireNeedleSlider = (slider, valEl, key, fallbackKey, axis) => {
       if (!slider) return;
@@ -276,7 +343,7 @@
         const spdNode = bn ? (bn.speedHolder || bn.speedPivot) : null;
         const rZ = rpmNode ? rpmNode.position.z : -0.59857;
         const sZ = spdNode ? spdNode.position.z : -0.59838;
-        const txt = `Y=${Number(devSliderY.value).toFixed(3)}, Z=${Number(devSliderZ.value).toFixed(3)}, Track=${Number(devSliderT.value).toFixed(3)} | RPM=(${Number(devSliderRpmX.value).toFixed(5)}, ${Number(devSliderRpmY.value).toFixed(5)}, ${rZ.toFixed(5)}) | SPD=(${Number(devSliderSpdX.value).toFixed(5)}, ${Number(devSliderSpdY.value).toFixed(5)}, ${sZ.toFixed(5)})`;
+        const txt = `Y=${Number(devSliderY.value).toFixed(3)}, Z=${Number(devSliderZ.value).toFixed(3)}, Track=${Number(devSliderT.value).toFixed(3)} | Front=(Z:${Number(devSliderFz.value).toFixed(3)}, Y:${Number(devSliderFy.value).toFixed(3)}, S:${Number(devSliderFs.value).toFixed(3)}) | Rear=(Z:${Number(devSliderRz.value).toFixed(3)}, Y:${Number(devSliderRy.value).toFixed(3)}, S:${Number(devSliderRs.value).toFixed(3)}) | RPM=(${Number(devSliderRpmX.value).toFixed(5)}, ${Number(devSliderRpmY.value).toFixed(5)}, ${rZ.toFixed(5)}) | SPD=(${Number(devSliderSpdX.value).toFixed(5)}, ${Number(devSliderSpdY.value).toFixed(5)}, ${sZ.toFixed(5)})`;
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).catch(() => {});
         btnDevCopy.textContent = "COPIED!";
         setTimeout(() => { btnDevCopy.textContent = "COPY VALUES"; }, 1200);
@@ -288,6 +355,12 @@
         devSliderY.value = devOrig.y; devSliderY.dispatchEvent(new Event("input"));
         devSliderZ.value = devOrig.z; devSliderZ.dispatchEvent(new Event("input"));
         devSliderT.value = devOrig.t; devSliderT.dispatchEvent(new Event("input"));
+        if (devSliderFz) { devSliderFz.value = devOrig.fz; devSliderFz.dispatchEvent(new Event("input")); }
+        if (devSliderFy) { devSliderFy.value = devOrig.fy; devSliderFy.dispatchEvent(new Event("input")); }
+        if (devSliderFs) { devSliderFs.value = devOrig.fs; devSliderFs.dispatchEvent(new Event("input")); }
+        if (devSliderRz) { devSliderRz.value = devOrig.rz; devSliderRz.dispatchEvent(new Event("input")); }
+        if (devSliderRy) { devSliderRy.value = devOrig.ry; devSliderRy.dispatchEvent(new Event("input")); }
+        if (devSliderRs) { devSliderRs.value = devOrig.rs; devSliderRs.dispatchEvent(new Event("input")); }
         if (devSliderRpmX) { devSliderRpmX.value = devOrig.rpmX; devSliderRpmX.dispatchEvent(new Event("input")); }
         if (devSliderRpmY) { devSliderRpmY.value = devOrig.rpmY; devSliderRpmY.dispatchEvent(new Event("input")); }
         if (devSliderSpdX) { devSliderSpdX.value = devOrig.spdX; devSliderSpdX.dispatchEvent(new Event("input")); }
