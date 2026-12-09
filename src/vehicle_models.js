@@ -8823,6 +8823,16 @@
             rawScene.add(gripLMarker);
             rawScene.add(gripRMarker);
           }
+          // Exact Bullet 350 black footpeg (c: X=+-0.212, Y=-0.217, Z=-0.099) & stationary ground targets
+          const pegLMarker = new THREE.Object3D();
+          const pegRMarker = new THREE.Object3D();
+          const groundLMarker = new THREE.Object3D();
+          const groundRMarker = new THREE.Object3D();
+          pegLMarker.position.set(-0.220, -0.175, -0.095);
+          pegRMarker.position.set(0.220, -0.175, -0.095);
+          groundLMarker.position.set(-0.270, -0.345, 0.200);
+          groundRMarker.position.set(0.270, -0.345, 0.200);
+          rawScene.add(pegLMarker, pegRMarker, groundLMarker, groundRMarker);
 
           loadGlbResilient(
             loader,
@@ -8945,15 +8955,13 @@
 
               // Reusable vectors for zero-GC 2-bone analytical arm IK
               const _tgtW = new THREE.Vector3();
+              const _tgtPeg = new THREE.Vector3();
               const _shPos = new THREE.Vector3();
               const _dir = new THREE.Vector3();
               const _uDir = new THREE.Vector3();
-              const _axis = new THREE.Vector3();
               const _restL = new THREE.Vector3(0, 0, 1);
               const _restR = new THREE.Vector3(0, 0, -1);
-              const _qBase = new THREE.Quaternion();
-              const _qBend = new THREE.Quaternion();
-              const _bendAxis = new THREE.Vector3(0, 1, 0);
+              const _restLeg = new THREE.Vector3(0, -1, 0);
               const _qInv = new THREE.Quaternion();
               const _u1 = new THREE.Vector3();
               const _u2 = new THREE.Vector3();
@@ -8966,12 +8974,11 @@
                 bones[1].worldToLocal(_tgtW);
                 _shPos.copy(shoulder.position);
                 _dir.subVectors(_tgtW, _shPos);
-                const L1 = 0.148, L2 = 0.158;
+                const L1 = 0.143, L2 = 0.155;
                 const d = Math.max(0.06, Math.min(L1 + L2 - 0.004, _dir.length()));
                 _uDir.copy(_dir).normalize();
                 const cosA = Math.max(-1, Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)));
                 const angSh = Math.acos(cosA);
-                // Pole vector pointing outward & downward so elbows bend naturally (never T-pose)
                 _hint.set(-0.04, -0.22, isPlusZ ? 0.24 : -0.24);
                 _perp.copy(_hint).addScaledVector(_uDir, -_hint.dot(_uDir));
                 if (_perp.lengthSq() < 1e-6) _perp.set(0, -1, 0);
@@ -8979,7 +8986,6 @@
                 _u1.copy(_uDir).multiplyScalar(Math.cos(angSh)).addScaledVector(_perp, Math.sin(angSh)).normalize();
                 const rest = isPlusZ ? _restL : _restR;
                 shoulder.quaternion.setFromUnitVectors(rest, _u1);
-                // Point forearm directly from solved elbow to exact grip target
                 _u2.copy(_tgtW).sub(_shPos).addScaledVector(_u1, -L1);
                 if (_u2.lengthSq() < 1e-6) _u2.copy(_u1);
                 _u2.normalize();
@@ -8988,29 +8994,51 @@
                 elbow.quaternion.setFromUnitVectors(rest, _u2);
               };
 
+              const solveLegIK = (hip, knee, groundM, pegM, blend, isPlusZ) => {
+                groundM.getWorldPosition(_tgtW);
+                bones[0].worldToLocal(_tgtW);
+                pegM.getWorldPosition(_tgtPeg);
+                bones[0].worldToLocal(_tgtPeg);
+                _tgtW.lerp(_tgtPeg, blend);
+                _shPos.copy(hip.position);
+                _dir.subVectors(_tgtW, _shPos);
+                const L1 = 0.21, L2 = 0.23;
+                const d = Math.max(0.10, Math.min(L1 + L2 - 0.004, _dir.length()));
+                _uDir.copy(_dir).normalize();
+                const cosA = Math.max(-1, Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)));
+                const angHip = Math.acos(cosA);
+                // Knee pole points forward (+X) and slightly outward (+-Z) to clear tank & exhaust
+                _hint.set(0.35, -0.06, isPlusZ ? 0.16 : -0.16);
+                _perp.copy(_hint).addScaledVector(_uDir, -_hint.dot(_uDir));
+                if (_perp.lengthSq() < 1e-6) _perp.set(1, 0, 0);
+                _perp.normalize();
+                _u1.copy(_uDir).multiplyScalar(Math.cos(angHip)).addScaledVector(_perp, Math.sin(angHip)).normalize();
+                hip.quaternion.setFromUnitVectors(_restLeg, _u1);
+                _u2.copy(_tgtW).sub(_shPos).addScaledVector(_u1, -L1);
+                if (_u2.lengthSq() < 1e-6) _u2.copy(_u1);
+                _u2.normalize();
+                _qInv.copy(hip.quaternion).invert();
+                _u2.applyQuaternion(_qInv);
+                knee.quaternion.setFromUnitVectors(_restLeg, _u2);
+              };
+
               let lastSteerA = 0, lastSpeedK = 0;
               const updateSheruRig = (steerAngle, speedKmh, dt) => {
                 lastSteerA = steerAngle || 0;
                 lastSpeedK = speedKmh || 0;
                 const targetRide = Math.abs(lastSpeedK) >= 2.0 ? 1.0 : 0.0;
-                const alpha = Math.min(1, Math.max(0.016, dt || 0.016) * 4.5);
+                const alpha = Math.min(1, Math.max(0.016, dt || 0.016) * 5.0);
                 rideBlend = rideBlend + (targetRide - rideBlend) * alpha;
 
-                // Torso gentle riding forward lean + subtle steering follow
-                bones[1].rotation.set(Math.max(-0.06, Math.min(0.06, -(steerAngle || 0) * 0.10)), 0, -0.28);
+                // Adaptive forward torso lean + subtle steering follow so hands ALWAYS reach grips comfortably
+                const heightBias = Math.max(-0.12, Math.min(0.12, (sheruAnchor.position.y - RIDER_BASE_Y) * 0.45));
+                bones[1].rotation.set(Math.max(-0.07, Math.min(0.07, -(lastSteerA) * 0.12)), 0, -0.34 - heightBias);
 
-                // Smooth stationary (feet lowered toward ground) <-> riding (feet tucked on footrests) leg transition
-                // Note: +Z bone is rider's RIGHT (-X rot swings -Y outward to +Z); -Z bone is rider's LEFT (+X rot swings -Y outward to -Z)
-                const hipFwd = 0.36 + 0.62 * rideBlend;
-                const hipOut = 0.28 - 0.10 * rideBlend;
-                const kneeBend = -(0.46 + 0.94 * rideBlend);
-                bones[6].rotation.set(-hipOut, 0, hipFwd);
-                bones[7].rotation.set(0, 0, kneeBend);
-                bones[8].rotation.set(hipOut, 0, hipFwd);
-                bones[9].rotation.set(0, 0, kneeBend);
-
-                // Keep RIGHT hand (+Z bones 2/3) on RIGHT grip & LEFT hand (-Z bones 4/5) on LEFT grip
-                sheruMount.updateMatrixWorld(true);
+                rawScene.updateMatrixWorld(true);
+                // Feet smoothly transition between stationary ground stance and moving footpeg lock
+                solveLegIK(bones[6], bones[7], groundRMarker, pegRMarker, rideBlend, true);
+                solveLegIK(bones[8], bones[9], groundLMarker, pegLMarker, rideBlend, false);
+                // Hands stay locked onto handlebar grips at all speeds and steering angles
                 solveArmIK(bones[2], bones[3], gripRMarker, true);
                 solveArmIK(bones[4], bones[5], gripLMarker, false);
               };

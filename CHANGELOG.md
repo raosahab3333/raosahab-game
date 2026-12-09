@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v228 — Sheru Bhai 2-Bone Footpeg & Handlebar IK Lock
+- `src/vehicle_models.js`: Added exact Bullet 350 black footpeg (`pegLMarker`/`pegRMarker` at `X=±0.220, Y=-0.175, Z=-0.095`) and stationary ground (`groundLMarker`/`groundRMarker`) markers with 2-bone `solveLegIK` so both feet lock squarely onto the footpegs when moving (`>= 2 km/h`) and lower naturally when stopped; enhanced `solveArmIK` with adaptive torso lean so both hands remain firmly attached to their respective handlebar grips across all speeds, steering angles, and rider heights.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"228"`.
+
 ## v227 — Exact World-Space Sheru Rider Height Anchor & Reset to 0
 - `src/vehicle_models.js`: Added unscaled (`scale=1`) `sheruAnchor` at fixed `RIDER_BASE_Y = -0.450` (`0.000 m` reference) with single-application `setRiderHeightOffset` / `getRiderHeightOffset` (`bharatdrive_bullet_rider_y_v2`) so driving/IK/reloading/vehicle-switching never accumulate or override height.
 - `index.html` & `src/main.js`: Added **0** Reset button (`#btn-dev-rider-reset`), bound Studio display directly to actual applied `sheruAnchor` offset, and synced UI on `bharatdrive:rider-ready`.
