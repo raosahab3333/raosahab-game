@@ -8813,8 +8813,8 @@
           // Attach Sheru Bhai rider (skinned in-place with 10-bone skeleton, analytic handlebar grip IK, & stationary/riding leg transitions)
           const gripLMarker = new THREE.Object3D();
           const gripRMarker = new THREE.Object3D();
-          gripLMarker.position.set(-0.385, 0.556, -0.333);
-          gripRMarker.position.set(0.385, 0.556, -0.333);
+          gripLMarker.position.set(-0.395, 0.556, -0.333);
+          gripRMarker.position.set(0.395, 0.556, -0.333);
           if (handlebars) {
             handlebars.add(gripLMarker);
             handlebars.add(gripRMarker);
@@ -8921,7 +8921,8 @@
               skinned.bind(skeleton);
 
               const sheruMount = new THREE.Group();
-              sheruMount.position.set(0, -0.57, 0.39);
+              // +90 deg Y rotation maps Sheru +X -> -Z (forward), +Z -> +X (rider RIGHT), -Z -> -X (rider LEFT)
+              sheruMount.position.set(0, -0.65, 0.40);
               sheruMount.rotation.y = Math.PI * 0.5;
               sheruMount.scale.setScalar(1.66);
               sheruMount.add(skinned);
@@ -8938,26 +8939,38 @@
               const _qBase = new THREE.Quaternion();
               const _qBend = new THREE.Quaternion();
               const _bendAxis = new THREE.Vector3(0, 1, 0);
+              const _qInv = new THREE.Quaternion();
+              const _u1 = new THREE.Vector3();
+              const _u2 = new THREE.Vector3();
+              const _hint = new THREE.Vector3();
+              const _perp = new THREE.Vector3();
               let rideBlend = 0;
 
-              const solveArmIK = (shoulder, elbow, gripMarker, isLeft) => {
+              const solveArmIK = (shoulder, elbow, gripMarker, isPlusZ) => {
                 gripMarker.getWorldPosition(_tgtW);
                 bones[1].worldToLocal(_tgtW);
                 _shPos.copy(shoulder.position);
                 _dir.subVectors(_tgtW, _shPos);
-                const L1 = 0.143, L2 = 0.150;
+                const L1 = 0.148, L2 = 0.158;
                 const d = Math.max(0.06, Math.min(L1 + L2 - 0.004, _dir.length()));
                 _uDir.copy(_dir).normalize();
                 const cosA = Math.max(-1, Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)));
-                const cosB = Math.max(-1, Math.min(1, (L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2)));
                 const angSh = Math.acos(cosA);
-                const angEl = Math.PI - Math.acos(cosB);
-                _qBase.setFromUnitVectors(isLeft ? _restL : _restR, _uDir);
-                // Slight natural elbow drop downward/outward
-                _axis.set(0, isLeft ? -1 : 1, 0);
-                _qBend.setFromAxisAngle(_axis, angSh * 0.65);
-                shoulder.quaternion.copy(_qBase).multiply(_qBend);
-                elbow.quaternion.setFromAxisAngle(_bendAxis, isLeft ? -angEl : angEl);
+                // Pole vector pointing outward & downward so elbows bend naturally (never T-pose)
+                _hint.set(-0.04, -0.22, isPlusZ ? 0.24 : -0.24);
+                _perp.copy(_hint).addScaledVector(_uDir, -_hint.dot(_uDir));
+                if (_perp.lengthSq() < 1e-6) _perp.set(0, -1, 0);
+                _perp.normalize();
+                _u1.copy(_uDir).multiplyScalar(Math.cos(angSh)).addScaledVector(_perp, Math.sin(angSh)).normalize();
+                const rest = isPlusZ ? _restL : _restR;
+                shoulder.quaternion.setFromUnitVectors(rest, _u1);
+                // Point forearm directly from solved elbow to exact grip target
+                _u2.copy(_tgtW).sub(_shPos).addScaledVector(_u1, -L1);
+                if (_u2.lengthSq() < 1e-6) _u2.copy(_u1);
+                _u2.normalize();
+                _qInv.copy(shoulder.quaternion).invert();
+                _u2.applyQuaternion(_qInv);
+                elbow.quaternion.setFromUnitVectors(rest, _u2);
               };
 
               const updateSheruRig = (steerAngle, speedKmh, dt) => {
@@ -8966,21 +8979,22 @@
                 rideBlend = rideBlend + (targetRide - rideBlend) * alpha;
 
                 // Torso gentle riding forward lean + subtle steering follow
-                bones[1].rotation.set(Math.max(-0.06, Math.min(0.06, (steerAngle || 0) * 0.10)), 0, -0.26);
+                bones[1].rotation.set(Math.max(-0.06, Math.min(0.06, -(steerAngle || 0) * 0.10)), 0, -0.28);
 
                 // Smooth stationary (feet lowered toward ground) <-> riding (feet tucked on footrests) leg transition
-                const hipFwd = 0.34 + 0.58 * rideBlend;
-                const hipOut = 0.34 - 0.10 * rideBlend;
-                const kneeBend = -(0.45 + 0.90 * rideBlend);
-                bones[6].rotation.set(hipOut, 0, hipFwd);
+                // Note: +Z bone is rider's RIGHT (-X rot swings -Y outward to +Z); -Z bone is rider's LEFT (+X rot swings -Y outward to -Z)
+                const hipFwd = 0.36 + 0.62 * rideBlend;
+                const hipOut = 0.28 - 0.10 * rideBlend;
+                const kneeBend = -(0.46 + 0.94 * rideBlend);
+                bones[6].rotation.set(-hipOut, 0, hipFwd);
                 bones[7].rotation.set(0, 0, kneeBend);
-                bones[8].rotation.set(-hipOut, 0, hipFwd);
+                bones[8].rotation.set(hipOut, 0, hipFwd);
                 bones[9].rotation.set(0, 0, kneeBend);
 
-                // Keep both hands glued onto handlebar grips during steering
+                // Keep RIGHT hand (+Z bones 2/3) on RIGHT grip & LEFT hand (-Z bones 4/5) on LEFT grip
                 sheruMount.updateMatrixWorld(true);
-                solveArmIK(bones[2], bones[3], gripLMarker, true);
-                solveArmIK(bones[4], bones[5], gripRMarker, false);
+                solveArmIK(bones[2], bones[3], gripRMarker, true);
+                solveArmIK(bones[4], bones[5], gripLMarker, false);
               };
 
               updateSheruRig(0, 0, 0.016);

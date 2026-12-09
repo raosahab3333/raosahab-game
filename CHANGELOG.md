@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v222 — Sheru Bhai Left/Right Limb Mapping & Saddle Fitment Fix
+- `src/vehicle_models.js`: Fixed `+90° Y` axis mapping so Sheru's RIGHT arm (`+Z` bones 2/3) grips `gripRMarker` and LEFT arm (`-Z` bones 4/5) grips `gripLMarker`, inverted hip splay signs (`-hipOut` / `+hipOut`) so legs splay outward instead of crossing inward, lowered `sheruMount.position` to `(0, -0.65, 0.40)` onto the saddle, and fixed 2-bone arm IK pole vector so elbows bend naturally.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"222"`.
+
 ## v221 — Sheru Bhai Rider on Royal Enfield Bullet 350
 - Added `assets/vehicles/sheru_bhai.glb.gz` (`5,259,794` bytes) compressed from `C:\Users\vy807\Downloads\sheru_bhai.glb`.
 - `src/vehicle_models.js` & `src/renderer.js`: Rigged Sheru Bhai in-place with a 10-bone `THREE.SkinnedMesh` skeleton, seated naturally on the Bullet 350 saddle, wired 2-bone analytical arm IK to `handlebars` grip markers so both hands stay attached while steering, and added smooth transitions between stationary feet-down and riding feet-on-footrests poses.
