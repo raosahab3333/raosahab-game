@@ -13,34 +13,34 @@
   <meta name="apple-mobile-web-app-title" content="BharatSim">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=213">
-  <script defer src="vendor/three.min.js?v=213"></script>
-  <script defer src="vendor/GLTFLoader.js?v=213"></script>
-  <script defer src="src/asset_config.js?v=213"></script>
-  <script defer src="src/math.js?v=213"></script>
-  <script defer src="src/vehicles.js?v=213"></script>
-  <script defer src="src/track.js?v=213"></script>
-  <script defer src="src/toll.js?v=213"></script>
-  <script defer src="src/tire.js?v=213"></script>
-  <script defer src="src/drivetrain.js?v=213"></script>
-  <script defer src="src/physics.js?v=213"></script>
-  <script defer src="src/workshop.js?v=213"></script>
-  <script defer src="src/audio.js?v=213"></script>
-  <script defer src="src/radio.js?v=213"></script>
-  <script defer src="src/world_builder.js?v=213"></script>
-  <script defer src="src/madhwa_mafi.js?v=213"></script>
-  <script defer src="src/scorpio_displays.js?v=213"></script>
-  <script defer src="src/defender_displays.js?v=213"></script>
-  <script defer src="src/fortuner_displays.js?v=213"></script>
-  <script defer src="src/vehicle_models.js?v=213"></script>
-  <script defer src="src/traffic.js?v=213"></script>
-  <script defer src="src/cinematic_camera.js?v=213"></script>
-  <script defer src="src/renderer.js?v=213"></script>
-  <script defer src="src/ui.js?v=213"></script>
-  <script defer src="src/support_modal.js?v=213"></script>
-  <script defer src="src/player_profile.js?v=213"></script>
-  <script defer src="src/analytics_client.js?v=213"></script>
-  <script defer src="src/main.js?v=213"></script>
+  <link rel="stylesheet" href="styles.css?v=214">
+  <script defer src="vendor/three.min.js?v=214"></script>
+  <script defer src="vendor/GLTFLoader.js?v=214"></script>
+  <script defer src="src/asset_config.js?v=214"></script>
+  <script defer src="src/math.js?v=214"></script>
+  <script defer src="src/vehicles.js?v=214"></script>
+  <script defer src="src/track.js?v=214"></script>
+  <script defer src="src/toll.js?v=214"></script>
+  <script defer src="src/tire.js?v=214"></script>
+  <script defer src="src/drivetrain.js?v=214"></script>
+  <script defer src="src/physics.js?v=214"></script>
+  <script defer src="src/workshop.js?v=214"></script>
+  <script defer src="src/audio.js?v=214"></script>
+  <script defer src="src/radio.js?v=214"></script>
+  <script defer src="src/world_builder.js?v=214"></script>
+  <script defer src="src/madhwa_mafi.js?v=214"></script>
+  <script defer src="src/scorpio_displays.js?v=214"></script>
+  <script defer src="src/defender_displays.js?v=214"></script>
+  <script defer src="src/fortuner_displays.js?v=214"></script>
+  <script defer src="src/vehicle_models.js?v=214"></script>
+  <script defer src="src/traffic.js?v=214"></script>
+  <script defer src="src/cinematic_camera.js?v=214"></script>
+  <script defer src="src/renderer.js?v=214"></script>
+  <script defer src="src/ui.js?v=214"></script>
+  <script defer src="src/support_modal.js?v=214"></script>
+  <script defer src="src/player_profile.js?v=214"></script>
+  <script defer src="src/analytics_client.js?v=214"></script>
+  <script defer src="src/main.js?v=214"></script>
   <script>
     // Service Worker registration + automatic, non-disruptive update manager
     if ('serviceWorker' in navigator) {
@@ -136,6 +136,7 @@
         });
 
         navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(reg => {
+          if (navigator.onLine !== false) reg.update().catch(() => {});
           if (reg.waiting && navigator.serviceWorker.controller) {
             handleWaitingWorker(reg.waiting);
           }
@@ -152,7 +153,7 @@
 
           function checkUpdate() {
             const now = Date.now();
-            if (now - _lastUpdateCheck < 60000) return;
+            if (now - _lastUpdateCheck < 10000) return;
             _lastUpdateCheck = now;
             if (navigator.onLine !== false) reg.update().catch(() => {});
           }
@@ -160,7 +161,7 @@
           document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible') checkUpdate();
           });
-          setInterval(checkUpdate, 5 * 60 * 1000);
+          setInterval(checkUpdate, 30000);
         }).catch(() => {});
       });
     }

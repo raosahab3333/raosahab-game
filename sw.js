@@ -1,5 +1,5 @@
 // BharatDrive / Bharat Simulator — Service Worker (Atomic versioned precache + safe auto-update)
-const APP_VERSION = "213";
+const APP_VERSION = "214";
 const CACHE = `bharatdrive-v${APP_VERSION}`;
 const PRESERVE_CACHES = new Set([CACHE, "bharatdrive-glb-v2"]);
 
@@ -42,23 +42,18 @@ const PRECACHE = [
 const PRECACHE_URLS = new Set(PRECACHE.map(u => new URL(u, self.location.href).href));
 
 self.addEventListener("install", e => {
-  e.waitUntil((async () => {
-    const cache = await caches.open(CACHE);
-    // Atomically fetch all new versioned assets bypassing HTTP cache;
-    // if any asset fails (e.g. offline), install rejects and old cache stays intact.
-    await Promise.all(PRECACHE.map(async url => {
-      const req = new Request(url, { cache: "no-cache" });
-      const resp = await fetch(req);
-      if (!resp || !resp.ok) {
-        throw new Error(`Precache failed for ${url}: ${resp ? resp.status : "network error"}`);
-      }
-      await cache.put(req, resp);
-    }));
-    // First-time install (no active worker yet): activate right away without reload.
-    if (!self.registration.active) {
-      await self.skipWaiting();
-    }
-  })());
+  self.skipWaiting();
+  e.waitUntil(
+    caches.open(CACHE).then(cache =>
+      Promise.allSettled(
+        PRECACHE.map(url =>
+          fetch(new Request(url, { cache: "no-store" }))
+            .then(resp => (resp && resp.ok ? cache.put(url, resp) : null))
+            .catch(() => {})
+        )
+      )
+    )
+  );
 });
 
 self.addEventListener("message", e => {
@@ -93,11 +88,11 @@ self.addEventListener("fetch", e => {
     return;
   }
 
-  // Navigation requests (HTML): network-first with revalidation so latest HTML/version is served;
+  // Navigation requests (HTML): network-first with no-store so latest HTML/version is always served immediately;
   // falls back to cached index.html when offline.
   if (e.request.mode === "navigate") {
     e.respondWith(
-      fetch(e.request, { cache: "no-cache" }).then(resp => {
+      fetch(e.request, { cache: "no-store" }).then(resp => {
         if (resp && resp.status === 200) {
           const clone = resp.clone();
           caches.open(CACHE).then(c => c.put("./index.html", clone)).catch(() => {});

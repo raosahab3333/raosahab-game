@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## v214 — Instant Service Worker Update Flow
+- `sw.js`: Call `self.skipWaiting()` unconditionally in `install`, use non-blocking `Promise.allSettled` precaching with `cache: "no-store"`, and use `cache: "no-store"` for HTML navigation requests so new deployments activate immediately.
+- `index.html`: Call `reg.update()` immediately on registration, reduce update-check throttle from `60s` to `10s`, and reduce background update polling from `5m` to `30s`.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"214"`.
+
 ## v213 — Draggable Left-Side Developer Studio Panel
 - `styles.css` & `src/main.js`: Changed `#dev-studio-panel` to open on the left side (`left: 16px; top: 72px`) instead of center-screen, and made it freely draggable anywhere on screen via its `.dev-studio-head` header bar.
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"213"`.
