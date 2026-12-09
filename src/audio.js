@@ -1030,23 +1030,23 @@
         engine.lastImpactTime = now;
       }
 
-      // Cabin & Exterior Road/Tyre Rolling Hum + Wet spray
+      // Cabin & Exterior Road/Tyre Rolling Hum + Wet spray (muted on Bullet 350 so pure exhaust thump stands out cleanly)
       engine.roadRumbleFilter.frequency.setTargetAtTime(95 + speedNorm * (wetAmt > 0 ? 220 : 120), now, 0.05);
-      engine.roadRumbleGain.gain.setTargetAtTime((inCabin ? 0.062 : 0.030) * M.clamp(sim.speedKmh / 90, 0, 1) * (1 + wetAmt * 0.65), now, 0.05);
+      engine.roadRumbleGain.gain.setTargetAtTime(isMoto ? 0 : (inCabin ? 0.062 : 0.030) * M.clamp(sim.speedKmh / 90, 0, 1) * (1 + wetAmt * 0.65), now, 0.05);
 
       // Tire scrub on asphalt/concrete (gated below 0.24 slip and kept subtle below engine volume)
       const rawSlip = M.clamp(Math.sqrt(totalSlipW / 28000), 0, 1);
       const slipInt = rawSlip > 0.24 ? (rawSlip - 0.24) / 0.76 : 0;
       const brakeSqueal = sim.controls.brake > 0.5 && sim.speedMps > 4.0 ? 0.005 : 0;
       engine.tireFilter.frequency.setTargetAtTime(M.lerp(820, 1240, slipInt), now, 0.03);
-      engine.tireGain.gain.setTargetAtTime(slipInt * (1 - 0.7 * offroadAmt) * (1 - 0.35 * wetAmt) * 0.032 + brakeSqueal, now, 0.03);
+      engine.tireGain.gain.setTargetAtTime(isMoto ? 0 : (slipInt * (1 - 0.7 * offroadAmt) * (1 - 0.35 * wetAmt) * 0.032 + brakeSqueal), now, 0.03);
 
       engine.gravelFilter.frequency.setTargetAtTime(320 + speedNorm * 580, now, 0.04);
-      engine.gravelGain.gain.setTargetAtTime((offroadAmt + wetAmt * 0.45) * M.clamp(sim.speedKmh / 65, 0, 1) * 0.09, now, 0.04);
+      engine.gravelGain.gain.setTargetAtTime(isMoto ? 0 : ((offroadAmt + wetAmt * 0.45) * M.clamp(sim.speedKmh / 65, 0, 1) * 0.09), now, 0.04);
 
       // Wind
       engine.windFilter.frequency.setTargetAtTime((inCabin ? 180 : 220) + speedNorm * (inCabin ? 520 : 1100), now, 0.05);
-      engine.windGain.gain.setTargetAtTime(speedNorm * speedNorm * (inCabin ? 0.085 : 0.145), now, 0.05);
+      engine.windGain.gain.setTargetAtTime(isMoto ? 0 : (speedNorm * speedNorm * (inCabin ? 0.085 : 0.145)), now, 0.05);
 
       // Horn
       engine.hornGain.gain.setTargetAtTime(sim.controls.horn ? 0.18 : 0, now, 0.015);

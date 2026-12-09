@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## v220 — Bullet 350 Clean Denoised Audio & No Background Noise
+- `assets/audio/bullet_350_idle.wav` & `bullet_350_rev.wav`: Applied 70 Hz–2600 Hz bandpass + downward noise-floor gate to strip background street hiss/wind rumble from the recording.
+- `src/audio.js`: Muted `roadRumbleGain`, `tireGain`, `gravelGain`, and `windGain` for `isMotorcycle` (`re_bullet_350`) so only the clean Bullet 350 exhaust thump plays.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"220"`.
+
 ## v219 — Bullet 350 Double-Sound Fix
 - `src/audio.js`: Muted `v8PulseGain` whenever `useBulletAudio` is active (`isOcta || (isMoto && !useBulletAudio)`) and tightened `bullet_350_idle` -> `bullet_350_rev` equal-power crossfade to `2100–2700 RPM` so only one clean Bullet 350 exhaust voice plays at a time.
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"219"`.
