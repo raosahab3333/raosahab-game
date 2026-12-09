@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## v215 — Bullet 350 Complete Front/Rear Hub Restoration & Tuned Fitment
+- `src/vehicle_models.js`: Restored the missing center hub, spoke, and brake-rotor triangles (`R <= 0.268`) from `prim 1` alongside `prim 0` (eliminating the broken/hollow front hub center) and applied tuned Studio wheel positions/scales (`Y=0.028, Z=0.124`, `Front=(Z:-0.724, Y:0.024, S:1.035)`, `Rear=(Z:0.699, Y:0.008, S:1.050)`).
+- `src/vehicles.js`: Updated `VEHICLES.re_bullet_350` `wheelbase` (`1.423 m`) and `frontWeightBias` (`0.508784`) to match `-0.724` front / `+0.699` rear axles.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"215"`.
+
 ## v214 — Instant Service Worker Update Flow
 - `sw.js`: Call `self.skipWaiting()` unconditionally in `install`, use non-blocking `Promise.allSettled` precaching with `cache: "no-store"`, and use `cache: "no-store"` for HTML navigation requests so new deployments activate immediately.
 - `index.html`: Call `reg.update()` immediately on registration, reduce update-check throttle from `60s` to `10s`, and reduce background update polling from `5m` to `30s`.

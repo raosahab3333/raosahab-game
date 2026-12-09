@@ -8420,8 +8420,8 @@
           }
           const rawScene = gltf.scene;
           bodyTiltGroup.add(rawScene);
-          // Align GLB front axle (z=-0.8210) & rear axle (z=+0.6610) to wheelbase=1.482 (front=-0.6965, rear=+0.7855)
-          bodyTiltGroup.position.set(0, 0.030, 0.1245);
+          // Tuned Studio alignment: Y=0.028, Z=0.124 with wheelbase=1.423 (front=-0.724, rear=+0.699)
+          bodyTiltGroup.position.set(0, 0.028, 0.124);
           carRoot.updateMatrixWorld(true);
 
           const findExact = (name) => {
@@ -8565,35 +8565,30 @@
               if (obj.geometry && !obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
               const bb = obj.geometry && obj.geometry.boundingBox;
               const radius = bb ? Math.max(Math.abs(bb.max.y), Math.abs(bb.min.y), Math.abs(bb.max.z), Math.abs(bb.min.z)) : 0.34;
-              if (radius > 0.31) {
-                // Hide distorted/untextured GLB tyre primitive; replaced below with precision motorcycle tyre around original alloy
-                obj.visible = false;
-              } else {
-                // Strip the detached single-sided floating ring (R >= 0.268, 128 tris) from prim 0 so only the real alloy remains
-                if (obj.geometry && obj.geometry.index && obj.geometry.attributes && obj.geometry.attributes.position) {
-                  const pos = obj.geometry.attributes.position;
-                  const idxAttr = obj.geometry.index;
-                  const kept = [];
-                  for (let i = 0; i < idxAttr.count; i += 3) {
-                    const a = idxAttr.getX(i), b = idxAttr.getX(i + 1), c = idxAttr.getX(i + 2);
-                    const ra = Math.hypot(pos.getY(a), pos.getZ(a));
-                    const rb = Math.hypot(pos.getY(b), pos.getZ(b));
-                    const rc = Math.hypot(pos.getY(c), pos.getZ(c));
-                    if (ra <= 0.268 && rb <= 0.268 && rc <= 0.268) {
-                      kept.push(a, b, c);
-                    }
-                  }
-                  if (kept.length > 0 && kept.length < idxAttr.count) {
-                    obj.geometry = obj.geometry.clone();
-                    obj.geometry.setIndex(kept);
-                    obj.geometry.computeBoundingBox();
-                    obj.geometry.computeBoundingSphere();
+              // Strip outer tyre (R>0.268 in prim 1) and detached floating ring (R>0.268 in prim 0)
+              // while keeping ALL inner hub, brake rotor, spoke & rim alloy triangles (R<=0.268)
+              if (obj.geometry && obj.geometry.index && obj.geometry.attributes && obj.geometry.attributes.position) {
+                const pos = obj.geometry.attributes.position;
+                const idxAttr = obj.geometry.index;
+                const kept = [];
+                for (let i = 0; i < idxAttr.count; i += 3) {
+                  const a = idxAttr.getX(i), b = idxAttr.getX(i + 1), c = idxAttr.getX(i + 2);
+                  const ra = Math.hypot(pos.getY(a), pos.getZ(a));
+                  const rb = Math.hypot(pos.getY(b), pos.getZ(b));
+                  const rc = Math.hypot(pos.getY(c), pos.getZ(c));
+                  if (ra <= 0.268 && rb <= 0.268 && rc <= 0.268) {
+                    kept.push(a, b, c);
                   }
                 }
-                // Preserve exact original alloy wheel geometry & center it
-                obj.visible = true;
-                obj.material = motoAlloyMat;
+                if (kept.length > 0 && kept.length < idxAttr.count) {
+                  obj.geometry = obj.geometry.clone();
+                  obj.geometry.setIndex(kept);
+                  obj.geometry.computeBoundingBox();
+                  obj.geometry.computeBoundingSphere();
+                }
               }
+              obj.visible = true;
+              obj.material = motoAlloyMat;
               return;
             }
             const nName = (obj.name || "").toLowerCase();
@@ -8626,8 +8621,8 @@
             shellMeshes.push(obj);
           });
 
-          // Mount repaired wheels (exact centered original alloy + tight-seated motorcycle tyre) at X=0 axles
-          const mountMotoWheel = (wNode, cornerIdx, rOuter, rRim, halfW) => {
+          // Mount repaired wheels (exact centered original alloy + complete hub + tight-seated tyre) at tuned positions
+          const mountMotoWheel = (wNode, cornerIdx, rOuter, rRim, halfW, yOff, scaleVal) => {
             const c = corners[cornerIdx];
             const mount = new THREE.Group();
             if (wNode) {
@@ -8650,11 +8645,13 @@
             }
             const tyreMesh = new THREE.Mesh(makeMotoTyreGeo(rOuter, rRim, halfW), motoTyreMat);
             mount.add(tyreMesh);
+            if (yOff) c.knuckleCamber.position.y = yOff;
+            if (scaleVal && scaleVal !== 1) mount.scale.setScalar(scaleVal);
             c.spinGroup.add(mount);
           };
 
-          mountMotoWheel(wLF, 0, spec.tires.front.radiusM, 0.2465, spec.tires.front.widthM * 0.5);
-          mountMotoWheel(wLR, 2, spec.tires.rear.radiusM, 0.2495, spec.tires.rear.widthM * 0.5);
+          mountMotoWheel(wLF, 0, spec.tires.front.radiusM, 0.2465, spec.tires.front.widthM * 0.5, 0.024, 1.035);
+          mountMotoWheel(wLR, 2, spec.tires.rear.radiusM, 0.2495, spec.tires.rear.widthM * 0.5, 0.008, 1.050);
 
           // Bring rear mudguard (bodyshell / bodyshellg) down slightly for realistic factory Bullet 350 tyre clearance
           // while preserving full rear suspension compression travel

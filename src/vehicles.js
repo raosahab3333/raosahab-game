@@ -2519,10 +2519,10 @@
       unsprungMassFrontKg: 11,
       unsprungMassRearKg: 13,
       inertia: { x: 42, y: 110, z: 120 },
-      wheelbase: 1.482,
+      wheelbase: 1.423,
       trackFront: 0.56,
       trackRear: 0.56,
-      frontWeightBias: 0.47,
+      frontWeightBias: 0.508784,
       cgHeight: 0.48,
     },
     aero: {
