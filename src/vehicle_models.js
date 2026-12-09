@@ -8384,7 +8384,7 @@
           const rawScene = gltf.scene;
           bodyTiltGroup.add(rawScene);
           // Align rear axle (y=-0.1798, z=+0.5964) & front fork tip (z=-0.7936) to ground & wheelbase
-          bodyTiltGroup.position.set(0, 0.0638, 0.1403);
+          bodyTiltGroup.position.set(0, 0.030, 0.090);
           carRoot.updateMatrixWorld(true);
 
           const findExact = (name) => {

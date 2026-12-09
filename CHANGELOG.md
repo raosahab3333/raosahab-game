@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v208 — Royal Enfield Bullet 350 Tuned Fitment
+- Applied tuned Studio fitment values for Royal Enfield Bullet 350 (`Y = 0.030`, `Z = 0.090`, `Track = 0.560`).
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"208"`.
+
 ## v207 — Royal Enfield Bullet 350 (First Motorcycle)
 - Added `assets/vehicles/bullet_350.glb.gz` (`7,666,012` bytes) compressed from `C:\Users\vy807\Downloads\b350ptg_hi.glb`.
 - Added `VEHICLES.re_bullet_350` in `src/vehicles.js` (349cc Single-Cyl, 5-Spd Manual, RWD, `195 kg`, `1390 mm` wheelbase, `isMotorcycle: true`).
