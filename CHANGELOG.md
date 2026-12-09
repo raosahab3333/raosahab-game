@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v225 — Sheru Bhai RiderY=-0.638 (+0.012 on -0.65) Verification
+- `src/vehicle_models.js`: Set `sheruBaseY = -0.638` (`-0.65 + 0.012`) matching verified RiderY screenshot.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"225"`.
+
 ## v224 — Tuned Bullet 350 & Sheru Bhai Fitment + Silent Rider Load
 - `src/vehicles.js` & `src/vehicle_models.js`: Applied tuned Studio values (`Front Z=-0.697, Y=0.000, Scale=0.985`, `Rear Z=+0.726, Y=0.000, Scale=0.985`, `sheruBaseY=-0.446` matching `RiderY=+0.204`) and suppressed the `"Parsing Sheru Bhai Rider 3D model..."` loading pill notification.
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"224"`.

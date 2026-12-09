@@ -8921,7 +8921,7 @@
               const skeleton = new THREE.Skeleton(bones);
               skinned.bind(skeleton);
 
-              const sheruBaseY = -0.446;
+              const sheruBaseY = -0.638;
               let savedRiderY = 0;
               try {
                 const rawSaved = localStorage.getItem("bharatdrive_bullet_rider_y");
