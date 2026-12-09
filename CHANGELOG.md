@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## v209 — Bullet 350 Meaty 100/90-19 & 120/80-18 Tyres + Active Upright Balance
+- `src/vehicle_models.js`: Replaced `treadTex` sidewall artifacts with dedicated `makeMotoTyreTexture()` matte charcoal-black rubber (`roughness: 0.88`, subtle directional chevron tread) and meaty rounded `100/90-19` front (`365 mm` / `110 mm`) & `120/80-18` rear (`372 mm` / `136 mm`) tyre geometry tucked seamlessly onto the original alloy rims (`rRim = 0.278 m`).
+- `src/physics.js`: Added active upright-balance roll stabilization and roll-rate damping for `isMotorcycle` inside `stepFixed` so the bike never tips or falls while stationary, turning, reversing, or colliding, while preserving smooth cornering lean (`motoLeanRad`).
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"209"`.
+
 ## v208 — Royal Enfield Bullet 350 Tuned Fitment
 - Applied tuned Studio fitment values for Royal Enfield Bullet 350 (`Y = 0.030`, `Z = 0.090`, `Track = 0.560`).
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"208"`.

@@ -8347,21 +8347,55 @@
       custom: {},
     };
 
-    // Symmetrical rounded motorcycle tyre profile (replaces distorted GLB tyre while keeping original alloys)
+    // Symmetrical rounded motorcycle tyre profile (100/90-19 front, 120/80-18 rear proportions around original alloy)
+    const makeMotoTyreTexture = () => {
+      const c = document.createElement("canvas");
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext("2d");
+      // Deep charcoal matte rubber base (no white/grey washout)
+      ctx.fillStyle = "#16181c";
+      ctx.fillRect(0, 0, 256, 256);
+      // Subtle matte sidewall grain & rim-protector rib (v in [0..0.28] and [0.72..1.0])
+      ctx.fillStyle = "#121417";
+      ctx.fillRect(0, 26, 256, 4);
+      ctx.fillRect(0, 226, 256, 4);
+      // Center tread band (v in [0.28..0.72]) with subtle angled motorcycle sipes
+      ctx.fillStyle = "#14161a";
+      ctx.fillRect(0, 72, 256, 112);
+      ctx.strokeStyle = "#0b0c0f";
+      ctx.lineWidth = 4;
+      for (let x = -32; x < 288; x += 28) {
+        ctx.beginPath();
+        ctx.moveTo(x, 128);
+        ctx.lineTo(x + 14, 82);
+        ctx.moveTo(x, 128);
+        ctx.lineTo(x + 14, 174);
+        ctx.stroke();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.repeat.set(14, 1);
+      tex.anisotropy = 4;
+      return tex;
+    };
+
     const makeMotoTyreGeo = (rOuter, rRim, halfW) => {
       const pts = [];
-      const steps = 16;
+      const steps = 20;
       for (let i = 0; i <= steps; i++) {
         const u = i / steps;
-        const x = -halfW + u * (halfW * 2);
-        const normX = (u - 0.5) * 2;
-        const crown = Math.sqrt(Math.max(0, 1 - normX * normX * 0.72));
+        const t = (u - 0.5) * 2; // -1 .. +1 across tyre width
+        const x = t * halfW;
+        // Smooth rounded motorcycle sidewall + crowned tread
+        const crown = Math.pow(Math.max(0, 1 - t * t), 0.42);
         const r = rRim + (rOuter - rRim) * crown;
         pts.push(new THREE.Vector2(r, x));
       }
-      pts.push(new THREE.Vector2(rRim, halfW * 0.96));
-      pts.push(new THREE.Vector2(rRim, -halfW * 0.96));
-      const geo = new THREE.LatheGeometry(pts, 44);
+      pts.push(new THREE.Vector2(rRim - 0.008, halfW * 0.86));
+      pts.push(new THREE.Vector2(rRim - 0.008, -halfW * 0.86));
+      const geo = new THREE.LatheGeometry(pts, 48);
       geo.rotateZ(Math.PI / 2);
       geo.computeVertexNormals();
       return geo;
@@ -8428,21 +8462,21 @@
           });
 
           const motoAlloyMat = new THREE.MeshStandardMaterial({
-            color: 0xcbd5e1,
-            metalness: 0.85,
-            roughness: 0.22,
+            color: 0x94a3b8,
+            metalness: 0.84,
+            roughness: 0.26,
             envMap: envTex,
-            envMapIntensity: 1.55,
+            envMapIntensity: 1.35,
             side: THREE.DoubleSide,
           });
 
           const motoTyreMat = new THREE.MeshStandardMaterial({
-            map: assets && assets.treadTex ? assets.treadTex : null,
-            color: 0x1b1e23,
-            roughness: 0.78,
-            metalness: 0.06,
+            map: makeMotoTyreTexture(),
+            color: 0xffffff,
+            roughness: 0.88,
+            metalness: 0.02,
             envMap: envTex,
-            envMapIntensity: 0.35,
+            envMapIntensity: 0.16,
           });
 
           const makeLightClone = (origMat, hex, baseHex) => {
@@ -8578,7 +8612,7 @@
               if (wNode.parent) wNode.parent.remove(wNode);
               mount.add(wNode);
             }
-            const tyreMesh = new THREE.Mesh(makeMotoTyreGeo(rOuter, rOuter - 0.052, halfW), motoTyreMat);
+            const tyreMesh = new THREE.Mesh(makeMotoTyreGeo(rOuter, 0.278, halfW), motoTyreMat);
             mount.add(tyreMesh);
             c.spinGroup.add(mount);
           };

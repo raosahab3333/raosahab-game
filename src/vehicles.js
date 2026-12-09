@@ -2523,7 +2523,7 @@
       trackFront: 0.56,
       trackRear: 0.56,
       frontWeightBias: 0.47,
-      cgHeight: 0.46,
+      cgHeight: 0.48,
     },
     aero: {
       cd: 0.62,
@@ -2630,16 +2630,16 @@
     tires: {
       compound: "highway_touring",
       front: {
-        radiusM: 0.343,
-        widthM: 0.106,
+        radiusM: 0.365,
+        widthM: 0.110,
         verticalStiffnessNPerM: 95000,
         verticalDamping: 240,
         coldPsi: 25,
         inertiaKgM2: 0.42,
       },
       rear: {
-        radiusM: 0.346,
-        widthM: 0.126,
+        radiusM: 0.372,
+        widthM: 0.136,
         verticalStiffnessNPerM: 105000,
         verticalDamping: 260,
         coldPsi: 32,

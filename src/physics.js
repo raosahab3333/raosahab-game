@@ -1551,6 +1551,14 @@
         sim.omegaBody.y *= Math.exp(-4.0 * dt);
         sim.rollover = true;
       }
+    } else if (s.isMotorcycle) {
+      // Active upright balance & roll damping so the motorcycle never tips over or wobbles
+      sim.rollover = false;
+      sim.omegaBody.x *= Math.exp(-16 * dt);
+      if (Math.abs(euler.roll) > 0.008) {
+        const uprightQ = M.quatFromEulerZYX(euler.yaw, M.clamp(euler.pitch, -0.35, 0.35), 0);
+        sim.quat = M.quatSlerp(sim.quat, uprightQ, Math.min(1, dt * 14));
+      }
     } else if (Math.abs(sim.rollDeg) > 68) {
       sim.rollover = true;
     }
