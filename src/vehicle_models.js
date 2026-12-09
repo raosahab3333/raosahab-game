@@ -9102,7 +9102,7 @@
     const len = spec.style.length;
 
     const bodyTiltGroup = new THREE.Group();
-    bodyTiltGroup.position.set(0, -0.110, 0);
+    bodyTiltGroup.position.set(0, -0.072, 0);
     carRoot.add(bodyTiltGroup);
 
     const corners = [0, 1, 2, 3].map(() => ({

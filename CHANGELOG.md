@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## v231 — Ford Endeavour Refined Studio Wheel & Body Offsets
+- `src/vehicles.js`: Updated `VEHICLES.ford_endeavour` wheelbase (`2.793 m`) and `frontWeightBias` (`0.53312`, placing front axle at `-1.489 m` and rear axle at `+1.304 m`).
+- `src/vehicle_models.js`: Updated `bodyTiltGroup.position.y = -0.072` (`Z=0.000`, `Track=1.570`, `S=1.000` on `1.025x` base).
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"231"`.
+
 ## v230 — Ford Endeavour Studio Wheel Offsets & Right-Side Alloy Fix
 - `src/vehicles.js`: Updated `VEHICLES.ford_endeavour` wheelbase (`2.837 m`), `frontWeightBias` (`0.52802`, placing front axle at `-1.498 m` and rear axle at `+1.339 m`), and `tires.front/rear.radiusM` (`0.405 m` for `1.025x` wheel scale).
 - `src/vehicle_models.js`: Set `bodyTiltGroup.position.y = -0.110`, preserved right-side wheel negative X scale (`scale.x = -1.025` with centered X offset) so right-side alloys face outward cleanly, and applied `handleMat` (`DoubleSide` + `envMap`) to wheel meshes.
