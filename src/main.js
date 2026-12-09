@@ -151,6 +151,9 @@
     const devSliderRz = document.getElementById("dev-slider-rz");
     const devSliderRy = document.getElementById("dev-slider-ry");
     const devSliderRs = document.getElementById("dev-slider-rs");
+    const devRiderHeightRow = document.getElementById("dev-rider-height-row");
+    const devSliderRiderY = document.getElementById("dev-slider-rider-y");
+    const devValRiderY = document.getElementById("dev-val-rider-y");
     const devValY = document.getElementById("dev-val-y");
     const devValZ = document.getElementById("dev-val-z");
     const devValT = document.getElementById("dev-val-t");
@@ -195,6 +198,16 @@
       const ry = parts && parts.corners && parts.corners[2] ? parts.corners[2].spinGroup.position.y : 0;
       const fs = parts && parts.corners && parts.corners[0] ? parts.corners[0].spinGroup.scale.x : 1;
       const rs = parts && parts.corners && parts.corners[2] ? parts.corners[2].spinGroup.scale.x : 1;
+      let riderY = 0;
+      try {
+        const sry = localStorage.getItem("bharatdrive_bullet_rider_y");
+        if (sry !== null && sry !== "" && Number.isFinite(Number(sry))) riderY = Math.max(-0.25, Math.min(0.25, Number(sry)));
+      } catch (_) {}
+      if (devRiderHeightRow) devRiderHeightRow.style.display = (sim && sim.spec && sim.spec.isMotorcycle) ? "" : "none";
+      if (devSliderRiderY && devValRiderY) {
+        devSliderRiderY.value = riderY.toFixed(3);
+        devValRiderY.textContent = (riderY >= 0 ? "+" : "") + riderY.toFixed(3) + " m";
+      }
       const bn = getActiveNeedlesObj(parts);
       const rpmNode = bn ? (bn.rpmHolder || bn.rpmPivot) : null;
       const spdNode = bn ? (bn.speedHolder || bn.speedPivot) : null;
@@ -341,6 +354,17 @@
     wireAxleZ(devSliderRz, devValRz, 2, 3);
     wireAxleY(devSliderRy, devValRy, 2, 3);
     wireAxleScale(devSliderRs, devValRs, 2, 3);
+    if (devSliderRiderY) {
+      devSliderRiderY.addEventListener("input", () => {
+        const v = Math.max(-0.25, Math.min(0.25, Number(devSliderRiderY.value) || 0));
+        if (devValRiderY) devValRiderY.textContent = (v >= 0 ? "+" : "") + v.toFixed(3) + " m";
+        try { localStorage.setItem("bharatdrive_bullet_rider_y", v.toFixed(3)); } catch (_) {}
+        const parts = renderer.getCarParts && renderer.getCarParts();
+        if (parts && parts.custom && parts.custom.setRiderHeightOffset) {
+          parts.custom.setRiderHeightOffset(v);
+        }
+      });
+    }
     const dialSlopeZ = 0.3144 / 0.9493;
     const wireNeedleSlider = (slider, valEl, key, fallbackKey, axis) => {
       if (!slider) return;
@@ -374,7 +398,8 @@
         const spdNode = bn ? (bn.speedHolder || bn.speedPivot) : null;
         const rZ = rpmNode ? rpmNode.position.z : -0.59857;
         const sZ = spdNode ? spdNode.position.z : -0.59838;
-        const txt = `Y=${Number(devSliderY.value).toFixed(3)}, Z=${Number(devSliderZ.value).toFixed(3)}, Track=${Number(devSliderT.value).toFixed(3)} | Front=(Z:${Number(devSliderFz.value).toFixed(3)}, Y:${Number(devSliderFy.value).toFixed(3)}, S:${Number(devSliderFs.value).toFixed(3)}) | Rear=(Z:${Number(devSliderRz.value).toFixed(3)}, Y:${Number(devSliderRy.value).toFixed(3)}, S:${Number(devSliderRs.value).toFixed(3)}) | RPM=(${Number(devSliderRpmX.value).toFixed(5)}, ${Number(devSliderRpmY.value).toFixed(5)}, ${rZ.toFixed(5)}) | SPD=(${Number(devSliderSpdX.value).toFixed(5)}, ${Number(devSliderSpdY.value).toFixed(5)}, ${sZ.toFixed(5)})`;
+        const riderTxt = (sim && sim.spec && sim.spec.isMotorcycle && devSliderRiderY) ? ` | RiderY=${Number(devSliderRiderY.value).toFixed(3)}` : "";
+        const txt = `Y=${Number(devSliderY.value).toFixed(3)}, Z=${Number(devSliderZ.value).toFixed(3)}, Track=${Number(devSliderT.value).toFixed(3)} | Front=(Z:${Number(devSliderFz.value).toFixed(3)}, Y:${Number(devSliderFy.value).toFixed(3)}, S:${Number(devSliderFs.value).toFixed(3)}) | Rear=(Z:${Number(devSliderRz.value).toFixed(3)}, Y:${Number(devSliderRy.value).toFixed(3)}, S:${Number(devSliderRs.value).toFixed(3)})${riderTxt} | RPM=(${Number(devSliderRpmX.value).toFixed(5)}, ${Number(devSliderRpmY.value).toFixed(5)}, ${rZ.toFixed(5)}) | SPD=(${Number(devSliderSpdX.value).toFixed(5)}, ${Number(devSliderSpdY.value).toFixed(5)}, ${sZ.toFixed(5)})`;
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).catch(() => {});
         btnDevCopy.textContent = "COPIED!";
         setTimeout(() => { btnDevCopy.textContent = "COPY VALUES"; }, 1200);
@@ -392,6 +417,7 @@
         if (devSliderRz) { devSliderRz.value = devOrig.rz; devSliderRz.dispatchEvent(new Event("input")); }
         if (devSliderRy) { devSliderRy.value = devOrig.ry; devSliderRy.dispatchEvent(new Event("input")); }
         if (devSliderRs) { devSliderRs.value = devOrig.rs; devSliderRs.dispatchEvent(new Event("input")); }
+        if (devSliderRiderY && sim && sim.spec && sim.spec.isMotorcycle) { devSliderRiderY.value = "0.000"; devSliderRiderY.dispatchEvent(new Event("input")); }
         if (devSliderRpmX) { devSliderRpmX.value = devOrig.rpmX; devSliderRpmX.dispatchEvent(new Event("input")); }
         if (devSliderRpmY) { devSliderRpmY.value = devOrig.rpmY; devSliderRpmY.dispatchEvent(new Event("input")); }
         if (devSliderSpdX) { devSliderSpdX.value = devOrig.spdX; devSliderSpdX.dispatchEvent(new Event("input")); }

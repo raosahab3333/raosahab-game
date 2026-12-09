@@ -8920,9 +8920,17 @@
               const skeleton = new THREE.Skeleton(bones);
               skinned.bind(skeleton);
 
+              const sheruBaseY = -0.65;
+              let savedRiderY = 0;
+              try {
+                const rawSaved = localStorage.getItem("bharatdrive_bullet_rider_y");
+                if (rawSaved !== null && rawSaved !== "" && Number.isFinite(Number(rawSaved))) {
+                  savedRiderY = Math.max(-0.25, Math.min(0.25, Number(rawSaved)));
+                }
+              } catch (_) {}
               const sheruMount = new THREE.Group();
               // +90 deg Y rotation maps Sheru +X -> -Z (forward), +Z -> +X (rider RIGHT), -Z -> -X (rider LEFT)
-              sheruMount.position.set(0, -0.65, 0.40);
+              sheruMount.position.set(0, sheruBaseY + savedRiderY, 0.40);
               sheruMount.rotation.y = Math.PI * 0.5;
               sheruMount.scale.setScalar(1.66);
               sheruMount.add(skinned);
@@ -8973,8 +8981,11 @@
                 elbow.quaternion.setFromUnitVectors(rest, _u2);
               };
 
+              let lastSteerA = 0, lastSpeedK = 0;
               const updateSheruRig = (steerAngle, speedKmh, dt) => {
-                const targetRide = Math.abs(speedKmh || 0) >= 2.0 ? 1.0 : 0.0;
+                lastSteerA = steerAngle || 0;
+                lastSpeedK = speedKmh || 0;
+                const targetRide = Math.abs(lastSpeedK) >= 2.0 ? 1.0 : 0.0;
                 const alpha = Math.min(1, Math.max(0.016, dt || 0.016) * 4.5);
                 rideBlend = rideBlend + (targetRide - rideBlend) * alpha;
 
@@ -8997,8 +9008,17 @@
                 solveArmIK(bones[4], bones[5], gripLMarker, false);
               };
 
+              const setRiderHeightOffset = (offsetM) => {
+                const clamped = Math.max(-0.25, Math.min(0.25, Number(offsetM) || 0));
+                sheruMount.position.y = sheruBaseY + clamped;
+                updateSheruRig(lastSteerA, lastSpeedK, 0.016);
+              };
+
               updateSheruRig(0, 0, 0.016);
               parts.custom.sheruRig = { update: updateSheruRig, mesh: skinned, bones };
+              parts.custom.sheruMount = sheruMount;
+              parts.custom.sheruBaseY = sheruBaseY;
+              parts.custom.setRiderHeightOffset = setRiderHeightOffset;
             },
             (sErr) => { console.warn("Sheru Bhai rider load skipped:", sErr); }
           );

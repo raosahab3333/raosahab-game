@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v223 — Studio RIDER HEIGHT (Y) Slider for Sheru Bhai
+- `index.html`, `src/main.js`, `src/vehicle_models.js`: Added **RIDER HEIGHT (Y)** slider (`-0.250 m` to `+0.250 m`, `0.002 m` step) in Developer Studio for Bullet 350, applying vertical offset instantly to `sheruMount.position.y`, re-solving handlebar arm IK, and persisting across refreshes via `localStorage.bharatdrive_bullet_rider_y`.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"223"`.
+
 ## v222 — Sheru Bhai Left/Right Limb Mapping & Saddle Fitment Fix
 - `src/vehicle_models.js`: Fixed `+90° Y` axis mapping so Sheru's RIGHT arm (`+Z` bones 2/3) grips `gripRMarker` and LEFT arm (`-Z` bones 4/5) grips `gripLMarker`, inverted hip splay signs (`-hipOut` / `+hipOut`) so legs splay outward instead of crossing inward, lowered `sheruMount.position` to `(0, -0.65, 0.40)` onto the saddle, and fixed 2-bone arm IK pole vector so elbows bend naturally.
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"222"`.
