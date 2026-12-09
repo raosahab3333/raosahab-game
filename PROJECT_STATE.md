@@ -1,6 +1,6 @@
 # PROJECT_STATE.md — BharatDrive-3D (RaoSahab Game)
 
-- **Active Live Version**: `v206` (`cloudflare-pages`)
+- **Active Live Version**: `v207` (`cloudflare-pages`)
 - **Integrated Vehicles**:
   - `scorpio_n_z8l_4wd` (Mahindra Scorpio-N Z8L 4WD)
   - `fortuner_2021` (Toyota Fortuner 4x4)
@@ -13,3 +13,4 @@
   - `maruti_swift` (Maruti Suzuki Swift 1.2L K-Series DualJet Petrol 5-Spd AMT, `AUTO` default)
   - `maruti_baleno` (Maruti Suzuki Baleno 1.2L K-Series DualJet Petrol 5-Spd AMT, `AUTO` default, RHD cockpit)
   - `toyota_innova` (Toyota Innova 2.4L 2GD-FTV Diesel 6-Spd AT, RWD, RHD cockpit, local uncommitted)
+  - `re_bullet_350` (Royal Enfield Bullet 350 349cc Single-Cyl 5-Spd MT, Motorcycle, preserved alloys & repaired tyres)

@@ -820,10 +820,14 @@
       }
 
       // Steering wheel & screens update only when interior visible
-      if (showInt) {
+      if (showInt || (sim.spec && sim.spec.isMotorcycle)) {
         if (parts.steeringWheel) {
           const axis = parts.steeringAxis || "z";
-          parts.steeringWheel.rotation[axis] = (parts.steeringDir || 1) * sim.rackAngleRad;
+          if (sim.spec && sim.spec.isMotorcycle) {
+            parts.steeringWheel.rotation[axis] = state.showroomMode ? 0 : (sim.wheels[0].renderSteerAngle !== undefined ? sim.wheels[0].renderSteerAngle : sim.wheels[0].steerAngle);
+          } else {
+            parts.steeringWheel.rotation[axis] = (parts.steeringDir || 1) * sim.rackAngleRad;
+          }
         }
         if (parts.gearStickGroup) {
           parts.gearStickGroup.rotation.x = sim.drivetrain.gear === -1 ? -0.22 : sim.drivetrain.gear === 0 ? 0.0 : 0.22;
@@ -946,13 +950,20 @@
         camera.updateProjectionMatrix();
       }
 
+      if (parts.motoLeanGroup) {
+        parts.motoLeanGroup.rotation.z = state.showroomMode ? 0 : (sim.motoLeanRad || 0);
+      }
       const showArms = parts.mechFrameGroup.visible;
       for (let i = 0; i < 4; i++) {
         const w = sim.wheels[i];
         const cp = parts.corners[i];
         const uVis = state.showroomMode ? 0 : (w.renderU !== undefined ? w.renderU : w.u);
-        const hubIsoZ = w.zFreeBody + uVis;
-        _tmpHubThree.x = -w.mountY;
+        let hubIsoZ = w.zFreeBody + uVis;
+        if (sim.spec && sim.spec.isMotorcycle) {
+          const rW = (w.isFront ? sim.spec.tires.front.radiusM : sim.spec.tires.rear.radiusM) || 0.343;
+          hubIsoZ = Math.max(-sim.spec.chassis.cgHeight + rW, hubIsoZ);
+        }
+        _tmpHubThree.x = (sim.spec && sim.spec.isMotorcycle) ? 0 : -w.mountY;
         _tmpHubThree.y = hubIsoZ;
         _tmpHubThree.z = -w.mountX;
 

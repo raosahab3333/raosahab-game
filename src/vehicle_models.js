@@ -8249,6 +8249,379 @@
     return parts;
   }
 
+  /**
+   * Build the Royal Enfield Bullet 350 motorcycle from assets/vehicles/bullet_350.glb (.gz)
+   * Preserves original alloy wheels, repairs front/rear tyre geometry & alignment, adds handlebar steering & lean.
+   */
+  function buildBullet350Model(carRoot, spec, assets, onReady) {
+    const buildGen = _buildGeneration;
+    const motoLeanGroup = new THREE.Group();
+    carRoot.add(motoLeanGroup);
+
+    const bodyRoot = new THREE.Group();
+    bodyRoot.position.y = spec.chassis.cgHeight;
+    motoLeanGroup.add(bodyRoot);
+
+    const chassisPivot = new THREE.Group();
+    chassisPivot.position.y = -spec.chassis.cgHeight;
+    bodyRoot.add(chassisPivot);
+
+    const mechFrameGroup = new THREE.Group();
+    mechFrameGroup.visible = false;
+    bodyRoot.add(mechFrameGroup);
+
+    const bodyTiltGroup = new THREE.Group();
+    chassisPivot.add(bodyTiltGroup);
+
+    const wb = spec.chassis.wheelbase;
+    const frontX = wb * spec.chassis.frontWeightBias;
+    const rearX = -(wb - frontX);
+
+    const cornerCoords = [
+      { name: "FL", x: frontX, y: 0, r: spec.tires.front.radiusM },
+      { name: "FR", x: frontX, y: 0, r: spec.tires.front.radiusM },
+      { name: "RL", x: rearX, y: 0, r: spec.tires.rear.radiusM },
+      { name: "RR", x: rearX, y: 0, r: spec.tires.rear.radiusM },
+    ];
+
+    const corners = cornerCoords.map((cc, idx) => {
+      const hubGroup = new THREE.Group();
+      hubGroup.position.set(0, cc.r, -cc.x);
+      hubGroup.visible = (idx === 0 || idx === 2);
+      motoLeanGroup.add(hubGroup);
+      const knuckleYaw = new THREE.Group();
+      hubGroup.add(knuckleYaw);
+      const knuckleCamber = new THREE.Group();
+      knuckleYaw.add(knuckleCamber);
+      const spinGroup = new THREE.Group();
+      knuckleCamber.add(spinGroup);
+      const rotorMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.78, roughness: 0.30 });
+      return {
+        hubGroup, knuckleYaw, knuckleCamber, spinGroup, rotorMat,
+        inboardLowerF: { x: 0, y: 0, z: 0 }, inboardLowerR: { x: 0, y: 0, z: 0 },
+        inboardUpperF: { x: 0, y: 0, z: 0 }, inboardUpperR: { x: 0, y: 0, z: 0 },
+        shockTower: { x: 0, y: 0, z: 0 },
+        lowerArmF: new THREE.Object3D(), lowerArmR: new THREE.Object3D(),
+        upperArmF: new THREE.Object3D(), upperArmR: new THREE.Object3D(),
+        coilover: new THREE.Object3D(),
+      };
+    });
+
+    const headMats = [];
+    const drlMats = [];
+    const tailMats = [];
+    const brakeMats = [];
+    const reverseMats = [];
+    const indLeftMats = [];
+    const indRightMats = [];
+    const glassMeshes = [];
+    const shellMeshes = [];
+
+    let _readyPromise = null;
+    const parts = {
+      motoLeanGroup,
+      bodyRoot,
+      chassisPivot,
+      bodyTiltGroup,
+      mechFrameGroup,
+      corners,
+      headLightMat: headMats,
+      drlMat: drlMats,
+      tailLightMat: tailMats,
+      brakeLightMat: brakeMats,
+      reverseLightMat: reverseMats,
+      indLeftMat: indLeftMats,
+      indRightMat: indRightMats,
+      glassMeshes,
+      shellMeshes,
+      interiorMeshes: [],
+      chaseInteriorGroup: null,
+      steeringWheel: null,
+      steeringAxis: "y",
+      steeringDir: 1,
+      attachments: null,
+      bodyPaintMat: null,
+      readyPromise: () => _readyPromise,
+      baseWheelRadius: spec.tires.front.radiusM,
+      specWidthMm: 126,
+      custom: {},
+    };
+
+    // Symmetrical rounded motorcycle tyre profile (replaces distorted GLB tyre while keeping original alloys)
+    const makeMotoTyreGeo = (rOuter, rRim, halfW) => {
+      const pts = [];
+      const steps = 16;
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps;
+        const x = -halfW + u * (halfW * 2);
+        const normX = (u - 0.5) * 2;
+        const crown = Math.sqrt(Math.max(0, 1 - normX * normX * 0.72));
+        const r = rRim + (rOuter - rRim) * crown;
+        pts.push(new THREE.Vector2(r, x));
+      }
+      pts.push(new THREE.Vector2(rRim, halfW * 0.96));
+      pts.push(new THREE.Vector2(rRim, -halfW * 0.96));
+      const geo = new THREE.LatheGeometry(pts, 44);
+      geo.rotateZ(Math.PI / 2);
+      geo.computeVertexNormals();
+      return geo;
+    };
+
+    const loader = new THREE.GLTFLoader();
+    setModelLoadStatus("Loading Royal Enfield Bullet 350 3D model: 0%", 2);
+    _readyPromise = new Promise((resolve, reject) => {
+      loadGlbResilient(
+        loader,
+        "assets/vehicles/bullet_350.glb",
+        "Royal Enfield Bullet 350",
+        22892540,
+        (gltf) => {
+          setModelLoadStatus(null);
+          if (buildGen !== _buildGeneration) {
+            resolve(parts);
+            return;
+          }
+          const rawScene = gltf.scene;
+          bodyTiltGroup.add(rawScene);
+          // Align rear axle (y=-0.1798, z=+0.5964) & front fork tip (z=-0.7936) to ground & wheelbase
+          bodyTiltGroup.position.set(0, 0.0638, 0.1403);
+          carRoot.updateMatrixWorld(true);
+
+          const findExact = (name) => {
+            let found = null;
+            rawScene.traverse((o) => {
+              if (!found && (o.name || "").toLowerCase() === name.toLowerCase()) found = o;
+            });
+            return found;
+          };
+
+          const wLF = findExact("wheel_lf_wheel");
+          const wLR = findExact("wheel_lr_wheel");
+          const forksU = findExact("forks_u");
+          const handlebars = findExact("handlebars");
+
+          const wheelSet = new Set();
+          for (const wn of [wLF, wLR]) {
+            if (wn) wn.traverse((o) => wheelSet.add(o));
+          }
+
+          const envTex = assets && assets.envTex ? assets.envTex : null;
+          const stealthMat = new THREE.MeshPhysicalMaterial({
+            color: new THREE.Color(spec.color || "#111827"),
+            metalness: 0.30,
+            roughness: 0.16,
+            clearcoat: 0.96,
+            clearcoatRoughness: 0.06,
+            envMap: envTex,
+            envMapIntensity: 1.45,
+            side: THREE.DoubleSide,
+          });
+          stealthMat.userData.scorpioS11BlackTuning = true;
+
+          const motoChromeMat = new THREE.MeshStandardMaterial({
+            color: 0xe5e7eb,
+            metalness: 0.92,
+            roughness: 0.12,
+            envMap: envTex,
+            envMapIntensity: 1.95,
+            side: THREE.DoubleSide,
+          });
+
+          const motoAlloyMat = new THREE.MeshStandardMaterial({
+            color: 0xcbd5e1,
+            metalness: 0.85,
+            roughness: 0.22,
+            envMap: envTex,
+            envMapIntensity: 1.55,
+            side: THREE.DoubleSide,
+          });
+
+          const motoTyreMat = new THREE.MeshStandardMaterial({
+            map: assets && assets.treadTex ? assets.treadTex : null,
+            color: 0x1b1e23,
+            roughness: 0.78,
+            metalness: 0.06,
+            envMap: envTex,
+            envMapIntensity: 0.35,
+          });
+
+          const makeLightClone = (origMat, hex, baseHex) => {
+            const cm = origMat.clone();
+            cm.vertexColors = false;
+            if (cm.map) cm.emissiveMap = cm.map;
+            if (baseHex !== undefined) cm.color.setHex(baseHex);
+            cm.emissive = new THREE.Color(hex);
+            cm.emissiveIntensity = 0;
+            cm.roughness = 0.18;
+            cm.metalness = 0.20;
+            cm.side = THREE.DoubleSide;
+            return cm;
+          };
+
+          const handleSingleMat = (obj, origMat, pName) => {
+            const mName = (origMat.name || "").toLowerCase();
+            const sd = (origMat.userData && origMat.userData.samplers && origMat.userData.samplers.DiffuseSampler || "").toLowerCase();
+
+            if (mName === "vehicle_paint1") return stealthMat;
+            if (mName === "vehicle_lightsemissive") {
+              if (pName.startsWith("headlight")) {
+                const lm = makeLightClone(origMat, 0xfff4d6);
+                headMats.push(lm);
+                return lm;
+              }
+              if (pName.startsWith("brakelight")) {
+                const lm = makeLightClone(origMat, 0xe60000, 0x990c12);
+                tailMats.push(lm);
+                brakeMats.push(lm);
+                return lm;
+              }
+              if (pName.startsWith("indicator_l")) {
+                const lm = makeLightClone(origMat, 0xff9800, 0xb45309);
+                indLeftMats.push(lm);
+                return lm;
+              }
+              if (pName.startsWith("indicator_r")) {
+                const lm = makeLightClone(origMat, 0xff9800, 0xb45309);
+                indRightMats.push(lm);
+                return lm;
+              }
+            }
+            if (mName === "vehicle_dash_emissive") {
+              origMat.color.setHex(0xffffff);
+              origMat.vertexColors = false;
+              if (origMat.map) { origMat.map.anisotropy = 8; origMat.emissiveMap = origMat.map; }
+              origMat.emissive = new THREE.Color(0xe0f2fe);
+              origMat.emissiveIntensity = 0.55;
+              origMat.roughness = 0.35;
+              origMat.needsUpdate = true;
+              return origMat;
+            }
+            if (origMat.roughness !== undefined) {
+              origMat.vertexColors = false;
+              if (sd === "env" || pName.startsWith("exaust") || pName.startsWith("forks")) {
+                return motoChromeMat;
+              }
+              if (sd === "black" || sd === "dinghyblack") {
+                origMat.color.setHex(0x181b20);
+                origMat.roughness = 0.45;
+                origMat.metalness = 0.25;
+              } else {
+                origMat.roughness = 0.42;
+                origMat.metalness = 0.28;
+              }
+              if (envTex) { origMat.envMap = envTex; origMat.envMapIntensity = 1.15; }
+              origMat.side = THREE.DoubleSide;
+              origMat.needsUpdate = true;
+            }
+            return origMat;
+          };
+
+          parts.bodyPaintMat = stealthMat;
+          parts.custom = { stealthMat, envReflectiveMats: [stealthMat, motoChromeMat, motoAlloyMat], interiorMats: [] };
+
+          rawScene.traverse((obj) => {
+            if (wheelSet.has(obj)) {
+              if (!obj.isMesh || !obj.material) return;
+              obj.castShadow = false;
+              obj.receiveShadow = false;
+              if (obj.geometry && !obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+              const bb = obj.geometry && obj.geometry.boundingBox;
+              const radius = bb ? Math.max(Math.abs(bb.max.y), Math.abs(bb.min.y), Math.abs(bb.max.z), Math.abs(bb.min.z)) : 0.34;
+              if (radius > 0.31) {
+                // Hide distorted/untextured GLB tyre primitive; replaced below with precision motorcycle tyre around original alloy
+                obj.visible = false;
+              } else {
+                // Preserve exact original alloy wheel geometry & center it
+                obj.visible = true;
+                obj.material = motoAlloyMat;
+              }
+              return;
+            }
+            const nName = (obj.name || "").toLowerCase();
+            if (nName.startsWith("phys_wheel") || nName.includes("lowlod") || nName.includes("slipstream") || nName.includes("neon_") || nName === "overheat" || nName === "overheat_2") {
+              obj.visible = false;
+              return;
+            }
+            if (!obj.isMesh || !obj.material) return;
+            obj.castShadow = false;
+            obj.receiveShadow = false;
+
+            let pName = nName;
+            let cur = obj;
+            while (cur && cur !== rawScene) {
+              const cn = (cur.name || "").toLowerCase();
+              if (
+                cn.startsWith("headlight") || cn.startsWith("brakelight") || cn.startsWith("indicator_") ||
+                cn.startsWith("exaust") || cn.startsWith("forks")
+              ) {
+                pName = cn;
+                break;
+              }
+              cur = cur.parent;
+            }
+            if (Array.isArray(obj.material)) {
+              obj.material = obj.material.map((m) => handleSingleMat(obj, m, pName));
+            } else {
+              obj.material = handleSingleMat(obj, obj.material, pName);
+            }
+            shellMeshes.push(obj);
+          });
+
+          // Mount repaired wheels (exact original alloy + calibrated symmetrical motorcycle tyre) at centered X=0 axles
+          const mountMotoWheel = (wNode, cornerIdx, rOuter, halfW) => {
+            const c = corners[cornerIdx];
+            const mount = new THREE.Group();
+            if (wNode) {
+              wNode.position.set(0, 0, 0);
+              wNode.rotation.set(0, 0, 0);
+              wNode.scale.set(1, 1, 1);
+              if (wNode.parent) wNode.parent.remove(wNode);
+              mount.add(wNode);
+            }
+            const tyreMesh = new THREE.Mesh(makeMotoTyreGeo(rOuter, rOuter - 0.052, halfW), motoTyreMat);
+            mount.add(tyreMesh);
+            c.spinGroup.add(mount);
+          };
+
+          mountMotoWheel(wLF, 0, spec.tires.front.radiusM, spec.tires.front.widthM * 0.5);
+          mountMotoWheel(wLR, 2, spec.tires.rear.radiusM, spec.tires.rear.widthM * 0.5);
+
+          // Group forks + handlebars so they steer around the steering head in 1:1 sync with front wheel
+          if (forksU && forksU.parent) {
+            const sParent = forksU.parent;
+            const steerPivot = new THREE.Group();
+            steerPivot.position.set(0, 0.36, -0.52);
+            sParent.add(steerPivot);
+            steerPivot.attach(forksU);
+            if (handlebars) steerPivot.attach(handlebars);
+            parts.steeringWheel = steerPivot;
+            parts.steeringAxis = "y";
+            parts.steeringDir = 1;
+          }
+
+          // Lightweight 1-draw-call ground shadow proxy
+          const spMat = new THREE.MeshBasicMaterial({ color: 0x000000, colorWrite: false, depthWrite: false });
+          const spMesh = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.92, 1.82), spMat);
+          spMesh.position.set(0, 0.55, -0.05);
+          spMesh.castShadow = true;
+          const spGrp = new THREE.Group();
+          spGrp.add(spMesh);
+          bodyTiltGroup.add(spGrp);
+          parts.shadowProxyGrp = spGrp;
+
+          if (typeof onReady === "function") onReady(parts);
+          resolve(parts);
+        },
+        (err) => {
+          setModelLoadStatus("Failed to load Royal Enfield Bullet 350 — please refresh", 100);
+          console.error("Failed to load bullet_350.glb:", err);
+          reject(err);
+        }
+      );
+    });
+    return parts;
+  }
+
   const REGISTRY = {
     scorpio_n: buildScorpioNModel,
     defender_110: buildDefenderModel,
@@ -8261,6 +8634,7 @@
     maruti_swift: buildSwiftModel,
     maruti_baleno: buildBalenoModel,
     toyota_innova: buildInnovaModel,
+    re_bullet_350: buildBullet350Model,
   };
 
   function buildVehicleModel(carRoot, spec, assets, onReady) {

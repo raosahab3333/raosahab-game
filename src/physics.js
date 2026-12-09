@@ -34,6 +34,7 @@
       gForceVert: 1,
       rollDeg: 0,
       pitchDeg: 0,
+      motoLeanRad: 0,
       rollover: false,
       damagePct: 0,
       lastImpactImpulse: 0,
@@ -679,6 +680,7 @@
     sim.accelBody = M.vec3(0, 0, 0);
     sim.rollDeg = 0;
     sim.pitchDeg = 0;
+    sim.motoLeanRad = 0;
     sim.rollover = false;
     sim.damagePct = 0;
     sim.bodySteerRad = 0;
@@ -1785,6 +1787,13 @@
     while (sim.accumulator >= FIXED_DT) {
       stepFixed(sim, FIXED_DT);
       sim.accumulator -= FIXED_DT;
+    }
+    if (sim.spec && sim.spec.isMotorcycle) {
+      const spdFactor = M.smoothstep(1.2, 7.5, Math.abs(sim.speedMps || 0));
+      const tgtLean = M.clamp(-(sim.gForceLat || 0) * 0.44 * spdFactor, -0.46, 0.46);
+      sim.motoLeanRad = M.lerp(sim.motoLeanRad || 0, tgtLean, Math.min(1, frameDtSec * 8.5));
+    } else {
+      sim.motoLeanRad = 0;
     }
     const alpha = sim.accumulator / FIXED_DT;
     const rp = sim.renderPos || (sim.renderPos = { x: 0, y: 0, z: 0 });

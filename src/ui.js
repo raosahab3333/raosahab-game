@@ -349,6 +349,7 @@
           ...(ApexSim.VEHICLES.maruti_swift ? [{ id: "maruti_swift", label: "SWIFT", tag: "1.2L · 90 PS" }] : []),
           ...(ApexSim.VEHICLES.maruti_baleno ? [{ id: "maruti_baleno", label: "BALENO", tag: "1.2L · 90 PS" }] : []),
           ...(ApexSim.VEHICLES.toyota_innova ? [{ id: "toyota_innova", label: "INNOVA", tag: "2.4L · 150 PS" }] : []),
+          ...(ApexSim.VEHICLES.re_bullet_350 ? [{ id: "re_bullet_350", label: "BULLET 350", tag: "349cc · 20.2 PS" }] : []),
         ];
         for (const ch of choices) {
           const vSpec = ApexSim.VEHICLES[ch.id];
@@ -612,6 +613,27 @@
         card.querySelector("button").addEventListener("click", () => {
           if (els.vehicleCatalog.dataset.justDragged) return;
           if (callbacks.onSelectVehicle) callbacks.onSelectVehicle(innova.id);
+        });
+        els.vehicleCatalog.appendChild(card);
+      }
+
+      // 12. Royal Enfield Bullet 350 Card
+      const bullet = ApexSim.VEHICLES.re_bullet_350;
+      if (bullet) {
+        const isActive = currentCatalogVehicleId === bullet.id;
+        const card = document.createElement("div");
+        card.className = `veh-card ${isActive ? "active" : ""}`;
+        card.innerHTML = `
+          <div class="veh-card-head">
+            <span class="veh-card-title-wrap">${suvThumbSvg(bullet.accentColor)}<strong>${bullet.name}</strong></span>
+            <button class="veh-eng-btn ${isActive ? "active" : ""}" data-vid="${bullet.id}">${isActive ? "ACTIVE" : "SELECT & RIDE"}</button>
+          </div>
+          <div class="veh-card-sub">${bullet.subtitle}</div>
+          <div class="veh-card-meta">Length ${bullet.dimensions.lengthMm} mm · Wheelbase ${bullet.dimensions.wheelbaseMm} mm · Mass ${bullet.chassis.massKg} kg · 5-Spd Manual · Motorcycle</div>
+        `;
+        card.querySelector("button").addEventListener("click", () => {
+          if (els.vehicleCatalog.dataset.justDragged) return;
+          if (callbacks.onSelectVehicle) callbacks.onSelectVehicle(bullet.id);
         });
         els.vehicleCatalog.appendChild(card);
       }

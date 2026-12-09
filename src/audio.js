@@ -755,6 +755,7 @@
       engine.wasEngineRunning = running;
 
       const spinAudible = running || rpm > 180;
+      const isMoto = !!spec.isMotorcycle;
       const isDecel = running && drv.throttleEffective < 0.06 && rpm > 1350;
       const load = running ? (isDecel ? 0.22 : 0.26 + 0.74 * drv.throttleEffective) : 0.14;
       const rpmNorm = M.clamp(rpm / (spec.engine.redlineRpm || 4500), 0, 1);
@@ -782,12 +783,12 @@
       } else if (engine.scorpioMasterGain) {
         engine.scorpioMasterGain.gain.setTargetAtTime(0, now, 0.03);
       }
-      if (isSuv4Diesel && engine.sampleMasterGain) {
+      if ((isSuv4Diesel || isMoto) && engine.sampleMasterGain) {
         engine.sampleMasterGain.gain.setTargetAtTime(0, now, 0.03);
       }
 
       // Real Sampled Multi-RPM Engine + Exhaust + Diesel Playback (Defender, Generic)
-      if (!isSuv4Diesel && engine.samplesReady && engine.sampleMasterGain) {
+      if (!isSuv4Diesel && !isMoto && engine.samplesReady && engine.sampleMasterGain) {
         const pitchMult = isOcta
           ? 0.76
           : isDefDiesel
@@ -894,12 +895,12 @@
         engine.v8PulseOscA.frequency.setTargetAtTime(v8FundHz * 0.5, now, 0.025);
         engine.v8PulseOscB.frequency.setTargetAtTime(v8FundHz * 0.25, now, 0.025);
         engine.v8PulseFilter.frequency.setTargetAtTime(95 + rpmNorm * 280 * (0.5 + 0.5 * load), now, 0.03);
-        const v8PulseAmt = isOcta && spinAudible ? (0.042 + 0.068 * load) * (inCabin ? 0.65 : 1.0) * cruiseFactor * limiterMod : 0;
+        const v8PulseAmt = (isOcta || isMoto) && spinAudible ? ((isMoto ? 0.095 : 0.042) + (isMoto ? 0.095 : 0.068) * load) * (inCabin ? 0.65 : 1.0) * cruiseFactor * limiterMod : 0;
         engine.v8PulseGain.gain.setTargetAtTime(v8PulseAmt, now, 0.035);
       }
 
       // Legacy synth fallback (muted cleanly to 0 once sample loops finish decoding, and always 0 for Scorpio-N & Fortuner)
-      const synthGate = (engine.samplesReady || isSuv4Diesel) ? 0 : 1;
+      const synthGate = isMoto ? 1.35 : (engine.samplesReady || isSuv4Diesel) ? 0 : 1;
       const fireHz = (rpm / 60) * (cyl * 0.5);
       engine.idleOsc.frequency.setTargetAtTime(isV8 ? fireHz * 0.75 : fireHz * 2.0, now, 0.025);
       engine.oscSub.frequency.setTargetAtTime(isV8 ? fireHz * 0.5 : fireHz, now, 0.025);

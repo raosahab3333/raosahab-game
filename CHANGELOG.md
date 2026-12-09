@@ -1,5 +1,12 @@
 # CHANGELOG.md
 
+## v207 — Royal Enfield Bullet 350 (First Motorcycle)
+- Added `assets/vehicles/bullet_350.glb.gz` (`7,666,012` bytes) compressed from `C:\Users\vy807\Downloads\b350ptg_hi.glb`.
+- Added `VEHICLES.re_bullet_350` in `src/vehicles.js` (349cc Single-Cyl, 5-Spd Manual, RWD, `195 kg`, `1390 mm` wheelbase, `isMotorcycle: true`).
+- Added `buildBullet350Model` in `src/vehicle_models.js`: preserved original alloy wheels, replaced distorted GLB tyres with calibrated symmetrical motorcycle tyres (`106 mm` front / `126 mm` rear), aligned centerline wheels to front/rear axles, and linked forks + handlebars + headlamp + front indicators to steer 1:1 with the front wheel.
+- Added motorcycle cornering lean (`motoLeanRad`) in `src/physics.js` & `src/renderer.js`, 349cc single-cylinder thump synthesis in `src/audio.js`, and **Royal Enfield Bullet 350** (`BULLET 350`) selection UI in `src/ui.js`.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"207"`.
+
 ## v206 — Static Matrix Freeze, Traffic LOD & Shadow Cadence Optimization
 - `src/world_builder.js`: Froze `matrixAutoUpdate = false` on all static hub `distanceZones` meshes/instanced meshes after world construction to eliminate redundant per-frame matrix recalculations.
 - `src/traffic.js`: Tuned LOD2 distance (`260m` enter / `285m` exit) and throttled far LOD1 slope-pitch quaternion updates to every 4th frame.
