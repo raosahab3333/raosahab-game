@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v226 — Sheru Bhai Rider Height +0.188 m (-0.450)
+- `src/vehicle_models.js`: Increased `sheruBaseY` by `+0.188 m` from `-0.638` to `-0.450`.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"226"`.
+
 ## v225 — Sheru Bhai RiderY=-0.638 (+0.012 on -0.65) Verification
 - `src/vehicle_models.js`: Set `sheruBaseY = -0.638` (`-0.65 + 0.012`) matching verified RiderY screenshot.
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"225"`.
