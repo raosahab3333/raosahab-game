@@ -13,34 +13,34 @@
   <meta name="apple-mobile-web-app-title" content="BharatSim">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=226">
-  <script defer src="vendor/three.min.js?v=226"></script>
-  <script defer src="vendor/GLTFLoader.js?v=226"></script>
-  <script defer src="src/asset_config.js?v=226"></script>
-  <script defer src="src/math.js?v=226"></script>
-  <script defer src="src/vehicles.js?v=226"></script>
-  <script defer src="src/track.js?v=226"></script>
-  <script defer src="src/toll.js?v=226"></script>
-  <script defer src="src/tire.js?v=226"></script>
-  <script defer src="src/drivetrain.js?v=226"></script>
-  <script defer src="src/physics.js?v=226"></script>
-  <script defer src="src/workshop.js?v=226"></script>
-  <script defer src="src/audio.js?v=226"></script>
-  <script defer src="src/radio.js?v=226"></script>
-  <script defer src="src/world_builder.js?v=226"></script>
-  <script defer src="src/madhwa_mafi.js?v=226"></script>
-  <script defer src="src/scorpio_displays.js?v=226"></script>
-  <script defer src="src/defender_displays.js?v=226"></script>
-  <script defer src="src/fortuner_displays.js?v=226"></script>
-  <script defer src="src/vehicle_models.js?v=226"></script>
-  <script defer src="src/traffic.js?v=226"></script>
-  <script defer src="src/cinematic_camera.js?v=226"></script>
-  <script defer src="src/renderer.js?v=226"></script>
-  <script defer src="src/ui.js?v=226"></script>
-  <script defer src="src/support_modal.js?v=226"></script>
-  <script defer src="src/player_profile.js?v=226"></script>
-  <script defer src="src/analytics_client.js?v=226"></script>
-  <script defer src="src/main.js?v=226"></script>
+  <link rel="stylesheet" href="styles.css?v=227">
+  <script defer src="vendor/three.min.js?v=227"></script>
+  <script defer src="vendor/GLTFLoader.js?v=227"></script>
+  <script defer src="src/asset_config.js?v=227"></script>
+  <script defer src="src/math.js?v=227"></script>
+  <script defer src="src/vehicles.js?v=227"></script>
+  <script defer src="src/track.js?v=227"></script>
+  <script defer src="src/toll.js?v=227"></script>
+  <script defer src="src/tire.js?v=227"></script>
+  <script defer src="src/drivetrain.js?v=227"></script>
+  <script defer src="src/physics.js?v=227"></script>
+  <script defer src="src/workshop.js?v=227"></script>
+  <script defer src="src/audio.js?v=227"></script>
+  <script defer src="src/radio.js?v=227"></script>
+  <script defer src="src/world_builder.js?v=227"></script>
+  <script defer src="src/madhwa_mafi.js?v=227"></script>
+  <script defer src="src/scorpio_displays.js?v=227"></script>
+  <script defer src="src/defender_displays.js?v=227"></script>
+  <script defer src="src/fortuner_displays.js?v=227"></script>
+  <script defer src="src/vehicle_models.js?v=227"></script>
+  <script defer src="src/traffic.js?v=227"></script>
+  <script defer src="src/cinematic_camera.js?v=227"></script>
+  <script defer src="src/renderer.js?v=227"></script>
+  <script defer src="src/ui.js?v=227"></script>
+  <script defer src="src/support_modal.js?v=227"></script>
+  <script defer src="src/player_profile.js?v=227"></script>
+  <script defer src="src/analytics_client.js?v=227"></script>
+  <script defer src="src/main.js?v=227"></script>
   <script>
     // Service Worker registration + automatic, non-disruptive update manager
     if ('serviceWorker' in navigator) {
@@ -441,7 +441,13 @@
       <input id="dev-slider-rs" type="range" min="0.800" max="1.200" step="0.005" value="1.000">
     </div>
     <div id="dev-rider-height-row" class="dev-studio-row" style="border-top:1px solid rgba(255,255,255,0.12);padding-top:8px;margin-top:6px;">
-      <div class="dev-studio-lbl"><span>RIDER HEIGHT (Y)</span><strong id="dev-val-rider-y">+0.000 m</strong></div>
+      <div class="dev-studio-lbl">
+        <span>RIDER HEIGHT (Y)</span>
+        <span style="display:inline-flex;align-items:center;gap:6px;">
+          <strong id="dev-val-rider-y">+0.000 m</strong>
+          <button id="btn-dev-rider-reset" type="button" title="Reset Rider Height to 0" style="background:rgba(255,255,255,0.12);color:#e2e8f0;border:1px solid rgba(255,255,255,0.2);border-radius:4px;padding:1px 6px;font-size:10px;cursor:pointer;">0</button>
+        </span>
+      </div>
       <input id="dev-slider-rider-y" type="range" min="-0.250" max="0.250" step="0.002" value="0.000">
     </div>
     <div class="dev-studio-row" style="border-top:1px solid rgba(255,255,255,0.12);padding-top:8px;margin-top:6px;">

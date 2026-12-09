@@ -8921,21 +8921,27 @@
               const skeleton = new THREE.Skeleton(bones);
               skinned.bind(skeleton);
 
-              const sheruBaseY = -0.450;
+              const RIDER_BASE_Y = -0.450;
               let savedRiderY = 0;
               try {
-                const rawSaved = localStorage.getItem("bharatdrive_bullet_rider_y");
+                const rawSaved = localStorage.getItem("bharatdrive_bullet_rider_y_v2");
                 if (rawSaved !== null && rawSaved !== "" && Number.isFinite(Number(rawSaved))) {
-                  savedRiderY = Math.max(-0.25, Math.min(0.25, Number(rawSaved)));
+                  savedRiderY = Math.round(Math.max(-0.25, Math.min(0.25, Number(rawSaved))) * 1000) / 1000;
                 }
               } catch (_) {}
+
+              // Unscaled (1:1 world-space meters) root anchor for vertical offset only; never modified by animations or IK
+              const sheruAnchor = new THREE.Group();
+              sheruAnchor.position.set(0, RIDER_BASE_Y + savedRiderY, 0.40);
+              rawScene.add(sheruAnchor);
+
               const sheruMount = new THREE.Group();
               // +90 deg Y rotation maps Sheru +X -> -Z (forward), +Z -> +X (rider RIGHT), -Z -> -X (rider LEFT)
-              sheruMount.position.set(0, sheruBaseY + savedRiderY, 0.40);
+              sheruMount.position.set(0, 0, 0);
               sheruMount.rotation.y = Math.PI * 0.5;
               sheruMount.scale.setScalar(1.66);
               sheruMount.add(skinned);
-              rawScene.add(sheruMount);
+              sheruAnchor.add(sheruMount);
 
               // Reusable vectors for zero-GC 2-bone analytical arm IK
               const _tgtW = new THREE.Vector3();
@@ -9009,17 +9015,28 @@
                 solveArmIK(bones[4], bones[5], gripLMarker, false);
               };
 
+              const getRiderHeightOffset = () => {
+                return Number((sheruAnchor.position.y - RIDER_BASE_Y).toFixed(3));
+              };
               const setRiderHeightOffset = (offsetM) => {
-                const clamped = Math.max(-0.25, Math.min(0.25, Number(offsetM) || 0));
-                sheruMount.position.y = sheruBaseY + clamped;
+                const clamped = Math.round(Math.max(-0.25, Math.min(0.25, Number(offsetM) || 0)) * 1000) / 1000;
+                sheruAnchor.position.y = RIDER_BASE_Y + clamped;
+                const actual = getRiderHeightOffset();
+                try { localStorage.setItem("bharatdrive_bullet_rider_y_v2", actual.toFixed(3)); } catch (_) {}
                 updateSheruRig(lastSteerA, lastSpeedK, 0.016);
+                return actual;
               };
 
               updateSheruRig(0, 0, 0.016);
               parts.custom.sheruRig = { update: updateSheruRig, mesh: skinned, bones };
+              parts.custom.sheruAnchor = sheruAnchor;
               parts.custom.sheruMount = sheruMount;
-              parts.custom.sheruBaseY = sheruBaseY;
+              parts.custom.sheruBaseY = RIDER_BASE_Y;
+              parts.custom.getRiderHeightOffset = getRiderHeightOffset;
               parts.custom.setRiderHeightOffset = setRiderHeightOffset;
+              if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("bharatdrive:rider-ready"));
+              }
             },
             (sErr) => { console.warn("Sheru Bhai rider load skipped:", sErr); }
           );

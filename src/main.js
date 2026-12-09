@@ -154,6 +154,7 @@
     const devRiderHeightRow = document.getElementById("dev-rider-height-row");
     const devSliderRiderY = document.getElementById("dev-slider-rider-y");
     const devValRiderY = document.getElementById("dev-val-rider-y");
+    const btnDevRiderReset = document.getElementById("btn-dev-rider-reset");
     const devValY = document.getElementById("dev-val-y");
     const devValZ = document.getElementById("dev-val-z");
     const devValT = document.getElementById("dev-val-t");
@@ -199,10 +200,14 @@
       const fs = parts && parts.corners && parts.corners[0] ? parts.corners[0].spinGroup.scale.x : 1;
       const rs = parts && parts.corners && parts.corners[2] ? parts.corners[2].spinGroup.scale.x : 1;
       let riderY = 0;
-      try {
-        const sry = localStorage.getItem("bharatdrive_bullet_rider_y");
-        if (sry !== null && sry !== "" && Number.isFinite(Number(sry))) riderY = Math.max(-0.25, Math.min(0.25, Number(sry)));
-      } catch (_) {}
+      if (parts && parts.custom && parts.custom.getRiderHeightOffset) {
+        riderY = parts.custom.getRiderHeightOffset();
+      } else {
+        try {
+          const sry = localStorage.getItem("bharatdrive_bullet_rider_y_v2");
+          if (sry !== null && sry !== "" && Number.isFinite(Number(sry))) riderY = Math.max(-0.25, Math.min(0.25, Number(sry)));
+        } catch (_) {}
+      }
       if (devRiderHeightRow) devRiderHeightRow.style.display = (sim && sim.spec && sim.spec.isMotorcycle) ? "" : "none";
       if (devSliderRiderY && devValRiderY) {
         devSliderRiderY.value = riderY.toFixed(3);
@@ -356,15 +361,27 @@
     wireAxleScale(devSliderRs, devValRs, 2, 3);
     if (devSliderRiderY) {
       devSliderRiderY.addEventListener("input", () => {
-        const v = Math.max(-0.25, Math.min(0.25, Number(devSliderRiderY.value) || 0));
-        if (devValRiderY) devValRiderY.textContent = (v >= 0 ? "+" : "") + v.toFixed(3) + " m";
-        try { localStorage.setItem("bharatdrive_bullet_rider_y", v.toFixed(3)); } catch (_) {}
+        const requested = Math.max(-0.25, Math.min(0.25, Number(devSliderRiderY.value) || 0));
         const parts = renderer.getCarParts && renderer.getCarParts();
+        let applied = requested;
         if (parts && parts.custom && parts.custom.setRiderHeightOffset) {
-          parts.custom.setRiderHeightOffset(v);
+          applied = parts.custom.setRiderHeightOffset(requested);
+        } else {
+          try { localStorage.setItem("bharatdrive_bullet_rider_y_v2", requested.toFixed(3)); } catch (_) {}
         }
+        devSliderRiderY.value = applied.toFixed(3);
+        if (devValRiderY) devValRiderY.textContent = (applied >= 0 ? "+" : "") + applied.toFixed(3) + " m";
       });
     }
+    if (btnDevRiderReset && devSliderRiderY) {
+      btnDevRiderReset.addEventListener("click", () => {
+        devSliderRiderY.value = "0.000";
+        devSliderRiderY.dispatchEvent(new Event("input"));
+      });
+    }
+    window.addEventListener("bharatdrive:rider-ready", () => {
+      if (devPanel && !devPanel.classList.contains("hidden")) syncDevSliders();
+    });
     const dialSlopeZ = 0.3144 / 0.9493;
     const wireNeedleSlider = (slider, valEl, key, fallbackKey, axis) => {
       if (!slider) return;
