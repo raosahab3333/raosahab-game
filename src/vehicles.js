@@ -2519,7 +2519,7 @@
       unsprungMassFrontKg: 11,
       unsprungMassRearKg: 13,
       inertia: { x: 42, y: 110, z: 120 },
-      wheelbase: 1.390,
+      wheelbase: 1.482,
       trackFront: 0.56,
       trackRear: 0.56,
       frontWeightBias: 0.47,
@@ -2630,15 +2630,15 @@
     tires: {
       compound: "highway_touring",
       front: {
-        radiusM: 0.365,
-        widthM: 0.110,
+        radiusM: 0.343,
+        widthM: 0.124,
         verticalStiffnessNPerM: 95000,
         verticalDamping: 240,
         coldPsi: 25,
         inertiaKgM2: 0.42,
       },
       rear: {
-        radiusM: 0.372,
+        radiusM: 0.347,
         widthM: 0.136,
         verticalStiffnessNPerM: 105000,
         verticalDamping: 260,

@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## v211 — Bullet 350 Root-Cause Wheel & Tyre Geometry Repair
+- **Root cause fixed**: `wheel_lf_wheel prim 0` and `wheel_lr_wheel prim 0` in `b350ptg_hi.glb` contained a 128-triangle single-sided detached outer ring at `R = 0.290–0.297 m` (`X = +0.0729 / +0.0700`) floating `~4.2 cm` outside the real alloy rim (`R = 0.2484 m` front / `0.2511 m` rear), which also skewed wheel centering by `+6 mm` and caused prior `rRim = 0.292 / 0.295` tyres to leave an open gap around the alloy.
+- `src/vehicle_models.js`: Stripped the 128-triangle detached ring (`R > 0.268`) from `wLF`/`wLR` `prim 0` while preserving all 5,777 original alloy spoke/hub/brake triangles, seated `makeMotoTyreGeo` directly onto the true alloy rim outer edges (`rRim = 0.2465 m` front / `0.2495 m` rear with `0.016 m` inner bead lip), and set `bodyTiltGroup.position.z = 0.1245` to align `forks_l` (`z = -0.8210`) and `swingarm` (`z = +0.6610`) axles to `0.0 mm`.
+- `src/vehicles.js`: Calibrated `VEHICLES.re_bullet_350` `wheelbase` (`1.482 m`) and tyre outer radii/widths (`0.343 m` / `0.124 m` front, `0.347 m` / `0.136 m` rear) to match the GLB geometry and real `100/90-19` + `120/80-18` proportions.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"211"`.
+
 ## v210 — Bullet 350 Alloy-to-Tyre Bead Fitment & Rear Mudguard Clearance
 - `src/vehicle_models.js`: Centered Bullet 350 front/rear original alloys on `X = 0` inside `mountMotoWheel`, seated `makeMotoTyreGeo` inner bead tightly onto the alloy rim barrel (`rRim = 0.284 m` front / `0.287 m` rear with `0.024 m` inward bead lip), and lowered `bodyshell` / `bodyshellg` rear mudguard (`-0.048 m` Y, `-0.025 m` Z) for factory Bullet 350 clearance with full suspension travel.
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"210"`.

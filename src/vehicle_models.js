@@ -8384,9 +8384,9 @@
     const makeMotoTyreGeo = (rOuter, rRim, halfW) => {
       const pts = [];
       const steps = 22;
-      // Inner bead lip gripping alloy rim barrel cleanly with zero gap
-      pts.push(new THREE.Vector2(rRim - 0.024, -halfW * 0.84));
-      pts.push(new THREE.Vector2(rRim, -halfW * 0.94));
+      // Inner bead lip gripping the actual alloy rim flange (0.2484m front / 0.2511m rear) with zero gap
+      pts.push(new THREE.Vector2(rRim - 0.016, -halfW * 0.86));
+      pts.push(new THREE.Vector2(rRim, -halfW * 0.96));
       for (let i = 0; i <= steps; i++) {
         const u = i / steps;
         const t = (u - 0.5) * 2; // -1 .. +1 across tyre width
@@ -8396,8 +8396,8 @@
         const r = rRim + (rOuter - rRim) * crown;
         pts.push(new THREE.Vector2(r, x));
       }
-      pts.push(new THREE.Vector2(rRim, halfW * 0.94));
-      pts.push(new THREE.Vector2(rRim - 0.024, halfW * 0.84));
+      pts.push(new THREE.Vector2(rRim, halfW * 0.96));
+      pts.push(new THREE.Vector2(rRim - 0.016, halfW * 0.86));
       const geo = new THREE.LatheGeometry(pts, 48);
       geo.rotateZ(Math.PI / 2);
       geo.computeVertexNormals();
@@ -8420,8 +8420,8 @@
           }
           const rawScene = gltf.scene;
           bodyTiltGroup.add(rawScene);
-          // Align rear axle (y=-0.1798, z=+0.5964) & front fork tip (z=-0.7936) to ground & wheelbase
-          bodyTiltGroup.position.set(0, 0.030, 0.090);
+          // Align GLB front axle (z=-0.8210) & rear axle (z=+0.6610) to wheelbase=1.482 (front=-0.6965, rear=+0.7855)
+          bodyTiltGroup.position.set(0, 0.030, 0.1245);
           carRoot.updateMatrixWorld(true);
 
           const findExact = (name) => {
@@ -8476,10 +8476,11 @@
           const motoTyreMat = new THREE.MeshStandardMaterial({
             map: makeMotoTyreTexture(),
             color: 0xffffff,
-            roughness: 0.88,
+            roughness: 0.90,
             metalness: 0.02,
             envMap: envTex,
-            envMapIntensity: 0.16,
+            envMapIntensity: 0.12,
+            side: THREE.DoubleSide,
           });
 
           const makeLightClone = (origMat, hex, baseHex) => {
@@ -8568,6 +8569,27 @@
                 // Hide distorted/untextured GLB tyre primitive; replaced below with precision motorcycle tyre around original alloy
                 obj.visible = false;
               } else {
+                // Strip the detached single-sided floating ring (R >= 0.268, 128 tris) from prim 0 so only the real alloy remains
+                if (obj.geometry && obj.geometry.index && obj.geometry.attributes && obj.geometry.attributes.position) {
+                  const pos = obj.geometry.attributes.position;
+                  const idxAttr = obj.geometry.index;
+                  const kept = [];
+                  for (let i = 0; i < idxAttr.count; i += 3) {
+                    const a = idxAttr.getX(i), b = idxAttr.getX(i + 1), c = idxAttr.getX(i + 2);
+                    const ra = Math.hypot(pos.getY(a), pos.getZ(a));
+                    const rb = Math.hypot(pos.getY(b), pos.getZ(b));
+                    const rc = Math.hypot(pos.getY(c), pos.getZ(c));
+                    if (ra <= 0.268 && rb <= 0.268 && rc <= 0.268) {
+                      kept.push(a, b, c);
+                    }
+                  }
+                  if (kept.length > 0 && kept.length < idxAttr.count) {
+                    obj.geometry = obj.geometry.clone();
+                    obj.geometry.setIndex(kept);
+                    obj.geometry.computeBoundingBox();
+                    obj.geometry.computeBoundingSphere();
+                  }
+                }
                 // Preserve exact original alloy wheel geometry & center it
                 obj.visible = true;
                 obj.material = motoAlloyMat;
@@ -8631,8 +8653,8 @@
             c.spinGroup.add(mount);
           };
 
-          mountMotoWheel(wLF, 0, spec.tires.front.radiusM, 0.292, Math.max(spec.tires.front.widthM * 0.5, 0.064));
-          mountMotoWheel(wLR, 2, spec.tires.rear.radiusM, 0.295, spec.tires.rear.widthM * 0.5);
+          mountMotoWheel(wLF, 0, spec.tires.front.radiusM, 0.2465, spec.tires.front.widthM * 0.5);
+          mountMotoWheel(wLR, 2, spec.tires.rear.radiusM, 0.2495, spec.tires.rear.widthM * 0.5);
 
           // Bring rear mudguard (bodyshell / bodyshellg) down slightly for realistic factory Bullet 350 tyre clearance
           // while preserving full rear suspension compression travel
