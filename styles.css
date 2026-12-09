@@ -3332,8 +3332,8 @@ body.swift-active.fpp-active #mob-cluster { display: none !important; }
 .dev-studio-panel {
   position: fixed;
   top: 72px;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 16px;
+  transform: none;
   width: 290px;
   max-height: 78vh;
   overflow-y: auto;
@@ -3346,10 +3346,6 @@ body.swift-active.fpp-active #mob-cluster { display: none !important; }
   z-index: 9500;
   backdrop-filter: blur(12px);
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
-}
-body.fpp-active .dev-studio-panel {
-  left: 16px;
-  transform: none;
 }
 .dev-studio-panel.hidden,
 body.mobile-mode #btn-dev-studio,
@@ -3364,6 +3360,8 @@ body.cinematic-active #dev-studio-panel { display: none !important; }
   letter-spacing: 0.08em;
   color: #f97316;
   margin-bottom: 10px;
+  cursor: move;
+  user-select: none;
 }
 .dev-studio-head button {
   background: none;

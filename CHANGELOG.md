@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v213 — Draggable Left-Side Developer Studio Panel
+- `styles.css` & `src/main.js`: Changed `#dev-studio-panel` to open on the left side (`left: 16px; top: 72px`) instead of center-screen, and made it freely draggable anywhere on screen via its `.dev-studio-head` header bar.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"213"`.
+
 ## v212 — Separate Front & Rear Wheel Sliders in Developer Studio
 - `index.html` & `src/main.js`: Added independent Front Wheel (`Fore / Aft Z`, `Up / Down Y`, `Scale`) and Rear Wheel (`Fore / Aft Z`, `Up / Down Y`, `Scale`) sliders to the Developer Studio panel, wired to `sim.wheels[0..3].mountX`, `corners[0..3].spinGroup.position.y`, and `corners[0..3].spinGroup.scale`, plus `COPY VALUES` and `RESET` support.
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"212"`.
