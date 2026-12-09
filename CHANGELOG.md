@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## v217 — Bullet 350 Steering Pivot, Authentic Speedo & No Skid/Smoke
+- `src/vehicle_models.js` & `src/renderer.js`: Placed `steerHead` at the true `25°` steering stem `(0, 0.548, -0.366)` and added `frontWheelAnchor` so forks, mudguard, caliper, handlebars, headlamp, dials, and front wheel steer together 1:1 while spinning independently.
+- `src/vehicle_models.js` & `src/renderer.js`: Replaced the whitish `vehicle_dash_emissive` car gauge texture with a `512x512` 2023+ Royal Enfield Bullet 350 round black analogue dial (`0–160 km/h` white ticks/numbers, lower LCD gear/speed/ODO inset, and live red needle driven 1:1 by `sim.speedKmh`).
+- `src/renderer.js`: Disabled tyre skid marks, burnout trails, and tyre smoke in `updateSkidAndSmoke` for `isMotorcycle` (`re_bullet_350`) only.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"217"`.
+
 ## v216 — Bullet 350 Smooth Car-Like Handling, Anti-Bounce Suspension & Default AUTO
 - `src/vehicles.js` (`VEHICLES.re_bullet_350`):
   - Changed `drivetrain.transmissionType` to `"torque_converter_auto"` with tuned `torqueConverter` (`stallSpeedRpm: 1900`, `stallTorqueRatio: 1.35`, `lockupMinRpm: 1550`, `lockupMinGear: 2`) so Bullet 350 spawns in **AUTOMATIC** by default (manual mode remains toggleable).

@@ -8473,6 +8473,132 @@
             side: THREE.DoubleSide,
           });
 
+          // 2023+ Royal Enfield Bullet 350 analogue+digital instrument cluster mapped to exact GLB dials UVs (flipY=false)
+          const dialCanvas = document.createElement("canvas");
+          dialCanvas.width = 512;
+          dialCanvas.height = 512;
+          const dCtx = dialCanvas.getContext("2d");
+          const dialTex = new THREE.CanvasTexture(dialCanvas);
+          dialTex.flipY = false;
+          dialTex.anisotropy = 8;
+
+          let lastSpdDrawn = -999, lastGearDrawn = -999, lastModeDrawn = "";
+          const drawBulletDial = (speedKmh, gear, gearboxMode, odoKm) => {
+            const spd = Math.max(0, Math.min(160, Math.abs(speedKmh || 0)));
+            const spdKey = Math.round(spd * 4);
+            const gKey = gear | 0;
+            const mKey = gearboxMode || "auto";
+            if (spdKey === lastSpdDrawn && gKey === lastGearDrawn && mKey === lastModeDrawn) return;
+            lastSpdDrawn = spdKey;
+            lastGearDrawn = gKey;
+            lastModeDrawn = mKey;
+
+            const cx = 0.2108 * 512; // 107.9
+            const cy = 0.3648 * 512; // 186.8
+            const R = 0.179 * 512;   // 91.6
+
+            dCtx.fillStyle = "#090b0f";
+            dCtx.fillRect(0, 0, 512, 512);
+
+            // Outer dark metallic bezel
+            dCtx.beginPath();
+            dCtx.arc(cx, cy, R, 0, Math.PI * 2);
+            dCtx.fillStyle = "#0b0d12";
+            dCtx.fill();
+            dCtx.lineWidth = 4;
+            dCtx.strokeStyle = "#94a3b8";
+            dCtx.stroke();
+
+            // White km/h ticks & numerals (0..160 over 135 deg -> 405 deg)
+            const startAng = Math.PI * 0.75;
+            const spanAng = Math.PI * 1.5;
+            dCtx.save();
+            for (let v = 0; v <= 160; v += 5) {
+              const frac = v / 160;
+              const ang = startAng + frac * spanAng;
+              const cos = Math.cos(ang), sin = Math.sin(ang);
+              const major = (v % 20 === 0);
+              const rIn = major ? R - 13 : R - 8;
+              const rOut = R - 4;
+              dCtx.beginPath();
+              dCtx.moveTo(cx + cos * rIn, cy + sin * rIn);
+              dCtx.lineTo(cx + cos * rOut, cy + sin * rOut);
+              dCtx.lineWidth = major ? 2.2 : 1.1;
+              dCtx.strokeStyle = "#f8fafc";
+              dCtx.stroke();
+              if (major) {
+                const rTxt = R - 23;
+                dCtx.fillStyle = "#f8fafc";
+                dCtx.font = "bold 9px sans-serif";
+                dCtx.textAlign = "center";
+                dCtx.textBaseline = "middle";
+                dCtx.fillText(String(v), cx + cos * rTxt, cy + sin * rTxt);
+              }
+            }
+            dCtx.restore();
+
+            // Royal Enfield upper label
+            dCtx.fillStyle = "#e2e8f0";
+            dCtx.font = "bold 7px serif";
+            dCtx.textAlign = "center";
+            dCtx.fillText("ROYAL ENFIELD", cx, cy - 26);
+            dCtx.fillStyle = "#94a3b8";
+            dCtx.font = "6px sans-serif";
+            dCtx.fillText("km/h", cx, cy - 16);
+
+            // Small lower LCD digital display (ODO + Gear + Speed)
+            const lcdW = 54, lcdH = 22;
+            const lcdX = cx - lcdW * 0.5, lcdY = cy + 20;
+            dCtx.fillStyle = "#111c19";
+            dCtx.fillRect(lcdX, lcdY, lcdW, lcdH);
+            dCtx.strokeStyle = "#334155";
+            dCtx.lineWidth = 1;
+            dCtx.strokeRect(lcdX, lcdY, lcdW, lcdH);
+            const gLabel = gKey === 0 ? "N" : gKey === -1 ? "R" : (mKey === "manual" ? "M" : "A") + gKey;
+            dCtx.fillStyle = "#99f6e4";
+            dCtx.font = "bold 8px monospace";
+            dCtx.textAlign = "left";
+            dCtx.fillText(gLabel, lcdX + 4, lcdY + 9);
+            dCtx.textAlign = "right";
+            dCtx.fillText(String(Math.round(spd)), lcdX + lcdW - 4, lcdY + 9);
+            dCtx.fillStyle = "#5eead4";
+            dCtx.font = "6px monospace";
+            dCtx.textAlign = "center";
+            dCtx.fillText("ODO " + (odoKm || 0).toFixed(1), cx, lcdY + 18);
+
+            // Red analogue speed needle driven 1:1 by real vehicle speed
+            const nAng = startAng + (spd / 160) * spanAng;
+            const nc = Math.cos(nAng), ns = Math.sin(nAng);
+            dCtx.beginPath();
+            dCtx.moveTo(cx - nc * 10, cy - ns * 10);
+            dCtx.lineTo(cx + nc * (R - 10), cy + ns * (R - 10));
+            dCtx.lineWidth = 2.6;
+            dCtx.strokeStyle = "#ef4444";
+            dCtx.stroke();
+
+            // Center needle cap
+            dCtx.beginPath();
+            dCtx.arc(cx, cy, 6.5, 0, Math.PI * 2);
+            dCtx.fillStyle = "#111827";
+            dCtx.fill();
+            dCtx.lineWidth = 1.5;
+            dCtx.strokeStyle = "#64748b";
+            dCtx.stroke();
+
+            dialTex.needsUpdate = true;
+          };
+          drawBulletDial(0, 1, "auto", 0);
+          const motoDialMat = new THREE.MeshStandardMaterial({
+            map: dialTex,
+            emissiveMap: dialTex,
+            color: 0xffffff,
+            emissive: new THREE.Color(0xffffff),
+            emissiveIntensity: 0.22,
+            roughness: 0.30,
+            metalness: 0.10,
+            side: THREE.DoubleSide,
+          });
+
           const motoTyreMat = new THREE.MeshStandardMaterial({
             map: makeMotoTyreTexture(),
             color: 0xffffff,
@@ -8525,14 +8651,7 @@
               }
             }
             if (mName === "vehicle_dash_emissive") {
-              origMat.color.setHex(0xffffff);
-              origMat.vertexColors = false;
-              if (origMat.map) { origMat.map.anisotropy = 8; origMat.emissiveMap = origMat.map; }
-              origMat.emissive = new THREE.Color(0xe0f2fe);
-              origMat.emissiveIntensity = 0.55;
-              origMat.roughness = 0.35;
-              origMat.needsUpdate = true;
-              return origMat;
+              return motoDialMat;
             }
             if (origMat.roughness !== undefined) {
               origMat.vertexColors = false;
@@ -8555,7 +8674,12 @@
           };
 
           parts.bodyPaintMat = stealthMat;
-          parts.custom = { stealthMat, envReflectiveMats: [stealthMat, motoChromeMat, motoAlloyMat], interiorMats: [] };
+          parts.custom = {
+            stealthMat,
+            envReflectiveMats: [stealthMat, motoChromeMat, motoAlloyMat],
+            interiorMats: [],
+            bulletDial: { update: drawBulletDial },
+          };
 
           rawScene.traverse((obj) => {
             if (wheelSet.has(obj)) {
@@ -8663,14 +8787,24 @@
             }
           }
 
-          // Group forks + handlebars so they steer around the steering head in 1:1 sync with front wheel
+          // Group forks + mudguard + dials + headlamp + handlebars around the true 25-deg steering head stem
           if (forksU && forksU.parent) {
             const sParent = forksU.parent;
+            const steerHead = new THREE.Group();
+            steerHead.position.set(0, 0.548, -0.366);
+            steerHead.rotation.x = 0.436; // 25 deg Bullet 350 fork rake
+            sParent.add(steerHead);
             const steerPivot = new THREE.Group();
-            steerPivot.position.set(0, 0.36, -0.52);
-            sParent.add(steerPivot);
+            steerHead.add(steerPivot);
             steerPivot.attach(forksU);
             if (handlebars) steerPivot.attach(handlebars);
+            // Anchor at exact front wheel axle inside steerPivot so corners[0] tracks X/Z & steer 1:1
+            const frontWheelAnchor = new THREE.Object3D();
+            steerPivot.add(frontWheelAnchor);
+            carRoot.updateMatrixWorld(true);
+            const axleWorld = carRoot.localToWorld(new THREE.Vector3(0, spec.tires.front.radiusM + 0.024, -0.724));
+            frontWheelAnchor.position.copy(steerPivot.worldToLocal(axleWorld));
+            parts.frontWheelAnchor = frontWheelAnchor;
             parts.steeringWheel = steerPivot;
             parts.steeringAxis = "y";
             parts.steeringDir = 1;

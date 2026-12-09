@@ -5,6 +5,7 @@
   const M = ApexSim.Math;
   const _smokeDummy = new THREE.Object3D();
   const _smokeColor = new THREE.Color();
+  const _tmpMotoAxleW = new THREE.Vector3();
 
   const CAMERA_MODES = [
     { id: "orbit", label: "Free Camera" },
@@ -825,9 +826,18 @@
           const axis = parts.steeringAxis || "z";
           if (sim.spec && sim.spec.isMotorcycle) {
             parts.steeringWheel.rotation[axis] = state.showroomMode ? 0 : (sim.wheels[0].renderSteerAngle !== undefined ? sim.wheels[0].renderSteerAngle : sim.wheels[0].steerAngle);
+            parts.steeringWheel.updateMatrixWorld(true);
           } else {
             parts.steeringWheel.rotation[axis] = (parts.steeringDir || 1) * sim.rackAngleRad;
           }
+        }
+        if (parts.custom && parts.custom.bulletDial) {
+          parts.custom.bulletDial.update(
+            state.showroomMode ? 0 : (sim.speedKmh || 0),
+            sim.drivetrain ? sim.drivetrain.gear : 1,
+            sim.controls ? sim.controls.gearboxMode : "auto",
+            sim.drivetrain ? sim.drivetrain.odometerKm : 0
+          );
         }
         if (parts.gearStickGroup) {
           parts.gearStickGroup.rotation.x = sim.drivetrain.gear === -1 ? -0.22 : sim.drivetrain.gear === 0 ? 0.0 : 0.22;
@@ -966,9 +976,16 @@
         _tmpHubThree.x = (sim.spec && sim.spec.isMotorcycle) ? 0 : -w.mountY;
         _tmpHubThree.y = hubIsoZ;
         _tmpHubThree.z = -w.mountX;
+        const steerA = state.showroomMode ? 0 : (w.renderSteerAngle !== undefined ? w.renderSteerAngle : w.steerAngle);
+        if (i === 0 && sim.spec && sim.spec.isMotorcycle && parts.frontWheelAnchor && parts.motoLeanGroup) {
+          parts.frontWheelAnchor.getWorldPosition(_tmpMotoAxleW);
+          parts.motoLeanGroup.worldToLocal(_tmpMotoAxleW);
+          _tmpHubThree.x = _tmpMotoAxleW.x;
+          _tmpHubThree.z = _tmpMotoAxleW.z;
+        }
 
         cp.hubGroup.position.set(_tmpHubThree.x, _tmpHubThree.y, _tmpHubThree.z);
-        cp.knuckleYaw.rotation.y = state.showroomMode ? 0 : (w.renderSteerAngle !== undefined ? w.renderSteerAngle : w.steerAngle);
+        cp.knuckleYaw.rotation.y = (i === 0 && sim.spec && sim.spec.isMotorcycle && parts.frontWheelAnchor) ? steerA * 0.906 : steerA;
         cp.knuckleCamber.rotation.z = state.showroomMode ? 0 : w.camberBodyRad;
         cp.spinGroup.rotation.x = state.showroomMode ? 0 : -(w.renderSpinAngle !== undefined ? w.renderSpinAngle : w.spinAngle);
 
@@ -1332,6 +1349,9 @@
   }
 
   function updateSkidAndSmoke(state, sim, dt) {
+    if (sim.spec && sim.spec.isMotorcycle) {
+      state.lastSkidPos[0] = state.lastSkidPos[1] = state.lastSkidPos[2] = state.lastSkidPos[3] = null;
+    } else {
     const moving = Math.abs(sim.speedMps) >= 0.25;
     if (moving || state.lastSkidPos[0] || state.lastSkidPos[1] || state.lastSkidPos[2] || state.lastSkidPos[3]) {
       const rightIso = M.quatRotateVec(sim.quat, { x: 0, y: -1, z: 0 });
@@ -1375,6 +1395,7 @@
           state.lastSkidPos[i] = null;
         }
       }
+    }
     }
 
     const pool = state.smokePool;
