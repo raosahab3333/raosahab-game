@@ -1552,12 +1552,13 @@
         sim.rollover = true;
       }
     } else if (s.isMotorcycle) {
-      // Active upright balance & roll damping so the motorcycle never tips over or wobbles
+      // Active upright balance, pitch damping, and roll damping so the motorcycle never bounces, wheelies, or tips over
       sim.rollover = false;
       sim.omegaBody.x *= Math.exp(-16 * dt);
-      if (Math.abs(euler.roll) > 0.008) {
-        const uprightQ = M.quatFromEulerZYX(euler.yaw, M.clamp(euler.pitch, -0.35, 0.35), 0);
-        sim.quat = M.quatSlerp(sim.quat, uprightQ, Math.min(1, dt * 14));
+      sim.omegaBody.y *= Math.exp(-8.0 * dt);
+      if (Math.abs(euler.roll) > 0.005 || Math.abs(euler.pitch) > 0.06) {
+        const uprightQ = M.quatFromEulerZYX(euler.yaw, M.clamp(euler.pitch, -0.06, 0.06), 0);
+        sim.quat = M.quatSlerp(sim.quat, uprightQ, Math.min(1, dt * 16));
       }
     } else if (Math.abs(sim.rollDeg) > 68) {
       sim.rollover = true;
@@ -1797,9 +1798,9 @@
       sim.accumulator -= FIXED_DT;
     }
     if (sim.spec && sim.spec.isMotorcycle) {
-      const spdFactor = M.smoothstep(1.2, 7.5, Math.abs(sim.speedMps || 0));
-      const tgtLean = M.clamp(-(sim.gForceLat || 0) * 0.44 * spdFactor, -0.46, 0.46);
-      sim.motoLeanRad = M.lerp(sim.motoLeanRad || 0, tgtLean, Math.min(1, frameDtSec * 8.5));
+      const spdFactor = M.smoothstep(1.5, 8.5, Math.abs(sim.speedMps || 0));
+      const tgtLean = M.clamp(-(sim.gForceLat || 0) * 0.24 * spdFactor, -0.24, 0.24);
+      sim.motoLeanRad = M.lerp(sim.motoLeanRad || 0, tgtLean, Math.min(1, frameDtSec * 5.0));
     } else {
       sim.motoLeanRad = 0;
     }

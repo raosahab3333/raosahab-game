@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+## v216 — Bullet 350 Smooth Car-Like Handling, Anti-Bounce Suspension & Default AUTO
+- `src/vehicles.js` (`VEHICLES.re_bullet_350`):
+  - Changed `drivetrain.transmissionType` to `"torque_converter_auto"` with tuned `torqueConverter` (`stallSpeedRpm: 1900`, `stallTorqueRatio: 1.35`, `lockupMinRpm: 1550`, `lockupMinGear: 2`) so Bullet 350 spawns in **AUTOMATIC** by default (manual mode remains toggleable).
+  - Eliminated suspension & tyre bouncing (`springRateNPerM`: `12500` front / `13800` rear, `slowBump/Rebound`: `1350/1750` front & `1450/1880` rear, `antiDive/antiSquat: 0.72`, `tires.verticalStiffnessNPerM`: `42000/46000`, `verticalDamping`: `880/950`).
+  - Tuned easy, stable, car-like chassis & steering (`massKg: 265`, `inertia: { x: 140, y: 260, z: 320 }`, `maxWheelAngleDeg: 28`, `steeringRatio: 1.35`, `casterTrailM: 0.115`, `brakes: 620/480 Nm`).
+- `src/physics.js` (`isMotorcycle`): Added pitch-rate damping (`exp(-8.0 * dt)`) and `±0.06 rad` pitch clamp to prevent wheelies/nose-dives, plus gentler cornering lean (`±0.24 rad`, `5.0/s` smooth lerp).
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"216"`.
+
 ## v215 — Bullet 350 Complete Front/Rear Hub Restoration & Tuned Fitment
 - `src/vehicle_models.js`: Restored the missing center hub, spoke, and brake-rotor triangles (`R <= 0.268`) from `prim 1` alongside `prim 0` (eliminating the broken/hollow front hub center) and applied tuned Studio wheel positions/scales (`Y=0.028, Z=0.124`, `Front=(Z:-0.724, Y:0.024, S:1.035)`, `Rear=(Z:0.699, Y:0.008, S:1.050)`).
 - `src/vehicles.js`: Updated `VEHICLES.re_bullet_350` `wheelbase` (`1.423 m`) and `frontWeightBias` (`0.508784`) to match `-0.724` front / `+0.699` rear axles.
