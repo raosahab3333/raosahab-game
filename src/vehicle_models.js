@@ -9102,7 +9102,7 @@
     const len = spec.style.length;
 
     const bodyTiltGroup = new THREE.Group();
-    bodyTiltGroup.position.set(0, -0.072, 0);
+    bodyTiltGroup.position.set(0, -0.110, 0);
     carRoot.add(bodyTiltGroup);
 
     const corners = [0, 1, 2, 3].map(() => ({
@@ -9296,6 +9296,8 @@
               if (!obj.isMesh || !obj.material) return;
               obj.castShadow = false;
               obj.receiveShadow = false;
+              if (Array.isArray(obj.material)) obj.material = obj.material.map((m) => handleMat(obj, m, "wheel"));
+              else obj.material = handleMat(obj, obj.material, "wheel");
               return;
             }
             const nm = (obj.name || "").toLowerCase();
@@ -9322,10 +9324,12 @@
 
           const mountWheel = (wNode, idx) => {
             if (!wNode) return;
+            const origSignX = wNode.scale.x < 0 ? -1 : 1;
+            const wScale = 1.025;
             if (wNode.parent) wNode.parent.remove(wNode);
             wNode.position.set(0, 0, 0);
             wNode.rotation.set(0, 0, 0);
-            wNode.scale.set(1, 1, 1);
+            wNode.scale.set(origSignX * wScale, wScale, wScale);
             let minX = 1e9, maxX = -1e9;
             wNode.traverse((o) => {
               if (o.isMesh && o.geometry) {
@@ -9336,7 +9340,7 @@
                 }
               }
             });
-            if (minX < maxX) wNode.position.x = -((minX + maxX) * 0.5);
+            if (minX < maxX) wNode.position.x = -((minX + maxX) * 0.5) * (origSignX * wScale);
             corners[idx].spinGroup.add(wNode);
           };
           mountWheel(wLF, 0);

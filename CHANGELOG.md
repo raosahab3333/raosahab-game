@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## v230 — Ford Endeavour Studio Wheel Offsets & Right-Side Alloy Fix
+- `src/vehicles.js`: Updated `VEHICLES.ford_endeavour` wheelbase (`2.837 m`), `frontWeightBias` (`0.52802`, placing front axle at `-1.498 m` and rear axle at `+1.339 m`), and `tires.front/rear.radiusM` (`0.405 m` for `1.025x` wheel scale).
+- `src/vehicle_models.js`: Set `bodyTiltGroup.position.y = -0.110`, preserved right-side wheel negative X scale (`scale.x = -1.025` with centered X offset) so right-side alloys face outward cleanly, and applied `handleMat` (`DoubleSide` + `envMap`) to wheel meshes.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"230"`.
+
 ## v229 — Ford Endeavour 3.2L 4x4 AT Integration
 - Added `assets/vehicles/ford_endeavour.glb.gz` (`5,891,690` bytes) compressed from `C:\Users\vy807\OneDrive\Desktop\all cars\endeavor\everest_hi.glb`.
 - `src/vehicles.js`: Added `VEHICLES.ford_endeavour` (3.2L 5-Cyl TDCi `200 PS / 470 Nm`, 6-Spd AT, 4WD, `2831 mm` wheelbase, `1570 mm` track, `0.395 m` tyres, body-on-frame coil suspension).

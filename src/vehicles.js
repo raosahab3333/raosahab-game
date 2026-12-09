@@ -2708,10 +2708,10 @@
       unsprungMassFrontKg: 54,
       unsprungMassRearKg: 60,
       inertia: { x: 1220, y: 4680, z: 4920 },
-      wheelbase: 2.831,
+      wheelbase: 2.837,
       trackFront: 1.570,
       trackRear: 1.570,
-      frontWeightBias: 0.5372,
+      frontWeightBias: 0.52802,
       cgHeight: 0.74,
     },
     aero: {
@@ -2826,7 +2826,7 @@
     tires: {
       compound: "all_terrain",
       front: {
-        radiusM: 0.395,
+        radiusM: 0.405,
         widthM: 0.282,
         verticalStiffnessNPerM: 245000,
         verticalDamping: 580,
@@ -2834,7 +2834,7 @@
         inertiaKgM2: 1.72,
       },
       rear: {
-        radiusM: 0.395,
+        radiusM: 0.405,
         widthM: 0.282,
         verticalStiffnessNPerM: 245000,
         verticalDamping: 580,
