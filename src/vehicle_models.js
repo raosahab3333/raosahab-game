@@ -14,6 +14,7 @@
 
   function setModelLoadStatus(text, pct) {
     if (typeof document === "undefined") return;
+    if (text && text.includes("Sheru")) return;
     const el = document.getElementById("model-loading-pill");
     if (!el) return;
     if (!text) {
@@ -8774,8 +8775,8 @@
             c.spinGroup.add(mount);
           };
 
-          mountMotoWheel(wLF, 0, spec.tires.front.radiusM, 0.2465, spec.tires.front.widthM * 0.5, 0.024, 1.035);
-          mountMotoWheel(wLR, 2, spec.tires.rear.radiusM, 0.2495, spec.tires.rear.widthM * 0.5, 0.008, 1.050);
+          mountMotoWheel(wLF, 0, spec.tires.front.radiusM, 0.2465, spec.tires.front.widthM * 0.5, 0.0, 1.0195);
+          mountMotoWheel(wLR, 2, spec.tires.rear.radiusM, 0.2495, spec.tires.rear.widthM * 0.5, 0.0, 1.0343);
 
           // Bring rear mudguard (bodyshell / bodyshellg) down slightly for realistic factory Bullet 350 tyre clearance
           // while preserving full rear suspension compression travel
@@ -8802,7 +8803,7 @@
             const frontWheelAnchor = new THREE.Object3D();
             steerPivot.add(frontWheelAnchor);
             carRoot.updateMatrixWorld(true);
-            const axleWorld = carRoot.localToWorld(new THREE.Vector3(0, spec.tires.front.radiusM + 0.024, -0.724));
+            const axleWorld = carRoot.localToWorld(new THREE.Vector3(0, spec.tires.front.radiusM, -0.697));
             frontWheelAnchor.position.copy(steerPivot.worldToLocal(axleWorld));
             parts.frontWheelAnchor = frontWheelAnchor;
             parts.steeringWheel = steerPivot;
@@ -8920,7 +8921,7 @@
               const skeleton = new THREE.Skeleton(bones);
               skinned.bind(skeleton);
 
-              const sheruBaseY = -0.65;
+              const sheruBaseY = -0.446;
               let savedRiderY = 0;
               try {
                 const rawSaved = localStorage.getItem("bharatdrive_bullet_rider_y");

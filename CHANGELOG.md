@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v224 — Tuned Bullet 350 & Sheru Bhai Fitment + Silent Rider Load
+- `src/vehicles.js` & `src/vehicle_models.js`: Applied tuned Studio values (`Front Z=-0.697, Y=0.000, Scale=0.985`, `Rear Z=+0.726, Y=0.000, Scale=0.985`, `sheruBaseY=-0.446` matching `RiderY=+0.204`) and suppressed the `"Parsing Sheru Bhai Rider 3D model..."` loading pill notification.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"224"`.
+
 ## v223 — Studio RIDER HEIGHT (Y) Slider for Sheru Bhai
 - `index.html`, `src/main.js`, `src/vehicle_models.js`: Added **RIDER HEIGHT (Y)** slider (`-0.250 m` to `+0.250 m`, `0.002 m` step) in Developer Studio for Bullet 350, applying vertical offset instantly to `sheruMount.position.y`, re-solving handlebar arm IK, and persisting across refreshes via `localStorage.bharatdrive_bullet_rider_y`.
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"223"`.
