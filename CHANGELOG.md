@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v249 — Fortuner Legender Complete Old Fortuner Interior Fix
+- `src/vehicle_models.js`: Hid Legender's remaining mixed cabin modules (`mic_p` dashboard/console/cluster, `misc_f` seats/floor console) and expanded `toyota_fortuner_2021` interior filter (`plastic_1`, `decal_int`, `acnt_int`, `seatbelt`, `pedals`, `roof`, `knobs`, `mirror`, `fl_door`, `rf_door`, `rl_door`, `rr_door`, `dash`) so the complete original Fortuner interior (door cards, pedals, roof, mirrors, seats, dashboard, steering, gauges, infotainment) renders cleanly with zero Legender mixing.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"249"`.
+
 ## v248 — Fortuner Legender Full Old Fortuner RHD Interior Swap
 - `src/vehicle_models.js`: Replaced Legender's interior (`dials`, `steeringwheel`, `gps`, `vehicle_interior2`) with the full `toyota_fortuner_2021` RHD interior (`_int` cabin, seats, center console, `STEER_HR` steering wheel, 3D `ARROW_RPM`/`ARROW_SPEED` needles, and `FortunerDisplays` TFT MID + Infotainment), aligned inside Legender's cabin.
 - `src/vehicles.js`: Updated `fortuner_legender.cameraConfig` (`cockpitOffset` & `steeringWheelPos`) to match the RHD Fortuner driver seat.

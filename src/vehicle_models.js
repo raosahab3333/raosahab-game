@@ -2469,7 +2469,7 @@
           };
 
           // Material mapping, exterior/interior classification & draw-call merge buckets
-          const interiorRegex = /(_int\b|\bin_|interior|seat|leather|steer|arrow|panel_console|console|floor|column|stitch|plastic_egg)/i;
+          const interiorRegex = /(_int\b|\bin_|interior|seat|leather|steer|arrow|panel_console|console|floor|column|stitch|plastic_egg|plastic_1|decal_int|acnt_int|seatbelt|pedals|roof|knobs|mirror|fl_door|rf_door|rl_door|rr_door|dash)/i;
           const staticBuckets = new Map();
 
           rawScene.traverse((obj) => {
@@ -9878,7 +9878,8 @@
           nm.startsWith("phys_wheel") || nm.includes("lowlod") || nm.includes("slipstream") ||
           nm.includes("neon_") || nm === "overheat" || nm === "overheat_2" ||
           nm === "dials" || nm === "steeringwheel" || nm === "gps" ||
-          nm === "extra_1" || nm === "extra_2" || nm === "extra_3"
+          nm === "extra_1" || nm === "extra_2" || nm === "extra_3" ||
+          nm === "mic_p" || nm === "misc_f"
         ) {
           obj.visible = false;
           return;
@@ -9978,7 +9979,7 @@
       const fortTrimDarkMat = new THREE.MeshStandardMaterial({
         color: 0x1e242e, metalness: 0.25, roughness: 0.48, envMap: envTex, envMapIntensity: 0.85, side: THREE.FrontSide,
       });
-      const interiorRegex = /(_int\b|\bin_|interior|seat|leather|steer|arrow|panel_console|console|floor|column|stitch|plastic_egg)/i;
+      const interiorRegex = /(_int\b|\bin_|interior|seat|leather|steer|arrow|panel_console|console|floor|column|stitch|plastic_egg|plastic_1|decal_int|acnt_int|seatbelt|pedals|roof|knobs|mirror|fl_door|rf_door|rl_door|rr_door|dash)/i;
       fScene.traverse((obj) => {
         if (!obj.isMesh || !obj.material) return;
         const fnm = obj.name || "";
