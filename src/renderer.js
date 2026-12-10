@@ -324,7 +324,8 @@
     }
     const seatPrefsMap = loadAllSeatPrefs();
     let activeSeatVehicleId = "scorpio_n_z8l_4wd";
-    const seatState = { ...DEFAULT_SEAT, ...(seatPrefsMap[activeSeatVehicleId] || {}) };
+    let activeDefaultSeat = { ...DEFAULT_SEAT };
+    const seatState = { ...activeDefaultSeat, ...(seatPrefsMap[activeSeatVehicleId] || {}) };
 
     const state = {
       renderer,
@@ -497,7 +498,8 @@
       }
       if (spec && spec.id) {
         activeSeatVehicleId = spec.id;
-        Object.assign(seatState, DEFAULT_SEAT, seatPrefsMap[activeSeatVehicleId] || {});
+        activeDefaultSeat = (spec.defaultSeat) ? { ...DEFAULT_SEAT, ...spec.defaultSeat } : { ...DEFAULT_SEAT };
+        Object.assign(seatState, activeDefaultSeat, seatPrefsMap[activeSeatVehicleId] || {});
       }
       state.lastInteriorShown = null;
       state.carParts = ApexSim.VehicleModels.buildVehicleModel(carRoot, spec, assets, () => {
@@ -937,6 +939,8 @@
           if (state.screenFrameCounter % 12 === 1) {
             ApexSim.DefenderDisplays.renderInfotainment(parts, sim);
           }
+        } else if (parts.custom && typeof parts.custom.renderEndeavourCluster === "function") {
+          parts.custom.renderEndeavourCluster(parts, sim, frameDt);
         } else if (parts.custom && parts.custom.isFortunerDisplay && ApexSim.FortunerDisplays) {
           if (state.screenFrameCounter % 4 === 0) {
             ApexSim.FortunerDisplays.renderMid(parts, sim);
@@ -1072,7 +1076,7 @@
     }
 
     function resetSeatPrefs() {
-      Object.assign(seatState, DEFAULT_SEAT);
+      Object.assign(seatState, activeDefaultSeat);
       delete seatPrefsMap[activeSeatVehicleId];
       try {
         global.localStorage.setItem(SEAT_STORAGE, JSON.stringify(seatPrefsMap));

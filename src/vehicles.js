@@ -2684,6 +2684,15 @@
     accentColor: "#38bdf8",
     category: "Body-on-Frame 4WD SUV",
     tollCategory: "car_suv",
+    defaultSeat: {
+      foreAftCm: -18,
+      heightCm: -5,
+      eyeHeightCm: -0.5,
+      tiltDeg: -5.5,
+      fovDeg: 66,
+      shakePct: 35,
+      shakeEnabled: true,
+    },
     dimensions: {
       lengthMm: 4892,
       widthMm: 1860,

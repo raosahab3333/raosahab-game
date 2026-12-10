@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## v235 — Ford Endeavour Default FPP Seat, Live Speedometer & Steering Column Fix
+- `src/vehicles.js` & `src/renderer.js`: Added per-vehicle `defaultSeat` for `ford_endeavour` (`foreAftCm: -18`, `heightCm: -5`, `eyeHeightCm: -0.5`, `tiltDeg: -5.5`, `fovDeg: 66`, `shakePct: 35`, `shakeEnabled: true`).
+- `src/vehicle_models.js` & `src/renderer.js`: Replaced the pink `script_rt_dials_cavalcade` cluster texture on `dials` with a `512x512` live Ford Endeavour Titanium speedometer (`0–220 km/h`, ice-blue ring, red needle, digital speed & gear readout) driven by `sim.speedKmh` and `sim.drivetrain.gear`; aligned `steeringwheel` pivot to the real `19.09°` column pitch (`-0.3332 rad`) with `steeringDir = 1`.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"235"`.
+
 ## v234 — Ford Endeavour Final Studio Body & Wheel Offsets
 - `src/vehicle_models.js`: Set `bodyTiltGroup.position.set(0, -0.096, 0.195)`, front wheel `spinGroup.position.y = -0.012` with `1.030125x` scale (`1.025 * 1.005`), and rear wheel `1.03525x` scale (`1.025 * 1.010`).
 - `src/vehicles.js`: Updated `tires.front.radiusM = 0.407` and `tires.rear.radiusM = 0.409` (`Track = 1.570`).
