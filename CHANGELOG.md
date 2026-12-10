@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v251 — Fortuner Legender Cockpit Steering Wheel + Cluster Upgrade
+- `src/vehicle_models.js`: Kept the original Legender dashboard, seats, infotainment (`gps`), door panels, and materials intact; hid Legender's `steeringwheel` and replaced it with the complete original `toyota_fortuner_2021` steering wheel (`STEER_HR` hub, chrome Toyota logo, spokes, buttons, leather rim, excluding static `STEERING_COLUMN_MESH`) scaled, centered, tilted, and wired to `parts.steeringWheel` alongside the Fortuner instrument cluster.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"251"`.
+
 ## v250 — Fortuner Legender Original Interior + Fortuner Speedometer Only
 - `src/vehicle_models.js`: Restored the complete original `fortuner_legender.glb` interior (`mic_p`, `misc_f`, `steeringwheel`, `gps`, `vehicle_interior2`, seats, door panels, console, mirrors), wired Legender's original `steeringwheel` to `parts.steeringWheel`, hid only Legender's static `dials`, and mounted ONLY the working `toyota_fortuner_2021` instrument cluster (`PANEL_CONSOLE_MESH`, `ARROW_RPM`, `ARROW_SPEED`, `ARROW_FUEL`, and `FortunerDisplays` central MID) scaled and aligned into Legender's `dials` housing.
 - `src/vehicles.js`: Aligned `fortuner_legender.cameraConfig` (`cockpitOffset` & `steeringWheelPos`) to Legender's original LHD driver seat.

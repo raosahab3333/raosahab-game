@@ -9892,7 +9892,7 @@
         if (
           nm.startsWith("phys_wheel") || nm.includes("lowlod") || nm.includes("slipstream") ||
           nm.includes("neon_") || nm === "overheat" || nm === "overheat_2" ||
-          nm === "dials" ||
+          nm === "dials" || nm === "steeringwheel" ||
           nm === "extra_1" || nm === "extra_2" || nm === "extra_3"
         ) {
           obj.visible = false;
@@ -9953,25 +9953,7 @@
       rp.scale.set(0.64, 0.96, 1);
       rawScene.add(rp);
 
-      // Wire Legender's original steering wheel pivot
-      const legSteer = findExact("steeringwheel");
-      if (legSteer && legSteer.parent) {
-        legSteer.updateMatrixWorld(true);
-        const sParent = legSteer.parent;
-        const sBox = new THREE.Box3().setFromObject(legSteer);
-        const sCenterW = sBox.getCenter(new THREE.Vector3());
-        const steerPivot = new THREE.Group();
-        steerPivot.position.copy(sParent.worldToLocal(sCenterW.clone()));
-        // Tilt axis ~18 deg up toward driver (-Z forward, +Y up)
-        steerPivot.rotation.x = 0.32;
-        sParent.add(steerPivot);
-        steerPivot.attach(legSteer);
-        parts.steeringWheel = steerPivot;
-        parts.steeringAxis = "z";
-        parts.steeringDir = -1;
-      }
-
-      // Mount ONLY the working Fortuner 2021 instrument cluster inside Legender's dials slot
+      // Mount ONLY the working Fortuner 2021 instrument cluster & steering wheel inside Legender cockpit
       const fScene = fortGltf.scene;
       fScene.updateMatrixWorld(true);
       const fWLF = fScene.getObjectByName("WHEEL_LF");
@@ -9992,6 +9974,79 @@
       const fScale = 1.8422 / Math.max(0.1, fSizeRaw.y);
       fRotWrap.scale.setScalar(fScale);
       fRotWrap.updateMatrixWorld(true);
+
+      // Replace Legender steeringwheel with complete original Fortuner STEER_HR (hub, logo, spokes, buttons)
+      const legSteer = findExact("steeringwheel");
+      const legSteerBox = new THREE.Box3();
+      if (legSteer) {
+        const prevSteerVis = legSteer.visible;
+        legSteer.visible = true;
+        rawScene.updateMatrixWorld(true);
+        legSteerBox.setFromObject(legSteer);
+        legSteer.visible = prevSteerVis;
+      } else {
+        legSteerBox.set(new THREE.Vector3(-0.511, 0.270, -0.658), new THREE.Vector3(-0.197, 0.604, -0.515));
+      }
+      const fortSteer = fScene.getObjectByName("STEER_HR");
+      if (fortSteer) {
+        const fortChromeMat = new THREE.MeshStandardMaterial({
+          color: 0xe2e8f0, metalness: 0.78, roughness: 0.18, envMap: envTex, envMapIntensity: 1.45, side: THREE.DoubleSide,
+        });
+        const colMeshes = [];
+        fortSteer.traverse((sub) => {
+          if (sub.isMesh) {
+            if ((sub.name || "").toLowerCase().includes("steering_column")) {
+              colMeshes.push(sub);
+              return;
+            }
+            sub.castShadow = false;
+            sub.receiveShadow = false;
+            const fm = sub.material;
+            if (fm) {
+              const fmName = (fm.name || "").toLowerCase();
+              if (fmName === "chrome" || fmName === "chrome_only" || fmName === "chrome_int") {
+                sub.material = fortChromeMat;
+              } else {
+                fm.side = THREE.DoubleSide;
+                if (envTex) { fm.envMap = envTex; fm.envMapIntensity = 0.55; }
+              }
+            }
+            interiorMeshes.push(sub);
+          }
+        });
+        for (const cm of colMeshes) {
+          if (cm.parent) cm.parent.remove(cm);
+        }
+        fortSteer.updateMatrixWorld(true);
+        const fSteerBox = new THREE.Box3().setFromObject(fortSteer);
+        const fSteerCenterW = fSteerBox.getCenter(new THREE.Vector3());
+        const fSteerSize = fSteerBox.getSize(new THREE.Vector3());
+        const lSteerCenterW = legSteerBox.getCenter(new THREE.Vector3());
+        const lSteerSize = legSteerBox.getSize(new THREE.Vector3());
+        const steerFitScale = Math.min(
+          lSteerSize.x / Math.max(0.05, fSteerSize.x),
+          lSteerSize.y / Math.max(0.05, fSteerSize.y)
+        );
+        const sQuatW = fortSteer.getWorldQuaternion(new THREE.Quaternion());
+        const rawQuatW = rawScene.getWorldQuaternion(new THREE.Quaternion());
+        const steerPivot = new THREE.Group();
+        rawScene.updateMatrixWorld(true);
+        steerPivot.position.copy(rawScene.worldToLocal(lSteerCenterW.clone()));
+        steerPivot.quaternion.copy(rawQuatW.clone().invert().multiply(sQuatW));
+        rawScene.add(steerPivot);
+        steerPivot.updateMatrixWorld(true);
+        const steerHolder = new THREE.Group();
+        steerHolder.scale.setScalar(steerFitScale);
+        steerPivot.add(steerHolder);
+        steerHolder.updateMatrixWorld(true);
+        steerHolder.attach(fortSteer);
+        const fSteerCenterLocal = steerHolder.worldToLocal(fSteerCenterW.clone());
+        fortSteer.position.sub(fSteerCenterLocal);
+        steerHolder.rotation.z = Math.PI;
+        parts.steeringWheel = steerPivot;
+        parts.steeringAxis = "z";
+        parts.steeringDir = -1;
+      }
 
       let midPlane = null;
       if (useFortDisplays) {
