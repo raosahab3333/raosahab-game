@@ -1,5 +1,12 @@
 # CHANGELOG.md
 
+## v246 — Toyota Fortuner Legender 4x4 AT Integration
+- Added `assets/vehicles/fortuner_legender.glb.gz` (`10,798,267` bytes) compressed from `C:\Users\vy807\OneDrive\Desktop\all cars\fotuner legender\waldp_hi.glb`.
+- `src/vehicles.js`: Added `VEHICLES.fortuner_legender` (2.8L 1GD-FTV diesel `204 PS / 500 Nm`, 6-Spd AT, 4WD, `2885 mm` wheelbase, `1563/1579 mm` track, `0.417 m` tyres, Attitude Black `#121419` default).
+- `src/vehicle_models.js`: Added `buildFortunerLegenderModel` with centered 4-wheel rotation & front steering, `19.76°` steering column pivot, live dual-dial Legender cluster (RPM, km/h, gear), headlights, brake/tail/reverse/indicator lights, Attitude Black + custom colour support, and OG IND `"RAO 0001"` front & rear number plates.
+- `src/ui.js`: Added `LEGENDER` selection pill and catalog card.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"246"`.
+
 ## v245 — Shift 2D Steering Wheel Right & Enlarge Slightly
 - `styles.css`: Shifted `#mob-steer-wheel-wrap` right (`margin-left: 18px` landscape, `12px` portrait) and enlarged slightly (`182px` default, `158px` mobile landscape, `154px` portrait).
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"245"`.

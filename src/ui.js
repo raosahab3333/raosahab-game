@@ -356,6 +356,7 @@
           ...(ApexSim.VEHICLES.toyota_innova ? [{ id: "toyota_innova", label: "INNOVA", tag: "2.4L · 150 PS" }] : []),
           ...(ApexSim.VEHICLES.re_bullet_350 ? [{ id: "re_bullet_350", label: "BULLET 350", tag: "349cc · 20.2 PS" }] : []),
           ...(ApexSim.VEHICLES.ford_endeavour ? [{ id: "ford_endeavour", label: "ENDEAVOUR", tag: "4x4 · 200 PS" }] : []),
+          ...(ApexSim.VEHICLES.fortuner_legender ? [{ id: "fortuner_legender", label: "LEGENDER", tag: "4x4 · 204 PS" }] : []),
         ];
         for (const ch of choices) {
           const vSpec = ApexSim.VEHICLES[ch.id];
@@ -452,6 +453,26 @@
         `;
         card.querySelector("button").addEventListener("click", () => {
           if (callbacks.onSelectVehicle) callbacks.onSelectVehicle(fortuner.id);
+        });
+        els.vehicleCatalog.appendChild(card);
+      }
+
+      // Toyota Fortuner Legender Card
+      const legender = ApexSim.VEHICLES.fortuner_legender;
+      if (legender) {
+        const isActive = currentCatalogVehicleId === legender.id;
+        const card = document.createElement("div");
+        card.className = `veh-card ${isActive ? "active" : ""}`;
+        card.innerHTML = `
+          <div class="veh-card-head">
+            <strong>${legender.name}</strong>
+            <button class="veh-eng-btn ${isActive ? "active" : ""}" data-vid="${legender.id}">${isActive ? "ACTIVE" : "SELECT & DRIVE"}</button>
+          </div>
+          <div class="veh-card-sub">${legender.subtitle}</div>
+          <div class="veh-card-meta">Length ${legender.dimensions.lengthMm} mm · Wheelbase ${legender.dimensions.wheelbaseMm} mm · Mass ${legender.chassis.massKg} kg · 6-Spd AT · 4WD</div>
+        `;
+        card.querySelector("button").addEventListener("click", () => {
+          if (callbacks.onSelectVehicle) callbacks.onSelectVehicle(legender.id);
         });
         els.vehicleCatalog.appendChild(card);
       }
