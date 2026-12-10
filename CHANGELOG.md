@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## v241 — Mobile Settings Seat Height Slider & Endeavour Cluster FPS Optimization
+- `index.html` & `src/ui.js`: Added `Driver Seat Height` slider (`#set-seat-height`) inside the Settings modal, synced bidirectionally with `seatState.heightCm` and auto-saved for mobile FPP adjustment.
+- `src/vehicle_models.js`: Downscaled Endeavour `clusterCanvas` from `512x512` to `256x256` (4x less GPU upload), cached the static dial face on an offscreen `bgCanvas`, and throttled `clusterTex.needsUpdate` to `>= 45 ms` (~22 Hz) to eliminate FPP frame drops.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"241"`.
+
 ## v240 — Ford Endeavour Live Speedometer Needle & Engine State Fix
 - `src/vehicle_models.js`: Fixed `engOn` check in `renderEndeavourCluster` from `sim.engineRunning` to `sim.drivetrain.engineRunning` (and always track `Math.abs(sim.speedKmh || 0)`), restoring full `2.2–2.6x` emissive brightness, live speedometer needle sweep, and digital speed/gear/RPM updates in every camera mode.
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"240"`.

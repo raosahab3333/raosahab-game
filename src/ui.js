@@ -94,6 +94,8 @@
       offroadStatus: document.getElementById("offroad-status"),
       seatForeAft: document.getElementById("seat-fore-aft"),
       seatHeight: document.getElementById("seat-height"),
+      setSeatHeight: document.getElementById("set-seat-height"),
+      setSeatHeightVal: document.getElementById("set-seat-height-val"),
       seatEye: document.getElementById("seat-eye"),
       seatTilt: document.getElementById("seat-tilt"),
       seatFov: document.getElementById("seat-fov"),
@@ -707,6 +709,8 @@
       els.seatShake.value = p.shakePct;
       if (els.seatValFore) els.seatValFore.textContent = `${Number(p.foreAftCm).toFixed(1)} cm`;
       if (els.seatValHeight) els.seatValHeight.textContent = `${Number(p.heightCm).toFixed(1)} cm`;
+      if (els.setSeatHeight) els.setSeatHeight.value = p.heightCm;
+      if (els.setSeatHeightVal) els.setSeatHeightVal.textContent = `${Number(p.heightCm).toFixed(1)} cm`;
       if (els.seatValEye) els.seatValEye.textContent = `${Number(p.eyeHeightCm).toFixed(1)} cm`;
       if (els.seatValTilt) els.seatValTilt.textContent = `${Number(p.tiltDeg || 0).toFixed(1)}°`;
       if (els.seatValFov) els.seatValFov.textContent = `${Math.round(p.fovDeg)}°`;
@@ -969,6 +973,13 @@
     };
     bindSeatRange(els.seatForeAft, "foreAftCm");
     bindSeatRange(els.seatHeight, "heightCm");
+    if (els.setSeatHeight) {
+      els.setSeatHeight.addEventListener("input", (e) => {
+        if (callbacks.onSetSeatPrefs) callbacks.onSetSeatPrefs({ heightCm: Number(e.target.value) });
+        if (callbacks.onSaveSeatPrefs) callbacks.onSaveSeatPrefs();
+        syncSeatControls("Saved");
+      });
+    }
     bindSeatRange(els.seatEye, "eyeHeightCm");
     bindSeatRange(els.seatTilt, "tiltDeg");
     bindSeatRange(els.seatFov, "fovDeg");
