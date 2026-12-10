@@ -9716,6 +9716,10 @@
     const shellMeshes = [], glassMeshes = [], interiorMeshes = [];
     const headMats = [], drlMats = [], brakeMats = [], tailMats = [], revMats = [], indLeftMats = [], indRightMats = [];
 
+    const useFortDisplays = !!(ApexSim.FortunerDisplays && ApexSim.FortunerDisplays.createClusterCanvas);
+    const cluster = useFortDisplays ? ApexSim.FortunerDisplays.createClusterCanvas() : null;
+    const infotainment = useFortDisplays ? ApexSim.FortunerDisplays.createInfotainmentCanvas() : null;
+
     let _readyPromise = null;
     const parts = {
       bodyTiltGroup,
@@ -9739,8 +9743,12 @@
       indRightMat: indRightMats,
       steeringWheel: null,
       steeringAxis: "z",
-      steeringDir: 1,
+      steeringDir: -1,
       gearStickGroup: new THREE.Group(),
+      cluster,
+      infotainment,
+      clusterPlane: null,
+      infoPlane: null,
       bodyPaintMat: null,
       readyPromise: () => _readyPromise,
       custom: {},
@@ -9748,379 +9756,343 @@
 
     const loader = new THREE.GLTFLoader();
     setModelLoadStatus("Loading Fortuner Legender 3D model: 0%", 2);
-    _readyPromise = new Promise((resolve, reject) => {
-      loadGlbResilient(
-        loader,
-        "assets/vehicles/fortuner_legender.glb",
-        "Fortuner Legender",
-        28160056,
-        (gltf) => {
-          setModelLoadStatus(null);
-          if (buildGen !== _buildGeneration) { resolve(parts); return; }
-          const rawScene = gltf.scene;
-          bodyTiltGroup.add(rawScene);
-          carRoot.updateMatrixWorld(true);
+    const loadGlbPromise = (url, label, bytes) => new Promise((res, rej) => {
+      loadGlbResilient(loader, url, label, bytes, res, rej);
+    });
+    _readyPromise = Promise.all([
+      loadGlbPromise("assets/vehicles/fortuner_legender.glb", "Fortuner Legender", 28160056),
+      loadGlbPromise("assets/vehicles/toyota_fortuner_2021.glb", "Fortuner Interior", 42570000),
+    ]).then(([gltf, fortGltf]) => {
+      setModelLoadStatus(null);
+      if (buildGen !== _buildGeneration) return parts;
+      const rawScene = gltf.scene;
+      bodyTiltGroup.add(rawScene);
+      carRoot.updateMatrixWorld(true);
 
-          const findExact = (name) => {
-            let found = null;
-            rawScene.traverse((o) => {
-              if (!found && (o.name || "").toLowerCase() === name.toLowerCase()) found = o;
-            });
-            return found;
-          };
+      const findExact = (name) => {
+        let found = null;
+        rawScene.traverse((o) => {
+          if (!found && (o.name || "").toLowerCase() === name.toLowerCase()) found = o;
+        });
+        return found;
+      };
 
-          const wLF = findExact("wheel_lf_wheel");
-          const wRF = findExact("wheel_rf_wheel");
-          const wLR = findExact("wheel_lr_wheel");
-          const wRR = findExact("wheel_rr_wheel");
-          const wheelSet = new Set();
-          for (const wn of [wLF, wRF, wLR, wRR]) {
-            if (wn) wn.traverse((o) => wheelSet.add(o));
-          }
+      const wLF = findExact("wheel_lf_wheel");
+      const wRF = findExact("wheel_rf_wheel");
+      const wLR = findExact("wheel_lr_wheel");
+      const wRR = findExact("wheel_rr_wheel");
+      const wheelSet = new Set();
+      for (const wn of [wLF, wRF, wLR, wRR]) {
+        if (wn) wn.traverse((o) => wheelSet.add(o));
+      }
 
-          const envTex = assets && assets.envTex ? assets.envTex : null;
-          const bodyPaintMat = new THREE.MeshPhysicalMaterial({
-            color: new THREE.Color(spec.color || "#121419"),
-            metalness: 0.56,
-            roughness: 0.16,
-            clearcoat: 1.0,
-            clearcoatRoughness: 0.045,
-            envMap: envTex,
-            envMapIntensity: 1.48,
-            side: THREE.DoubleSide,
-          });
-          bodyPaintMat.userData = { scorpioS11DeepGlossBlack: true };
-          const glassExtMat = new THREE.MeshPhysicalMaterial({
-            color: 0x0e1722, metalness: 0.08, roughness: 0.06,
-            transparent: true, opacity: 0.42, envMap: envTex, envMapIntensity: 1.5, side: THREE.DoubleSide,
-          });
-          const glassFrontMat = new THREE.MeshPhysicalMaterial({
-            color: 0x162230, metalness: 0.05, roughness: 0.05,
-            transparent: true, opacity: 0.24, envMap: envTex, envMapIntensity: 1.3, side: THREE.DoubleSide,
-          });
-          const makeLightClone = (origMat, hex, baseHex) => {
-            const cm = origMat.clone();
-            cm.vertexColors = false;
-            if (cm.map) cm.emissiveMap = cm.map;
-            if (baseHex !== undefined) cm.color.setHex(baseHex);
-            cm.emissive = new THREE.Color(hex);
-            cm.emissiveIntensity = 0;
-            cm.roughness = 0.18;
-            cm.metalness = 0.20;
-            cm.side = THREE.DoubleSide;
-            return cm;
-          };
+      const envTex = assets && assets.envTex ? assets.envTex : null;
+      const bodyPaintMat = new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color(spec.color || "#121419"),
+        metalness: 0.56,
+        roughness: 0.16,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.045,
+        envMap: envTex,
+        envMapIntensity: 1.48,
+        side: THREE.DoubleSide,
+      });
+      bodyPaintMat.userData = { scorpioS11DeepGlossBlack: true };
+      const glassExtMat = new THREE.MeshPhysicalMaterial({
+        color: 0x0e1722, metalness: 0.08, roughness: 0.06,
+        transparent: true, opacity: 0.42, envMap: envTex, envMapIntensity: 1.5, side: THREE.DoubleSide,
+      });
+      const glassFrontMat = new THREE.MeshPhysicalMaterial({
+        color: 0x162230, metalness: 0.05, roughness: 0.05,
+        transparent: true, opacity: 0.24, envMap: envTex, envMapIntensity: 1.3, side: THREE.DoubleSide,
+      });
+      const makeLightClone = (origMat, hex, baseHex) => {
+        const cm = origMat.clone();
+        cm.vertexColors = false;
+        if (cm.map) cm.emissiveMap = cm.map;
+        if (baseHex !== undefined) cm.color.setHex(baseHex);
+        cm.emissive = new THREE.Color(hex);
+        cm.emissiveIntensity = 0;
+        cm.roughness = 0.18;
+        cm.metalness = 0.20;
+        cm.side = THREE.DoubleSide;
+        return cm;
+      };
 
-          const handleMat = (obj, m, pName) => {
-            const mName = (m.name || "").toLowerCase();
-            if (mName === "vehicle_paint1") return bodyPaintMat;
-            if (mName === "vehicle_licenseplate") return new THREE.MeshBasicMaterial({ visible: false });
-            if (mName === "vehicle_vehglass" || mName === "vehicle_vehglass_inner") {
-              const g = (pName === "windscreen" || pName.startsWith("window_")) ? glassFrontMat : glassExtMat;
-              glassMeshes.push(obj);
-              return g;
-            }
-            if (mName === "vehicle_lightsemissive") {
-              if (pName.startsWith("headlight")) { const lm = makeLightClone(m, 0xfff4d6); headMats.push(lm); return lm; }
-              if (pName.startsWith("brakelight")) { const lm = makeLightClone(m, 0xe60000, 0x990c12); brakeMats.push(lm); return lm; }
-              if (pName.startsWith("taillight")) { const lm = makeLightClone(m, 0xe60000, 0x990c12); tailMats.push(lm); brakeMats.push(lm); return lm; }
-              if (pName.startsWith("reversinglight")) { const lm = makeLightClone(m, 0xffffff, 0xcbd5e1); revMats.push(lm); return lm; }
-              if (pName.startsWith("indicator_l")) { const lm = makeLightClone(m, 0xff9800, 0xb45309); indLeftMats.push(lm); return lm; }
-              if (pName.startsWith("indicator_r")) { const lm = makeLightClone(m, 0xff9800, 0xb45309); indRightMats.push(lm); return lm; }
-            }
-            if (mName === "vehicle_dash_emissive") {
-              m.color.setHex(0x111827);
-              m.emissive = new THREE.Color(0x000000);
-              m.emissiveIntensity = 0;
-              return m;
-            }
-            if (!m.map) {
-              if (mName === "vehicle_detail2") {
-                const dm = new THREE.MeshPhysicalMaterial({
-                  color: 0x111419, metalness: 0.45, roughness: 0.18, clearcoat: 0.90, clearcoatRoughness: 0.06,
-                  envMap: envTex, envMapIntensity: 1.35, side: THREE.DoubleSide,
-                });
-                return dm;
-              }
-              if (mName === "vehicle_mesh") {
-                m.color.setHex(0x1a1e26);
-                m.metalness = 0.35;
-                m.roughness = 0.55;
-              } else if (mName === "vehicle_interior2") {
-                m.color.setHex(0x181c24);
-                m.metalness = 0.08;
-                m.roughness = 0.72;
-              }
-            }
-            if (m.roughness !== undefined) {
-              m.vertexColors = false;
-              if (envTex) { m.envMap = envTex; m.envMapIntensity = 1.05; }
-              m.side = THREE.DoubleSide;
-              m.needsUpdate = true;
-            }
-            return m;
-          };
-
-          // Wide 256x128 Fortuner Legender Dual-Dial Cluster (cached bg + throttled GPU upload)
-          const clusterCanvas = document.createElement("canvas");
-          clusterCanvas.width = 256;
-          clusterCanvas.height = 128;
-          const clusterCtx = clusterCanvas.getContext("2d");
-          const bgCanvas = document.createElement("canvas");
-          bgCanvas.width = 256;
-          bgCanvas.height = 128;
-          const bgCtx = bgCanvas.getContext("2d");
-          let bgEng = null, bgHl = null;
-          const drawDialBg = (cx, cy, r, maxVal, stepMajor, redStart, engOn, hlOn) => {
-            bgCtx.beginPath();
-            bgCtx.arc(cx, cy, r, 0, Math.PI * 2);
-            bgCtx.fillStyle = "#080d18";
-            bgCtx.fill();
-            bgCtx.lineWidth = 3;
-            bgCtx.strokeStyle = engOn ? (hlOn ? "#60a5fa" : "#38bdf8") : "#334155";
-            bgCtx.stroke();
-            const startAng = Math.PI * 0.75, sweepAng = Math.PI * 1.5;
-            for (let i = 0; i <= maxVal; i += stepMajor / 2) {
-              const frac = i / maxVal;
-              const ang = startAng + frac * sweepAng;
-              const isMaj = (i % stepMajor === 0);
-              const isRed = redStart !== null && i >= redStart;
-              bgCtx.beginPath();
-              bgCtx.moveTo(cx + Math.cos(ang) * (r - 4), cy + Math.sin(ang) * (r - 4));
-              bgCtx.lineTo(cx + Math.cos(ang) * (r - (isMaj ? 11 : 7)), cy + Math.sin(ang) * (r - (isMaj ? 11 : 7)));
-              bgCtx.lineWidth = isMaj ? 2 : 1;
-              bgCtx.strokeStyle = engOn ? (isRed ? "#ef4444" : "#ffffff") : "#475569";
-              bgCtx.stroke();
-              if (isMaj) {
-                const rt = r - 18;
-                bgCtx.font = "bold 9px system-ui, sans-serif";
-                bgCtx.fillStyle = engOn ? (isRed ? "#fca5a5" : "#ffffff") : "#64748b";
-                bgCtx.textAlign = "center";
-                bgCtx.textBaseline = "middle";
-                bgCtx.fillText(String(i), cx + Math.cos(ang) * rt, cy + Math.sin(ang) * rt);
-              }
-            }
-          };
-          const renderBg = (engOn, hlOn) => {
-            if (bgEng === engOn && bgHl === hlOn) return;
-            bgEng = engOn;
-            bgHl = hlOn;
-            bgCtx.fillStyle = "#05080f";
-            bgCtx.fillRect(0, 0, 256, 128);
-            drawDialBg(48, 64, 42, 6, 1, 4.5, engOn, hlOn);
-            drawDialBg(208, 64, 42, 200, 40, null, engOn, hlOn);
-            bgCtx.fillStyle = "#0b1322";
-            bgCtx.strokeStyle = engOn ? "#38bdf8" : "#1e293b";
-            bgCtx.lineWidth = 1.5;
-            bgCtx.beginPath();
-            bgCtx.roundRect(96, 26, 64, 76, 6);
-            bgCtx.fill();
-            bgCtx.stroke();
-          };
-          const clusterTex = new THREE.CanvasTexture(clusterCanvas);
-          clusterTex.encoding = THREE.sRGBEncoding;
-          clusterTex.generateMipmaps = false;
-          clusterTex.minFilter = THREE.LinearFilter;
-          clusterTex.magFilter = THREE.LinearFilter;
-          const clusterMat = new THREE.MeshStandardMaterial({
-            map: clusterTex,
-            emissive: 0xffffff,
-            emissiveMap: clusterTex,
-            emissiveIntensity: 2.3,
-            roughness: 0.16,
-            metalness: 0.04,
-            toneMapped: false,
-            side: THREE.DoubleSide,
-          });
-          let spdSmooth = 0, rpmSmooth = 0, lastSpd = -1, lastRpm = -1, lastGear = "", lastEng = null, lastHl = null, accumDt = 0;
-          const drawNeedle = (cx, cy, r, frac, engOn) => {
-            const ang = Math.PI * 0.75 + Math.max(0, Math.min(1, frac)) * Math.PI * 1.5;
-            clusterCtx.save();
-            clusterCtx.translate(cx, cy);
-            clusterCtx.rotate(ang);
-            clusterCtx.beginPath();
-            clusterCtx.moveTo(-6, -2.2);
-            clusterCtx.lineTo(r - 5, -0.8);
-            clusterCtx.lineTo(r - 5, 0.8);
-            clusterCtx.lineTo(-6, 2.2);
-            clusterCtx.closePath();
-            clusterCtx.fillStyle = engOn ? "#ff2e2e" : "#7f1d1d";
-            clusterCtx.fill();
-            clusterCtx.restore();
-            clusterCtx.beginPath();
-            clusterCtx.arc(cx, cy, 5, 0, Math.PI * 2);
-            clusterCtx.fillStyle = "#1e293b";
-            clusterCtx.fill();
-          };
-          const drawLegenderCluster = (spdKmh, rpmVal, gearStr, engOn, hlOn) => {
-            renderBg(engOn, hlOn);
-            clusterCtx.drawImage(bgCanvas, 0, 0);
-            if (engOn) {
-              clusterCtx.textAlign = "center";
-              clusterCtx.textBaseline = "middle";
-              clusterCtx.font = "900 20px monospace";
-              clusterCtx.fillStyle = "#ffffff";
-              clusterCtx.fillText(String(Math.round(spdKmh)), 128, 50);
-              clusterCtx.font = "bold 8px sans-serif";
-              clusterCtx.fillStyle = "#93c5fd";
-              clusterCtx.fillText("KM/H", 128, 66);
-              clusterCtx.font = "bold 12px monospace";
-              clusterCtx.fillStyle = "#38bdf8";
-              clusterCtx.fillText(gearStr, 128, 84);
-            }
-            drawNeedle(48, 64, 42, engOn ? rpmVal / 6000 : 0, engOn);
-            drawNeedle(208, 64, 42, engOn ? spdKmh / 200 : 0, engOn);
-            clusterTex.needsUpdate = true;
-          };
-          drawLegenderCluster(0, 720, "D1", true, false);
-
-          parts.bodyPaintMat = bodyPaintMat;
-          parts.custom = {
-            paintMat: bodyPaintMat,
-            stealthMat: bodyPaintMat,
-            envReflectiveMats: [bodyPaintMat],
-            interiorMats: [],
-            clusterMat,
-            renderEndeavourCluster: (_p, sim, dt) => {
-              const engOn = !!(sim && sim.drivetrain && sim.drivetrain.engineRunning);
-              const hlOn = !!(sim && sim.lighting && sim.lighting.headlights > 0);
-              const tgt = Math.abs(sim && sim.speedKmh || 0);
-              const tgtRpm = engOn && sim.drivetrain ? (sim.drivetrain.rpm || 0) : 0;
-              const alpha = 1 - Math.exp(-16 * Math.min(0.05, dt || 0.016));
-              spdSmooth += (tgt - spdSmooth) * alpha;
-              rpmSmooth += (tgtRpm - rpmSmooth) * alpha;
-              const g = sim && sim.drivetrain ? sim.drivetrain.gear : 1;
-              const gMode = sim && sim.drivetrain && sim.drivetrain.mode === "manual" ? "M" : "D";
-              const gearStr = g === 0 ? "N" : (g < 0 ? "R" : `${gMode}${g}`);
-              clusterMat.emissiveIntensity = engOn ? (hlOn ? 2.6 : 2.2) : 0.15;
-              accumDt += (dt || 0.016);
-              if (accumDt >= 0.045 && (Math.abs(spdSmooth - lastSpd) >= 0.35 || Math.abs(rpmSmooth - lastRpm) >= 40 || gearStr !== lastGear || engOn !== lastEng || hlOn !== lastHl)) {
-                accumDt = 0;
-                lastSpd = spdSmooth;
-                lastRpm = rpmSmooth;
-                lastGear = gearStr;
-                lastEng = engOn;
-                lastHl = hlOn;
-                drawLegenderCluster(spdSmooth, rpmSmooth, gearStr, engOn, hlOn);
-              }
-            },
-          };
-
-          rawScene.traverse((obj) => {
-            if (wheelSet.has(obj)) {
-              if (!obj.isMesh || !obj.material) return;
-              obj.castShadow = false;
-              obj.receiveShadow = false;
-              if (Array.isArray(obj.material)) obj.material = obj.material.map((m) => handleMat(obj, m, "wheel"));
-              else obj.material = handleMat(obj, obj.material, "wheel");
-              return;
-            }
-            const nm = (obj.name || "").toLowerCase();
-            if (nm.startsWith("phys_wheel") || nm.includes("lowlod") || nm.includes("slipstream") || nm.includes("neon_") || nm === "overheat" || nm === "overheat_2") {
-              obj.visible = false;
-              return;
-            }
-            if (!obj.isMesh || !obj.material) return;
-            obj.castShadow = false;
-            obj.receiveShadow = false;
-            let pName = nm, cur = obj;
-            while (cur && cur !== rawScene) {
-              const cn = (cur.name || "").toLowerCase();
-              if (
-                cn.startsWith("headlight") || cn.startsWith("brakelight") || cn.startsWith("taillight") ||
-                cn.startsWith("reversinglight") || cn.startsWith("indicator_") || cn === "windscreen" || cn.startsWith("window_")
-              ) { pName = cn; break; }
-              cur = cur.parent;
-            }
-            if (nm === "dials" && obj.geometry) {
-              if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
-              const bb = obj.geometry.boundingBox;
-              if (bb && (bb.max.x - bb.min.x) > 0.10) {
-                if (obj.geometry.attributes.color) obj.geometry.deleteAttribute("color");
-                const posAttr = obj.geometry.attributes.position;
-                const uvAttr = obj.geometry.attributes.uv;
-                if (posAttr && uvAttr) {
-                  const dx = bb.max.x - bb.min.x || 1;
-                  const dy = bb.max.y - bb.min.y || 1;
-                  for (let vi = 0; vi < posAttr.count; vi++) {
-                    uvAttr.setXY(vi, (posAttr.getX(vi) - bb.min.x) / dx, (posAttr.getY(vi) - bb.min.y) / dy);
-                  }
-                  uvAttr.needsUpdate = true;
-                }
-                obj.position.z += 0.005;
-                obj.renderOrder = 2;
-                obj.material = clusterMat;
-                shellMeshes.push(obj);
-                return;
-              }
-            }
-            if (Array.isArray(obj.material)) obj.material = obj.material.map((m) => handleMat(obj, m, pName));
-            else obj.material = handleMat(obj, obj.material, pName);
-            shellMeshes.push(obj);
-          });
-
-          const mountWheel = (wNode, idx) => {
-            if (!wNode) return;
-            const origSignX = wNode.scale.x < 0 ? -1 : 1;
-            const wScale = 1.140;
-            if (wNode.parent) wNode.parent.remove(wNode);
-            wNode.position.set(0, 0, 0);
-            wNode.rotation.set(0, 0, 0);
-            wNode.scale.set(origSignX * wScale, wScale, wScale);
-            corners[idx].spinGroup.position.y = 0.098;
-            let minX = 1e9, maxX = -1e9;
-            wNode.traverse((o) => {
-              if (o.isMesh && o.geometry) {
-                if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
-                if (o.geometry.boundingBox) {
-                  minX = Math.min(minX, o.geometry.boundingBox.min.x);
-                  maxX = Math.max(maxX, o.geometry.boundingBox.max.x);
-                }
-              }
-            });
-            if (minX < maxX) wNode.position.x = -((minX + maxX) * 0.5) * (origSignX * wScale);
-            corners[idx].spinGroup.add(wNode);
-          };
-          mountWheel(wLF, 0);
-          mountWheel(wRF, 1);
-          mountWheel(wLR, 2);
-          mountWheel(wRR, 3);
-
-          const plateAssets = getIndPlateAssets();
-          const fp = new THREE.Mesh(plateAssets.plateGeo, plateAssets.plateMats);
-          fp.position.set(0.0063, -0.1874, -2.592);
-          fp.rotation.y = Math.PI;
-          fp.scale.set(0.64, 0.84, 1);
-          rawScene.add(fp);
-          const rp = new THREE.Mesh(plateAssets.plateGeo, plateAssets.plateMats);
-          rp.position.set(-0.001, 0.3129, 2.389);
-          rp.scale.set(0.64, 0.96, 1);
-          rawScene.add(rp);
-
-          const sw = findExact("steeringwheel");
-          if (sw && sw.parent) {
-            const sParent = sw.parent;
-            const swTilt = new THREE.Group();
-            swTilt.position.set(-0.3537, 0.4365, -0.5862);
-            swTilt.rotation.x = -0.3449;
-            const swSpin = new THREE.Group();
-            swTilt.add(swSpin);
-            sParent.add(swTilt);
-            swSpin.attach(sw);
-            parts.steeringWheel = swSpin;
-            parts.steeringAxis = "z";
-            parts.steeringDir = 1;
-          }
-
-          if (typeof onReady === "function") onReady(parts);
-          resolve(parts);
-        },
-        (err) => {
-          setModelLoadStatus("Failed to load Fortuner Legender 3D model — please refresh", 100);
-          console.error("Failed to load fortuner_legender.glb:", err);
-          reject(err);
+      const hideMat = new THREE.MeshBasicMaterial({ visible: false });
+      const handleMat = (obj, m, pName) => {
+        const mName = (m.name || "").toLowerCase();
+        if (mName === "vehicle_paint1") return bodyPaintMat;
+        if (mName === "vehicle_licenseplate" || mName === "vehicle_interior2" || mName === "vehicle_dash_emissive") return hideMat;
+        if (mName === "vehicle_vehglass" || mName === "vehicle_vehglass_inner") {
+          const g = (pName === "windscreen" || pName.startsWith("window_")) ? glassFrontMat : glassExtMat;
+          glassMeshes.push(obj);
+          return g;
         }
-      );
+        if (mName === "vehicle_lightsemissive") {
+          if (pName.startsWith("headlight")) { const lm = makeLightClone(m, 0xfff4d6); headMats.push(lm); return lm; }
+          if (pName.startsWith("brakelight")) { const lm = makeLightClone(m, 0xe60000, 0x990c12); brakeMats.push(lm); return lm; }
+          if (pName.startsWith("taillight")) { const lm = makeLightClone(m, 0xe60000, 0x990c12); tailMats.push(lm); brakeMats.push(lm); return lm; }
+          if (pName.startsWith("reversinglight")) { const lm = makeLightClone(m, 0xffffff, 0xcbd5e1); revMats.push(lm); return lm; }
+          if (pName.startsWith("indicator_l")) { const lm = makeLightClone(m, 0xff9800, 0xb45309); indLeftMats.push(lm); return lm; }
+          if (pName.startsWith("indicator_r")) { const lm = makeLightClone(m, 0xff9800, 0xb45309); indRightMats.push(lm); return lm; }
+        }
+        if (!m.map) {
+          if (mName === "vehicle_detail2") {
+            return new THREE.MeshPhysicalMaterial({
+              color: 0x111419, metalness: 0.45, roughness: 0.18, clearcoat: 0.90, clearcoatRoughness: 0.06,
+              envMap: envTex, envMapIntensity: 1.35, side: THREE.DoubleSide,
+            });
+          }
+          if (mName === "vehicle_mesh") { m.color.setHex(0x1a1e26); m.metalness = 0.35; m.roughness = 0.55; }
+        }
+        if (m.roughness !== undefined) {
+          m.vertexColors = false;
+          if (envTex) { m.envMap = envTex; m.envMapIntensity = 1.05; }
+          m.side = THREE.DoubleSide;
+          m.needsUpdate = true;
+        }
+        return m;
+      };
+
+      const interiorMats = [];
+      parts.bodyPaintMat = bodyPaintMat;
+      parts.custom = {
+        paintMat: bodyPaintMat,
+        stealthMat: bodyPaintMat,
+        envReflectiveMats: [bodyPaintMat],
+        interiorMats,
+      };
+
+      rawScene.traverse((obj) => {
+        if (wheelSet.has(obj)) {
+          if (!obj.isMesh || !obj.material) return;
+          obj.castShadow = false;
+          obj.receiveShadow = false;
+          if (Array.isArray(obj.material)) obj.material = obj.material.map((m) => handleMat(obj, m, "wheel"));
+          else obj.material = handleMat(obj, obj.material, "wheel");
+          return;
+        }
+        const nm = (obj.name || "").toLowerCase();
+        if (
+          nm.startsWith("phys_wheel") || nm.includes("lowlod") || nm.includes("slipstream") ||
+          nm.includes("neon_") || nm === "overheat" || nm === "overheat_2" ||
+          nm === "dials" || nm === "steeringwheel" || nm === "gps" ||
+          nm === "extra_1" || nm === "extra_2" || nm === "extra_3"
+        ) {
+          obj.visible = false;
+          return;
+        }
+        if (!obj.isMesh || !obj.material) return;
+        obj.castShadow = false;
+        obj.receiveShadow = false;
+        let pName = nm, cur = obj;
+        while (cur && cur !== rawScene) {
+          const cn = (cur.name || "").toLowerCase();
+          if (
+            cn.startsWith("headlight") || cn.startsWith("brakelight") || cn.startsWith("taillight") ||
+            cn.startsWith("reversinglight") || cn.startsWith("indicator_") || cn === "windscreen" || cn.startsWith("window_")
+          ) { pName = cn; break; }
+          cur = cur.parent;
+        }
+        if (Array.isArray(obj.material)) obj.material = obj.material.map((m) => handleMat(obj, m, pName));
+        else obj.material = handleMat(obj, obj.material, pName);
+        shellMeshes.push(obj);
+      });
+
+      const mountWheel = (wNode, idx) => {
+        if (!wNode) return;
+        const origSignX = wNode.scale.x < 0 ? -1 : 1;
+        const wScale = 1.140;
+        if (wNode.parent) wNode.parent.remove(wNode);
+        wNode.position.set(0, 0, 0);
+        wNode.rotation.set(0, 0, 0);
+        wNode.scale.set(origSignX * wScale, wScale, wScale);
+        corners[idx].spinGroup.position.y = 0.098;
+        let minX = 1e9, maxX = -1e9;
+        wNode.traverse((o) => {
+          if (o.isMesh && o.geometry) {
+            if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+            if (o.geometry.boundingBox) {
+              minX = Math.min(minX, o.geometry.boundingBox.min.x);
+              maxX = Math.max(maxX, o.geometry.boundingBox.max.x);
+            }
+          }
+        });
+        if (minX < maxX) wNode.position.x = -((minX + maxX) * 0.5) * (origSignX * wScale);
+        corners[idx].spinGroup.add(wNode);
+      };
+      mountWheel(wLF, 0);
+      mountWheel(wRF, 1);
+      mountWheel(wLR, 2);
+      mountWheel(wRR, 3);
+
+      const plateAssets = getIndPlateAssets();
+      const fp = new THREE.Mesh(plateAssets.plateGeo, plateAssets.plateMats);
+      fp.position.set(0.0063, -0.1874, -2.592);
+      fp.rotation.y = Math.PI;
+      fp.scale.set(0.64, 0.84, 1);
+      rawScene.add(fp);
+      const rp = new THREE.Mesh(plateAssets.plateGeo, plateAssets.plateMats);
+      rp.position.set(-0.001, 0.3129, 2.389);
+      rp.scale.set(0.64, 0.96, 1);
+      rawScene.add(rp);
+
+      // Mount full RHD Toyota Fortuner 2021 interior inside Legender cabin
+      const fScene = fortGltf.scene;
+      fScene.updateMatrixWorld(true);
+      const fWLF = fScene.getObjectByName("WHEEL_LF");
+      const fWRF = fScene.getObjectByName("WHEEL_RF");
+      const fWLR = fScene.getObjectByName("WHEEL_LR");
+      const fpLF = new THREE.Vector3(), fpRF = new THREE.Vector3(), fpLR = new THREE.Vector3();
+      if (fWLF) fWLF.getWorldPosition(fpLF);
+      if (fWLR) fWLR.getWorldPosition(fpLR);
+      let fRotY = 0;
+      if (fWLF && fWLR) {
+        fRotY = Math.PI - Math.atan2(fpLF.x - fpLR.x, fpLF.z - fpLR.z);
+      }
+      const fRotWrap = new THREE.Group();
+      fRotWrap.rotation.y = fRotY;
+      fRotWrap.add(fScene);
+      fRotWrap.updateMatrixWorld(true);
+      const fBoxRaw = new THREE.Box3().setFromObject(fRotWrap);
+      const fSizeRaw = new THREE.Vector3();
+      fBoxRaw.getSize(fSizeRaw);
+      const fScale = 1.8422 / Math.max(0.1, fSizeRaw.y);
+      fRotWrap.scale.setScalar(fScale);
+      fRotWrap.updateMatrixWorld(true);
+      const fBoxScaled = new THREE.Box3().setFromObject(fRotWrap);
+      if (fWLF) fWLF.getWorldPosition(fpLF);
+      if (fWRF) fWRF.getWorldPosition(fpRF);
+      const fCenterX = (fWLF && fWRF) ? (fpLF.x + fpRF.x) * 0.5 : (fBoxScaled.min.x + fBoxScaled.max.x) * 0.5;
+      const fAxleZ = fWLF ? fpLF.z : (fBoxScaled.min.z + 0.9);
+      const fPivot = new THREE.Group();
+      fPivot.add(fRotWrap);
+      fPivot.position.set(-fCenterX, -fBoxScaled.min.y - cgH - 0.223, (-b - fAxleZ) - 0.120);
+      bodyTiltGroup.add(fPivot);
+      carRoot.updateMatrixWorld(true);
+
+      const fortChromeMat = new THREE.MeshStandardMaterial({
+        color: 0xe2e8f0, metalness: 0.78, roughness: 0.18, envMap: envTex, envMapIntensity: 1.45, side: THREE.FrontSide,
+      });
+      const fortTrimDarkMat = new THREE.MeshStandardMaterial({
+        color: 0x1e242e, metalness: 0.25, roughness: 0.48, envMap: envTex, envMapIntensity: 0.85, side: THREE.FrontSide,
+      });
+      const interiorRegex = /(_int\b|\bin_|interior|seat|leather|steer|arrow|panel_console|console|floor|column|stitch|plastic_egg)/i;
+      fScene.traverse((obj) => {
+        if (!obj.isMesh || !obj.material) return;
+        const fnm = obj.name || "";
+        const fmName = (obj.material.name || "").toLowerCase();
+        const foName = fnm.toLowerCase();
+        let isWheelChild = false, isSteerChild = false, isNeedleChild = false;
+        for (let anc = obj; anc; anc = anc.parent) {
+          const an = anc.name || "";
+          if (an.startsWith("WHEEL_")) { isWheelChild = true; break; }
+          if (an === "STEER_HR") { isSteerChild = true; break; }
+          if (an === "ARROW_RPM" || an === "ARROW_SPEED") { isNeedleChild = true; break; }
+        }
+        const isInt = !isWheelChild && fmName !== "carpaint" && fmName !== "windows_glass" && fmName !== "glass_decal" &&
+          fmName !== "v10_symbols" && foName !== "geometrynode_451" && foName !== "geometrynode_667" &&
+          (isSteerChild || isNeedleChild || interiorRegex.test(fnm) || interiorRegex.test(fmName));
+        if (!isInt) {
+          obj.visible = false;
+          return;
+        }
+        obj.castShadow = false;
+        obj.receiveShadow = false;
+        if (fmName === "chrome" || fmName === "chrome_only" || fmName === "chrome_int") obj.material = fortChromeMat;
+        else if (fmName === "black" || fmName === "black_matt" || fmName === "material_4" || fmName === "material_28") obj.material = fortTrimDarkMat;
+        else {
+          obj.material.side = THREE.FrontSide;
+          if (obj.material.color && obj.material.color.r < 0.04 && obj.material.color.g < 0.04 && obj.material.color.b < 0.04) {
+            obj.material.color.setHex(0x232934);
+          }
+        }
+        interiorMeshes.push(obj);
+        if (!interiorMats.includes(obj.material)) interiorMats.push(obj.material);
+      });
+
+      const steerNode = fScene.getObjectByName("STEER_HR");
+      if (steerNode && steerNode.parent) {
+        const sParent = steerNode.parent;
+        const colMeshes = [];
+        steerNode.traverse((sub) => {
+          if (sub.isMesh && (sub.name || "").toLowerCase().includes("steering_column")) colMeshes.push(sub);
+        });
+        for (const cm of colMeshes) { cm.updateMatrixWorld(true); sParent.attach(cm); }
+        steerNode.updateMatrixWorld(true);
+        const sBox = new THREE.Box3().setFromObject(steerNode);
+        const sCenterW = sBox.getCenter(new THREE.Vector3());
+        const sQuatW = steerNode.getWorldQuaternion(new THREE.Quaternion());
+        const sParentQuatW = sParent.getWorldQuaternion(new THREE.Quaternion());
+        const steerPivot = new THREE.Group();
+        steerPivot.position.copy(sParent.worldToLocal(sCenterW.clone()));
+        steerPivot.quaternion.copy(sParentQuatW.invert().multiply(sQuatW));
+        sParent.add(steerPivot);
+        steerPivot.attach(steerNode);
+        parts.steeringWheel = steerPivot;
+        parts.steeringAxis = "z";
+        parts.steeringDir = -1;
+      }
+
+      const makeFortunerNeedlePivot = (arrowName) => {
+        const arrow = fScene.getObjectByName(arrowName);
+        if (!arrow || !arrow.parent) return null;
+        const nParent = arrow.parent;
+        nParent.updateMatrixWorld(true);
+        const aPosW = arrow.getWorldPosition(new THREE.Vector3());
+        const carQuatW = carRoot.getWorldQuaternion(new THREE.Quaternion());
+        const pQuatW = nParent.getWorldQuaternion(new THREE.Quaternion());
+        const nWorld = new THREE.Vector3(0, 0.3513, 0.9312).normalize().applyQuaternion(carQuatW);
+        const nLocal = nWorld.clone().applyQuaternion(pQuatW.clone().invert()).normalize();
+        const piv = new THREE.Group();
+        piv.position.copy(nParent.worldToLocal(aPosW.clone()));
+        piv.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), nLocal);
+        nParent.add(piv);
+        piv.attach(arrow);
+        return piv;
+      };
+      const fortunerRpmPivot = makeFortunerNeedlePivot("ARROW_RPM");
+      const fortunerSpeedPivot = makeFortunerNeedlePivot("ARROW_SPEED");
+      if (fortunerRpmPivot || fortunerSpeedPivot) {
+        parts.custom.fortunerNeedles = { rpmPivot: fortunerRpmPivot, speedPivot: fortunerSpeedPivot, rpmSmooth: 0, spdSmooth: 0 };
+      }
+
+      if (useFortDisplays) {
+        const midNrm = new THREE.Vector3(-0.0383, 0.3513, -0.9312).normalize();
+        const midMat = new THREE.MeshStandardMaterial({
+          map: cluster.tex, emissive: 0xffffff, emissiveMap: cluster.tex, emissiveIntensity: 0.92, roughness: 0.16, metalness: 0.04,
+        });
+        const midPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.048, 0.080), midMat);
+        midPlane.position.set(-0.3674, 1.1892, 0.4917).addScaledVector(midNrm, 0.004);
+        midPlane.up.set(0, 1, 0);
+        midPlane.lookAt(midPlane.position.clone().add(midNrm));
+        midPlane.visible = false;
+        fScene.add(midPlane);
+        parts.clusterPlane = midPlane;
+
+        const infoNrm = new THREE.Vector3(0.0, 0.326, -0.945).normalize();
+        const infoMat = new THREE.MeshStandardMaterial({
+          map: infotainment.tex, emissive: 0xffffff, emissiveMap: infotainment.tex, emissiveIntensity: 0.92, roughness: 0.15, metalness: 0.05,
+        });
+        const infoPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.182, 0.122), infoMat);
+        infoPlane.position.set(0.0196, 1.178, 0.328).addScaledVector(infoNrm, 0.005);
+        infoPlane.up.set(0, 1, 0);
+        infoPlane.lookAt(infoPlane.position.clone().add(infoNrm));
+        infoPlane.visible = false;
+        fScene.add(infoPlane);
+        parts.infoPlane = infoPlane;
+        parts.custom.isFortunerDisplay = true;
+        parts.custom.clusterMat = midMat;
+        parts.custom.infoMat = infoMat;
+      }
+
+      if (typeof onReady === "function") onReady(parts);
+      return parts;
+    }).catch((err) => {
+      setModelLoadStatus("Failed to load Fortuner Legender 3D model — please refresh", 100);
+      console.error("Failed to load fortuner_legender:", err);
+      throw err;
     });
     return parts;
   }

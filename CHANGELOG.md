@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## v248 — Fortuner Legender Full Old Fortuner RHD Interior Swap
+- `src/vehicle_models.js`: Replaced Legender's interior (`dials`, `steeringwheel`, `gps`, `vehicle_interior2`) with the full `toyota_fortuner_2021` RHD interior (`_int` cabin, seats, center console, `STEER_HR` steering wheel, 3D `ARROW_RPM`/`ARROW_SPEED` needles, and `FortunerDisplays` TFT MID + Infotainment), aligned inside Legender's cabin.
+- `src/vehicles.js`: Updated `fortuner_legender.cameraConfig` (`cockpitOffset` & `steeringWheelPos`) to match the RHD Fortuner driver seat.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"248"`.
+
 ## v247 — Fortuner Legender Studio Body & Wheel Offsets
 - `src/vehicle_models.js`: Set `bodyTiltGroup.position.set(0, 0.223, 0.120)`, wheel scale `1.140x`, and `spinGroup.position.y = 0.098`.
 - `src/vehicles.js`: Updated `fortuner_legender` `trackRear = 1.563` and `tires.front/rear.radiusM = 0.475`.
