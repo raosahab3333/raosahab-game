@@ -96,6 +96,9 @@
       seatHeight: document.getElementById("seat-height"),
       setSeatHeight: document.getElementById("set-seat-height"),
       setSeatHeightVal: document.getElementById("set-seat-height-val"),
+      setSteerMode: document.getElementById("set-steer-mode"),
+      setWheelSens: document.getElementById("set-wheel-sens"),
+      setWheelSensVal: document.getElementById("set-wheel-sens-val"),
       seatEye: document.getElementById("seat-eye"),
       seatTilt: document.getElementById("seat-tilt"),
       seatFov: document.getElementById("seat-fov"),
@@ -1237,6 +1240,167 @@
     bindHold("mob-brake", "brake");
     bindHold("mob-handbrake", "handbrake");
     bindHold("mob-act-horn", "horn");
+    bindHold("mob-wheel-horn", "horn");
+
+    // 2D Virtual Steering Wheel (multi-touch drag + smooth spring-back + Settings mode)
+    const mobSteerBtns = document.getElementById("mob-steer-btns");
+    const wheelWrap = document.getElementById("mob-steer-wheel-wrap");
+    const wheelSvg = document.getElementById("mob-steer-wheel-svg");
+    const wheelHornBtn = document.getElementById("mob-wheel-horn");
+    const STEER_MODE_KEY = "bharatdrive_mob_steer_mode_v1";
+    const WHEEL_SENS_KEY = "bharatdrive_mob_wheel_sens_v1";
+    let steerMode = "buttons";
+    let wheelSens = 1.0;
+    try {
+      const sm = global.localStorage.getItem(STEER_MODE_KEY);
+      if (sm === "wheel" || sm === "buttons") steerMode = sm;
+      const ws = Number(global.localStorage.getItem(WHEEL_SENS_KEY));
+      if (Number.isFinite(ws) && ws >= 0.5 && ws <= 2.0) wheelSens = ws;
+    } catch (_) {}
+
+    let wheelDeg = 0;
+    let wheelDragging = false;
+    let wheelTouchId = null;
+    let wheelPrevRad = 0;
+    let wheelReturnRaf = 0;
+    let wheelLastTs = 0;
+
+    const updateWheelOutput = () => {
+      if (wheelSvg) wheelSvg.style.transform = `rotate(${wheelDeg.toFixed(2)}deg)`;
+      const norm = Math.max(-1, Math.min(1, (-wheelDeg / 180) * wheelSens));
+      if (callbacks.onTouchSteerAnalog) callbacks.onTouchSteerAnalog(norm);
+    };
+
+    const runSpringReturn = (ts) => {
+      if (wheelDragging) { wheelReturnRaf = 0; return; }
+      const dt = wheelLastTs ? Math.min(0.05, (ts - wheelLastTs) / 1000) : 0.016;
+      wheelLastTs = ts;
+      wheelDeg *= Math.exp(-12 * dt);
+      if (Math.abs(wheelDeg) < 0.4) {
+        wheelDeg = 0;
+        updateWheelOutput();
+        wheelReturnRaf = 0;
+        return;
+      }
+      updateWheelOutput();
+      wheelReturnRaf = requestAnimationFrame(runSpringReturn);
+    };
+
+    const startSpringReturn = () => {
+      if (wheelReturnRaf) cancelAnimationFrame(wheelReturnRaf);
+      wheelLastTs = 0;
+      wheelReturnRaf = requestAnimationFrame(runSpringReturn);
+    };
+
+    const applyMobileSteerMode = (mode) => {
+      steerMode = mode === "wheel" ? "wheel" : "buttons";
+      if (mobSteerBtns) mobSteerBtns.classList.toggle("hidden", steerMode === "wheel");
+      if (wheelWrap) wheelWrap.classList.toggle("hidden", steerMode !== "wheel");
+      if (els.setSteerMode) els.setSteerMode.value = steerMode;
+      wheelDragging = false;
+      wheelTouchId = null;
+      wheelDeg = 0;
+      updateWheelOutput();
+    };
+
+    const applyWheelSens = (v) => {
+      wheelSens = Math.max(0.5, Math.min(2.0, Number(v) || 1.0));
+      if (els.setWheelSens) els.setWheelSens.value = wheelSens.toFixed(1);
+      if (els.setWheelSensVal) els.setWheelSensVal.textContent = `${wheelSens.toFixed(1)}x`;
+    };
+
+    applyMobileSteerMode(steerMode);
+    applyWheelSens(wheelSens);
+
+    if (els.setSteerMode) {
+      els.setSteerMode.addEventListener("change", (e) => {
+        const m = e.target.value;
+        applyMobileSteerMode(m);
+        try { global.localStorage.setItem(STEER_MODE_KEY, steerMode); } catch (_) {}
+      });
+    }
+    if (els.setWheelSens) {
+      els.setWheelSens.addEventListener("input", (e) => {
+        applyWheelSens(e.target.value);
+        try { global.localStorage.setItem(WHEEL_SENS_KEY, wheelSens.toFixed(1)); } catch (_) {}
+      });
+    }
+
+    if (wheelHornBtn) {
+      wheelHornBtn.addEventListener("touchstart", (e) => { e.stopPropagation(); }, { passive: true });
+      wheelHornBtn.addEventListener("mousedown", (e) => { e.stopPropagation(); });
+    }
+
+    if (wheelWrap) {
+      const pointerAngle = (clientX, clientY) => {
+        const r = wheelWrap.getBoundingClientRect();
+        return Math.atan2(clientY - (r.top + r.height * 0.5), clientX - (r.left + r.width * 0.5));
+      };
+      const stepWheelAngle = (clientX, clientY) => {
+        const cur = pointerAngle(clientX, clientY);
+        let d = cur - wheelPrevRad;
+        if (d > Math.PI) d -= Math.PI * 2;
+        if (d < -Math.PI) d += Math.PI * 2;
+        wheelPrevRad = cur;
+        wheelDeg = Math.max(-180, Math.min(180, wheelDeg + (d * 180) / Math.PI));
+        updateWheelOutput();
+      };
+      wheelWrap.addEventListener("touchstart", (e) => {
+        if (e.target && e.target.closest("#mob-wheel-horn")) return;
+        e.preventDefault();
+        if (wheelTouchId !== null) return;
+        const t = e.changedTouches[0];
+        if (!t) return;
+        wheelTouchId = t.identifier;
+        wheelDragging = true;
+        if (wheelReturnRaf) { cancelAnimationFrame(wheelReturnRaf); wheelReturnRaf = 0; }
+        wheelPrevRad = pointerAngle(t.clientX, t.clientY);
+      }, { passive: false });
+      global.addEventListener("touchmove", (e) => {
+        if (!wheelDragging || wheelTouchId === null) return;
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          const t = e.changedTouches[i];
+          if (t.identifier === wheelTouchId) {
+            e.preventDefault();
+            stepWheelAngle(t.clientX, t.clientY);
+            break;
+          }
+        }
+      }, { passive: false });
+      const endWheelTouch = (e) => {
+        if (wheelTouchId === null) return;
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          if (e.changedTouches[i].identifier === wheelTouchId) {
+            wheelTouchId = null;
+            wheelDragging = false;
+            startSpringReturn();
+            break;
+          }
+        }
+      };
+      global.addEventListener("touchend", endWheelTouch, { passive: true });
+      global.addEventListener("touchcancel", endWheelTouch, { passive: true });
+
+      let mouseDrag = false;
+      wheelWrap.addEventListener("mousedown", (e) => {
+        if (e.target && e.target.closest("#mob-wheel-horn")) return;
+        e.preventDefault();
+        mouseDrag = true;
+        wheelDragging = true;
+        if (wheelReturnRaf) { cancelAnimationFrame(wheelReturnRaf); wheelReturnRaf = 0; }
+        wheelPrevRad = pointerAngle(e.clientX, e.clientY);
+      });
+      global.addEventListener("mousemove", (e) => {
+        if (!mouseDrag) return;
+        stepWheelAngle(e.clientX, e.clientY);
+      });
+      global.addEventListener("mouseup", () => {
+        if (!mouseDrag) return;
+        mouseDrag = false;
+        wheelDragging = false;
+        startSpringReturn();
+      });
+    }
 
     const mobEls = {
       fuelVal: document.getElementById("mob-fuel-val"),

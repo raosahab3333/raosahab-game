@@ -3759,3 +3759,90 @@ body.mobile-mode.cinematic-active .cinematic-overlay {
 .sw-update-btn.hidden { display: none !important; }
 
 
+
+
+/* ── 2D Virtual Steering Wheel (Mobile) ─────────────────────────── */
+.mob-steer-wheel-wrap {
+  position: relative;
+  width: 146px;
+  height: 146px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.65));
+}
+.mob-steer-wheel-wrap.hidden {
+  display: none !important;
+}
+.mob-steer-wheel-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  will-change: transform;
+  pointer-events: none;
+}
+.mob-wheel-horn {
+  position: absolute;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  border: 2px solid #94a3b8;
+  background: radial-gradient(circle at 35% 30%, #272c35 0%, #101318 75%, #07090c 100%);
+  box-shadow: inset 0 2px 5px rgba(255, 255, 255, 0.14), 0 3px 10px rgba(0, 0, 0, 0.7);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 2px;
+  cursor: pointer;
+  touch-action: none;
+  color: #f8fafc;
+  transition: transform 0.08s ease, border-color 0.08s ease;
+}
+.mob-wheel-horn.pressed,
+.mob-wheel-horn:active {
+  transform: scale(0.94);
+  border-color: #f97316;
+  box-shadow: inset 0 1px 4px rgba(249, 115, 22, 0.35), 0 0 14px rgba(249, 115, 22, 0.45);
+}
+.mob-wheel-horn .mwh-brand {
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.9px;
+  line-height: 1;
+  color: #f8fafc;
+}
+.mob-wheel-horn .mwh-sub {
+  font-size: 6.5px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  line-height: 1;
+  color: #fb923c;
+}
+@media (max-height: 430px) and (orientation: landscape) {
+  .mob-steer-wheel-wrap {
+    width: 128px;
+    height: 128px;
+  }
+  .mob-wheel-horn {
+    width: 54px;
+    height: 54px;
+  }
+  .mob-wheel-horn .mwh-brand { font-size: 8px; }
+  .mob-wheel-horn .mwh-sub { font-size: 6px; }
+}
+@media (orientation: portrait) {
+  .mob-steer-wheel-wrap {
+    width: 126px;
+    height: 126px;
+  }
+  .mob-wheel-horn {
+    width: 54px;
+    height: 54px;
+  }
+}

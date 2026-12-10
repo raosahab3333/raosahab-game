@@ -817,9 +817,13 @@
           sim.lighting.policeSiren = !sim.lighting.policeSiren;
         }
       },
+      onTouchSteerAnalog(val) {
+        touchState.wheelSteer = Number.isFinite(val) ? Math.max(-1, Math.min(1, val)) : 0;
+      },
       onClearTouchInputs() {
         touchState.left = false;
         touchState.right = false;
+        touchState.wheelSteer = 0;
         touchState.throttle = false;
         touchState.brake = false;
         touchState.handbrake = false;
@@ -1317,6 +1321,10 @@
       let rawSteer =
         (keys[keybinds.steerLeft] || keys["ArrowLeft"] || touchState.left ? 1 : 0) -
         (keys[keybinds.steerRight] || keys["ArrowRight"] || touchState.right ? 1 : 0);
+      const usingWheelTouch = Math.abs(touchState.wheelSteer || 0) > 0.001 && !keys[keybinds.steerLeft] && !keys["ArrowLeft"] && !keys[keybinds.steerRight] && !keys["ArrowRight"];
+      if (usingWheelTouch) {
+        rawSteer = Math.max(-1, Math.min(1, touchState.wheelSteer));
+      }
       const handbrake = keys[keybinds.handbrake] || touchState.handbrake ? 1 : 0;
       const horn = !!keys[keybinds.horn] || touchState.horn;
 
@@ -1364,7 +1372,7 @@
       sim.rawControls.steer = rawSteer;
       sim.rawControls.handbrake = handbrake;
       sim.rawControls.horn = hornOut;
-      sim.rawControls.usingGamepad = usingGamepad;
+      sim.rawControls.usingGamepad = usingGamepad || usingWheelTouch;
       sim.rawControls.kbFilterEnabled = kbFilterRef.enabled;
     }
 

@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## v243 — 2D Virtual Steering Wheel (Mobile) & Settings Controls
+- `index.html`, `styles.css`, `src/ui.js`, `src/main.js`: Added a lightweight 2D SVG virtual steering wheel (`#mob-steer-wheel-wrap`) with black leather rim, amber stitching, metallic spokes, multi-function spoke accents, and a functional **BHARAT BY VISHAL** centre hub horn button (`#mob-wheel-horn`).
+- Implemented multi-touch drag (`touch.identifier` tracking so steering & throttle/brake work simultaneously), analog `touchState.wheelSteer` input, smooth `requestAnimationFrame` spring-back centering, and `BUTTONS` (default) / `STEERING WHEEL` + `Wheel Sensitivity` (`0.5x–2.0x`) Settings controls persisted in `localStorage`.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"243"`.
+
 ## v242 — Ford Endeavour Stealth Black Default, Custom Colours, Police Flasher & Siren
 - `src/vehicles.js` & `src/vehicle_models.js`: Set Ford Endeavour default body colour to Stealth Black (`#121419`) with `scorpioS11DeepGlossBlack` tuning and wired `parts.custom.stealthMat = bodyPaintMat` so all Custom/Studio colours apply and persist across reloads.
 - `src/vehicle_models.js`: Mounted Scorpio Classic's red/blue police grille strobe pods (`policeStrobe`) on Ford Endeavour's front grille (`Y=0.34, Z=-2.32`).
