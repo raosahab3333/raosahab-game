@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## v234 — Ford Endeavour Final Studio Body & Wheel Offsets
+- `src/vehicle_models.js`: Set `bodyTiltGroup.position.set(0, -0.096, 0.195)`, front wheel `spinGroup.position.y = -0.012` with `1.030125x` scale (`1.025 * 1.005`), and rear wheel `1.03525x` scale (`1.025 * 1.010`).
+- `src/vehicles.js`: Updated `tires.front.radiusM = 0.407` and `tires.rear.radiusM = 0.409` (`Track = 1.570`).
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"234"`.
+
 ## v233 — Single All-4-Tyres Fore/Aft Slider in Studio
 - `index.html` & `src/main.js`: Removed the 4 separate `FL/FR/RL/RR` Fore/Aft Z sliders, leaving `Tyres Fore / Aft (Z)` (`dev-slider-z`) as the single slider to move all 4 tyres backward/forward together while preserving `localStorage` persistence and `Track Width` (`mountY`).
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"233"`.
