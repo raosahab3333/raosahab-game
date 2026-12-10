@@ -7751,6 +7751,7 @@
               }
             }
 
+            if (mName === "vehicle_licenseplate") return new THREE.MeshBasicMaterial({ visible: false });
             if (mName === "vehicle_dash_emissive") {
               return origMat;
             }
@@ -8651,6 +8652,7 @@
                 return lm;
               }
             }
+            if (mName === "vehicle_licenseplate") return new THREE.MeshBasicMaterial({ visible: false });
             if (mName === "vehicle_dash_emissive") {
               return motoDialMat;
             }
@@ -9272,6 +9274,7 @@
               if (pName.startsWith("indicator_l")) { const lm = makeLightClone(m, 0xff9800, 0xb45309); indLeftMats.push(lm); return lm; }
               if (pName.startsWith("indicator_r")) { const lm = makeLightClone(m, 0xff9800, 0xb45309); indRightMats.push(lm); return lm; }
             }
+            if (mName === "vehicle_licenseplate") return new THREE.MeshBasicMaterial({ visible: false });
             if (mName === "vehicle_dash_emissive") {
               m.color.setHex(0x111827);
               m.emissive = new THREE.Color(0x000000);
@@ -9293,13 +9296,9 @@
           const clusterCtx = clusterCanvas.getContext("2d");
           const clusterTex = new THREE.CanvasTexture(clusterCanvas);
           clusterTex.encoding = THREE.sRGBEncoding;
-          const clusterMat = new THREE.MeshStandardMaterial({
+          const clusterMat = new THREE.MeshBasicMaterial({
             map: clusterTex,
-            emissiveMap: clusterTex,
-            emissive: new THREE.Color(0xffffff),
-            emissiveIntensity: 1.45,
-            roughness: 0.25,
-            metalness: 0.05,
+            toneMapped: false,
             side: THREE.DoubleSide,
           });
           let spdSmooth = 0;
@@ -9332,25 +9331,25 @@
             // 0..220 km/h ticks from 135 deg to 405 deg (270 deg sweep)
             const startAng = Math.PI * 0.75;
             const sweepAng = Math.PI * 1.5;
-            const maxSpd = 220;
+            const maxSpd = 200;
             for (let s = 0; s <= maxSpd; s += 5) {
               const frac = s / maxSpd;
               const ang = startAng + frac * sweepAng;
               const isMajor = (s % 20 === 0);
               const isMid = (s % 10 === 0);
               const r1 = rOuter - 20;
-              const r2 = isMajor ? rOuter - 46 : (isMid ? rOuter - 36 : rOuter - 28);
+              const r2 = isMajor ? rOuter - 48 : (isMid ? rOuter - 36 : rOuter - 28);
               ctx.beginPath();
               ctx.moveTo(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1);
               ctx.lineTo(cx + Math.cos(ang) * r2, cy + Math.sin(ang) * r2);
-              ctx.lineWidth = isMajor ? 4 : (isMid ? 2.5 : 1.5);
-              ctx.strokeStyle = engOn ? (isMajor ? "#f8fafc" : "#94a3b8") : "#475569";
+              ctx.lineWidth = isMajor ? 5 : (isMid ? 3 : 1.8);
+              ctx.strokeStyle = engOn ? (isMajor ? "#ffffff" : "#cbd5e1") : "#475569";
               ctx.stroke();
 
               if (isMajor) {
-                const rt = rOuter - 72;
-                ctx.font = "bold 24px system-ui, -apple-system, sans-serif";
-                ctx.fillStyle = engOn ? "#f1f5f9" : "#475569";
+                const rt = rOuter - 76;
+                ctx.font = "bold 28px system-ui, -apple-system, sans-serif";
+                ctx.fillStyle = engOn ? "#ffffff" : "#475569";
                 ctx.textAlign = "center";
                 ctx.textBaseline = "middle";
                 ctx.fillText(String(s), cx + Math.cos(ang) * rt, cy + Math.sin(ang) * rt);
@@ -9358,25 +9357,25 @@
             }
 
             // Labels
-            ctx.font = "bold 16px system-ui, sans-serif";
-            ctx.fillStyle = engOn ? "#93c5fd" : "#475569";
+            ctx.font = "bold 18px system-ui, sans-serif";
+            ctx.fillStyle = engOn ? "#7dd3fc" : "#475569";
             ctx.textAlign = "center";
             ctx.fillText("KM/H", cx, cy - 58);
 
             // Bottom digital Ford trip/gear box
-            ctx.fillStyle = "#0b1322";
-            ctx.strokeStyle = engOn ? "rgba(56, 189, 248, 0.55)" : "#1e293b";
-            ctx.lineWidth = 2;
+            ctx.fillStyle = "#0f172a";
+            ctx.strokeStyle = engOn ? "#38bdf8" : "#1e293b";
+            ctx.lineWidth = 2.5;
             ctx.beginPath();
-            ctx.roundRect(cx - 72, cy + 78, 144, 52, 8);
+            ctx.roundRect(cx - 76, cy + 78, 152, 54, 8);
             ctx.fill();
             ctx.stroke();
             if (engOn) {
-              ctx.font = "bold 24px monospace";
-              ctx.fillStyle = "#e0f2fe";
-              ctx.fillText(`${Math.round(spdKmh)}`, cx - 24, cy + 105);
+              ctx.font = "bold 28px monospace";
+              ctx.fillStyle = "#ffffff";
+              ctx.fillText(`${Math.round(spdKmh)}`, cx - 26, cy + 106);
               ctx.fillStyle = "#38bdf8";
-              ctx.fillText(gearStr, cx + 38, cy + 105);
+              ctx.fillText(gearStr, cx + 40, cy + 106);
             }
 
             // Needle
@@ -9386,12 +9385,12 @@
             ctx.translate(cx, cy);
             ctx.rotate(nAng);
             ctx.beginPath();
-            ctx.moveTo(-26, -5);
-            ctx.lineTo(rOuter - 36, -1.8);
-            ctx.lineTo(rOuter - 36, 1.8);
-            ctx.lineTo(-26, 5);
+            ctx.moveTo(-28, -7);
+            ctx.lineTo(rOuter - 32, -2.5);
+            ctx.lineTo(rOuter - 32, 2.5);
+            ctx.lineTo(-28, 7);
             ctx.closePath();
-            ctx.fillStyle = engOn ? "#ef4444" : "#7f1d1d";
+            ctx.fillStyle = engOn ? "#ff2e2e" : "#7f1d1d";
             ctx.fill();
             ctx.restore();
 
@@ -9423,7 +9422,7 @@
               const g = sim && sim.drivetrain ? sim.drivetrain.gear : 1;
               const gMode = sim && sim.drivetrain && sim.drivetrain.mode === "manual" ? "M" : "D";
               const gearStr = g === 0 ? "N" : (g < 0 ? "R" : `${gMode}${g}`);
-              clusterMat.emissiveIntensity = engOn ? (hlOn ? 1.65 : 1.45) : 0.14;
+              clusterMat.color.setHex(engOn ? 0xffffff : 0x64748b);
               if (Math.abs(spdSmooth - lastDrawSpd) > 0.15 || gearStr !== lastDrawGear || engOn !== lastDrawEng || hlOn !== lastDrawHl) {
                 lastDrawSpd = spdSmooth;
                 lastDrawGear = gearStr;
@@ -9512,6 +9511,18 @@
           mountWheel(wRF, 1);
           mountWheel(wLR, 2);
           mountWheel(wRR, 3);
+
+          const plateAssets = getIndPlateAssets();
+          const fp = new THREE.Mesh(plateAssets.plateGeo, plateAssets.plateMats);
+          fp.position.set(-0.0018, 0.007, -2.435);
+          fp.rotation.y = Math.PI;
+          fp.scale.set(0.66, 0.96, 1);
+          rawScene.add(fp);
+          const rp = new THREE.Mesh(plateAssets.plateGeo, plateAssets.plateMats);
+          rp.position.set(0, 0.3487, 2.388);
+          rp.rotation.x = -0.32;
+          rp.scale.set(0.64, 0.96, 1);
+          rawScene.add(rp);
 
           const sw = findExact("steeringwheel");
           if (sw && sw.parent) {
