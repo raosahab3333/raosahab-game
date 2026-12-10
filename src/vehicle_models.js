@@ -9820,10 +9820,25 @@
       };
 
       const hideMat = new THREE.MeshBasicMaterial({ visible: false });
+      const interiorMatFallback = new THREE.MeshStandardMaterial({
+        color: 0x1a1e26, metalness: 0.08, roughness: 0.72, envMap: envTex, envMapIntensity: 0.35, side: THREE.DoubleSide,
+      });
       const handleMat = (obj, m, pName) => {
         const mName = (m.name || "").toLowerCase();
         if (mName === "vehicle_paint1") return bodyPaintMat;
-        if (mName === "vehicle_licenseplate" || mName === "vehicle_interior2" || mName === "vehicle_dash_emissive") return hideMat;
+        if (mName === "vehicle_licenseplate" || mName === "vehicle_dash_emissive") return hideMat;
+        if (mName === "vehicle_interior2") {
+          if (m.map) {
+            m.vertexColors = false;
+            if (envTex) { m.envMap = envTex; m.envMapIntensity = 0.35; }
+            m.roughness = Math.max(m.roughness || 0.65, 0.55);
+            m.metalness = Math.min(m.metalness || 0.1, 0.15);
+            m.side = THREE.DoubleSide;
+            m.needsUpdate = true;
+            return m;
+          }
+          return interiorMatFallback;
+        }
         if (mName === "vehicle_vehglass" || mName === "vehicle_vehglass_inner") {
           const g = (pName === "windscreen" || pName.startsWith("window_")) ? glassFrontMat : glassExtMat;
           glassMeshes.push(obj);
@@ -9877,9 +9892,8 @@
         if (
           nm.startsWith("phys_wheel") || nm.includes("lowlod") || nm.includes("slipstream") ||
           nm.includes("neon_") || nm === "overheat" || nm === "overheat_2" ||
-          nm === "dials" || nm === "steeringwheel" || nm === "gps" ||
-          nm === "extra_1" || nm === "extra_2" || nm === "extra_3" ||
-          nm === "mic_p" || nm === "misc_f"
+          nm === "dials" ||
+          nm === "extra_1" || nm === "extra_2" || nm === "extra_3"
         ) {
           obj.visible = false;
           return;
@@ -9939,19 +9953,35 @@
       rp.scale.set(0.64, 0.96, 1);
       rawScene.add(rp);
 
-      // Mount full RHD Toyota Fortuner 2021 interior inside Legender cabin
+      // Wire Legender's original steering wheel pivot
+      const legSteer = findExact("steeringwheel");
+      if (legSteer && legSteer.parent) {
+        legSteer.updateMatrixWorld(true);
+        const sParent = legSteer.parent;
+        const sBox = new THREE.Box3().setFromObject(legSteer);
+        const sCenterW = sBox.getCenter(new THREE.Vector3());
+        const steerPivot = new THREE.Group();
+        steerPivot.position.copy(sParent.worldToLocal(sCenterW.clone()));
+        // Tilt axis ~18 deg up toward driver (-Z forward, +Y up)
+        steerPivot.rotation.x = 0.32;
+        sParent.add(steerPivot);
+        steerPivot.attach(legSteer);
+        parts.steeringWheel = steerPivot;
+        parts.steeringAxis = "z";
+        parts.steeringDir = -1;
+      }
+
+      // Mount ONLY the working Fortuner 2021 instrument cluster inside Legender's dials slot
       const fScene = fortGltf.scene;
       fScene.updateMatrixWorld(true);
       const fWLF = fScene.getObjectByName("WHEEL_LF");
-      const fWRF = fScene.getObjectByName("WHEEL_RF");
       const fWLR = fScene.getObjectByName("WHEEL_LR");
-      const fpLF = new THREE.Vector3(), fpRF = new THREE.Vector3(), fpLR = new THREE.Vector3();
+      const fpLF = new THREE.Vector3(), fpLR = new THREE.Vector3();
       if (fWLF) fWLF.getWorldPosition(fpLF);
       if (fWLR) fWLR.getWorldPosition(fpLR);
       let fRotY = 0;
-      if (fWLF && fWLR) {
-        fRotY = Math.PI - Math.atan2(fpLF.x - fpLR.x, fpLF.z - fpLR.z);
-      }
+      if (fWLF && fWLR) fRotY = Math.PI - Math.atan2(fpLF.x - fpLR.x, fpLF.z - fpLR.z);
+
       const fRotWrap = new THREE.Group();
       fRotWrap.rotation.y = fRotY;
       fRotWrap.add(fScene);
@@ -9962,82 +9992,84 @@
       const fScale = 1.8422 / Math.max(0.1, fSizeRaw.y);
       fRotWrap.scale.setScalar(fScale);
       fRotWrap.updateMatrixWorld(true);
-      const fBoxScaled = new THREE.Box3().setFromObject(fRotWrap);
-      if (fWLF) fWLF.getWorldPosition(fpLF);
-      if (fWRF) fWRF.getWorldPosition(fpRF);
-      const fCenterX = (fWLF && fWRF) ? (fpLF.x + fpRF.x) * 0.5 : (fBoxScaled.min.x + fBoxScaled.max.x) * 0.5;
-      const fAxleZ = fWLF ? fpLF.z : (fBoxScaled.min.z + 0.9);
-      const fPivot = new THREE.Group();
-      fPivot.add(fRotWrap);
-      fPivot.position.set(-fCenterX, -fBoxScaled.min.y - cgH - 0.223, (-b - fAxleZ) - 0.120);
-      bodyTiltGroup.add(fPivot);
-      carRoot.updateMatrixWorld(true);
 
-      const fortChromeMat = new THREE.MeshStandardMaterial({
-        color: 0xe2e8f0, metalness: 0.78, roughness: 0.18, envMap: envTex, envMapIntensity: 1.45, side: THREE.FrontSide,
-      });
-      const fortTrimDarkMat = new THREE.MeshStandardMaterial({
-        color: 0x1e242e, metalness: 0.25, roughness: 0.48, envMap: envTex, envMapIntensity: 0.85, side: THREE.FrontSide,
-      });
-      const interiorRegex = /(_int\b|\bin_|interior|seat|leather|steer|arrow|panel_console|console|floor|column|stitch|plastic_egg|plastic_1|decal_int|acnt_int|seatbelt|pedals|roof|knobs|mirror|fl_door|rf_door|rl_door|rr_door|dash)/i;
-      fScene.traverse((obj) => {
-        if (!obj.isMesh || !obj.material) return;
-        const fnm = obj.name || "";
-        const fmName = (obj.material.name || "").toLowerCase();
-        const foName = fnm.toLowerCase();
-        let isWheelChild = false, isSteerChild = false, isNeedleChild = false;
-        for (let anc = obj; anc; anc = anc.parent) {
-          const an = anc.name || "";
-          if (an.startsWith("WHEEL_")) { isWheelChild = true; break; }
-          if (an === "STEER_HR") { isSteerChild = true; break; }
-          if (an === "ARROW_RPM" || an === "ARROW_SPEED") { isNeedleChild = true; break; }
-        }
-        const isInt = !isWheelChild && fmName !== "carpaint" && fmName !== "windows_glass" && fmName !== "glass_decal" &&
-          fmName !== "v10_symbols" && foName !== "geometrynode_451" && foName !== "geometrynode_667" &&
-          (isSteerChild || isNeedleChild || interiorRegex.test(fnm) || interiorRegex.test(fmName));
-        if (!isInt) {
-          obj.visible = false;
-          return;
-        }
-        obj.castShadow = false;
-        obj.receiveShadow = false;
-        if (fmName === "chrome" || fmName === "chrome_only" || fmName === "chrome_int") obj.material = fortChromeMat;
-        else if (fmName === "black" || fmName === "black_matt" || fmName === "material_4" || fmName === "material_28") obj.material = fortTrimDarkMat;
-        else {
-          obj.material.side = THREE.FrontSide;
-          if (obj.material.color && obj.material.color.r < 0.04 && obj.material.color.g < 0.04 && obj.material.color.b < 0.04) {
-            obj.material.color.setHex(0x232934);
-          }
-        }
-        interiorMeshes.push(obj);
-        if (!interiorMats.includes(obj.material)) interiorMats.push(obj.material);
-      });
-
-      const steerNode = fScene.getObjectByName("STEER_HR");
-      if (steerNode && steerNode.parent) {
-        const sParent = steerNode.parent;
-        const colMeshes = [];
-        steerNode.traverse((sub) => {
-          if (sub.isMesh && (sub.name || "").toLowerCase().includes("steering_column")) colMeshes.push(sub);
+      let midPlane = null;
+      if (useFortDisplays) {
+        const midNrm = new THREE.Vector3(-0.0383, 0.3513, -0.9312).normalize();
+        const midMat = new THREE.MeshStandardMaterial({
+          map: cluster.tex, emissive: 0xffffff, emissiveMap: cluster.tex, emissiveIntensity: 0.95, roughness: 0.16, metalness: 0.04,
         });
-        for (const cm of colMeshes) { cm.updateMatrixWorld(true); sParent.attach(cm); }
-        steerNode.updateMatrixWorld(true);
-        const sBox = new THREE.Box3().setFromObject(steerNode);
-        const sCenterW = sBox.getCenter(new THREE.Vector3());
-        const sQuatW = steerNode.getWorldQuaternion(new THREE.Quaternion());
-        const sParentQuatW = sParent.getWorldQuaternion(new THREE.Quaternion());
-        const steerPivot = new THREE.Group();
-        steerPivot.position.copy(sParent.worldToLocal(sCenterW.clone()));
-        steerPivot.quaternion.copy(sParentQuatW.invert().multiply(sQuatW));
-        sParent.add(steerPivot);
-        steerPivot.attach(steerNode);
-        parts.steeringWheel = steerPivot;
-        parts.steeringAxis = "z";
-        parts.steeringDir = -1;
+        midPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.048, 0.080), midMat);
+        midPlane.position.set(-0.3674, 1.1892, 0.4917).addScaledVector(midNrm, 0.004);
+        midPlane.up.set(0, 1, 0);
+        midPlane.lookAt(midPlane.position.clone().add(midNrm));
+        midPlane.visible = false;
+        fScene.add(midPlane);
+        fScene.updateMatrixWorld(true);
+        parts.clusterPlane = midPlane;
+        parts.custom.isFortunerDisplay = true;
+        parts.custom.clusterMat = midMat;
       }
 
+      const clusterSrcGroup = new THREE.Group();
+      const clusterNodeNames = [
+        "TOYOTA_FORTUNER_IN_DMTBB_DMTAB_PMTAB_PANEL_CONSOLE_MESH",
+        "ARROW_RPM",
+        "ARROW_SPEED",
+        "ARROW_FUEL",
+      ];
+      for (const cn of clusterNodeNames) {
+        const node = fScene.getObjectByName(cn);
+        if (node) {
+          node.updateMatrixWorld(true);
+          node.traverse((sub) => {
+            if (sub.isMesh && sub.material) {
+              sub.castShadow = false;
+              sub.receiveShadow = false;
+              sub.material.side = THREE.DoubleSide;
+              interiorMeshes.push(sub);
+            }
+          });
+          clusterSrcGroup.attach(node);
+        }
+      }
+      if (midPlane) clusterSrcGroup.attach(midPlane);
+      clusterSrcGroup.updateMatrixWorld(true);
+
+      const dialsNode = findExact("dials");
+      const dBox = new THREE.Box3();
+      if (dialsNode) {
+        const prevVis = dialsNode.visible;
+        dialsNode.visible = true;
+        rawScene.updateMatrixWorld(true);
+        dBox.setFromObject(dialsNode);
+        dialsNode.visible = prevVis;
+      } else {
+        dBox.set(new THREE.Vector3(-0.493, 0.416, -0.879), new THREE.Vector3(-0.206, 0.509, -0.827));
+      }
+      const dCenterW = dBox.getCenter(new THREE.Vector3());
+      const dSize = dBox.getSize(new THREE.Vector3());
+
+      const cBox = new THREE.Box3().setFromObject(clusterSrcGroup);
+      const cCenter = cBox.getCenter(new THREE.Vector3());
+      const cSize = cBox.getSize(new THREE.Vector3());
+      const fitScale = Math.min(
+        dSize.x / Math.max(0.01, cSize.x),
+        dSize.y / Math.max(0.01, cSize.y)
+      ) * 0.94;
+
+      const clusterPivot = new THREE.Group();
+      rawScene.updateMatrixWorld(true);
+      clusterPivot.position.copy(rawScene.worldToLocal(dCenterW.clone()));
+      clusterPivot.position.z += 0.008;
+      clusterPivot.scale.setScalar(fitScale);
+      clusterSrcGroup.position.copy(cCenter).multiplyScalar(-1);
+      clusterPivot.add(clusterSrcGroup);
+      rawScene.add(clusterPivot);
+      carRoot.updateMatrixWorld(true);
+
       const makeFortunerNeedlePivot = (arrowName) => {
-        const arrow = fScene.getObjectByName(arrowName);
+        const arrow = clusterSrcGroup.getObjectByName(arrowName);
         if (!arrow || !arrow.parent) return null;
         const nParent = arrow.parent;
         nParent.updateMatrixWorld(true);
@@ -10057,35 +10089,6 @@
       const fortunerSpeedPivot = makeFortunerNeedlePivot("ARROW_SPEED");
       if (fortunerRpmPivot || fortunerSpeedPivot) {
         parts.custom.fortunerNeedles = { rpmPivot: fortunerRpmPivot, speedPivot: fortunerSpeedPivot, rpmSmooth: 0, spdSmooth: 0 };
-      }
-
-      if (useFortDisplays) {
-        const midNrm = new THREE.Vector3(-0.0383, 0.3513, -0.9312).normalize();
-        const midMat = new THREE.MeshStandardMaterial({
-          map: cluster.tex, emissive: 0xffffff, emissiveMap: cluster.tex, emissiveIntensity: 0.92, roughness: 0.16, metalness: 0.04,
-        });
-        const midPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.048, 0.080), midMat);
-        midPlane.position.set(-0.3674, 1.1892, 0.4917).addScaledVector(midNrm, 0.004);
-        midPlane.up.set(0, 1, 0);
-        midPlane.lookAt(midPlane.position.clone().add(midNrm));
-        midPlane.visible = false;
-        fScene.add(midPlane);
-        parts.clusterPlane = midPlane;
-
-        const infoNrm = new THREE.Vector3(0.0, 0.326, -0.945).normalize();
-        const infoMat = new THREE.MeshStandardMaterial({
-          map: infotainment.tex, emissive: 0xffffff, emissiveMap: infotainment.tex, emissiveIntensity: 0.92, roughness: 0.15, metalness: 0.05,
-        });
-        const infoPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.182, 0.122), infoMat);
-        infoPlane.position.set(0.0196, 1.178, 0.328).addScaledVector(infoNrm, 0.005);
-        infoPlane.up.set(0, 1, 0);
-        infoPlane.lookAt(infoPlane.position.clone().add(infoNrm));
-        infoPlane.visible = false;
-        fScene.add(infoPlane);
-        parts.infoPlane = infoPlane;
-        parts.custom.isFortunerDisplay = true;
-        parts.custom.clusterMat = midMat;
-        parts.custom.infoMat = infoMat;
       }
 
       if (typeof onReady === "function") onReady(parts);

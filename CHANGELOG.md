@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## v250 — Fortuner Legender Original Interior + Fortuner Speedometer Only
+- `src/vehicle_models.js`: Restored the complete original `fortuner_legender.glb` interior (`mic_p`, `misc_f`, `steeringwheel`, `gps`, `vehicle_interior2`, seats, door panels, console, mirrors), wired Legender's original `steeringwheel` to `parts.steeringWheel`, hid only Legender's static `dials`, and mounted ONLY the working `toyota_fortuner_2021` instrument cluster (`PANEL_CONSOLE_MESH`, `ARROW_RPM`, `ARROW_SPEED`, `ARROW_FUEL`, and `FortunerDisplays` central MID) scaled and aligned into Legender's `dials` housing.
+- `src/vehicles.js`: Aligned `fortuner_legender.cameraConfig` (`cockpitOffset` & `steeringWheelPos`) to Legender's original LHD driver seat.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"250"`.
+
 ## v249 — Fortuner Legender Complete Old Fortuner Interior Fix
 - `src/vehicle_models.js`: Hid Legender's remaining mixed cabin modules (`mic_p` dashboard/console/cluster, `misc_f` seats/floor console) and expanded `toyota_fortuner_2021` interior filter (`plastic_1`, `decal_int`, `acnt_int`, `seatbelt`, `pedals`, `roof`, `knobs`, `mirror`, `fl_door`, `rf_door`, `rl_door`, `rr_door`, `dash`) so the complete original Fortuner interior (door cards, pedals, roof, mirrors, seats, dashboard, steering, gauges, infotainment) renders cleanly with zero Legender mixing.
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"249"`.
