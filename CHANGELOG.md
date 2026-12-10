@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v244 — Larger 2D Steering Wheel & Compact Horn Hub
+- `styles.css`: Enlarged `#mob-steer-wheel-wrap` (`168px` default, `146px` landscape, `142px` portrait) and reduced `#mob-wheel-horn` centre hub (`48px` default, `42px` landscape/portrait) for cleaner spoke visibility.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"244"`.
+
 ## v243 — 2D Virtual Steering Wheel (Mobile) & Settings Controls
 - `index.html`, `styles.css`, `src/ui.js`, `src/main.js`: Added a lightweight 2D SVG virtual steering wheel (`#mob-steer-wheel-wrap`) with black leather rim, amber stitching, metallic spokes, multi-function spoke accents, and a functional **BHARAT BY VISHAL** centre hub horn button (`#mob-wheel-horn`).
 - Implemented multi-touch drag (`touch.identifier` tracking so steering & throttle/brake work simultaneously), analog `touchState.wheelSteer` input, smooth `requestAnimationFrame` spring-back centering, and `BUTTONS` (default) / `STEERING WHEEL` + `Wheel Sensitivity` (`0.5x–2.0x`) Settings controls persisted in `localStorage`.
