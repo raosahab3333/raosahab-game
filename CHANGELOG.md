@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v240 — Ford Endeavour Live Speedometer Needle & Engine State Fix
+- `src/vehicle_models.js`: Fixed `engOn` check in `renderEndeavourCluster` from `sim.engineRunning` to `sim.drivetrain.engineRunning` (and always track `Math.abs(sim.speedKmh || 0)`), restoring full `2.2–2.6x` emissive brightness, live speedometer needle sweep, and digital speed/gear/RPM updates in every camera mode.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"240"`.
+
 ## v239 — Ford Endeavour High-Emissive Cluster (2.4x)
 - `src/vehicle_models.js`: Switched Endeavour `clusterMat` to `MeshStandardMaterial` with `emissive: 0xffffff`, `emissiveMap: clusterTex`, `emissiveIntensity: 2.2–2.6` (`toneMapped: false`) matching Scorpio-N's bright self-lit cluster rendering for clear visibility in daylight and night.
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"239"`.

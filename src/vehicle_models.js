@@ -9435,9 +9435,9 @@
             interiorMats: [],
             clusterMat,
             renderEndeavourCluster: (_p, sim, dt) => {
-              const engOn = !!(sim && sim.engineRunning);
+              const engOn = !!(sim && sim.drivetrain && sim.drivetrain.engineRunning);
               const hlOn = !!(sim && sim.lighting && sim.lighting.headlights > 0);
-              const tgt = engOn ? Math.abs(sim.speedKmh || 0) : 0;
+              const tgt = Math.abs(sim && sim.speedKmh || 0);
               const tgtRpm = engOn && sim.drivetrain ? (sim.drivetrain.rpm || 0) : 0;
               const alpha = 1 - Math.exp(-16 * Math.min(0.05, dt || 0.016));
               spdSmooth += (tgt - spdSmooth) * alpha;
