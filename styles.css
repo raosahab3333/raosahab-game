@@ -3764,8 +3764,9 @@ body.mobile-mode.cinematic-active .cinematic-overlay {
 /* ── 2D Virtual Steering Wheel (Mobile) ─────────────────────────── */
 .mob-steer-wheel-wrap {
   position: relative;
-  width: 168px;
-  height: 168px;
+  width: 182px;
+  height: 182px;
+  margin-left: 18px;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -3826,8 +3827,9 @@ body.mobile-mode.cinematic-active .cinematic-overlay {
 }
 @media (max-height: 430px) and (orientation: landscape) {
   .mob-steer-wheel-wrap {
-    width: 146px;
-    height: 146px;
+    width: 158px;
+    height: 158px;
+    margin-left: 18px;
   }
   .mob-wheel-horn {
     width: 42px;
@@ -3838,8 +3840,9 @@ body.mobile-mode.cinematic-active .cinematic-overlay {
 }
 @media (orientation: portrait) {
   .mob-steer-wheel-wrap {
-    width: 142px;
-    height: 142px;
+    width: 154px;
+    height: 154px;
+    margin-left: 12px;
   }
   .mob-wheel-horn {
     width: 42px;

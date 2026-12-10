@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v245 — Shift 2D Steering Wheel Right & Enlarge Slightly
+- `styles.css`: Shifted `#mob-steer-wheel-wrap` right (`margin-left: 18px` landscape, `12px` portrait) and enlarged slightly (`182px` default, `158px` mobile landscape, `154px` portrait).
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"245"`.
+
 ## v244 — Larger 2D Steering Wheel & Compact Horn Hub
 - `styles.css`: Enlarged `#mob-steer-wheel-wrap` (`168px` default, `146px` landscape, `142px` portrait) and reduced `#mob-wheel-horn` centre hub (`48px` default, `42px` landscape/portrait) for cleaner spoke visibility.
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"244"`.
