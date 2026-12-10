@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## v247 — Fortuner Legender Studio Body & Wheel Offsets
+- `src/vehicle_models.js`: Set `bodyTiltGroup.position.set(0, 0.223, 0.120)`, wheel scale `1.140x`, and `spinGroup.position.y = 0.098`.
+- `src/vehicles.js`: Updated `fortuner_legender` `trackRear = 1.563` and `tires.front/rear.radiusM = 0.475`.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"247"`.
+
 ## v246 — Toyota Fortuner Legender 4x4 AT Integration
 - Added `assets/vehicles/fortuner_legender.glb.gz` (`10,798,267` bytes) compressed from `C:\Users\vy807\OneDrive\Desktop\all cars\fotuner legender\waldp_hi.glb`.
 - `src/vehicles.js`: Added `VEHICLES.fortuner_legender` (2.8L 1GD-FTV diesel `204 PS / 500 Nm`, 6-Spd AT, 4WD, `2885 mm` wheelbase, `1563/1579 mm` track, `0.417 m` tyres, Attitude Black `#121419` default).

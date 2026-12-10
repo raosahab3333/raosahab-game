@@ -9656,7 +9656,7 @@
     const len = spec.style.length;
 
     const bodyTiltGroup = new THREE.Group();
-    bodyTiltGroup.position.set(0, 0.089, 0);
+    bodyTiltGroup.position.set(0, 0.223, 0.120);
     carRoot.add(bodyTiltGroup);
 
     const corners = [0, 1, 2, 3].map(() => ({
@@ -10062,10 +10062,12 @@
           const mountWheel = (wNode, idx) => {
             if (!wNode) return;
             const origSignX = wNode.scale.x < 0 ? -1 : 1;
+            const wScale = 1.140;
             if (wNode.parent) wNode.parent.remove(wNode);
             wNode.position.set(0, 0, 0);
             wNode.rotation.set(0, 0, 0);
-            wNode.scale.set(origSignX, 1, 1);
+            wNode.scale.set(origSignX * wScale, wScale, wScale);
+            corners[idx].spinGroup.position.y = 0.098;
             let minX = 1e9, maxX = -1e9;
             wNode.traverse((o) => {
               if (o.isMesh && o.geometry) {
@@ -10076,7 +10078,7 @@
                 }
               }
             });
-            if (minX < maxX) wNode.position.x = -((minX + maxX) * 0.5) * origSignX;
+            if (minX < maxX) wNode.position.x = -((minX + maxX) * 0.5) * (origSignX * wScale);
             corners[idx].spinGroup.add(wNode);
           };
           mountWheel(wLF, 0);

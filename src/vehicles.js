@@ -2909,7 +2909,7 @@
       inertia: { x: 1120, y: 4280, z: 4520 },
       wheelbase: 2.885,
       trackFront: 1.563,
-      trackRear: 1.579,
+      trackRear: 1.563,
       frontWeightBias: 0.52471,
       cgHeight: 0.72,
     },
@@ -3025,7 +3025,7 @@
     tires: {
       compound: "all_terrain",
       front: {
-        radiusM: 0.417,
+        radiusM: 0.475,
         widthM: 0.258,
         verticalStiffnessNPerM: 242000,
         verticalDamping: 570,
@@ -3033,7 +3033,7 @@
         inertiaKgM2: 1.68,
       },
       rear: {
-        radiusM: 0.417,
+        radiusM: 0.475,
         widthM: 0.258,
         verticalStiffnessNPerM: 242000,
         verticalDamping: 570,
