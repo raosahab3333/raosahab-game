@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## v242 — Ford Endeavour Stealth Black Default, Custom Colours, Police Flasher & Siren
+- `src/vehicles.js` & `src/vehicle_models.js`: Set Ford Endeavour default body colour to Stealth Black (`#121419`) with `scorpioS11DeepGlossBlack` tuning and wired `parts.custom.stealthMat = bodyPaintMat` so all Custom/Studio colours apply and persist across reloads.
+- `src/vehicle_models.js`: Mounted Scorpio Classic's red/blue police grille strobe pods (`policeStrobe`) on Ford Endeavour's front grille (`Y=0.34, Z=-2.32`).
+- `src/audio.js` & `src/main.js`: Connected `ford_endeavour` to Scorpio Classic's lights-switch strobe toggle (`KeyL` / `LIGHTS`) and horn-switch police siren toggle (`KeyH` / `HORN` on desktop and mobile).
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"242"`.
+
 ## v241 — Mobile Settings Seat Height Slider & Endeavour Cluster FPS Optimization
 - `index.html` & `src/ui.js`: Added `Driver Seat Height` slider (`#set-seat-height`) inside the Settings modal, synced bidirectionally with `seatState.heightCm` and auto-saved for mobile FPP adjustment.
 - `src/vehicle_models.js`: Downscaled Endeavour `clusterCanvas` from `512x512` to `256x256` (4x less GPU upload), cached the static dial face on an offscreen `bgCanvas`, and throttled `clusterTex.needsUpdate` to `>= 45 ms` (~22 Hz) to eliminate FPP frame drops.

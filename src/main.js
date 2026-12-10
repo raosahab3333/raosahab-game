@@ -726,7 +726,7 @@
         refreshHUD();
       },
       onCycleLights() {
-        if (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero" || sim.spec.id === "toyota_innova") {
+        if (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero" || sim.spec.id === "toyota_innova" || sim.spec.id === "ford_endeavour") {
           sim.lighting.policeStrobe = !sim.lighting.policeStrobe;
           sim.lighting.headlights = 0;
         } else {
@@ -792,7 +792,7 @@
       onHornHold(down) {
         const was = touchState.horn;
         touchState.horn = !!down;
-        if (down && !was && (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero")) {
+        if (down && !was && (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero" || sim.spec.id === "ford_endeavour")) {
           sim.lighting.policeSiren = !sim.lighting.policeSiren;
         }
       },
@@ -813,7 +813,7 @@
       onTouchInput(name, down) {
         const was = !!touchState[name];
         touchState[name] = !!down;
-        if (name === "horn" && down && !was && (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero")) {
+        if (name === "horn" && down && !was && (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero" || sim.spec.id === "ford_endeavour")) {
           sim.lighting.policeSiren = !sim.lighting.policeSiren;
         }
       },
@@ -1113,7 +1113,7 @@
           ApexSim.Physics.resetToZone(sim, currentZoneId);
           refreshHUD();
         } else if (code === keybinds.lights) {
-          if (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero" || sim.spec.id === "toyota_innova") {
+          if (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero" || sim.spec.id === "toyota_innova" || sim.spec.id === "ford_endeavour") {
             sim.lighting.policeStrobe = !sim.lighting.policeStrobe;
             sim.lighting.headlights = 0;
           } else {
@@ -1131,7 +1131,7 @@
         } else if (code === keybinds.hazard) {
           sim.lighting.hazards = !sim.lighting.hazards;
           refreshHUD();
-        } else if (code === keybinds.horn && (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero")) {
+        } else if (code === keybinds.horn && (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero" || sim.spec.id === "ford_endeavour")) {
           sim.lighting.policeSiren = !sim.lighting.policeSiren;
         } else if (code === keybinds.pause) {
           sim.paused = !sim.paused;
@@ -1354,7 +1354,7 @@
         }
       }
 
-      const isS11 = sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero";
+      const isS11 = sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero" || sim.spec.id === "ford_endeavour";
       const hornOut = isS11 ? false : horn;
 
       const hasAnyInput = rawThrottle !== 0 || rawBrake !== 0 || rawSteer !== 0 || handbrake !== 0 || horn || sim.cruiseControl.enabled;

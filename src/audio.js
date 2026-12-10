@@ -1052,7 +1052,7 @@
       engine.hornGain.gain.setTargetAtTime(sim.controls.horn ? 0.18 : 0, now, 0.015);
 
       // Police Siren (Scorpio S11 exclusive, 6s-13s loop)
-      const sirenOn = !!(sim.spec && (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero") && sim.lighting && sim.lighting.policeSiren);
+      const sirenOn = !!(sim.spec && (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero" || sim.spec.id === "ford_endeavour") && sim.lighting && sim.lighting.policeSiren);
       if (sirenOn && engine.sirenSampleBuf && engine.masterGain) {
         if (!engine.sirenSampleSrc) {
           const sg = engine.ctx.createGain();
