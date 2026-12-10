@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+## v253 — Fortuner Legender Precision 3D Cluster Needles
+- `src/vehicle_models.js`: Built precision 3D glowing red-orange Fortuner speedometer and RPM needles with dark metallic center caps positioned at the exact dial centers (`-0.4554` / `-0.2794`, `1.186`, `0.4917` + `0.006` along dial normal) in `buildFortunerLegenderModel`, calibrated to rest at `0` (bottom-left `~7:30`) and sweep clockwise with real-time `sim.drivetrain.rpm` and `sim.speedKmh`.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"253"`.
+
+## v252 — Fortuner Legender Cluster Needles Visibility & Calibration
+- `src/vehicle_models.js`: Applied bright red-orange emissive needle material (`fortNeedleMat`) and dark metallic center cap (`fortCapMat`) to `ARROW_RPM`, `ARROW_SPEED`, and `ARROW_FUEL` in `buildFortunerLegenderModel`, and offset the needle pivots slightly forward (`+0.004` along dial normal) to prevent z-fighting with the dial face.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"252"`.
+
 ## v251 — Fortuner Legender Cockpit Steering Wheel + Cluster Upgrade
 - `src/vehicle_models.js`: Kept the original Legender dashboard, seats, infotainment (`gps`), door panels, and materials intact; hid Legender's `steeringwheel` and replaced it with the complete original `toyota_fortuner_2021` steering wheel (`STEER_HR` hub, chrome Toyota logo, spokes, buttons, leather rim, excluding static `STEERING_COLUMN_MESH`) scaled, centered, tilted, and wired to `parts.steeringWheel` alongside the Fortuner instrument cluster.
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"251"`.
