@@ -1,5 +1,17 @@
 # CHANGELOG.md
 
+## v239 — Ford Endeavour High-Emissive Cluster (2.4x)
+- `src/vehicle_models.js`: Switched Endeavour `clusterMat` to `MeshStandardMaterial` with `emissive: 0xffffff`, `emissiveMap: clusterTex`, `emissiveIntensity: 2.2–2.6` (`toneMapped: false`) matching Scorpio-N's bright self-lit cluster rendering for clear visibility in daylight and night.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"239"`.
+
+## v238 — Ford Endeavour Cluster Un-occluded & Vertex-Color Cleared
+- `src/vehicle_models.js`: Removed `COLOR_0` vertex color attribute from Endeavour `dials` mesh and offset `dials.position.z += 0.005` (`renderOrder = 2`) to eliminate dark occlusion from overlapping cluster housing.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"238"`.
+
+## v237 — Ford Endeavour Razor-Sharp Cluster & Live RPM/Speed/Gear Sync
+- `src/vehicle_models.js`: Disabled mipmap darkening (`generateMipmaps = false`, `LinearFilter`) on Endeavour `clusterTex`, increased stroke/font contrast and added white needle core + live `RPM` alongside speed & gear in the center Ford LCD readout.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"237"`.
+
 ## v236 — Ford Endeavour High-Visibility Speedometer & OG Number Plates
 - `src/vehicle_models.js`: Switched Endeavour speedometer `clusterMat` to self-lit `MeshBasicMaterial` (`toneMapped: false`, `0–200 km/h`, crisp white numerals, bold red needle) for high visibility; hid old `vehicle_licenseplate` meshes and mounted OG IND `"RAO 0001"` front & rear plates (`getIndPlateAssets()`) in their exact bumper/boot recesses.
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"236"`.

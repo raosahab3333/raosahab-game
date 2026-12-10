@@ -9296,39 +9296,49 @@
           const clusterCtx = clusterCanvas.getContext("2d");
           const clusterTex = new THREE.CanvasTexture(clusterCanvas);
           clusterTex.encoding = THREE.sRGBEncoding;
-          const clusterMat = new THREE.MeshBasicMaterial({
+          clusterTex.generateMipmaps = false;
+          clusterTex.minFilter = THREE.LinearFilter;
+          clusterTex.magFilter = THREE.LinearFilter;
+          const clusterMat = new THREE.MeshStandardMaterial({
             map: clusterTex,
+            emissive: 0xffffff,
+            emissiveMap: clusterTex,
+            emissiveIntensity: 2.4,
+            roughness: 0.16,
+            metalness: 0.04,
             toneMapped: false,
             side: THREE.DoubleSide,
           });
           let spdSmooth = 0;
+          let rpmSmooth = 0;
           let lastDrawSpd = -1;
+          let lastDrawRpm = -1;
           let lastDrawGear = "";
           let lastDrawEng = null;
           let lastDrawHl = null;
-          const drawEndeavourCluster = (spdKmh, gearStr, engOn, hlOn) => {
+          const drawEndeavourCluster = (spdKmh, rpmVal, gearStr, engOn, hlOn) => {
             const ctx = clusterCtx;
             const W = 512, H = 512, cx = 256, cy = 256, rOuter = 236;
             ctx.clearRect(0, 0, W, H);
-            ctx.fillStyle = "#06090f";
+            ctx.fillStyle = "#080d18";
             ctx.fillRect(0, 0, W, H);
 
-            // Outer metallic bezel & ice-blue Endeavour Titanium ring
+            // Outer metallic bezel & bright ice-blue Endeavour Titanium ring
             ctx.beginPath();
             ctx.arc(cx, cy, rOuter, 0, Math.PI * 2);
-            ctx.fillStyle = "#080d16";
+            ctx.fillStyle = "#0b1220";
             ctx.fill();
-            ctx.lineWidth = 10;
-            ctx.strokeStyle = engOn ? (hlOn ? "#38bdf8" : "#22a7e0") : "#1e293b";
+            ctx.lineWidth = 14;
+            ctx.strokeStyle = engOn ? (hlOn ? "#60a5fa" : "#38bdf8") : "#334155";
             ctx.stroke();
 
             ctx.beginPath();
-            ctx.arc(cx, cy, rOuter - 14, 0, Math.PI * 2);
-            ctx.lineWidth = 2;
-            ctx.strokeStyle = engOn ? "rgba(147, 197, 253, 0.45)" : "rgba(71, 85, 105, 0.3)";
+            ctx.arc(cx, cy, rOuter - 16, 0, Math.PI * 2);
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = engOn ? "#bae6fd" : "#475569";
             ctx.stroke();
 
-            // 0..220 km/h ticks from 135 deg to 405 deg (270 deg sweep)
+            // 0..200 km/h ticks from 135 deg to 405 deg (270 deg sweep)
             const startAng = Math.PI * 0.75;
             const sweepAng = Math.PI * 1.5;
             const maxSpd = 200;
@@ -9338,18 +9348,18 @@
               const isMajor = (s % 20 === 0);
               const isMid = (s % 10 === 0);
               const r1 = rOuter - 20;
-              const r2 = isMajor ? rOuter - 48 : (isMid ? rOuter - 36 : rOuter - 28);
+              const r2 = isMajor ? rOuter - 52 : (isMid ? rOuter - 40 : rOuter - 30);
               ctx.beginPath();
               ctx.moveTo(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1);
               ctx.lineTo(cx + Math.cos(ang) * r2, cy + Math.sin(ang) * r2);
-              ctx.lineWidth = isMajor ? 5 : (isMid ? 3 : 1.8);
-              ctx.strokeStyle = engOn ? (isMajor ? "#ffffff" : "#cbd5e1") : "#475569";
+              ctx.lineWidth = isMajor ? 7 : (isMid ? 4 : 2.5);
+              ctx.strokeStyle = engOn ? (isMajor ? "#ffffff" : "#e2e8f0") : "#475569";
               ctx.stroke();
 
               if (isMajor) {
-                const rt = rOuter - 76;
-                ctx.font = "bold 28px system-ui, -apple-system, sans-serif";
-                ctx.fillStyle = engOn ? "#ffffff" : "#475569";
+                const rt = rOuter - 82;
+                ctx.font = "900 32px system-ui, -apple-system, sans-serif";
+                ctx.fillStyle = engOn ? "#ffffff" : "#64748b";
                 ctx.textAlign = "center";
                 ctx.textBaseline = "middle";
                 ctx.fillText(String(s), cx + Math.cos(ang) * rt, cy + Math.sin(ang) * rt);
@@ -9357,55 +9367,66 @@
             }
 
             // Labels
-            ctx.font = "bold 18px system-ui, sans-serif";
+            ctx.font = "bold 20px system-ui, sans-serif";
             ctx.fillStyle = engOn ? "#7dd3fc" : "#475569";
             ctx.textAlign = "center";
-            ctx.fillText("KM/H", cx, cy - 58);
+            ctx.fillText("KM/H", cx, cy - 52);
 
-            // Bottom digital Ford trip/gear box
+            // Bottom digital Ford trip/gear/RPM box
             ctx.fillStyle = "#0f172a";
-            ctx.strokeStyle = engOn ? "#38bdf8" : "#1e293b";
-            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = engOn ? "#38bdf8" : "#334155";
+            ctx.lineWidth = 3;
             ctx.beginPath();
-            ctx.roundRect(cx - 76, cy + 78, 152, 54, 8);
+            ctx.roundRect(cx - 92, cy + 68, 184, 72, 10);
             ctx.fill();
             ctx.stroke();
             if (engOn) {
-              ctx.font = "bold 28px monospace";
+              ctx.font = "900 32px monospace";
               ctx.fillStyle = "#ffffff";
-              ctx.fillText(`${Math.round(spdKmh)}`, cx - 26, cy + 106);
+              ctx.fillText(`${Math.round(spdKmh)}`, cx - 34, cy + 94);
               ctx.fillStyle = "#38bdf8";
-              ctx.fillText(gearStr, cx + 40, cy + 106);
+              ctx.fillText(gearStr, cx + 44, cy + 94);
+              ctx.font = "bold 18px monospace";
+              ctx.fillStyle = "#93c5fd";
+              ctx.fillText(`${Math.round(rpmVal)} RPM`, cx, cy + 124);
             }
 
-            // Needle
+            // Needle (bright red with white core)
             const clamped = Math.max(0, Math.min(maxSpd, engOn ? spdKmh : 0));
             const nAng = startAng + (clamped / maxSpd) * sweepAng;
             ctx.save();
             ctx.translate(cx, cy);
             ctx.rotate(nAng);
             ctx.beginPath();
-            ctx.moveTo(-28, -7);
-            ctx.lineTo(rOuter - 32, -2.5);
-            ctx.lineTo(rOuter - 32, 2.5);
-            ctx.lineTo(-28, 7);
+            ctx.moveTo(-30, -9);
+            ctx.lineTo(rOuter - 28, -3);
+            ctx.lineTo(rOuter - 28, 3);
+            ctx.lineTo(-30, 9);
             ctx.closePath();
             ctx.fillStyle = engOn ? "#ff2e2e" : "#7f1d1d";
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(10, -2.5);
+            ctx.lineTo(rOuter - 32, -1);
+            ctx.lineTo(rOuter - 32, 1);
+            ctx.lineTo(10, 2.5);
+            ctx.closePath();
+            ctx.fillStyle = engOn ? "#fecaca" : "#991b1b";
             ctx.fill();
             ctx.restore();
 
             // Center cap
             ctx.beginPath();
-            ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+            ctx.arc(cx, cy, 26, 0, Math.PI * 2);
             ctx.fillStyle = "#1e293b";
             ctx.fill();
-            ctx.lineWidth = 3;
-            ctx.strokeStyle = "#475569";
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = "#94a3b8";
             ctx.stroke();
 
             clusterTex.needsUpdate = true;
           };
-          drawEndeavourCluster(0, "D1", true, false);
+          drawEndeavourCluster(0, 720, "D1", true, false);
 
           parts.bodyPaintMat = bodyPaintMat;
           parts.custom = {
@@ -9417,18 +9438,21 @@
               const engOn = !!(sim && sim.engineRunning);
               const hlOn = !!(sim && sim.lighting && sim.lighting.headlights > 0);
               const tgt = engOn ? Math.abs(sim.speedKmh || 0) : 0;
+              const tgtRpm = engOn && sim.drivetrain ? (sim.drivetrain.rpm || 0) : 0;
               const alpha = 1 - Math.exp(-16 * Math.min(0.05, dt || 0.016));
               spdSmooth += (tgt - spdSmooth) * alpha;
+              rpmSmooth += (tgtRpm - rpmSmooth) * alpha;
               const g = sim && sim.drivetrain ? sim.drivetrain.gear : 1;
               const gMode = sim && sim.drivetrain && sim.drivetrain.mode === "manual" ? "M" : "D";
               const gearStr = g === 0 ? "N" : (g < 0 ? "R" : `${gMode}${g}`);
-              clusterMat.color.setHex(engOn ? 0xffffff : 0x64748b);
-              if (Math.abs(spdSmooth - lastDrawSpd) > 0.15 || gearStr !== lastDrawGear || engOn !== lastDrawEng || hlOn !== lastDrawHl) {
+              clusterMat.emissiveIntensity = engOn ? (hlOn ? 2.6 : 2.2) : 0.15;
+              if (Math.abs(spdSmooth - lastDrawSpd) > 0.1 || Math.abs(rpmSmooth - lastDrawRpm) > 25 || gearStr !== lastDrawGear || engOn !== lastDrawEng || hlOn !== lastDrawHl) {
                 lastDrawSpd = spdSmooth;
+                lastDrawRpm = rpmSmooth;
                 lastDrawGear = gearStr;
                 lastDrawEng = engOn;
                 lastDrawHl = hlOn;
-                drawEndeavourCluster(spdSmooth, gearStr, engOn, hlOn);
+                drawEndeavourCluster(spdSmooth, rpmSmooth, gearStr, engOn, hlOn);
               }
             },
           };
@@ -9463,6 +9487,7 @@
               if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
               const bb = obj.geometry.boundingBox;
               if (bb && (bb.max.x - bb.min.x) > 0.05) {
+                if (obj.geometry.attributes.color) obj.geometry.deleteAttribute("color");
                 const posAttr = obj.geometry.attributes.position;
                 const uvAttr = obj.geometry.attributes.uv;
                 if (posAttr && uvAttr) {
@@ -9475,6 +9500,8 @@
                   }
                   uvAttr.needsUpdate = true;
                 }
+                obj.position.z += 0.005;
+                obj.renderOrder = 2;
                 obj.material = clusterMat;
                 shellMeshes.push(obj);
                 return;
