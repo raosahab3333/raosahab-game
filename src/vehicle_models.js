@@ -10766,23 +10766,82 @@
             corners[i].spinGroup.scale.set(1.170, 1.170, 1.170);
           }
 
-          // Steering wheel pivot
+          // Replace Thar 2 Door steering wheel with authentic Thar Roxx steering wheel (interior-only)
           const steerNode = findExact("steeringwheel");
+          let steerAnchor = new THREE.Vector3(0.415, 0.675, -0.055);
           if (steerNode && steerNode.parent) {
             steerNode.updateMatrixWorld(true);
-            const sParent = steerNode.parent;
             const sBox = new THREE.Box3().setFromObject(steerNode);
-            const sCenterW = sBox.getCenter(new THREE.Vector3());
-            const steerPivot = new THREE.Group();
-            steerPivot.position.copy(sParent.worldToLocal(sCenterW.clone()));
-            steerPivot.position.y -= 0.045;
-            steerPivot.rotation.x = -0.34;
-            sParent.add(steerPivot);
-            steerPivot.attach(steerNode);
-            parts.steeringWheel = steerPivot;
-            parts.steeringAxis = "z";
-            parts.steeringDir = -1;
+            const sCtr = rawScene.worldToLocal(sBox.getCenter(new THREE.Vector3()));
+            steerAnchor.set(sCtr.x, sCtr.y + 0.015, sCtr.z);
+            steerNode.visible = false;
           }
+          loader.load(
+            "assets/vehicles/thar_roxx_interior.glb",
+            (intGltf) => {
+              if (buildGen !== _buildGeneration) return;
+              let roxxSteer = null;
+              intGltf.scene.traverse((o) => {
+                if (!roxxSteer && (o.name || "").toLowerCase() === "steeringwheel") roxxSteer = o;
+              });
+              if (!roxxSteer) return;
+              roxxSteer.traverse((o) => {
+                if (!o.isMesh) return;
+                o.castShadow = false;
+                o.receiveShadow = false;
+                const mat = o.material;
+                if (mat) {
+                  const mn = (mat.name || "").toLowerCase();
+                  if (mn === "spec") {
+                    mat.metalness = 0.88;
+                    mat.roughness = 0.15;
+                  } else if (mn === "vehicle_dash_emissive") {
+                    if (mat.map) mat.emissiveMap = mat.map;
+                    mat.color.setHex(0x94a3b8);
+                    mat.emissive = new THREE.Color(0x334155);
+                    mat.emissiveIntensity = 0.35;
+                  } else {
+                    mat.roughness = 0.34;
+                    mat.metalness = 0.22;
+                    if (mat.color && mat.color.r < 0.16 && mat.color.g < 0.16 && mat.color.b < 0.16) {
+                      mat.color.setHex(0x282d36);
+                    }
+                    if (!mat.emissiveMap) {
+                      mat.emissive = new THREE.Color(0x0b0e13);
+                      mat.emissiveIntensity = 0.25;
+                    }
+                  }
+                  if (envTex) {
+                    mat.envMap = envTex;
+                    mat.envMapIntensity = mn === "spec" ? 1.45 : 0.95;
+                  }
+                  mat.side = THREE.DoubleSide;
+                  mat.needsUpdate = true;
+                }
+                interiorMeshes.push(o);
+              });
+              roxxSteer.updateMatrixWorld(true);
+              const rBox = new THREE.Box3().setFromObject(roxxSteer);
+              const rCtr = rBox.getCenter(new THREE.Vector3());
+              const steerHolder = new THREE.Group();
+              steerHolder.position.copy(steerAnchor);
+              steerHolder.scale.setScalar(0.95);
+              steerHolder.rotation.x = -0.46;
+              const steerPivot = new THREE.Group();
+              steerHolder.add(steerPivot);
+              roxxSteer.position.set(-rCtr.x, -rCtr.y, -rCtr.z);
+              const steerTiltFix = new THREE.Group();
+              steerTiltFix.rotation.x = 0.46;
+              steerTiltFix.add(roxxSteer);
+              steerPivot.add(steerTiltFix);
+              rawScene.add(steerHolder);
+              parts.steeringWheel = steerPivot;
+              parts.steeringAxis = "z";
+              parts.steeringDir = 1;
+            },
+            undefined,
+            () => {}
+          );
 
           // Cabin fill light so steering wheel, centre console, and dashboard trim are naturally lit
           const cabinFillLight = new THREE.PointLight(0xeef4ff, 1.45, 2.5, 1.4);
