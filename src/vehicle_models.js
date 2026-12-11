@@ -9957,17 +9957,25 @@
         wNode.rotation.set(0, 0, 0);
         wNode.scale.set(origSignX * wScale, wScale, wScale);
         corners[idx].spinGroup.position.y = 0.098;
-        let minX = 1e9, maxX = -1e9;
+        let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, minZ = 1e9, maxZ = -1e9;
         wNode.traverse((o) => {
           if (o.isMesh && o.geometry) {
             if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
-            if (o.geometry.boundingBox) {
-              minX = Math.min(minX, o.geometry.boundingBox.min.x);
-              maxX = Math.max(maxX, o.geometry.boundingBox.max.x);
+            const bb = o.geometry.boundingBox;
+            if (bb) {
+              minX = Math.min(minX, bb.min.x); maxX = Math.max(maxX, bb.max.x);
+              minY = Math.min(minY, bb.min.y); maxY = Math.max(maxY, bb.max.y);
+              minZ = Math.min(minZ, bb.min.z); maxZ = Math.max(maxZ, bb.max.z);
             }
           }
         });
-        if (minX < maxX) wNode.position.x = -((minX + maxX) * 0.5) * (origSignX * wScale);
+        if (minX < maxX) {
+          wNode.position.set(
+            -((minX + maxX) * 0.5) * (origSignX * wScale),
+            -((minY + maxY) * 0.5) * wScale,
+            -((minZ + maxZ) * 0.5) * wScale
+          );
+        }
         corners[idx].spinGroup.add(wNode);
       };
       mountWheel(wLF, 0);

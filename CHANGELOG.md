@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v263 — Fortuner Legender Tyre Wobble Fix
+- `src/vehicle_models.js`: Centered all four Legender wheel meshes (`wheel_lf_wheel`, `wheel_rf_wheel`, `wheel_lr_wheel`, `wheel_rr_wheel`) along `X`, `Y`, and `Z` inside `spinGroup` (`mountWheel`), removing the `Y=-0.00167, Z=-0.00273` radial off-axis offset that caused rotational tyre wobble.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"263"`.
+
 ## v262 — Fortuner Legender Wheel Scale 1.000x
 - `src/vehicle_models.js`: Updated `fortuner_legender` wheel scale `wScale` from `1.140` to `1.000` (`Y=0.223, Z=0.120, Track=1.563, Front/Rear Y=0.098, S=1.000`).
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"262"`.
