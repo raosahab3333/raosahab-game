@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v260 — Fortuner Legender Steering Wheel Original Colour Restoration
+- `src/vehicle_models.js`: Applied `buildFortunerModel`'s exact material and `envMap` rules (`fortTrimDarkMat` `0x1e242e` + `0x232934` dark-color lift + `envMapIntensity: 1.0`) to `STEER_HR` in `buildFortunerLegenderModel`, restoring the original Fortuner blue-slate steering wheel colour and finish.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"260"`.
+
 ## v259 — Fortuner Legender Full-Size Factory Cluster Replacement
 - `src/vehicle_models.js`: Hid Legender's remaining cluster sub-mesh inside `mic_p` (`dials` opening) so zero old Legender dials/rings remain behind the replacement, and scaled `clusterPivot` against `PANEL_CONSOLE_MESH` + `midPlane` (`* 1.12`) to fill the Legender instrument binnacle cleanly as a factory unit.
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"259"`.

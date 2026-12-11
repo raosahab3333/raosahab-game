@@ -10013,6 +10013,9 @@
         const fortChromeMat = new THREE.MeshStandardMaterial({
           color: 0xe2e8f0, metalness: 0.78, roughness: 0.18, envMap: envTex, envMapIntensity: 1.45, side: THREE.DoubleSide,
         });
+        const fortTrimDarkMat = new THREE.MeshStandardMaterial({
+          color: 0x1e242e, metalness: 0.25, roughness: 0.48, envMap: envTex, envMapIntensity: 0.85, side: THREE.FrontSide,
+        });
         const colMeshes = [];
         fortSteer.traverse((sub) => {
           if (sub.isMesh) {
@@ -10027,9 +10030,17 @@
               const fmName = (fm.name || "").toLowerCase();
               if (fmName === "chrome" || fmName === "chrome_only" || fmName === "chrome_int") {
                 sub.material = fortChromeMat;
+              } else if (fmName === "black" || fmName === "black_matt" || fmName === "material_4" || fmName === "material_28") {
+                sub.material = fortTrimDarkMat;
               } else {
-                fm.side = THREE.DoubleSide;
-                if (envTex) { fm.envMap = envTex; fm.envMapIntensity = 0.55; }
+                fm.side = THREE.FrontSide;
+                if (fm.color && fm.color.r < 0.04 && fm.color.g < 0.04 && fm.color.b < 0.04) {
+                  fm.color.setHex(0x232934);
+                }
+                if (envTex && fm.metalness > 0.25) {
+                  fm.envMap = envTex;
+                  fm.envMapIntensity = 1.0;
+                }
               }
             }
             interiorMeshes.push(sub);
