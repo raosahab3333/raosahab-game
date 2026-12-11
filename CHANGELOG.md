@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v256 — Fortuner Legender Speedometer Needle Hub Update
+- `src/vehicle_models.js`: Updated `fortunerSpeedPivot` to `(0.15350, 0.96430, 0.03146)` in `buildFortunerLegenderModel`.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"256"`.
+
 ## v255 — Fortuner Legender Tapered Needles & Studio SPD Alignment
 - `src/vehicle_models.js`: Upgraded both Legender Fortuner cluster needles to a tapered `ExtrudeGeometry` profile (thick at the hub with counterweight tail, tapering to a fine tip at the outer dial) and applied the exact Studio SPD hub coordinates `(0.17350, 0.96530, 0.03113)` to `fortunerSpeedPivot`.
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"255"`.

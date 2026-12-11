@@ -10134,7 +10134,7 @@
       const dialOffsetX = 0.236;
       const dialY = pCenter.y;
       const fortunerRpmPivot = make3DNeedle(pCenter.x - dialOffsetX, dialY, needleZ);
-      const fortunerSpeedPivot = make3DNeedle(0.17350, 0.96530, 0.03113);
+      const fortunerSpeedPivot = make3DNeedle(0.15350, 0.96430, 0.03146);
       clusterSrcGroup.updateMatrixWorld(true);
 
       const dialsNode = findExact("dials");
