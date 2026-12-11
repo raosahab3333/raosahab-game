@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v277 — Thar 2 Door Original GLB Instrument Cluster Restoration
+- `src/vehicle_models.js` (`buildThar2DoorModel` `dials` material only): Removed the `drawOemDial` replacement graphics and restored the genuine original `mxthar21_hi.glb` `vehicle_dash_emissive` dial texture (`img 17`), removing only the static baked-in needle shafts and darkening the neutral light-grey dial background to natural OEM charcoal while preserving all original numerals, ticks, redline, and central MID. Steering wheel, cockpit camera, and exterior remain completely untouched.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"277"`.
+
 ## v276 — Thar 2 Door Cockpit with Thar Roxx Steering Wheel
 - `src/vehicle_models.js` (`buildThar2DoorModel` interior-only): Replaced the Thar 2 Door steering wheel (`steeringwheel` hidden) with the authentic Thar Roxx steering wheel extracted from `assets/vehicles/thar_roxx_interior.glb`, fitted onto the RHD steering column with proper tilt, Twin Peaks emblem, chrome/satin-black materials, and `steeringDir = 1` rotation.
 - `src/vehicles.js`: Tuned `mahindra_thar_2door.cameraConfig.cockpitOffset` to `{ x: -0.52, y: -0.412, z: 1.03 }` so the complete steering wheel, both unobstructed OEM dials through its upper opening, and the road ahead are all clearly visible.

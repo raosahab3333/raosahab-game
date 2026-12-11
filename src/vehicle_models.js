@@ -10521,85 +10521,61 @@
               dm.color.setHex(0xffffff);
               dm.emissive = new THREE.Color(0xffffff);
               if (dm.map) {
-                // On the dials mesh, render authentic Mahindra Thar 2-Door OEM dark dial faces (0..6 RPM, 0..200 km/h, 210 deg sweep) with NO baked-in needles
+                // Restore genuine original GLB dial texture (img 17): remove only static baked-in needle shafts and neutral grey-white wash
                 if (pName === "dials" && dm.map.image) {
                   try {
                     const img = dm.map.image;
-                    const W = 1024, H = 512;
+                    const w = img.width || 512, h = img.height || 256;
                     const cv = document.createElement("canvas");
-                    cv.width = W; cv.height = H;
+                    cv.width = w; cv.height = h;
                     const ctx = cv.getContext("2d");
-                    ctx.drawImage(img, 0, 0, W, H);
-
-                    const drawOemDial = (cx, cy, rad, maxVal, stepMajor, stepMinor, redFrom, unitLabel, labelStep) => {
-                      // Deep OEM dark charcoal/black dial background
-                      const grad = ctx.createRadialGradient(cx, cy, rad * 0.1, cx, cy, rad);
-                      grad.addColorStop(0, "#141923");
-                      grad.addColorStop(0.78, "#0c1017");
-                      grad.addColorStop(1, "#1e2530");
+                    ctx.drawImage(img, 0, 0, w, h);
+                    // Cover only the 2 static baked-in needle shafts so only our 1 calibrated 3D needle per dial is visible
+                    const coverShaft = (x1, y1, x2, y2, lw) => {
+                      ctx.strokeStyle = "#969696";
+                      ctx.lineWidth = lw;
+                      ctx.lineCap = "round";
                       ctx.beginPath();
-                      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
-                      ctx.fillStyle = grad;
-                      ctx.fill();
-
-                      // Subtle metallic outer bezel ring
-                      ctx.lineWidth = rad * 0.045;
-                      ctx.strokeStyle = "#64748b";
+                      ctx.moveTo(x1 * (w / 512), y1 * (h / 256));
+                      ctx.lineTo(x2 * (w / 512), y2 * (h / 256));
                       ctx.stroke();
-                      ctx.lineWidth = rad * 0.015;
-                      ctx.strokeStyle = "#cbd5e1";
-                      ctx.beginPath();
-                      ctx.arc(cx, cy, rad * 0.94, 0, Math.PI * 2);
-                      ctx.stroke();
+                    };
+                    coverShaft(68, 162, 44, 198, 6 * (w / 512));
+                    coverShaft(263, 110, 213, 196, 7 * (w / 512));
 
-                      // 210 deg sweep from 135 deg (bottom-left) clockwise to 345 deg (right)
-                      const startDeg = 135;
-                      const sweepDeg = 210;
-                      const totalSteps = Math.round(maxVal / stepMinor);
-                      for (let s = 0; s <= totalSteps; s++) {
-                        const val = s * stepMinor;
-                        const t = val / maxVal;
-                        const ang = ((startDeg + t * sweepDeg) * Math.PI) / 180;
-                        const isMajor = Math.abs(val % stepMajor) < 1e-4;
-                        const isRed = redFrom !== null && val >= redFrom;
-                        const rOut = rad * 0.87;
-                        const rIn = isMajor ? rad * 0.74 : rad * 0.80;
-                        ctx.beginPath();
-                        ctx.moveTo(cx + Math.cos(ang) * rIn, cy + Math.sin(ang) * rIn);
-                        ctx.lineTo(cx + Math.cos(ang) * rOut, cy + Math.sin(ang) * rOut);
-                        ctx.strokeStyle = isRed ? "#ef4444" : (isMajor ? "#f8fafc" : "#94a3b8");
-                        ctx.lineWidth = isMajor ? rad * 0.026 : rad * 0.012;
-                        ctx.stroke();
-
-                        if (isMajor && (labelStep === 1 || Math.round(val / stepMajor) % labelStep === 0)) {
-                          const rTxt = rad * 0.58;
-                          ctx.fillStyle = isRed ? "#f87171" : "#f8fafc";
-                          ctx.font = `bold ${Math.round(rad * 0.145)}px sans-serif`;
-                          ctx.textAlign = "center";
-                          ctx.textBaseline = "middle";
-                          ctx.fillText(String(Math.round(val)), cx + Math.cos(ang) * rTxt, cy + Math.sin(ang) * rTxt);
+                    // Darken only the neutral light-grey dial background inside the 2 dial circles while keeping original numerals, ticks & redline crisp
+                    const imgData = ctx.getImageData(0, 0, w, h);
+                    const d = imgData.data;
+                    const dialsUv = [
+                      { cx: 78.5 * (w / 512), cy: 144.6 * (h / 256), r: 69 * (w / 512) },
+                      { cx: 253.4 * (w / 512), cy: 122.4 * (h / 256), r: 87 * (w / 512) },
+                    ];
+                    for (const dl of dialsUv) {
+                      const x0 = Math.max(0, Math.floor(dl.cx - dl.r));
+                      const x1 = Math.min(w - 1, Math.ceil(dl.cx + dl.r));
+                      const y0 = Math.max(0, Math.floor(dl.cy - dl.r));
+                      const y1 = Math.min(h - 1, Math.ceil(dl.cy + dl.r));
+                      const r2 = dl.r * dl.r;
+                      for (let py = y0; py <= y1; py++) {
+                        for (let px = x0; px <= x1; px++) {
+                          const dx = px - dl.cx, dy = py - dl.cy;
+                          if (dx * dx + dy * dy > r2) continue;
+                          const idx = (py * w + px) * 4;
+                          const r = d[idx], g = d[idx + 1], b = d[idx + 2];
+                          const lum = (r + g + b) / 3;
+                          const sat = Math.max(r, g, b) - Math.min(r, g, b);
+                          if (sat < 22 && lum > 55 && lum < 185) {
+                            d[idx] = 18; d[idx + 1] = 22; d[idx + 2] = 30;
+                          } else if (sat < 22 && lum >= 185) {
+                            const t = Math.min(1, (lum - 185) / 50);
+                            d[idx] = Math.round(90 + t * 160);
+                            d[idx + 1] = Math.round(95 + t * 155);
+                            d[idx + 2] = Math.round(105 + t * 145);
+                          }
                         }
                       }
-
-                      // Unit label & subtle inner ring
-                      ctx.beginPath();
-                      ctx.arc(cx, cy, rad * 0.34, 0, Math.PI * 2);
-                      ctx.strokeStyle = "rgba(148,163,184,0.35)";
-                      ctx.lineWidth = rad * 0.012;
-                      ctx.stroke();
-
-                      ctx.fillStyle = "#cbd5e1";
-                      ctx.font = `bold ${Math.round(rad * 0.095)}px sans-serif`;
-                      ctx.textAlign = "center";
-                      ctx.textBaseline = "middle";
-                      ctx.fillText(unitLabel, cx, cy + rad * 0.24);
-                    };
-
-                    // Left RPM dial (UV u: 0.022..0.285 -> cx=157, v: 0.296..0.834 -> cy=289, r=134)
-                    drawOemDial(157, 289, 134, 6, 1, 0.25, 4.5, "x1000 RPM", 1);
-                    // Right Speedo dial (UV u: 0.327..0.663 -> cx=507, v: 0.136..0.821 -> cy=245, r=172)
-                    drawOemDial(507, 245, 172, 200, 20, 10, null, "km/h", 1);
-
+                    }
+                    ctx.putImageData(imgData, 0, 0);
                     const cleanTex = new THREE.CanvasTexture(cv);
                     cleanTex.flipY = dm.map.flipY;
                     if (dm.map.encoding !== undefined) cleanTex.encoding = dm.map.encoding;
@@ -10609,7 +10585,7 @@
                 }
                 dm.emissiveMap = dm.map;
               }
-              dm.emissiveIntensity = 0.48;
+              dm.emissiveIntensity = 0.42;
               dm.roughness = 0.45;
               dm.metalness = 0.05;
               dm.side = THREE.DoubleSide;
