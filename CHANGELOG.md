@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## v266 — Simplified Automatic Left-Carriageway Flyby Camera
+- `src/cinematic_camera.js`: Locked Flyby Camera roadside stations strictly to the LEFT 4-lane carriageway (`+leftRoad + latOff`, `laneLat = +8.65`), removed all sliders/delay/manual-mode logic, and enabled instant zero-delay switching in the same update cycle once the vehicle clears `passExitDist`.
+- `src/renderer.js`, `src/main.js`, `index.html`, `styles.css`: Removed `#flyby-controls` sliders/buttons and extra UI.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"266"`.
+
 ## v265 — Hyundai Creta Emergency Flashers & Independent Siren
 - `src/vehicle_models.js`: Added Scorpio Classic (S11) red/blue front grille LED strobe flasher pods (`policeStrobe`) to `buildCretaModel` at `(±0.22, -0.02, -2.32)`.
 - `src/audio.js`, `src/ui.js`, `src/main.js`: Separated virtual steering-wheel centre horn (`wheelHorn` → normal Creta horn) from `GRID HORN` / `H` (`horn` → toggles `policeSiren` and `policeStrobe` on/off together without duplicate horn audio).

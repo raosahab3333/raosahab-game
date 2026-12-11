@@ -1176,9 +1176,6 @@
       getCinematicShootLabel: () => state.cinematicShoot.getShotLabel(),
       nextCinematicShot: () => state.cinematic.nextShot(),
       isFlyby: () => !!(state.cinematic.isFlyby && state.cinematic.isFlyby()),
-      getFlybyConfig: () => (state.cinematic.getFlybyConfig ? state.cinematic.getFlybyConfig() : null),
-      setFlybyConfig: (patch) => { if (state.cinematic.setFlybyConfig) state.cinematic.setFlybyConfig(patch); },
-      nextFlybyShot: () => (state.cinematic.nextFlybyShot ? state.cinematic.nextFlybyShot() : null),
       isShowroomMode: () => !!state.showroomMode,
       setShowroomMode(enabled) {
         const next = !!enabled;

@@ -3400,54 +3400,10 @@ body.cinematic-active #dev-studio-panel { display: none !important; }
   left: 50%;
   transform: translateX(-50%);
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 14px;
   z-index: 9999;
   pointer-events: none;
-}
-.cine-bar-main {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-.flyby-controls {
-  display: none;
-  pointer-events: auto;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  justify-content: center;
-  padding: 8px 12px;
-  border-radius: 14px;
-  background: rgba(10, 14, 20, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  max-width: min(94vw, 760px);
-}
-body.flyby-active .flyby-controls { display: flex; }
-.flyby-ctrl {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.7px;
-  color: rgba(255, 255, 255, 0.85);
-}
-.flyby-ctrl input[type="range"] {
-  width: 68px;
-  accent-color: #f97316;
-  cursor: pointer;
-}
-.flyby-ctrl em {
-  font-style: normal;
-  min-width: 34px;
-  text-align: right;
-  color: #fb923c;
 }
   pointer-events: none;
 }
@@ -3533,9 +3489,6 @@ body.mobile-mode.cinematic-active .cinematic-overlay {
   max-width: calc(100vw - 20px);
   flex-wrap: wrap;
   justify-content: center;
-}
-body.mobile-mode.flyby-active .cinematic-overlay {
-  top: max(76px, env(safe-area-inset-top));
 }
 
 /* Portrait narrow phones: ensure steering & pedals fit cleanly without clipping */
