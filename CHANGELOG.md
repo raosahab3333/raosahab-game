@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v262 — Fortuner Legender Wheel Scale 1.000x
+- `src/vehicle_models.js`: Updated `fortuner_legender` wheel scale `wScale` from `1.140` to `1.000` (`Y=0.223, Z=0.120, Track=1.563, Front/Rear Y=0.098, S=1.000`).
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"262"`.
+
 ## v261 — Fortuner Legender Window Glass Flickering Fix
 - `src/vehicle_models.js`: Fixed Legender driver-side and passenger-side window glass Z-fighting/shimmering by disabling `depthWrite` (`depthWrite: false`), switching `glassFrontMat`/`glassExtMat` from `DoubleSide` to `FrontSide` with `polygonOffset` and `renderOrder = 4`, calming `envMapIntensity` (`0.60`/`0.75`), applying `glassFrontMat` uniformly to all `door_*` windows, and hiding the duplicate overlapping `door_pside_f` glass primitive.
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"261"`.

@@ -9951,7 +9951,7 @@
       const mountWheel = (wNode, idx) => {
         if (!wNode) return;
         const origSignX = wNode.scale.x < 0 ? -1 : 1;
-        const wScale = 1.140;
+        const wScale = 1.000;
         if (wNode.parent) wNode.parent.remove(wNode);
         wNode.position.set(0, 0, 0);
         wNode.rotation.set(0, 0, 0);
