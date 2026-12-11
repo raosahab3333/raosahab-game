@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## v279 — Full Game & Thar 2 Door FPS Optimization
+- `src/vehicle_models.js`: Added `mergeMeshesByMaterial()` static batching helper and applied it to `buildThar2DoorModel` (exterior shell, interior `int`/`sil_*` moved to `interiorMeshes` for exterior-view culling, and each of the 4 multi-primitive wheels), collapsing Thar 2 Door draw calls dramatically without altering geometry or materials; removed redundant `cabinFillLight` `PointLight` shader pass in favour of existing `hemiLight` cockpit lift + interior material lift.
+- `src/renderer.js`: Disabled `policeStrobe.pointLight.visible` when flashers are off so inactive strobe `PointLight`s do not trigger extra shader lighting passes.
+- `src/traffic.js`: Hoisted `M.quatRotateVec(sim.quat, { x: 1, y: 0, z: 0 })` out of the per-vehicle traffic loop to eliminate per-frame GC allocations.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"279"`.
+
 ## v278 — Thar 2 Door Thar Roxx Digital Instrument Cluster
 - `src/vehicle_models.js` (`buildThar2DoorModel` cluster only): Replaced the old Thar 2 Door `dials` mesh and analog needles with the Thar Roxx digital instrument cluster (`ApexSim.ScorpioDisplays.createClusterDisplay()` + `parts.custom.isScorpioDisplay = true`), fitted cleanly inside the Thar 2 Door cluster recess behind the Thar Roxx steering wheel and wired to live speed, RPM, gear, fuel, coolant temperature, and drive mode telemetry. Steering wheel, cockpit camera, dashboard, and locked exterior remain untouched.
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"278"`.

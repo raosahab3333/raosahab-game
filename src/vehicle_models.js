@@ -10338,6 +10338,103 @@
     return parts;
   }
 
+  /**
+   * Safely batches static meshes sharing identical material references into one indexed Mesh per material.
+   * Preserves exact world-relative transforms, normals, UVs, and material assignments while reducing draw calls.
+   */
+  function mergeMeshesByMaterial(meshList, targetParent, outArr) {
+    if (!meshList || !meshList.length || !targetParent) return;
+    targetParent.updateMatrixWorld(true);
+    const parentInv = new THREE.Matrix4().copy(targetParent.matrixWorld).invert();
+    const groups = new Map();
+    for (let i = 0; i < meshList.length; i++) {
+      const m = meshList[i];
+      if (!m || !m.isMesh || !m.geometry || !m.material || Array.isArray(m.material)) continue;
+      if (m.material.visible === false) continue;
+      if (m.children && m.children.length > 0) { if (outArr) outArr.push(m); continue; }
+      let arr = groups.get(m.material);
+      if (!arr) { arr = []; groups.set(m.material, arr); }
+      arr.push(m);
+    }
+    const relMat = new THREE.Matrix4();
+    const normMat = new THREE.Matrix3();
+    const tmpPos = new THREE.Vector3();
+    const tmpNorm = new THREE.Vector3();
+    groups.forEach((list, mat) => {
+      if (list.length < 2) {
+        if (outArr) outArr.push(list[0]);
+        return;
+      }
+      let totalVerts = 0;
+      let totalIdx = 0;
+      for (let i = 0; i < list.length; i++) {
+        const g = list[i].geometry;
+        const p = g.attributes && g.attributes.position;
+        if (!p || !p.count) continue;
+        totalVerts += p.count;
+        totalIdx += g.index ? g.index.count : p.count;
+      }
+      if (!totalVerts || !totalIdx) return;
+      const posArr = new Float32Array(totalVerts * 3);
+      const normArr = new Float32Array(totalVerts * 3);
+      const uvArr = new Float32Array(totalVerts * 2);
+      const idxArr = totalVerts > 65535 ? new Uint32Array(totalIdx) : new Uint16Array(totalIdx);
+      let vOff = 0, iOff = 0;
+      for (let i = 0; i < list.length; i++) {
+        const m = list[i];
+        const g = m.geometry;
+        const p = g.attributes && g.attributes.position;
+        if (!p || !p.count) continue;
+        if (!g.attributes.normal) g.computeVertexNormals();
+        const n = g.attributes.normal;
+        const uv = g.attributes.uv;
+        m.updateMatrixWorld(true);
+        relMat.multiplyMatrices(parentInv, m.matrixWorld);
+        normMat.getNormalMatrix(relMat);
+        for (let v = 0; v < p.count; v++) {
+          tmpPos.fromBufferAttribute(p, v).applyMatrix4(relMat);
+          const vo = (vOff + v) * 3;
+          posArr[vo] = tmpPos.x; posArr[vo + 1] = tmpPos.y; posArr[vo + 2] = tmpPos.z;
+          if (n) {
+            tmpNorm.fromBufferAttribute(n, v).applyMatrix3(normMat).normalize();
+            normArr[vo] = tmpNorm.x; normArr[vo + 1] = tmpNorm.y; normArr[vo + 2] = tmpNorm.z;
+          }
+          if (uv) {
+            const uo = (vOff + v) * 2;
+            uvArr[uo] = uv.getX(v); uvArr[uo + 1] = uv.getY(v);
+          }
+        }
+        if (g.index) {
+          const idx = g.index;
+          for (let k = 0; k < idx.count; k++) idxArr[iOff + k] = idx.getX(k) + vOff;
+          iOff += idx.count;
+        } else {
+          for (let k = 0; k < p.count; k++) idxArr[iOff + k] = vOff + k;
+          iOff += p.count;
+        }
+        vOff += p.count;
+      }
+      const mergedGeo = new THREE.BufferGeometry();
+      mergedGeo.setAttribute("position", new THREE.BufferAttribute(posArr, 3));
+      mergedGeo.setAttribute("normal", new THREE.BufferAttribute(normArr, 3));
+      mergedGeo.setAttribute("uv", new THREE.BufferAttribute(uvArr, 2));
+      mergedGeo.setIndex(new THREE.BufferAttribute(idxArr, 1));
+      mergedGeo.computeBoundingBox();
+      mergedGeo.computeBoundingSphere();
+      const mergedMesh = new THREE.Mesh(mergedGeo, mat);
+      mergedMesh.castShadow = list[0].castShadow;
+      mergedMesh.receiveShadow = list[0].receiveShadow;
+      mergedMesh.renderOrder = list[0].renderOrder;
+      targetParent.add(mergedMesh);
+      if (outArr) outArr.push(mergedMesh);
+      for (let i = 0; i < list.length; i++) {
+        const old = list[i];
+        if (old.parent) old.parent.remove(old);
+        if (old.geometry) old.geometry.dispose();
+      }
+    });
+  }
+
   function buildThar2DoorModel(carRoot, spec, assets, onReady) {
     const buildGen = _buildGeneration;
     const L = spec.chassis.wheelbase;
@@ -10600,6 +10697,8 @@
             interiorMats,
           };
 
+          const extBatchCandidates = [];
+          const intBatchCandidates = [];
           rawScene.traverse((obj) => {
             if (wheelSet.has(obj)) {
               if (!obj.isMesh || !obj.material) return;
@@ -10634,8 +10733,19 @@
             }
             if (Array.isArray(obj.material)) obj.material = obj.material.map((m) => handleMat(obj, m, pName));
             else obj.material = handleMat(obj, obj.material, pName);
-            shellMeshes.push(obj);
+            const isInt = pName === "int" || pName.startsWith("sil_");
+            const isGlass = glassMeshes.indexOf(obj) !== -1;
+            if (isInt && !isGlass && pName !== "steeringwheel") {
+              intBatchCandidates.push(obj);
+            } else if (!isGlass && pName !== "steeringwheel") {
+              extBatchCandidates.push(obj);
+            } else {
+              shellMeshes.push(obj);
+            }
           });
+          rawScene.updateMatrixWorld(true);
+          mergeMeshesByMaterial(extBatchCandidates, rawScene, shellMeshes);
+          mergeMeshesByMaterial(intBatchCandidates, rawScene, interiorMeshes);
 
           const mountWheel = (wNode, idx) => {
             if (!wNode) return;
@@ -10664,6 +10774,9 @@
               );
             }
             corners[idx].spinGroup.add(wNode);
+            const wMeshes = [];
+            wNode.traverse((o) => { if (o.isMesh) wMeshes.push(o); });
+            mergeMeshesByMaterial(wMeshes, wNode, null);
           };
           mountWheel(wLF, 0);
           mountWheel(wRF, 1);
@@ -10750,15 +10863,26 @@
               parts.steeringWheel = steerPivot;
               parts.steeringAxis = "z";
               parts.steeringDir = 1;
+
+              // Dispose unused geometries/materials/textures from intGltf.scene to prevent GPU memory leak
+              const keepSteer = new Set();
+              roxxSteer.traverse((o) => keepSteer.add(o));
+              intGltf.scene.traverse((o) => {
+                if (keepSteer.has(o) || !o.isMesh) return;
+                if (o.geometry) o.geometry.dispose();
+                const mats = Array.isArray(o.material) ? o.material : [o.material];
+                for (const m of mats) {
+                  if (!m) continue;
+                  for (const k of ["map", "emissiveMap", "normalMap", "roughnessMap", "metalnessMap", "aoMap"]) {
+                    if (m[k] && typeof m[k].dispose === "function") m[k].dispose();
+                  }
+                  m.dispose();
+                }
+              });
             },
             undefined,
             () => {}
           );
-
-          // Cabin fill light so steering wheel, centre console, and dashboard trim are naturally lit
-          const cabinFillLight = new THREE.PointLight(0xeef4ff, 1.45, 2.5, 1.4);
-          cabinFillLight.position.set(0.18, 1.04, 0.08);
-          rawScene.add(cabinFillLight);
 
           // Install Thar Roxx digital instrument cluster (ScorpioDisplays) inside Thar 2 Door cluster recess
           if (typeof ApexSim !== "undefined" && ApexSim.ScorpioDisplays) {

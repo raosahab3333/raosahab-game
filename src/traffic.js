@@ -662,6 +662,8 @@
 
       const camX = camPos3 ? camPos3.x : 0;
       const camZ = camPos3 ? camPos3.z : 0;
+      const pFwdOnce = playerOk ? M.quatRotateVec(sim.quat, { x: 1, y: 0, z: 0 }) : null;
+      const pHalfLatOnce = pFwdOnce ? (1.15 + Math.abs(pFwdOnce.y) * 1.4) : 1.15;
 
       for (let i = 0; i < state.pool.length; i++) {
         const v = state.pool[i];
@@ -707,9 +709,7 @@
 
         // Always check player obstacle every frame within 110m so AI never misses a crashed/stopped player
         if (playerOk && Math.abs(playerS - v.s) < 115) {
-          const pFwd = M.quatRotateVec(sim.quat, { x: 1, y: 0, z: 0 });
-          const pHalfLat = 1.15 + Math.abs(pFwd.y) * 1.4;
-          if (Math.abs(playerD - v.d) < v.proto.width * 0.5 + pHalfLat + 0.35) {
+          if (Math.abs(playerD - v.d) < v.proto.width * 0.5 + pHalfLatOnce + 0.35) {
             const dsP = (playerS - v.s) * v.dir;
             if (dsP > 0 && dsP < 110) {
               const gapP = dsP - (v.proto.length + 4.8) * 0.5;

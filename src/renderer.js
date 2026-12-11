@@ -735,12 +735,15 @@
           ps.blueGlow.opacity = bOn ? 0.65 : 0.0;
           if (ps.pointLight) {
             if (rOn) {
+              ps.pointLight.visible = true;
               ps.pointLight.color.setHex(0xff1a1a);
               ps.pointLight.intensity = 4.5;
             } else if (bOn) {
+              ps.pointLight.visible = true;
               ps.pointLight.color.setHex(0x1a75ff);
               ps.pointLight.intensity = 4.5;
             } else {
+              ps.pointLight.visible = false;
               ps.pointLight.intensity = 0;
             }
           }
@@ -749,7 +752,10 @@
           ps.blueMat.emissiveIntensity = 0;
           ps.redGlow.opacity = 0;
           ps.blueGlow.opacity = 0;
-          if (ps.pointLight) ps.pointLight.intensity = 0;
+          if (ps.pointLight) {
+            ps.pointLight.visible = false;
+            ps.pointLight.intensity = 0;
+          }
         }
       }
 
