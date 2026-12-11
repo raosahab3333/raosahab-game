@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## v275 — Thar 2 Door Raised Cockpit View & Steering Alignment
+- `src/vehicles.js`: Raised `mahindra_thar_2door.cameraConfig.cockpitOffset` to `{ x: -0.44, y: -0.412, z: 1.07 }` for clearer forward road/horizon visibility.
+- `src/vehicle_models.js` (`buildThar2DoorModel` interior-only): Adjusted `steerPivot.position.y -= 0.045` so the upper steering rim clears the gauges cleanly from the raised driver viewpoint.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"275"`.
+
 ## v274 — Thar 2 Door OEM Dark Meter Faces, Cockpit Height & Steering Alignment
 - `src/vehicles.js`: Raised `mahindra_thar_2door.cameraConfig.cockpitOffset` to `{ x: -0.44, y: -0.412, z: 1.02 }` (compensating for `v273` `bodyTiltGroup.y = 0.152`) so the road, horizon, dashboard, steering wheel, and gauges are all clearly visible.
 - `src/vehicle_models.js` (`buildThar2DoorModel` interior-only):

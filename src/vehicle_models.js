@@ -10775,7 +10775,7 @@
             const sCenterW = sBox.getCenter(new THREE.Vector3());
             const steerPivot = new THREE.Group();
             steerPivot.position.copy(sParent.worldToLocal(sCenterW.clone()));
-            steerPivot.position.y += 0.038;
+            steerPivot.position.y -= 0.045;
             steerPivot.rotation.x = -0.34;
             sParent.add(steerPivot);
             steerPivot.attach(steerNode);
