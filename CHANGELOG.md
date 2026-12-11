@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v259 — Fortuner Legender Full-Size Factory Cluster Replacement
+- `src/vehicle_models.js`: Hid Legender's remaining cluster sub-mesh inside `mic_p` (`dials` opening) so zero old Legender dials/rings remain behind the replacement, and scaled `clusterPivot` against `PANEL_CONSOLE_MESH` + `midPlane` (`* 1.12`) to fill the Legender instrument binnacle cleanly as a factory unit.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"259"`.
+
 ## v258 — Exact Old Fortuner Instrument Cluster Assembly in Legender
 - `src/vehicle_models.js`: Replaced Legender's partial cluster extraction with the exact complete Fortuner 2021 instrument cluster assembly isolated in-place inside `fRotWrap` (silver bezel, both blue dials, all original physical needles `ARROW_RPM`, `ARROW_SPEED`, `ARROW_FUEL`, `Object283`, and `FortunerDisplays` central MID), preserving original pivots, materials, and animations.
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"258"`.

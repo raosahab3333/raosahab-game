@@ -9898,6 +9898,27 @@
           obj.visible = false;
           return;
         }
+        // Hide any Legender cluster sub-mesh inside the dials opening (e.g., mic_p cluster ring/backlight)
+        if (obj.isMesh && obj.geometry) {
+          let isMicP = nm.startsWith("mic_p") || nm.includes("dials");
+          if (!isMicP) {
+            for (let anc = obj.parent; anc && anc !== rawScene; anc = anc.parent) {
+              if ((anc.name || "").toLowerCase() === "mic_p") { isMicP = true; break; }
+            }
+          }
+          if (isMicP) {
+            if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+            const gb = obj.geometry.boundingBox;
+            if (gb) {
+              const gc = gb.getCenter(new THREE.Vector3());
+              const gs = gb.getSize(new THREE.Vector3());
+              if (gc.x >= -0.50 && gc.x <= -0.20 && gc.y >= 0.40 && gc.y <= 0.52 && gc.z >= -0.90 && gc.z <= -0.82 && gs.x < 0.35 && gs.y < 0.16) {
+                obj.visible = false;
+                return;
+              }
+            }
+          }
+        }
         if (!obj.isMesh || !obj.material) return;
         obj.castShadow = false;
         obj.receiveShadow = false;
@@ -10137,19 +10158,16 @@
       const dCenterW = dBox.getCenter(new THREE.Vector3());
       const dSize = dBox.getSize(new THREE.Vector3());
 
-      const cCenterW = clusterBox.getCenter(new THREE.Vector3());
-      const cSize = clusterBox.getSize(new THREE.Vector3());
-      const fitScale = Math.min(
-        dSize.x / Math.max(0.01, cSize.x),
-        dSize.y / Math.max(0.01, cSize.y)
-      ) * 0.98;
+      // Anchor directly on midRefPos (exact center between Fortuner dials) and scale to fill Legender binnacle
+      const fitScale = (dSize.x / 0.275) * 1.02;
 
       const clusterPivot = new THREE.Group();
       rawScene.updateMatrixWorld(true);
       clusterPivot.position.copy(rawScene.worldToLocal(dCenterW.clone()));
-      clusterPivot.position.z += 0.010;
+      clusterPivot.position.y += 0.002;
+      clusterPivot.position.z += 0.012;
       clusterPivot.scale.setScalar(fitScale);
-      fRotWrap.position.copy(cCenterW).multiplyScalar(-1);
+      fRotWrap.position.copy(midRefPos).multiplyScalar(-1);
       clusterPivot.add(fRotWrap);
       rawScene.add(clusterPivot);
       carRoot.updateMatrixWorld(true);
