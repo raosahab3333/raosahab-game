@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v255 — Fortuner Legender Tapered Needles & Studio SPD Alignment
+- `src/vehicle_models.js`: Upgraded both Legender Fortuner cluster needles to a tapered `ExtrudeGeometry` profile (thick at the hub with counterweight tail, tapering to a fine tip at the outer dial) and applied the exact Studio SPD hub coordinates `(0.17350, 0.96530, 0.03113)` to `fortunerSpeedPivot`.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"255"`.
+
 ## v254 — Fortuner Legender Visible 3D Cluster Needles Fix
 - `src/vehicle_models.js`: Anchored both replacement 3D needles (`fortunerRpmPivot`, `fortunerSpeedPivot`) directly in front of `PANEL_CONSOLE_MESH`'s measured `Box3` front plane (`panelBox.max.z + 0.0035`) inside `clusterSrcGroup` with unlit bright red-orange `MeshBasicMaterial` (`0xff2b1a`) and dark metallic center caps, calibrated to the left/right dial centers and resting at `0` (`~7:30`).
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"254"`.

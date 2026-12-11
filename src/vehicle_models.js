@@ -10098,16 +10098,29 @@
       const capMat = new THREE.MeshStandardMaterial({
         color: 0x161a22, metalness: 0.55, roughness: 0.32, envMap: envTex, envMapIntensity: 0.7, side: THREE.DoubleSide,
       });
-      const make3DNeedle = (xPos, yPos) => {
+      // Build tapered 3D Fortuner speedometer & RPM needles (thick at hub, sharp thin tip at outer edge)
+      const needleShape = new THREE.Shape();
+      const tailLen = needleLen * 0.22;
+      const tipLen = needleLen * 0.92;
+      const baseHalfW = 0.0028;
+      const tipHalfW = 0.0007;
+      needleShape.moveTo(-baseHalfW, -tailLen);
+      needleShape.lineTo(baseHalfW, -tailLen);
+      needleShape.lineTo(tipHalfW, tipLen);
+      needleShape.lineTo(-tipHalfW, tipLen);
+      needleShape.closePath();
+      const ptrGeo = new THREE.ExtrudeGeometry(needleShape, { depth: 0.0020, bevelEnabled: false });
+      ptrGeo.translate(0, 0, -0.0010);
+
+      const make3DNeedle = (xPos, yPos, zPos = needleZ) => {
         const piv = new THREE.Group();
-        piv.position.set(xPos, yPos, needleZ);
+        piv.position.set(xPos, yPos, zPos);
         // Match the Fortuner cluster pitch (~19 deg tilted back from vertical)
         piv.rotation.x = -0.35;
         const body = new THREE.Group();
         // Resting at 0: bottom-left (~7:30, +135 deg from +Y in local XY)
         body.rotation.z = (135 * Math.PI) / 180;
-        const ptr = new THREE.Mesh(new THREE.BoxGeometry(0.0042, needleLen, 0.0022), needleMat);
-        ptr.position.y = needleLen * 0.42;
+        const ptr = new THREE.Mesh(ptrGeo, needleMat);
         ptr.renderOrder = 3;
         const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0078, 0.0084, 0.0032, 20), capMat);
         cap.rotation.x = Math.PI / 2;
@@ -10120,8 +10133,8 @@
       };
       const dialOffsetX = 0.236;
       const dialY = pCenter.y;
-      const fortunerRpmPivot = make3DNeedle(pCenter.x - dialOffsetX, dialY);
-      const fortunerSpeedPivot = make3DNeedle(pCenter.x + dialOffsetX, dialY);
+      const fortunerRpmPivot = make3DNeedle(pCenter.x - dialOffsetX, dialY, needleZ);
+      const fortunerSpeedPivot = make3DNeedle(0.17350, 0.96530, 0.03113);
       clusterSrcGroup.updateMatrixWorld(true);
 
       const dialsNode = findExact("dials");
