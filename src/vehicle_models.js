@@ -10348,7 +10348,7 @@
     const len = spec.style.length;
 
     const bodyTiltGroup = new THREE.Group();
-    bodyTiltGroup.position.set(0, 0.742 - cgH, 0.0);
+    bodyTiltGroup.position.set(0, 0.048, 0.230);
     carRoot.add(bodyTiltGroup);
 
     const corners = [0, 1, 2, 3].map(() => ({
@@ -10644,6 +10644,7 @@
           mountWheel(wRF, 1);
           mountWheel(wLR, 2);
           mountWheel(wRR, 3);
+          for (let i = 0; i < 4; i++) corners[i].spinGroup.scale.set(1.200, 1.200, 1.200);
 
           // Steering wheel pivot
           const steerNode = findExact("steeringwheel");

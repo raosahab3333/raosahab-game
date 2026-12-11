@@ -3100,7 +3100,7 @@
       inertia: { x: 960, y: 3480, z: 3680 },
       wheelbase: 2.713,
       trackFront: 2.003,
-      trackRear: 2.012,
+      trackRear: 2.003,
       frontWeightBias: 0.5519,
       cgHeight: 0.72,
     },

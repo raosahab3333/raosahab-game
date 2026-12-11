@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## v270 — Mahindra Thar 2 Door Wheel & Body Stance Calibration
+- `src/vehicle_models.js`: Applied Studio calibration to `buildThar2DoorModel`: `bodyTiltGroup.position.set(0, 0.048, 0.230)` and `corners[0..3].spinGroup.scale.set(1.200, 1.200, 1.200)`.
+- `src/vehicles.js`: Set `trackFront: 2.003` and `trackRear: 2.003` for `mahindra_thar_2door`.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"270"`.
+
 ## v269 — Mahindra Thar 2 Door Complete Integration
 - Added `assets/vehicles/mahindra_thar_2door.glb.gz` (`15,510,739` bytes) compressed from `C:\Users\vy807\OneDrive\Desktop\all cars\thar2door\mxthar21_hi.glb`.
 - `src/vehicles.js`: Added `VEHICLES.mahindra_thar_2door` (`THAR 2 DOOR`, 2.2L mHawk `132 PS / 300 Nm`, 6-Spd AT, 4x4 `2H/4H/4L`, `2713 mm` wheelbase, `2003/2012 mm` track, `0.544 m` tyres, Summit White `#f1f5f9` default).
