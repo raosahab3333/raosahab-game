@@ -105,13 +105,18 @@
     function syncCinematicUI() {
       const cineOn = !!(renderer.isCinematic && renderer.isCinematic());
       const shootOn = !!(renderer.isCinematicShoot && renderer.isCinematicShoot());
+      const flybyOn = !!(renderer.isFlyby && renderer.isFlyby());
       const camNow = renderer.getCameraMode ? renderer.getCameraMode() : null;
       cinematicActive = cineOn || shootOn;
       document.body.classList.toggle("cinematic-active", cinematicActive);
       document.body.classList.toggle("cinematic-shoot-active", shootOn);
+      document.body.classList.toggle("flyby-active", flybyOn);
       document.body.classList.toggle("fpp-active", !!(camNow && camNow.id === "cockpit"));
       if (cineOverlay) cineOverlay.classList.toggle("hidden", !cinematicActive);
       if (btnCineExit) btnCineExit.textContent = shootOn ? "EXIT MODE" : "✕ EXIT";
+      if (flybyOn && cineShotLbl && renderer.getCinematicLabel) {
+        cineShotLbl.textContent = "CINEMATIC · " + renderer.getCinematicLabel();
+      }
     }
 
     function toggleCinematic(forceOff) {
@@ -126,7 +131,64 @@
         const lbl = renderer.nextCinematicShot();
         cineShotLbl.textContent = "CINEMATIC · " + lbl;
       }
+      syncCinematicUI();
       btnCineNext.blur();
+    });
+
+    /* ── Flyby Camera Director Controls ───────────────────── */
+    const flybyFovEl = document.getElementById("flyby-fov");
+    const flybyFovVal = document.getElementById("flyby-fov-val");
+    const flybyHeightEl = document.getElementById("flyby-height");
+    const flybyHeightVal = document.getElementById("flyby-height-val");
+    const flybyAngleEl = document.getElementById("flyby-angle");
+    const flybyAngleVal = document.getElementById("flyby-angle-val");
+    const flybyDelayEl = document.getElementById("flyby-delay");
+    const flybyDelayVal = document.getElementById("flyby-delay-val");
+    const btnFlybyMode = document.getElementById("btn-flyby-mode");
+    const btnFlybyNext = document.getElementById("btn-flyby-next");
+
+    function syncFlybyControls() {
+      const cfg = renderer.getFlybyConfig ? renderer.getFlybyConfig() : null;
+      if (!cfg) return;
+      if (flybyFovEl) { flybyFovEl.value = cfg.fov; if (flybyFovVal) flybyFovVal.textContent = Math.round(cfg.fov) + "°"; }
+      if (flybyHeightEl) { flybyHeightEl.value = cfg.height; if (flybyHeightVal) flybyHeightVal.textContent = cfg.height.toFixed(1) + "m"; }
+      if (flybyAngleEl) { flybyAngleEl.value = cfg.angleDeg; if (flybyAngleVal) flybyAngleVal.textContent = Math.round(cfg.angleDeg) + "°"; }
+      if (flybyDelayEl) { flybyDelayEl.value = cfg.switchDelay; if (flybyDelayVal) flybyDelayVal.textContent = cfg.switchDelay.toFixed(2) + "s"; }
+      if (btnFlybyMode) btnFlybyMode.textContent = cfg.autoMode ? "AUTO" : "MANUAL";
+    }
+    syncFlybyControls();
+
+    if (flybyFovEl) flybyFovEl.addEventListener("input", () => {
+      const v = Number(flybyFovEl.value);
+      if (flybyFovVal) flybyFovVal.textContent = Math.round(v) + "°";
+      if (renderer.setFlybyConfig) renderer.setFlybyConfig({ fov: v });
+    });
+    if (flybyHeightEl) flybyHeightEl.addEventListener("input", () => {
+      const v = Number(flybyHeightEl.value);
+      if (flybyHeightVal) flybyHeightVal.textContent = v.toFixed(1) + "m";
+      if (renderer.setFlybyConfig) renderer.setFlybyConfig({ height: v });
+    });
+    if (flybyAngleEl) flybyAngleEl.addEventListener("input", () => {
+      const v = Number(flybyAngleEl.value);
+      if (flybyAngleVal) flybyAngleVal.textContent = Math.round(v) + "°";
+      if (renderer.setFlybyConfig) renderer.setFlybyConfig({ angleDeg: v });
+    });
+    if (flybyDelayEl) flybyDelayEl.addEventListener("input", () => {
+      const v = Number(flybyDelayEl.value);
+      if (flybyDelayVal) flybyDelayVal.textContent = v.toFixed(2) + "s";
+      if (renderer.setFlybyConfig) renderer.setFlybyConfig({ switchDelay: v });
+    });
+    if (btnFlybyMode) btnFlybyMode.addEventListener("click", () => {
+      const cfg = renderer.getFlybyConfig ? renderer.getFlybyConfig() : null;
+      const nextAuto = cfg ? !cfg.autoMode : true;
+      if (renderer.setFlybyConfig) renderer.setFlybyConfig({ autoMode: nextAuto });
+      syncFlybyControls();
+      btnFlybyMode.blur();
+    });
+    if (btnFlybyNext) btnFlybyNext.addEventListener("click", () => {
+      if (renderer.nextFlybyShot) renderer.nextFlybyShot();
+      syncCinematicUI();
+      btnFlybyNext.blur();
     });
     if (btnCineShoot) btnCineShoot.addEventListener("click", () => {
       if (renderer.setCinematicShoot) renderer.setCinematicShoot(true);

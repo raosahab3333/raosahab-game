@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## v264 — BeamNG-Style Flyby Camera Director
+- `src/cinematic_camera.js`: Added `{ id: "flyby_camera", type: "flyby" }` to `SHOTS` with automatic road-relative roadside camera placement (`ApexSim.Track.getPointAtS`, `getExpresswayProfileAtS`, `getGroundSample`), stationary world-space camera & fixed lookAt framing, road-relative pass/exit detection (`along > passExitDist` + `switchDelay`), reversing/stopping hysteresis, and 9:16 portrait / 16:9 landscape FOV adaptation.
+- `src/renderer.js`, `src/main.js`, `index.html`, `styles.css`: Exposed Flyby API (`isFlyby`, `getFlybyConfig`, `setFlybyConfig`, `nextFlybyShot`), bypassed `avoidCameraCollisions` and FOV override during Flyby, and added `#flyby-controls` (`ZOOM`, `HEIGHT`, `ANGLE`, `DELAY`, `AUTO/MANUAL`, `NEXT`) plus `✕ EXIT` inside `#cinematic-overlay`.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"264"`.
+
 ## v263 — Fortuner Legender Tyre Wobble Fix
 - `src/vehicle_models.js`: Centered all four Legender wheel meshes (`wheel_lf_wheel`, `wheel_rf_wheel`, `wheel_lr_wheel`, `wheel_rr_wheel`) along `X`, `Y`, and `Z` inside `spinGroup` (`mountWheel`), removing the `Y=-0.00167, Z=-0.00273` radial off-axis offset that caused rotational tyre wobble.
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"263"`.

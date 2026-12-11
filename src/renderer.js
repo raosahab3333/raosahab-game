@@ -953,6 +953,7 @@
         }
       }
 
+      const isFlybyNow = !!(state.cinematic && state.cinematic.isFlyby && state.cinematic.isFlyby());
       const baseFov = state.cinematic.isActive()
         ? M.lerp(46, 56, M.clamp(Math.abs(sim.speedKmh) / 140, 0, 1))
         : isCockpit
@@ -962,7 +963,7 @@
       const ultrawideTrim = camera.aspect > 1.9 ? M.clamp((camera.aspect - 1.9) * 10, 0, 6) : 0;
       const targetFov = M.clamp(baseFov + portraitBoost - ultrawideTrim, 34, 96);
       const desiredNear = isCockpit ? 0.12 : 0.38;
-      if (Math.abs(camera.fov - targetFov) > 0.08 || Math.abs(camera.near - desiredNear) > 0.02) {
+      if (!isFlybyNow && (Math.abs(camera.fov - targetFov) > 0.08 || Math.abs(camera.near - desiredNear) > 0.02)) {
         camera.fov = M.lerp(camera.fov, targetFov, Math.min(1, frameDt * 8));
         camera.near = desiredNear;
         camera.updateProjectionMatrix();
@@ -1174,6 +1175,10 @@
       getCinematicLabel: () => state.cinematic.getShotLabel(),
       getCinematicShootLabel: () => state.cinematicShoot.getShotLabel(),
       nextCinematicShot: () => state.cinematic.nextShot(),
+      isFlyby: () => !!(state.cinematic.isFlyby && state.cinematic.isFlyby()),
+      getFlybyConfig: () => (state.cinematic.getFlybyConfig ? state.cinematic.getFlybyConfig() : null),
+      setFlybyConfig: (patch) => { if (state.cinematic.setFlybyConfig) state.cinematic.setFlybyConfig(patch); },
+      nextFlybyShot: () => (state.cinematic.nextFlybyShot ? state.cinematic.nextFlybyShot() : null),
       isShowroomMode: () => !!state.showroomMode,
       setShowroomMode(enabled) {
         const next = !!enabled;
@@ -1510,7 +1515,9 @@
         sim.speedKmh, sim.controls.steer || 0, dt,
         state.camera.aspect
       );
-      avoidCameraCollisions(state.camera.position, carPos3);
+      if (!(state.cinematic.isFlyby && state.cinematic.isFlyby())) {
+        avoidCameraCollisions(state.camera.position, carPos3);
+      }
       state.camPosSmooth.copy(state.camera.position);
       state.camLookSmooth.set(carPos3.x, carPos3.y + 0.5, carPos3.z);
       return;
