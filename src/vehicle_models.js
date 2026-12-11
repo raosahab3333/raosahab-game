@@ -10590,31 +10590,35 @@
               }
             }
             if (m.roughness !== undefined) {
-              const cm = m.clone();
-              cm.vertexColors = false;
               const isInteriorPart =
-                pName === "int" || pName === "steeringwheel" || pName === "dials" ||
-                pName.startsWith("sil_") || pName === "mirror" || mName === "vehicle_interior2";
-              if (!cm.map && mName === "vehicle_mesh") {
-                cm.color.setHex(isInteriorPart ? 0x2c333d : 0x1b2028);
-                cm.metalness = 0.22;
-                cm.roughness = 0.48;
-              } else if (isInteriorPart) {
-                // Lift crushed near-black charcoal interior textures so dashboard, steering wheel, vents, and seats remain legible
-                cm.color.setRGB(1.55, 1.55, 1.55);
-                cm.roughness = 0.46;
-                cm.metalness = 0.08;
-                cm.emissive = new THREE.Color(0x1b202a);
-                if (cm.map) cm.emissiveMap = cm.map;
-                cm.emissiveIntensity = 0.24;
+                pName === "int" || pName === "steeringwheel" || pName === "dials" || pName.startsWith("sil_");
+              if (isInteriorPart) {
+                const cm = m.clone();
+                cm.vertexColors = false;
+                if (!cm.map && mName === "vehicle_mesh") {
+                  cm.color.setHex(0x2c333d);
+                  cm.metalness = 0.22;
+                  cm.roughness = 0.48;
+                } else {
+                  // Lift crushed near-black charcoal interior textures so dashboard, steering wheel, vents, and seats remain legible
+                  cm.color.setRGB(1.55, 1.55, 1.55);
+                  cm.roughness = 0.46;
+                  cm.metalness = 0.08;
+                  cm.emissive = new THREE.Color(0x1b202a);
+                  if (cm.map) cm.emissiveMap = cm.map;
+                  cm.emissiveIntensity = 0.24;
+                }
+                if (envTex) { cm.envMap = envTex; cm.envMapIntensity = 1.25; }
+                cm.side = THREE.DoubleSide;
+                cm.needsUpdate = true;
+                return cm;
               }
-              if (envTex) {
-                cm.envMap = envTex;
-                cm.envMapIntensity = isInteriorPart ? 1.25 : 0.85;
-              }
-              cm.side = THREE.DoubleSide;
-              cm.needsUpdate = true;
-              return cm;
+              // Exterior materials: exact v269 handling (LOCKED)
+              m.vertexColors = false;
+              if (!m.map && mName === "vehicle_mesh") { m.color.setHex(0x1b2028); m.metalness = 0.25; m.roughness = 0.55; }
+              if (envTex) { m.envMap = envTex; m.envMapIntensity = mName === "vehicle_interior2" ? 0.35 : 0.85; }
+              m.side = THREE.DoubleSide;
+              m.needsUpdate = true;
             }
             return m;
           };
@@ -10656,7 +10660,7 @@
                 cn.startsWith("reversinglight") || cn.startsWith("indicator_") || cn === "drl" ||
                 cn === "lamp_bulb" || cn === "extralight_1" || cn === "windscreen" ||
                 cn.startsWith("window_") || cn.startsWith("door_") ||
-                cn === "dials" || cn === "steeringwheel" || cn === "int" || cn.startsWith("sil_") || cn === "mirror"
+                cn === "dials" || cn === "steeringwheel" || cn === "int" || cn.startsWith("sil_")
               ) { pName = cn; break; }
               cur = cur.parent;
             }

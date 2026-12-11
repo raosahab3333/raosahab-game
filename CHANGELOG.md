@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## v272 — Thar 2 Door Exterior Material Restoration & Lock
+- `src/vehicle_models.js` (`buildThar2DoorModel`): Restored exact `v269` exterior material handling (removed `m.clone()` / `vehicle_interior2` / `mirror` overrides on exterior meshes) while preserving all `v271` interior-only lighting, cockpit camera, dial contrast, and single-needle fixes.
+- Saved permanent Thar 2 Door exterior protection and token-efficiency rules to persistent memory.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"272"`.
+
 ## v271 — Thar 2 Door Interior, Cockpit Camera & Gauge Repair
 - `src/vehicles.js`: Repositioned `mahindra_thar_2door.cameraConfig.cockpitOffset` to `{ x: -0.46, y: -0.412, z: 0.90 }` behind the steering wheel (`Z=0.230` body offset accounted for) so windshield, road, full steering wheel, dashboard, and cluster are all clearly visible.
 - `src/vehicle_models.js` (`buildThar2DoorModel`):
