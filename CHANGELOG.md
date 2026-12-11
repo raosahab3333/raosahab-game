@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## v268 — Maruti Baleno Scorpio Classic Flashers & Siren
+- `src/vehicle_models.js`: Added Scorpio Classic (S11) red/blue front grille LED strobe flasher pods (`policeStrobe`) to `buildBalenoModel` at `(±0.20, -0.21, -1.94)`.
+- `src/audio.js`, `src/main.js`: Enabled Scorpio Classic's `policeStrobe` (headlight switch) and `policeSiren` (`HORN` / `H`) behavior on `maruti_baleno`.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"268"`.
+
 ## v267 — Remove Flyby Camera Angle
 - `src/cinematic_camera.js`, `src/renderer.js`: Removed `flyby_camera` from `SHOTS` and restored standard Cinematic Camera angle cycling.
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"267"`.

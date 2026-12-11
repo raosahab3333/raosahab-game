@@ -726,7 +726,7 @@
         refreshHUD();
       },
       onCycleLights() {
-        if (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero" || sim.spec.id === "toyota_innova" || sim.spec.id === "ford_endeavour") {
+        if (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero" || sim.spec.id === "toyota_innova" || sim.spec.id === "ford_endeavour" || sim.spec.id === "maruti_baleno") {
           sim.lighting.policeStrobe = !sim.lighting.policeStrobe;
           sim.lighting.headlights = 0;
         } else {
@@ -797,7 +797,7 @@
             const next = !sim.lighting.policeSiren;
             sim.lighting.policeSiren = next;
             sim.lighting.policeStrobe = next;
-          } else if (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero" || sim.spec.id === "ford_endeavour") {
+          } else if (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero" || sim.spec.id === "ford_endeavour" || sim.spec.id === "maruti_baleno") {
             sim.lighting.policeSiren = !sim.lighting.policeSiren;
           }
         }
@@ -824,7 +824,7 @@
             const next = !sim.lighting.policeSiren;
             sim.lighting.policeSiren = next;
             sim.lighting.policeStrobe = next;
-          } else if (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero" || sim.spec.id === "ford_endeavour") {
+          } else if (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero" || sim.spec.id === "ford_endeavour" || sim.spec.id === "maruti_baleno") {
             sim.lighting.policeSiren = !sim.lighting.policeSiren;
           }
         }
@@ -1130,7 +1130,7 @@
           ApexSim.Physics.resetToZone(sim, currentZoneId);
           refreshHUD();
         } else if (code === keybinds.lights) {
-          if (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero" || sim.spec.id === "toyota_innova" || sim.spec.id === "ford_endeavour") {
+          if (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero" || sim.spec.id === "toyota_innova" || sim.spec.id === "ford_endeavour" || sim.spec.id === "maruti_baleno") {
             sim.lighting.policeStrobe = !sim.lighting.policeStrobe;
             sim.lighting.headlights = 0;
           } else {
@@ -1153,7 +1153,7 @@
             const next = !sim.lighting.policeSiren;
             sim.lighting.policeSiren = next;
             sim.lighting.policeStrobe = next;
-          } else if (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero" || sim.spec.id === "ford_endeavour") {
+          } else if (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero" || sim.spec.id === "ford_endeavour" || sim.spec.id === "maruti_baleno") {
             sim.lighting.policeSiren = !sim.lighting.policeSiren;
           }
         } else if (code === keybinds.pause) {
@@ -1381,7 +1381,7 @@
         }
       }
 
-      const isS11 = sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero" || sim.spec.id === "ford_endeavour";
+      const isS11 = sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero" || sim.spec.id === "ford_endeavour" || sim.spec.id === "maruti_baleno";
       const isCreta = sim.spec.id === "hyundai_creta";
       const hornOut = isS11 ? false : isCreta ? !!touchState.wheelHorn : horn;
 
