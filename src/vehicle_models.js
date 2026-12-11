@@ -10082,38 +10082,46 @@
       }
       if (midPlane) clusterSrcGroup.attach(midPlane);
 
-      // Build precision 3D Fortuner speedometer & RPM needles positioned at the exact dial centers
-      const midNrmNeedle = new THREE.Vector3(-0.0383, 0.3513, -0.9312).normalize();
-      const needleMat = new THREE.MeshStandardMaterial({
-        color: 0xff2a1a, emissive: 0xff3b1f, emissiveIntensity: 2.5, roughness: 0.22, metalness: 0.10, side: THREE.DoubleSide,
+      // Build precision 3D Fortuner speedometer & RPM needles directly in front of the dial faces
+      clusterSrcGroup.updateMatrixWorld(true);
+      const panelBox = new THREE.Box3();
+      if (panelNode) panelBox.setFromObject(panelNode);
+      else panelBox.setFromObject(clusterSrcGroup);
+      const pCenter = panelBox.getCenter(new THREE.Vector3());
+      const pSize = panelBox.getSize(new THREE.Vector3());
+      const needleZ = panelBox.max.z + 0.0035;
+      const needleLen = Math.max(0.042, pSize.y * 0.42);
+
+      const needleMat = new THREE.MeshBasicMaterial({
+        color: 0xff2b1a, side: THREE.DoubleSide,
       });
       const capMat = new THREE.MeshStandardMaterial({
         color: 0x161a22, metalness: 0.55, roughness: 0.32, envMap: envTex, envMapIntensity: 0.7, side: THREE.DoubleSide,
       });
-      const make3DNeedle = (xPos, yPos, zPos) => {
+      const make3DNeedle = (xPos, yPos) => {
         const piv = new THREE.Group();
-        piv.position.set(xPos, yPos, zPos).addScaledVector(midNrmNeedle, 0.006);
-        piv.up.set(0, 1, 0);
-        piv.lookAt(piv.position.clone().add(midNrmNeedle));
+        piv.position.set(xPos, yPos, needleZ);
+        // Match the Fortuner cluster pitch (~19 deg tilted back from vertical)
+        piv.rotation.x = -0.35;
         const body = new THREE.Group();
         // Resting at 0: bottom-left (~7:30, +135 deg from +Y in local XY)
         body.rotation.z = (135 * Math.PI) / 180;
-        const ptr = new THREE.Mesh(new THREE.BoxGeometry(0.0052, 0.040, 0.0028), needleMat);
-        ptr.position.y = 0.017;
+        const ptr = new THREE.Mesh(new THREE.BoxGeometry(0.0042, needleLen, 0.0022), needleMat);
+        ptr.position.y = needleLen * 0.42;
         ptr.renderOrder = 3;
-        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0082, 0.0088, 0.0036, 20), capMat);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0078, 0.0084, 0.0032, 20), capMat);
         cap.rotation.x = Math.PI / 2;
         cap.renderOrder = 4;
         body.add(ptr, cap);
         piv.add(body);
-        fScene.add(piv);
-        fScene.updateMatrixWorld(true);
-        clusterSrcGroup.attach(piv);
+        clusterSrcGroup.add(piv);
         interiorMeshes.push(ptr, cap);
         return piv;
       };
-      const fortunerRpmPivot = make3DNeedle(-0.4554, 1.186, 0.4917);
-      const fortunerSpeedPivot = make3DNeedle(-0.2794, 1.186, 0.4917);
+      const dialOffsetX = 0.236;
+      const dialY = pCenter.y;
+      const fortunerRpmPivot = make3DNeedle(pCenter.x - dialOffsetX, dialY);
+      const fortunerSpeedPivot = make3DNeedle(pCenter.x + dialOffsetX, dialY);
       clusterSrcGroup.updateMatrixWorld(true);
 
       const dialsNode = findExact("dials");

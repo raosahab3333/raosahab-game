@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v254 — Fortuner Legender Visible 3D Cluster Needles Fix
+- `src/vehicle_models.js`: Anchored both replacement 3D needles (`fortunerRpmPivot`, `fortunerSpeedPivot`) directly in front of `PANEL_CONSOLE_MESH`'s measured `Box3` front plane (`panelBox.max.z + 0.0035`) inside `clusterSrcGroup` with unlit bright red-orange `MeshBasicMaterial` (`0xff2b1a`) and dark metallic center caps, calibrated to the left/right dial centers and resting at `0` (`~7:30`).
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"254"`.
+
 ## v253 — Fortuner Legender Precision 3D Cluster Needles
 - `src/vehicle_models.js`: Built precision 3D glowing red-orange Fortuner speedometer and RPM needles with dark metallic center caps positioned at the exact dial centers (`-0.4554` / `-0.2794`, `1.186`, `0.4917` + `0.006` along dial normal) in `buildFortunerLegenderModel`, calibrated to rest at `0` (bottom-left `~7:30`) and sweep clockwise with real-time `sim.drivetrain.rpm` and `sim.speedKmh`.
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"253"`.
