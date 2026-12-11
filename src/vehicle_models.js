@@ -10518,11 +10518,43 @@
             if (mName === "vehicle_dash_emissive") {
               const dm = m.clone();
               dm.vertexColors = false;
-              dm.color.setHex(0xffffff);
-              dm.emissive = new THREE.Color(0xffffff);
-              if (dm.map) dm.emissiveMap = dm.map;
-              dm.emissiveIntensity = 0.85;
-              dm.roughness = 0.35;
+              // Remove white/whitish blowout while keeping dial numerals & graphics crisp
+              dm.color.setHex(0x8a94a2);
+              dm.emissive = new THREE.Color(0xa6b0be);
+              if (dm.map) {
+                // On the dials mesh, paint out the static baked-in needle shafts so only our 1 calibrated 3D needle per dial is visible
+                if (pName === "dials" && dm.map.image) {
+                  try {
+                    const img = dm.map.image;
+                    const w = img.width || 512, h = img.height || 256;
+                    const cv = document.createElement("canvas");
+                    cv.width = w; cv.height = h;
+                    const ctx = cv.getContext("2d");
+                    ctx.drawImage(img, 0, 0, w, h);
+                    const coverNeedle = (cx, cy, tx, ty, lw) => {
+                      const px = ctx.getImageData(Math.round(cx + 18 * (w / 512)), Math.round(cy - 6 * (h / 256)), 1, 1).data;
+                      ctx.strokeStyle = `rgb(${px[0]},${px[1]},${px[2]})`;
+                      ctx.lineWidth = lw;
+                      ctx.lineCap = "round";
+                      ctx.beginPath();
+                      ctx.moveTo(cx, cy);
+                      ctx.lineTo(tx, ty);
+                      ctx.stroke();
+                    };
+                    // RPM baked needle (left dial) & Speedo baked needle (middle dial)
+                    coverNeedle(76 * (w / 512), 149 * (h / 256), 44 * (w / 512), 198 * (h / 256), 5.5 * (w / 512));
+                    coverNeedle(263 * (w / 512), 110 * (h / 256), 213 * (w / 512), 196 * (h / 256), 6.5 * (w / 512));
+                    const cleanTex = new THREE.CanvasTexture(cv);
+                    cleanTex.flipY = dm.map.flipY;
+                    if (dm.map.encoding !== undefined) cleanTex.encoding = dm.map.encoding;
+                    cleanTex.needsUpdate = true;
+                    dm.map = cleanTex;
+                  } catch (_) {}
+                }
+                dm.emissiveMap = dm.map;
+              }
+              dm.emissiveIntensity = 0.28;
+              dm.roughness = 0.42;
               dm.metalness = 0.05;
               dm.side = THREE.DoubleSide;
               dm.needsUpdate = true;
@@ -10558,11 +10590,31 @@
               }
             }
             if (m.roughness !== undefined) {
-              m.vertexColors = false;
-              if (!m.map && mName === "vehicle_mesh") { m.color.setHex(0x1b2028); m.metalness = 0.25; m.roughness = 0.55; }
-              if (envTex) { m.envMap = envTex; m.envMapIntensity = mName === "vehicle_interior2" ? 0.35 : 0.85; }
-              m.side = THREE.DoubleSide;
-              m.needsUpdate = true;
+              const cm = m.clone();
+              cm.vertexColors = false;
+              const isInteriorPart =
+                pName === "int" || pName === "steeringwheel" || pName === "dials" ||
+                pName.startsWith("sil_") || pName === "mirror" || mName === "vehicle_interior2";
+              if (!cm.map && mName === "vehicle_mesh") {
+                cm.color.setHex(isInteriorPart ? 0x2c333d : 0x1b2028);
+                cm.metalness = 0.22;
+                cm.roughness = 0.48;
+              } else if (isInteriorPart) {
+                // Lift crushed near-black charcoal interior textures so dashboard, steering wheel, vents, and seats remain legible
+                cm.color.setRGB(1.55, 1.55, 1.55);
+                cm.roughness = 0.46;
+                cm.metalness = 0.08;
+                cm.emissive = new THREE.Color(0x1b202a);
+                if (cm.map) cm.emissiveMap = cm.map;
+                cm.emissiveIntensity = 0.24;
+              }
+              if (envTex) {
+                cm.envMap = envTex;
+                cm.envMapIntensity = isInteriorPart ? 1.25 : 0.85;
+              }
+              cm.side = THREE.DoubleSide;
+              cm.needsUpdate = true;
+              return cm;
             }
             return m;
           };
@@ -10603,7 +10655,8 @@
                 cn.startsWith("headlight") || cn.startsWith("brakelight") || cn.startsWith("taillight") ||
                 cn.startsWith("reversinglight") || cn.startsWith("indicator_") || cn === "drl" ||
                 cn === "lamp_bulb" || cn === "extralight_1" || cn === "windscreen" ||
-                cn.startsWith("window_") || cn.startsWith("door_")
+                cn.startsWith("window_") || cn.startsWith("door_") ||
+                cn === "dials" || cn === "steeringwheel" || cn === "int" || cn.startsWith("sil_") || cn === "mirror"
               ) { pName = cn; break; }
               cur = cur.parent;
             }
@@ -10663,26 +10716,31 @@
             parts.steeringDir = -1;
           }
 
-          // Physical 3D Speedometer & RPM needles on Thar 2 Door RHD cluster
+          // Cabin fill light so steering wheel, centre console, and dashboard trim are naturally lit
+          const cabinFillLight = new THREE.PointLight(0xeef4ff, 1.45, 2.5, 1.4);
+          cabinFillLight.position.set(0.18, 1.04, 0.08);
+          rawScene.add(cabinFillLight);
+
+          // Physical 3D Speedometer & RPM needles on Thar 2 Door RHD cluster (centered on exact GLB dial hubs)
           const needleShape = new THREE.Shape();
-          needleShape.moveTo(-0.0022, -0.007);
-          needleShape.lineTo(0.0022, -0.007);
-          needleShape.lineTo(0.0007, 0.032);
-          needleShape.lineTo(-0.0007, 0.032);
+          needleShape.moveTo(-0.0020, -0.006);
+          needleShape.lineTo(0.0020, -0.006);
+          needleShape.lineTo(0.0006, 0.031);
+          needleShape.lineTo(-0.0006, 0.031);
           needleShape.closePath();
-          const ptrGeo = new THREE.ExtrudeGeometry(needleShape, { depth: 0.0018, bevelEnabled: false });
-          ptrGeo.translate(0, 0, -0.0009);
+          const ptrGeo = new THREE.ExtrudeGeometry(needleShape, { depth: 0.0016, bevelEnabled: false });
+          ptrGeo.translate(0, 0, -0.0008);
           const needleMat = new THREE.MeshBasicMaterial({ color: 0xff2b1a, side: THREE.DoubleSide });
           const capMat = new THREE.MeshStandardMaterial({ color: 0x161a22, metalness: 0.55, roughness: 0.32, side: THREE.DoubleSide });
           const makeTharNeedle = (xPos, yPos, zPos) => {
             const piv = new THREE.Group();
             piv.position.set(xPos, yPos, zPos);
-            piv.rotation.x = -0.26;
+            piv.rotation.x = -0.32;
             const body = new THREE.Group();
             body.rotation.z = (135 * Math.PI) / 180;
             const ptr = new THREE.Mesh(ptrGeo, needleMat);
             ptr.renderOrder = 3;
-            const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0065, 0.0072, 0.0026, 20), capMat);
+            const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0060, 0.0024, 20), capMat);
             cap.rotation.x = Math.PI / 2;
             cap.renderOrder = 4;
             body.add(ptr, cap);
@@ -10691,8 +10749,8 @@
             interiorMeshes.push(ptr, cap);
             return piv;
           };
-          const tharRpmPivot = makeTharNeedle(0.328, 0.735, -0.256);
-          const tharSpeedPivot = makeTharNeedle(0.468, 0.735, -0.256);
+          const tharRpmPivot = makeTharNeedle(0.3150, 0.7435, -0.279);
+          const tharSpeedPivot = makeTharNeedle(0.5254, 0.7473, -0.279);
           parts.custom.fortunerNeedles = { rpmPivot: tharRpmPivot, speedPivot: tharSpeedPivot, rpmSmooth: 0, spdSmooth: 0 };
 
           // Mount IND "RAO 0001" plates front & rear

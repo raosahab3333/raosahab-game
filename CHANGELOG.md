@@ -1,5 +1,12 @@
 # CHANGELOG.md
 
+## v271 — Thar 2 Door Interior, Cockpit Camera & Gauge Repair
+- `src/vehicles.js`: Repositioned `mahindra_thar_2door.cameraConfig.cockpitOffset` to `{ x: -0.46, y: -0.412, z: 0.90 }` behind the steering wheel (`Z=0.230` body offset accounted for) so windshield, road, full steering wheel, dashboard, and cluster are all clearly visible.
+- `src/vehicle_models.js` (`buildThar2DoorModel`):
+  - Fixed excessively dark cabin/steering-wheel rendering by lifting crushed charcoal interior textures (`vehicle_interior2`, `vehicle_detail2`, `vehicle_mesh` on `int`/`steeringwheel`/`sil_*`/`mirror`), tuning roughness (`0.46`) and envMapIntensity (`1.25`), and adding a cabin dome fill `PointLight`.
+  - Removed white/whitish blowout on `vehicle_dash_emissive` (`emissiveIntensity: 0.28`), painted out the static baked-in needle shafts on the `dials` texture canvas, and centered the single physical RPM (`0.3150, 0.7435, -0.279`) and Speedo (`0.5254, 0.7473, -0.279`) needles on the exact GLB dial hubs.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"271"`.
+
 ## v270 — Mahindra Thar 2 Door Wheel & Body Stance Calibration
 - `src/vehicle_models.js`: Applied Studio calibration to `buildThar2DoorModel`: `bodyTiltGroup.position.set(0, 0.048, 0.230)` and `corners[0..3].spinGroup.scale.set(1.200, 1.200, 1.200)`.
 - `src/vehicles.js`: Set `trackFront: 2.003` and `trackRear: 2.003` for `mahindra_thar_2door`.
