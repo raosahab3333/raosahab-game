@@ -1,5 +1,12 @@
 # CHANGELOG.md
 
+## v274 — Thar 2 Door OEM Dark Meter Faces, Cockpit Height & Steering Alignment
+- `src/vehicles.js`: Raised `mahindra_thar_2door.cameraConfig.cockpitOffset` to `{ x: -0.44, y: -0.412, z: 1.02 }` (compensating for `v273` `bodyTiltGroup.y = 0.152`) so the road, horizon, dashboard, steering wheel, and gauges are all clearly visible.
+- `src/vehicle_models.js` (`buildThar2DoorModel` interior-only):
+  - Aligned `steerPivot.position.y += 0.038` so both meters are cleanly visible through the steering wheel arch without obscuring the dials.
+  - Replaced the light-grey GTA dial faces on the `dials` canvas texture (`1024x512`) with authentic Mahindra Thar 2-Door OEM dark-charcoal/black dial faces (`0..6 x1000 RPM` with `4.5..6` redline, `0..200 km/h` speedo over the exact `210°` sweep matching `fortunerNeedles`, crisp white numerals/ticks, zero whitish blowout, zero baked-in duplicate needles).
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"274"`.
+
 ## v273 — Thar 2 Door Updated Stance & Wheel Calibration
 - `src/vehicle_models.js` (`buildThar2DoorModel`): Applied Studio calibration `bodyTiltGroup.position.set(0, 0.152, 0.230)`, Front `spinGroup.position.y = 0.096` / `scale = 1.170`, Rear `spinGroup.position.y = 0.102` / `scale = 1.170`.
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"273"`.
