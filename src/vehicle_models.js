@@ -9799,12 +9799,16 @@
       });
       bodyPaintMat.userData = { scorpioS11DeepGlossBlack: true };
       const glassExtMat = new THREE.MeshPhysicalMaterial({
-        color: 0x0e1722, metalness: 0.08, roughness: 0.06,
-        transparent: true, opacity: 0.42, envMap: envTex, envMapIntensity: 1.5, side: THREE.DoubleSide,
+        color: 0x0e1722, metalness: 0.04, roughness: 0.08,
+        transparent: true, opacity: 0.36, depthWrite: false,
+        polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
+        envMap: envTex, envMapIntensity: 0.75, side: THREE.FrontSide,
       });
       const glassFrontMat = new THREE.MeshPhysicalMaterial({
-        color: 0x162230, metalness: 0.05, roughness: 0.05,
-        transparent: true, opacity: 0.24, envMap: envTex, envMapIntensity: 1.3, side: THREE.DoubleSide,
+        color: 0x162230, metalness: 0.04, roughness: 0.08,
+        transparent: true, opacity: 0.22, depthWrite: false,
+        polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
+        envMap: envTex, envMapIntensity: 0.60, side: THREE.FrontSide,
       });
       const makeLightClone = (origMat, hex, baseHex) => {
         const cm = origMat.clone();
@@ -9840,7 +9844,14 @@
           return interiorMatFallback;
         }
         if (mName === "vehicle_vehglass" || mName === "vehicle_vehglass_inner") {
-          const g = (pName === "windscreen" || pName.startsWith("window_")) ? glassFrontMat : glassExtMat;
+          // Deduplicate overlapping passenger-side front window glass (door_pside_f[9] vs [10])
+          if (pName === "door_pside_f" && obj.geometry) {
+            if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+            const gb = obj.geometry.boundingBox;
+            if (gb && gb.min.x > 0.608 && gb.max.z < 0.125) return hideMat;
+          }
+          const g = (pName === "windscreen" || pName.startsWith("window_") || pName.startsWith("door_")) ? glassFrontMat : glassExtMat;
+          obj.renderOrder = 4;
           glassMeshes.push(obj);
           return g;
         }
@@ -9927,7 +9938,8 @@
           const cn = (cur.name || "").toLowerCase();
           if (
             cn.startsWith("headlight") || cn.startsWith("brakelight") || cn.startsWith("taillight") ||
-            cn.startsWith("reversinglight") || cn.startsWith("indicator_") || cn === "windscreen" || cn.startsWith("window_")
+            cn.startsWith("reversinglight") || cn.startsWith("indicator_") || cn === "windscreen" ||
+            cn.startsWith("window_") || cn.startsWith("door_")
           ) { pName = cn; break; }
           cur = cur.parent;
         }

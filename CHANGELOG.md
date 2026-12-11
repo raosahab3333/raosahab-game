@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v261 — Fortuner Legender Window Glass Flickering Fix
+- `src/vehicle_models.js`: Fixed Legender driver-side and passenger-side window glass Z-fighting/shimmering by disabling `depthWrite` (`depthWrite: false`), switching `glassFrontMat`/`glassExtMat` from `DoubleSide` to `FrontSide` with `polygonOffset` and `renderOrder = 4`, calming `envMapIntensity` (`0.60`/`0.75`), applying `glassFrontMat` uniformly to all `door_*` windows, and hiding the duplicate overlapping `door_pside_f` glass primitive.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"261"`.
+
 ## v260 — Fortuner Legender Steering Wheel Original Colour Restoration
 - `src/vehicle_models.js`: Applied `buildFortunerModel`'s exact material and `envMap` rules (`fortTrimDarkMat` `0x1e242e` + `0x232934` dark-color lift + `envMapIntensity: 1.0`) to `STEER_HR` in `buildFortunerLegenderModel`, restoring the original Fortuner blue-slate steering wheel colour and finish.
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"260"`.
