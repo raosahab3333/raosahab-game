@@ -10520,71 +10520,7 @@
               dm.vertexColors = false;
               dm.color.setHex(0xffffff);
               dm.emissive = new THREE.Color(0xffffff);
-              if (dm.map) {
-                // Restore genuine original GLB dial texture (img 17): remove only static baked-in needle shafts and neutral grey-white wash
-                if (pName === "dials" && dm.map.image) {
-                  try {
-                    const img = dm.map.image;
-                    const w = img.width || 512, h = img.height || 256;
-                    const cv = document.createElement("canvas");
-                    cv.width = w; cv.height = h;
-                    const ctx = cv.getContext("2d");
-                    ctx.drawImage(img, 0, 0, w, h);
-                    // Cover only the 2 static baked-in needle shafts so only our 1 calibrated 3D needle per dial is visible
-                    const coverShaft = (x1, y1, x2, y2, lw) => {
-                      ctx.strokeStyle = "#969696";
-                      ctx.lineWidth = lw;
-                      ctx.lineCap = "round";
-                      ctx.beginPath();
-                      ctx.moveTo(x1 * (w / 512), y1 * (h / 256));
-                      ctx.lineTo(x2 * (w / 512), y2 * (h / 256));
-                      ctx.stroke();
-                    };
-                    coverShaft(68, 162, 44, 198, 6 * (w / 512));
-                    coverShaft(263, 110, 213, 196, 7 * (w / 512));
-
-                    // Darken only the neutral light-grey dial background inside the 2 dial circles while keeping original numerals, ticks & redline crisp
-                    const imgData = ctx.getImageData(0, 0, w, h);
-                    const d = imgData.data;
-                    const dialsUv = [
-                      { cx: 78.5 * (w / 512), cy: 144.6 * (h / 256), r: 69 * (w / 512) },
-                      { cx: 253.4 * (w / 512), cy: 122.4 * (h / 256), r: 87 * (w / 512) },
-                    ];
-                    for (const dl of dialsUv) {
-                      const x0 = Math.max(0, Math.floor(dl.cx - dl.r));
-                      const x1 = Math.min(w - 1, Math.ceil(dl.cx + dl.r));
-                      const y0 = Math.max(0, Math.floor(dl.cy - dl.r));
-                      const y1 = Math.min(h - 1, Math.ceil(dl.cy + dl.r));
-                      const r2 = dl.r * dl.r;
-                      for (let py = y0; py <= y1; py++) {
-                        for (let px = x0; px <= x1; px++) {
-                          const dx = px - dl.cx, dy = py - dl.cy;
-                          if (dx * dx + dy * dy > r2) continue;
-                          const idx = (py * w + px) * 4;
-                          const r = d[idx], g = d[idx + 1], b = d[idx + 2];
-                          const lum = (r + g + b) / 3;
-                          const sat = Math.max(r, g, b) - Math.min(r, g, b);
-                          if (sat < 22 && lum > 55 && lum < 185) {
-                            d[idx] = 18; d[idx + 1] = 22; d[idx + 2] = 30;
-                          } else if (sat < 22 && lum >= 185) {
-                            const t = Math.min(1, (lum - 185) / 50);
-                            d[idx] = Math.round(90 + t * 160);
-                            d[idx + 1] = Math.round(95 + t * 155);
-                            d[idx + 2] = Math.round(105 + t * 145);
-                          }
-                        }
-                      }
-                    }
-                    ctx.putImageData(imgData, 0, 0);
-                    const cleanTex = new THREE.CanvasTexture(cv);
-                    cleanTex.flipY = dm.map.flipY;
-                    if (dm.map.encoding !== undefined) cleanTex.encoding = dm.map.encoding;
-                    cleanTex.needsUpdate = true;
-                    dm.map = cleanTex;
-                  } catch (_) {}
-                }
-                dm.emissiveMap = dm.map;
-              }
+              if (dm.map) dm.emissiveMap = dm.map;
               dm.emissiveIntensity = 0.42;
               dm.roughness = 0.45;
               dm.metalness = 0.05;
@@ -10676,7 +10612,7 @@
             const nm = (obj.name || "").toLowerCase();
             if (
               nm.startsWith("phys_wheel") || nm.includes("lowlod") || nm === "chassis_dummy" ||
-              nm === "siren7" || nm === "siren8" || nm === "aryan" || nm === "extra_3" || nm === "cargodoor"
+              nm === "siren7" || nm === "siren8" || nm === "aryan" || nm === "extra_3" || nm === "cargodoor" || nm === "dials"
             ) {
               obj.visible = false;
               return;
@@ -10824,37 +10760,26 @@
           cabinFillLight.position.set(0.18, 1.04, 0.08);
           rawScene.add(cabinFillLight);
 
-          // Physical 3D Speedometer & RPM needles on Thar 2 Door RHD cluster (centered on exact GLB dial hubs)
-          const needleShape = new THREE.Shape();
-          needleShape.moveTo(-0.0020, -0.006);
-          needleShape.lineTo(0.0020, -0.006);
-          needleShape.lineTo(0.0006, 0.031);
-          needleShape.lineTo(-0.0006, 0.031);
-          needleShape.closePath();
-          const ptrGeo = new THREE.ExtrudeGeometry(needleShape, { depth: 0.0016, bevelEnabled: false });
-          ptrGeo.translate(0, 0, -0.0008);
-          const needleMat = new THREE.MeshBasicMaterial({ color: 0xff2b1a, side: THREE.DoubleSide });
-          const capMat = new THREE.MeshStandardMaterial({ color: 0x161a22, metalness: 0.55, roughness: 0.32, side: THREE.DoubleSide });
-          const makeTharNeedle = (xPos, yPos, zPos) => {
-            const piv = new THREE.Group();
-            piv.position.set(xPos, yPos, zPos);
-            piv.rotation.x = -0.32;
-            const body = new THREE.Group();
-            body.rotation.z = (135 * Math.PI) / 180;
-            const ptr = new THREE.Mesh(ptrGeo, needleMat);
-            ptr.renderOrder = 3;
-            const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0060, 0.0024, 20), capMat);
-            cap.rotation.x = Math.PI / 2;
-            cap.renderOrder = 4;
-            body.add(ptr, cap);
-            piv.add(body);
-            rawScene.add(piv);
-            interiorMeshes.push(ptr, cap);
-            return piv;
-          };
-          const tharRpmPivot = makeTharNeedle(0.3150, 0.7435, -0.279);
-          const tharSpeedPivot = makeTharNeedle(0.5254, 0.7473, -0.279);
-          parts.custom.fortunerNeedles = { rpmPivot: tharRpmPivot, speedPivot: tharSpeedPivot, rpmSmooth: 0, spdSmooth: 0 };
+          // Install Thar Roxx digital instrument cluster (ScorpioDisplays) inside Thar 2 Door cluster recess
+          if (typeof ApexSim !== "undefined" && ApexSim.ScorpioDisplays) {
+            parts.cluster = ApexSim.ScorpioDisplays.createClusterDisplay();
+            parts.custom.isScorpioDisplay = true;
+
+            const bezelMat = new THREE.MeshStandardMaterial({ color: 0x0b0e14, roughness: 0.45, metalness: 0.25, side: THREE.DoubleSide });
+            const clusterBezel = new THREE.Mesh(new THREE.PlaneGeometry(0.315, 0.116), bezelMat);
+            clusterBezel.position.set(0.418, 0.746, -0.269);
+            clusterBezel.rotation.x = -0.22;
+            rawScene.add(clusterBezel);
+            interiorMeshes.push(clusterBezel);
+
+            const clusterMat = new THREE.MeshBasicMaterial({ map: parts.cluster.tex });
+            const clusterPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.292, 0.100), clusterMat);
+            clusterPlane.position.set(0.418, 0.746, -0.267);
+            clusterPlane.rotation.x = -0.22;
+            rawScene.add(clusterPlane);
+            interiorMeshes.push(clusterPlane);
+            parts.clusterPlane = clusterPlane;
+          }
 
           // Mount IND "RAO 0001" plates front & rear
           const plateAssets = getIndPlateAssets();

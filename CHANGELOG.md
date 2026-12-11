@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v278 — Thar 2 Door Thar Roxx Digital Instrument Cluster
+- `src/vehicle_models.js` (`buildThar2DoorModel` cluster only): Replaced the old Thar 2 Door `dials` mesh and analog needles with the Thar Roxx digital instrument cluster (`ApexSim.ScorpioDisplays.createClusterDisplay()` + `parts.custom.isScorpioDisplay = true`), fitted cleanly inside the Thar 2 Door cluster recess behind the Thar Roxx steering wheel and wired to live speed, RPM, gear, fuel, coolant temperature, and drive mode telemetry. Steering wheel, cockpit camera, dashboard, and locked exterior remain untouched.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"278"`.
+
 ## v277 — Thar 2 Door Original GLB Instrument Cluster Restoration
 - `src/vehicle_models.js` (`buildThar2DoorModel` `dials` material only): Removed the `drawOemDial` replacement graphics and restored the genuine original `mxthar21_hi.glb` `vehicle_dash_emissive` dial texture (`img 17`), removing only the static baked-in needle shafts and darkening the neutral light-grey dial background to natural OEM charcoal while preserving all original numerals, ticks, redline, and central MID. Steering wheel, cockpit camera, and exterior remain completely untouched.
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"277"`.
