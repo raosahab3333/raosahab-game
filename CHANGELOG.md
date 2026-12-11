@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v258 — Exact Old Fortuner Instrument Cluster Assembly in Legender
+- `src/vehicle_models.js`: Replaced Legender's partial cluster extraction with the exact complete Fortuner 2021 instrument cluster assembly isolated in-place inside `fRotWrap` (silver bezel, both blue dials, all original physical needles `ARROW_RPM`, `ARROW_SPEED`, `ARROW_FUEL`, `Object283`, and `FortunerDisplays` central MID), preserving original pivots, materials, and animations.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"258"`.
+
 ## v257 — Fortuner Legender Speedometer Needle Centering Fix
 - `src/vehicle_models.js`: Centered `fortunerSpeedPivot` on the right speedometer dial hub (`pCenter.x + 0.244, dialY, needleZ`) in `buildFortunerLegenderModel`, symmetric with the left RPM needle (`pCenter.x - 0.236, dialY, needleZ`).
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"257"`.

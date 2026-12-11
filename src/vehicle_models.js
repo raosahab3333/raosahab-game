@@ -10060,82 +10060,68 @@
         midPlane.lookAt(midPlane.position.clone().add(midNrm));
         midPlane.visible = false;
         fScene.add(midPlane);
-        fScene.updateMatrixWorld(true);
         parts.clusterPlane = midPlane;
         parts.custom.isFortunerDisplay = true;
         parts.custom.clusterMat = midMat;
       }
 
-      const clusterSrcGroup = new THREE.Group();
-      const panelNode = fScene.getObjectByName("TOYOTA_FORTUNER_IN_DMTBB_DMTAB_PMTAB_PANEL_CONSOLE_MESH");
-      if (panelNode) {
-        panelNode.updateMatrixWorld(true);
-        panelNode.traverse((sub) => {
-          if (sub.isMesh && sub.material) {
-            sub.castShadow = false;
-            sub.receiveShadow = false;
-            sub.material.side = THREE.DoubleSide;
-            interiorMeshes.push(sub);
+      // Isolate ONLY the exact red-outlined Fortuner cluster assembly (bezel, dials, all original needles, MID)
+      // inside fRotWrap without detaching nodes so original transforms, pivots, and materials stay 100% intact.
+      fRotWrap.updateMatrixWorld(true);
+      const midRefPos = midPlane
+        ? midPlane.getWorldPosition(new THREE.Vector3())
+        : new THREE.Vector3(-0.3674, 1.1892, 0.4917).applyMatrix4(fScene.matrixWorld);
+
+      const fortClusterChromeMat = new THREE.MeshStandardMaterial({
+        color: 0xe2e8f0, metalness: 0.78, roughness: 0.18, envMap: envTex, envMapIntensity: 1.45, side: THREE.FrontSide,
+      });
+      const fortClusterDarkMat = new THREE.MeshStandardMaterial({
+        color: 0x1e242e, metalness: 0.25, roughness: 0.48, envMap: envTex, envMapIntensity: 0.85, side: THREE.FrontSide,
+      });
+
+      const clusterBox = new THREE.Box3();
+      const tmpB = new THREE.Box3(), tmpC = new THREE.Vector3(), tmpS = new THREE.Vector3();
+      fScene.traverse((obj) => {
+        if (!obj.isMesh || !obj.material) return;
+        if (obj === midPlane) return;
+        let isNeedle = false;
+        for (let anc = obj; anc; anc = anc.parent) {
+          const an = anc.name || "";
+          if (an === "ARROW_RPM" || an === "ARROW_SPEED" || an === "ARROW_FUEL" || an === "Object283") {
+            isNeedle = true;
+            break;
           }
-        });
-        clusterSrcGroup.attach(panelNode);
-      }
-      if (midPlane) clusterSrcGroup.attach(midPlane);
-
-      // Build precision 3D Fortuner speedometer & RPM needles directly in front of the dial faces
-      clusterSrcGroup.updateMatrixWorld(true);
-      const panelBox = new THREE.Box3();
-      if (panelNode) panelBox.setFromObject(panelNode);
-      else panelBox.setFromObject(clusterSrcGroup);
-      const pCenter = panelBox.getCenter(new THREE.Vector3());
-      const pSize = panelBox.getSize(new THREE.Vector3());
-      const needleZ = panelBox.max.z + 0.0035;
-      const needleLen = Math.max(0.042, pSize.y * 0.42);
-
-      const needleMat = new THREE.MeshBasicMaterial({
-        color: 0xff2b1a, side: THREE.DoubleSide,
+        }
+        tmpB.setFromObject(obj);
+        tmpB.getCenter(tmpC);
+        tmpB.getSize(tmpS);
+        const inCluster =
+          Math.abs(tmpC.x - midRefPos.x) <= 0.165 &&
+          Math.abs(tmpC.y - midRefPos.y) <= 0.085 &&
+          Math.abs(tmpC.z - midRefPos.z) <= 0.075 &&
+          tmpS.x < 0.36 && tmpS.y < 0.22;
+        if (!inCluster && !isNeedle) {
+          obj.visible = false;
+          return;
+        }
+        obj.castShadow = false;
+        obj.receiveShadow = false;
+        const mName = (obj.material.name || "").toLowerCase();
+        if (mName === "chrome" || mName === "chrome_only" || mName === "chrome_int") {
+          obj.material = fortClusterChromeMat;
+        } else if (mName === "black" || mName === "black_matt" || mName === "material_4" || mName === "material_28") {
+          obj.material = fortClusterDarkMat;
+        } else {
+          obj.material.side = THREE.FrontSide;
+          if (envTex && obj.material.metalness > 0.25) {
+            obj.material.envMap = envTex;
+            obj.material.envMapIntensity = 1.0;
+          }
+        }
+        interiorMeshes.push(obj);
+        clusterBox.expandByObject(obj);
       });
-      const capMat = new THREE.MeshStandardMaterial({
-        color: 0x161a22, metalness: 0.55, roughness: 0.32, envMap: envTex, envMapIntensity: 0.7, side: THREE.DoubleSide,
-      });
-      // Build tapered 3D Fortuner speedometer & RPM needles (thick at hub, sharp thin tip at outer edge)
-      const needleShape = new THREE.Shape();
-      const tailLen = needleLen * 0.22;
-      const tipLen = needleLen * 0.92;
-      const baseHalfW = 0.0028;
-      const tipHalfW = 0.0007;
-      needleShape.moveTo(-baseHalfW, -tailLen);
-      needleShape.lineTo(baseHalfW, -tailLen);
-      needleShape.lineTo(tipHalfW, tipLen);
-      needleShape.lineTo(-tipHalfW, tipLen);
-      needleShape.closePath();
-      const ptrGeo = new THREE.ExtrudeGeometry(needleShape, { depth: 0.0020, bevelEnabled: false });
-      ptrGeo.translate(0, 0, -0.0010);
-
-      const make3DNeedle = (xPos, yPos, zPos = needleZ) => {
-        const piv = new THREE.Group();
-        piv.position.set(xPos, yPos, zPos);
-        // Match the Fortuner cluster pitch (~19 deg tilted back from vertical)
-        piv.rotation.x = -0.35;
-        const body = new THREE.Group();
-        // Resting at 0: bottom-left (~7:30, +135 deg from +Y in local XY)
-        body.rotation.z = (135 * Math.PI) / 180;
-        const ptr = new THREE.Mesh(ptrGeo, needleMat);
-        ptr.renderOrder = 3;
-        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0078, 0.0084, 0.0032, 20), capMat);
-        cap.rotation.x = Math.PI / 2;
-        cap.renderOrder = 4;
-        body.add(ptr, cap);
-        piv.add(body);
-        clusterSrcGroup.add(piv);
-        interiorMeshes.push(ptr, cap);
-        return piv;
-      };
-      const dialOffsetX = 0.236;
-      const dialY = pCenter.y;
-      const fortunerRpmPivot = make3DNeedle(pCenter.x - dialOffsetX, dialY, needleZ);
-      const fortunerSpeedPivot = make3DNeedle(pCenter.x + 0.244, dialY, needleZ);
-      clusterSrcGroup.updateMatrixWorld(true);
+      if (midPlane) clusterBox.expandByObject(midPlane);
 
       const dialsNode = findExact("dials");
       const dBox = new THREE.Box3();
@@ -10151,24 +10137,42 @@
       const dCenterW = dBox.getCenter(new THREE.Vector3());
       const dSize = dBox.getSize(new THREE.Vector3());
 
-      const cBox = new THREE.Box3().setFromObject(clusterSrcGroup);
-      const cCenter = cBox.getCenter(new THREE.Vector3());
-      const cSize = cBox.getSize(new THREE.Vector3());
+      const cCenterW = clusterBox.getCenter(new THREE.Vector3());
+      const cSize = clusterBox.getSize(new THREE.Vector3());
       const fitScale = Math.min(
         dSize.x / Math.max(0.01, cSize.x),
         dSize.y / Math.max(0.01, cSize.y)
-      ) * 0.94;
+      ) * 0.98;
 
       const clusterPivot = new THREE.Group();
       rawScene.updateMatrixWorld(true);
       clusterPivot.position.copy(rawScene.worldToLocal(dCenterW.clone()));
-      clusterPivot.position.z += 0.008;
+      clusterPivot.position.z += 0.010;
       clusterPivot.scale.setScalar(fitScale);
-      clusterSrcGroup.position.copy(cCenter).multiplyScalar(-1);
-      clusterPivot.add(clusterSrcGroup);
+      fRotWrap.position.copy(cCenterW).multiplyScalar(-1);
+      clusterPivot.add(fRotWrap);
       rawScene.add(clusterPivot);
       carRoot.updateMatrixWorld(true);
 
+      const makeFortunerNeedlePivot = (arrowName) => {
+        const arrow = fScene.getObjectByName(arrowName);
+        if (!arrow || !arrow.parent) return null;
+        const nParent = arrow.parent;
+        nParent.updateMatrixWorld(true);
+        const aPosW = arrow.getWorldPosition(new THREE.Vector3());
+        const carQuatW = carRoot.getWorldQuaternion(new THREE.Quaternion());
+        const pQuatW = nParent.getWorldQuaternion(new THREE.Quaternion());
+        const nWorld = new THREE.Vector3(0, 0.3513, 0.9312).normalize().applyQuaternion(carQuatW);
+        const nLocal = nWorld.clone().applyQuaternion(pQuatW.clone().invert()).normalize();
+        const piv = new THREE.Group();
+        piv.position.copy(nParent.worldToLocal(aPosW.clone()));
+        piv.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), nLocal);
+        nParent.add(piv);
+        piv.attach(arrow);
+        return piv;
+      };
+      const fortunerRpmPivot = makeFortunerNeedlePivot("ARROW_RPM");
+      const fortunerSpeedPivot = makeFortunerNeedlePivot("ARROW_SPEED");
       if (fortunerRpmPivot || fortunerSpeedPivot) {
         parts.custom.fortunerNeedles = { rpmPivot: fortunerRpmPivot, speedPivot: fortunerSpeedPivot, rpmSmooth: 0, spdSmooth: 0 };
       }
