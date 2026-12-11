@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v267 — Remove Flyby Camera Angle
+- `src/cinematic_camera.js`, `src/renderer.js`: Removed `flyby_camera` from `SHOTS` and restored standard Cinematic Camera angle cycling.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"267"`.
+
 ## v266 — Simplified Automatic Left-Carriageway Flyby Camera
 - `src/cinematic_camera.js`: Locked Flyby Camera roadside stations strictly to the LEFT 4-lane carriageway (`+leftRoad + latOff`, `laneLat = +8.65`), removed all sliders/delay/manual-mode logic, and enabled instant zero-delay switching in the same update cycle once the vehicle clears `passExitDist`.
 - `src/renderer.js`, `src/main.js`, `index.html`, `styles.css`: Removed `#flyby-controls` sliders/buttons and extra UI.

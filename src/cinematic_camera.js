@@ -24,7 +24,6 @@
     { id: "front_3q_left",      type: "follow", yaw:  Math.PI * 0.78, dist: 7.8,  h: 2.10, lookUp: 0.50, bank: 0.03 },
     { id: "front_3q_right",     type: "follow", yaw: -Math.PI * 0.78, dist: 7.8,  h: 2.10, lookUp: 0.50, bank: 0.03 },
     { id: "heli_sweep",         type: "sweep",  yaw:  0.4,            dist: 12.5, h: 9.5,  lookUp: 0.30, bank: 0.02 },
-    { id: "flyby_camera",       type: "flyby" },
   ];
 
   function formatShotName(id) {
@@ -48,132 +47,6 @@
     let anchorX = 0, anchorY = 1.5, anchorZ = 0;
     let hasAnchor = false;
 
-    // BeamNG-style Automatic Roadside Flyby Director (Left 4-lane carriageway, zero-delay cut)
-    const FLYBY_PRESETS = [
-      { id: "left_low",      h: 1.55, latOff: 1.6, lookBack: -34 },
-      { id: "left_mid",      h: 2.25, latOff: 2.1, lookBack: -38 },
-      { id: "left_elevated", h: 3.40, latOff: 2.7, lookBack: -42 },
-      { id: "left_curb",     h: 1.15, latOff: 1.4, lookBack: -30 },
-    ];
-    let flybyShot = null;
-    let flybyStationIdx = 0;
-
-    function plantFlybyStation(carPos, fwd3, speedKmh, aspect) {
-      const fLen = Math.hypot(fwd3.x, fwd3.z) || 1;
-      const dirSign = (speedKmh || 0) < -2 ? -1 : 1;
-      const travelX = (fwd3.x / fLen) * dirSign;
-      const travelZ = (fwd3.z / fLen) * dirSign;
-      const preset = FLYBY_PRESETS[flybyStationIdx % FLYBY_PRESETS.length];
-      flybyStationIdx++;
-
-      const Track = ApexSim.Track;
-      const carIso = M.threeVecToIso(carPos);
-      let exp = Track && Track.sampleExpressway ? Track.sampleExpressway(carIso.x, carIso.y) : null;
-      if (!exp && Track && Track.getPointAtS && carIso.x < 30 && Math.abs(carIso.y) < 90) {
-        exp = { sDist: 20, signedLat: 8.65 };
-      }
-      const portrait = aspect < 1;
-      const leadScale = portrait ? 0.85 : 1.0;
-
-      function isColliderBlocked(cxIso, cyIso) {
-        const cols = Track && Track.COLLIDERS;
-        if (!cols || !cols.length) return false;
-        for (let i = 0; i < cols.length; i++) {
-          const c = cols[i];
-          if (c && c.minX !== undefined && cxIso >= c.minX - 1.2 && cxIso <= c.maxX + 1.2 && cyIso >= c.minY - 1.2 && cyIso <= c.maxY + 1.2) {
-            return true;
-          }
-        }
-        return false;
-      }
-
-      if (exp && Track.getPointAtS && Track.getExpresswayProfileAtS && Number.isFinite(exp.sDist)) {
-        const p0 = Track.getPointAtS(exp.sDist);
-        const t0Three = M.isoVecToThree({ x: p0.tx, y: p0.ty, z: 0 });
-        const dsDir = (travelX * t0Three.x + travelZ * t0Three.z) >= 0 ? 1 : -1;
-        const leadDist = M.clamp(Math.abs(speedKmh || 0) * 0.65, 44, 88) * leadScale;
-        const sCam = M.clamp(exp.sDist + dsDir * leadDist, 28, (Track.EXPRESSWAY_LENGTH_M || 55000) - 28);
-        const pCam = Track.getPointAtS(sCam);
-        const prof = Track.getExpresswayProfileAtS(sCam);
-
-        const tRaw = M.isoVecToThree({ x: pCam.tx * dsDir, y: pCam.ty * dsDir, z: 0 });
-        const tNorm = Math.hypot(tRaw.x, tRaw.z) || 1;
-        const dirX = tRaw.x / tNorm, dirZ = tRaw.z / tNorm;
-
-        // ALWAYS place camera on the LEFT side of the 8-lane highway (+nx/+ny, leftRoad + latOff),
-        // beside the 4-lane left carriageway (+8.65m), never on the opposite 4-lane carriageway.
-        const laneLat = 8.65;
-        let camLat = (prof.leftRoad || 15.55) + preset.latOff;
-        let camIsoX = pCam.x + pCam.nx * camLat;
-        let camIsoY = pCam.y + pCam.ny * camLat;
-        if (isColliderBlocked(camIsoX, camIsoY)) {
-          camLat = (prof.leftRoad || 15.55) + 1.3;
-          camIsoX = pCam.x + pCam.nx * camLat;
-          camIsoY = pCam.y + pCam.ny * camLat;
-        }
-        const gCam = Track.getGroundSample ? Track.getGroundSample(camIsoX, camIsoY, pCam.z) : { z: pCam.z };
-        const camThree = M.isoVecToThree({ x: camIsoX, y: camIsoY, z: gCam.z });
-
-        const roadIsoX = pCam.x + pCam.nx * laneLat;
-        const roadIsoY = pCam.y + pCam.ny * laneLat;
-        const roadThree = M.isoVecToThree({ x: roadIsoX, y: roadIsoY, z: pCam.z });
-
-        flybyShot = {
-          camX: camThree.x,
-          camY: camThree.y + preset.h,
-          camZ: camThree.z,
-          roadX: roadThree.x,
-          roadY: roadThree.y,
-          roadZ: roadThree.z,
-          dirX,
-          dirZ,
-          lookBack: preset.lookBack,
-          passed: false,
-          stationNum: flybyStationIdx,
-        };
-        return;
-      }
-
-      // Off-expressway road discovery (always left side of travel direction)
-      const leadDist = M.clamp(Math.abs(speedKmh || 0) * 0.55, 28, 60) * leadScale;
-      const roadX = carPos.x + travelX * leadDist;
-      const roadZ = carPos.z + travelZ * leadDist;
-      const roadIso = M.threeVecToIso({ x: roadX, y: carPos.y, z: roadZ });
-      const gRoad = Track && Track.getGroundSample ? Track.getGroundSample(roadIso.x, roadIso.y, roadIso.z) : { z: carPos.y };
-      const leftX = -travelZ, leftZ = travelX;
-      const candOffsets = [9.5, 11.5, 13.5, 8.0];
-      let chosenX = roadX + leftX * candOffsets[0];
-      let chosenZ = roadZ + leftZ * candOffsets[0];
-      let chosenGroundY = gRoad.z;
-
-      for (let i = 0; i < candOffsets.length; i++) {
-        const cxCand = roadX + leftX * candOffsets[i];
-        const czCand = roadZ + leftZ * candOffsets[i];
-        const cIso = M.threeVecToIso({ x: cxCand, y: carPos.y, z: czCand });
-        const gCand = Track && Track.getGroundSample ? Track.getGroundSample(cIso.x, cIso.y, gRoad.z) : { z: gRoad.z, surfaceType: "grass" };
-        if (gCand.surfaceType !== "asphalt" && !isColliderBlocked(cIso.x, cIso.y)) {
-          chosenX = cxCand;
-          chosenZ = czCand;
-          chosenGroundY = gCand.z;
-          break;
-        }
-      }
-
-      flybyShot = {
-        camX: chosenX,
-        camY: chosenGroundY + preset.h,
-        camZ: chosenZ,
-        roadX,
-        roadY: gRoad.z,
-        roadZ,
-        dirX: travelX,
-        dirZ: travelZ,
-        lookBack: preset.lookBack,
-        passed: false,
-        stationNum: flybyStationIdx,
-      };
-    }
-
     // Smooth camera (internal)
     let cx = 0, cy = 3, cz = 8;
     let lx = 0, ly = 1, lz = 0;
@@ -185,14 +58,9 @@
     function nextShot() {
       shotIdx = (shotIdx + 1) % SHOTS.length;
       hasAnchor = false;
-      flybyShot = null;
       sweepPhase = 0;
       if (mode === "tracking") cutSnap = true;
       return getShotLabel();
-    }
-
-    function isFlyby() {
-      return active && SHOTS[shotIdx].type === "flyby";
     }
 
     /* ── Enable / Disable ──────────────────────────────────── */
@@ -220,7 +88,6 @@
       bankSmooth = 0;
       cutSnap = false;
       hasAnchor = false;
-      flybyShot = null;
     }
 
     function disable() { active = false; }
@@ -236,36 +103,6 @@
       const lookUpAdd = portrait ? 0.12 : 0;
       const absSpeed  = Math.abs(speedKmh || 0);
       const reversing = (speedKmh || 0) < -2;
-
-      /* ── BeamNG-style Stationary Roadside Flyby Director ───── */
-      if (SHOTS[shotIdx].type === "flyby") {
-        if (!flybyShot) {
-          plantFlybyStation(carPos, fwd3, speedKmh, aspect);
-        }
-        let st = flybyShot;
-        const targetFov = portrait ? 50 : 40;
-        if (Math.abs(camera.fov - targetFov) > 0.05) {
-          camera.fov = targetFov;
-          camera.updateProjectionMatrix();
-        }
-
-        // Road-relative pass & exit detection: cut INSTANTLY in the same update cycle (zero delay)
-        const along = (carPos.x - st.roadX) * st.dirX + (carPos.z - st.roadZ) * st.dirZ;
-        const distFromRoad = Math.hypot(carPos.x - st.roadX, carPos.z - st.roadZ);
-        const passExitDist = 16;
-
-        if (along >= 0 && !reversing) st.passed = true;
-        if ((st.passed && along > passExitDist && !reversing) || along < -135 || (!st.passed && distFromRoad > 155)) {
-          plantFlybyStation(carPos, fwd3, speedKmh, aspect);
-          st = flybyShot;
-        }
-
-        // Completely stationary world camera facing upstream along the left carriageway
-        camera.position.set(st.camX, st.camY, st.camZ);
-        camera.up.set(0, 1, 0);
-        camera.lookAt(st.roadX + st.dirX * st.lookBack, st.roadY + 0.85, st.roadZ + st.dirZ * st.lookBack);
-        return;
-      }
 
       /* ── Hysteresis mode switch (stationary <-> moving) ──── */
       if (mode === "orbit" && absSpeed > SPEED_START_TRACKING) {
@@ -413,15 +250,11 @@
     function getMode() { return mode; }
     function getShotLabel() {
       const shotName = formatShotName(SHOTS[shotIdx].id);
-      if (SHOTS[shotIdx].type === "flyby") {
-        const num = flybyShot ? flybyShot.stationNum : flybyStationIdx;
-        return "Flyby Cam #" + Math.max(1, num);
-      }
       if (mode === "orbit") return "Showcase (" + shotName + ")";
       return shotName;
     }
 
-    return { enable, disable, isActive, update, getMode, getShotLabel, nextShot, isFlyby };
+    return { enable, disable, isActive, update, getMode, getShotLabel, nextShot };
   }
 
   /* ── Autonomous Cinematic Shoot Director (10 curated automotive shots) ── */
