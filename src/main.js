@@ -793,7 +793,7 @@
         const was = touchState.horn;
         touchState.horn = !!down;
         if (down && !was) {
-          if (sim.spec.id === "hyundai_creta") {
+          if (sim.spec.id === "hyundai_creta" || sim.spec.id === "mahindra_thar_2door") {
             const next = !sim.lighting.policeSiren;
             sim.lighting.policeSiren = next;
             sim.lighting.policeStrobe = next;
@@ -820,7 +820,7 @@
         const was = !!touchState[name];
         touchState[name] = !!down;
         if (name === "horn" && down && !was) {
-          if (sim.spec.id === "hyundai_creta") {
+          if (sim.spec.id === "hyundai_creta" || sim.spec.id === "mahindra_thar_2door") {
             const next = !sim.lighting.policeSiren;
             sim.lighting.policeSiren = next;
             sim.lighting.policeStrobe = next;
@@ -1149,7 +1149,7 @@
           sim.lighting.hazards = !sim.lighting.hazards;
           refreshHUD();
         } else if (code === keybinds.horn) {
-          if (sim.spec.id === "hyundai_creta") {
+          if (sim.spec.id === "hyundai_creta" || sim.spec.id === "mahindra_thar_2door") {
             const next = !sim.lighting.policeSiren;
             sim.lighting.policeSiren = next;
             sim.lighting.policeStrobe = next;
@@ -1382,7 +1382,7 @@
       }
 
       const isS11 = sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero" || sim.spec.id === "ford_endeavour" || sim.spec.id === "maruti_baleno";
-      const isCreta = sim.spec.id === "hyundai_creta";
+      const isCreta = sim.spec.id === "hyundai_creta" || sim.spec.id === "mahindra_thar_2door";
       const hornOut = isS11 ? false : isCreta ? !!touchState.wheelHorn : horn;
 
       const hasAnyInput = rawThrottle !== 0 || rawBrake !== 0 || rawSteer !== 0 || handbrake !== 0 || horn || sim.cruiseControl.enabled;

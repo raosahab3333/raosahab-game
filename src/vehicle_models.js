@@ -10338,12 +10338,446 @@
     return parts;
   }
 
+  function buildThar2DoorModel(carRoot, spec, assets, onReady) {
+    const buildGen = _buildGeneration;
+    const L = spec.chassis.wheelbase;
+    const wf = spec.chassis.frontWeightBias;
+    const a = L * (1 - wf);
+    const b = L * wf;
+    const cgH = spec.chassis.cgHeight;
+    const len = spec.style.length;
+
+    const bodyTiltGroup = new THREE.Group();
+    bodyTiltGroup.position.set(0, 0.742 - cgH, 0.0);
+    carRoot.add(bodyTiltGroup);
+
+    const corners = [0, 1, 2, 3].map(() => ({
+      hubGroup: new THREE.Group(),
+      knuckleYaw: new THREE.Group(),
+      knuckleCamber: new THREE.Group(),
+      spinGroup: new THREE.Group(),
+      rotorMat: new THREE.MeshStandardMaterial({ color: 0x565e69 }),
+    }));
+    const tf = spec.chassis.trackFront * 0.5;
+    const tr = spec.chassis.trackRear * 0.5;
+    const cornerPos = [
+      { x: -tf, y: spec.tires.front.radiusM - cgH, z: -b },
+      { x: tf, y: spec.tires.front.radiusM - cgH, z: -b },
+      { x: -tr, y: spec.tires.rear.radiusM - cgH, z: a },
+      { x: tr, y: spec.tires.rear.radiusM - cgH, z: a },
+    ];
+    for (let i = 0; i < 4; i++) {
+      corners[i].hubGroup.position.set(cornerPos[i].x, cornerPos[i].y, cornerPos[i].z);
+      corners[i].hubGroup.add(corners[i].knuckleYaw);
+      corners[i].knuckleYaw.add(corners[i].knuckleCamber);
+      corners[i].knuckleCamber.add(corners[i].spinGroup);
+      carRoot.add(corners[i].hubGroup);
+    }
+
+    const attachments = createAttachmentGroup(cgH);
+    carRoot.add(attachments.group);
+
+    const shadowProxyGrp = new THREE.Group();
+    const shadowProxyMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+    const proxyHull = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.62, len * 0.84), shadowProxyMat);
+    proxyHull.position.set(0, 0.82 - cgH, 0.0);
+    proxyHull.castShadow = true;
+    const proxyCabin = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.58, len * 0.50), shadowProxyMat);
+    proxyCabin.position.set(0, 1.48 - cgH, 0.25);
+    proxyCabin.castShadow = true;
+    shadowProxyGrp.add(proxyHull, proxyCabin);
+    carRoot.add(shadowProxyGrp);
+
+    const aoShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.45, len + 0.55),
+      new THREE.MeshBasicMaterial({ map: assets && assets.aoBlobTex ? assets.aoBlobTex : null, transparent: true, opacity: 0.78, depthWrite: false })
+    );
+    aoShadow.rotation.x = -Math.PI / 2;
+    aoShadow.position.set(0, 0.025 - cgH, 0.0);
+    aoShadow.visible = false;
+    carRoot.add(aoShadow);
+
+    const mechFrameGroup = new THREE.Group();
+    mechFrameGroup.visible = false;
+    carRoot.add(mechFrameGroup);
+
+    const wireOverlay = new THREE.Group();
+    wireOverlay.visible = false;
+    carRoot.add(wireOverlay);
+
+    const shellMeshes = [], glassMeshes = [], interiorMeshes = [];
+    const headMats = [], drlMats = [], brakeMats = [], tailMats = [], revMats = [], indLeftMats = [], indRightMats = [];
+
+    let _readyPromise = null;
+    const parts = {
+      bodyTiltGroup,
+      corners,
+      baseWheelRadius: spec.tires.front.radiusM,
+      specWidthMm: Math.round((spec.tires.front.widthM || 0.468) * 1000),
+      shellMeshes,
+      glassMeshes,
+      interiorMeshes,
+      shadowProxyGrp,
+      aoShadow,
+      mechFrameGroup,
+      wireOverlay,
+      attachments,
+      headLightMat: headMats,
+      drlMat: drlMats,
+      brakeLightMat: brakeMats,
+      tailLightMat: tailMats,
+      reverseLightMat: revMats,
+      indLeftMat: indLeftMats,
+      indRightMat: indRightMats,
+      steeringWheel: null,
+      steeringAxis: "z",
+      steeringDir: -1,
+      gearStickGroup: new THREE.Group(),
+      bodyPaintMat: null,
+      readyPromise: () => _readyPromise,
+      custom: {},
+    };
+
+    const loader = new THREE.GLTFLoader();
+    setModelLoadStatus("Loading Thar 2 Door 3D model: 0%", 2);
+    _readyPromise = new Promise((resolve, reject) => {
+      loadGlbResilient(
+        loader,
+        "assets/vehicles/mahindra_thar_2door.glb",
+        "Thar 2 Door",
+        33902368,
+        (gltf) => {
+          setModelLoadStatus(null);
+          if (buildGen !== _buildGeneration) { resolve(parts); return; }
+          const rawScene = gltf.scene;
+          bodyTiltGroup.add(rawScene);
+          carRoot.updateMatrixWorld(true);
+
+          const findExact = (name) => {
+            let found = null;
+            rawScene.traverse((o) => {
+              if (!found && (o.name || "").toLowerCase() === name.toLowerCase()) found = o;
+            });
+            return found;
+          };
+
+          const wLF = findExact("wheel_lf_wheel");
+          const wRF = findExact("wheel_rf_wheel");
+          const wLR = findExact("wheel_lr_wheel");
+          const wRR = findExact("wheel_rr_wheel");
+          const wheelSet = new Set();
+          for (const wn of [wLF, wRF, wLR, wRR]) {
+            if (wn) wn.traverse((o) => wheelSet.add(o));
+          }
+
+          const envTex = assets && assets.envTex ? assets.envTex : null;
+          const bodyPaintMat = new THREE.MeshPhysicalMaterial({
+            color: new THREE.Color(spec.color || "#f1f5f9"),
+            metalness: 0.35,
+            roughness: 0.18,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.05,
+            envMap: envTex,
+            envMapIntensity: 1.35,
+            side: THREE.DoubleSide,
+          });
+          const trimMat = new THREE.MeshStandardMaterial({
+            color: 0x161a20, metalness: 0.18, roughness: 0.58, envMap: envTex, envMapIntensity: 0.6, side: THREE.DoubleSide,
+          });
+          const glassExtMat = new THREE.MeshPhysicalMaterial({
+            color: 0x0e1722, metalness: 0.04, roughness: 0.08,
+            transparent: true, opacity: 0.36, depthWrite: false,
+            polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
+            envMap: envTex, envMapIntensity: 0.70, side: THREE.FrontSide,
+          });
+          const glassFrontMat = new THREE.MeshPhysicalMaterial({
+            color: 0x162230, metalness: 0.04, roughness: 0.08,
+            transparent: true, opacity: 0.22, depthWrite: false,
+            polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
+            envMap: envTex, envMapIntensity: 0.55, side: THREE.FrontSide,
+          });
+          const makeLightClone = (origMat, hex, baseHex) => {
+            const cm = origMat.clone();
+            cm.vertexColors = false;
+            if (cm.map) cm.emissiveMap = cm.map;
+            if (baseHex !== undefined) cm.color.setHex(baseHex);
+            cm.emissive = new THREE.Color(hex);
+            cm.emissiveIntensity = 0;
+            cm.roughness = 0.18;
+            cm.metalness = 0.20;
+            cm.side = THREE.DoubleSide;
+            return cm;
+          };
+          const hideMat = new THREE.MeshBasicMaterial({ visible: false });
+
+          const handleMat = (obj, m, pName) => {
+            const mName = (m.name || "").toLowerCase();
+            if (mName === "vehicle_paint1") return bodyPaintMat;
+            if (mName === "vehicle_paint2") return trimMat;
+            if (mName === "vehicle_licenseplate") return hideMat;
+            if (mName === "vehicle_dash_emissive") {
+              const dm = m.clone();
+              dm.vertexColors = false;
+              dm.color.setHex(0xffffff);
+              dm.emissive = new THREE.Color(0xffffff);
+              if (dm.map) dm.emissiveMap = dm.map;
+              dm.emissiveIntensity = 0.85;
+              dm.roughness = 0.35;
+              dm.metalness = 0.05;
+              dm.side = THREE.DoubleSide;
+              dm.needsUpdate = true;
+              return dm;
+            }
+            if (mName === "vehicle_vehglass" || mName === "vehicle_vehglass_inner") {
+              const g = (pName === "windscreen" || pName.startsWith("window_") || pName.startsWith("door_")) ? glassFrontMat : glassExtMat;
+              obj.renderOrder = 4;
+              glassMeshes.push(obj);
+              return g;
+            }
+            if (mName === "vehicle_lightsemissive") {
+              if (pName.startsWith("headlight") || pName === "lamp_bulb" || pName === "extralight_1") {
+                const lm = makeLightClone(m, 0xfff4d6); headMats.push(lm); return lm;
+              }
+              if (pName === "drl") {
+                const lm = makeLightClone(m, 0xffffff, 0xe2e8f0); drlMats.push(lm); return lm;
+              }
+              if (pName.startsWith("brakelight")) {
+                const lm = makeLightClone(m, 0xe60000, 0x990c12); brakeMats.push(lm); return lm;
+              }
+              if (pName.startsWith("taillight")) {
+                const lm = makeLightClone(m, 0xe60000, 0x990c12); tailMats.push(lm); brakeMats.push(lm); return lm;
+              }
+              if (pName.startsWith("reversinglight")) {
+                const lm = makeLightClone(m, 0xffffff, 0xcbd5e1); revMats.push(lm); return lm;
+              }
+              if (pName.startsWith("indicator_l")) {
+                const lm = makeLightClone(m, 0xff9800, 0xb45309); indLeftMats.push(lm); return lm;
+              }
+              if (pName.startsWith("indicator_r")) {
+                const lm = makeLightClone(m, 0xff9800, 0xb45309); indRightMats.push(lm); return lm;
+              }
+            }
+            if (m.roughness !== undefined) {
+              m.vertexColors = false;
+              if (!m.map && mName === "vehicle_mesh") { m.color.setHex(0x1b2028); m.metalness = 0.25; m.roughness = 0.55; }
+              if (envTex) { m.envMap = envTex; m.envMapIntensity = mName === "vehicle_interior2" ? 0.35 : 0.85; }
+              m.side = THREE.DoubleSide;
+              m.needsUpdate = true;
+            }
+            return m;
+          };
+
+          const interiorMats = [];
+          parts.bodyPaintMat = bodyPaintMat;
+          parts.custom = {
+            paintMat: bodyPaintMat,
+            stealthMat: trimMat,
+            envReflectiveMats: [bodyPaintMat],
+            interiorMats,
+          };
+
+          rawScene.traverse((obj) => {
+            if (wheelSet.has(obj)) {
+              if (!obj.isMesh || !obj.material) return;
+              obj.castShadow = false;
+              obj.receiveShadow = false;
+              if (Array.isArray(obj.material)) obj.material = obj.material.map((m) => handleMat(obj, m, "wheel"));
+              else obj.material = handleMat(obj, obj.material, "wheel");
+              return;
+            }
+            const nm = (obj.name || "").toLowerCase();
+            if (
+              nm.startsWith("phys_wheel") || nm.includes("lowlod") || nm === "chassis_dummy" ||
+              nm === "siren7" || nm === "siren8" || nm === "aryan" || nm === "extra_3" || nm === "cargodoor"
+            ) {
+              obj.visible = false;
+              return;
+            }
+            if (!obj.isMesh || !obj.material) return;
+            obj.castShadow = false;
+            obj.receiveShadow = false;
+            let pName = nm, cur = obj;
+            while (cur && cur !== rawScene) {
+              const cn = (cur.name || "").toLowerCase();
+              if (
+                cn.startsWith("headlight") || cn.startsWith("brakelight") || cn.startsWith("taillight") ||
+                cn.startsWith("reversinglight") || cn.startsWith("indicator_") || cn === "drl" ||
+                cn === "lamp_bulb" || cn === "extralight_1" || cn === "windscreen" ||
+                cn.startsWith("window_") || cn.startsWith("door_")
+              ) { pName = cn; break; }
+              cur = cur.parent;
+            }
+            if (Array.isArray(obj.material)) obj.material = obj.material.map((m) => handleMat(obj, m, pName));
+            else obj.material = handleMat(obj, obj.material, pName);
+            shellMeshes.push(obj);
+          });
+
+          const mountWheel = (wNode, idx) => {
+            if (!wNode) return;
+            const origSignX = wNode.scale.x < 0 ? -1 : 1;
+            if (wNode.parent) wNode.parent.remove(wNode);
+            wNode.position.set(0, 0, 0);
+            wNode.rotation.set(0, 0, 0);
+            wNode.scale.set(origSignX, 1, 1);
+            let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, minZ = 1e9, maxZ = -1e9;
+            wNode.traverse((o) => {
+              if (o.isMesh && o.geometry) {
+                if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+                const bb = o.geometry.boundingBox;
+                if (bb) {
+                  minX = Math.min(minX, bb.min.x); maxX = Math.max(maxX, bb.max.x);
+                  minY = Math.min(minY, bb.min.y); maxY = Math.max(maxY, bb.max.y);
+                  minZ = Math.min(minZ, bb.min.z); maxZ = Math.max(maxZ, bb.max.z);
+                }
+              }
+            });
+            if (minX < maxX) {
+              wNode.position.set(
+                -((minX + maxX) * 0.5) * origSignX,
+                -((minY + maxY) * 0.5),
+                -((minZ + maxZ) * 0.5)
+              );
+            }
+            corners[idx].spinGroup.add(wNode);
+          };
+          mountWheel(wLF, 0);
+          mountWheel(wRF, 1);
+          mountWheel(wLR, 2);
+          mountWheel(wRR, 3);
+
+          // Steering wheel pivot
+          const steerNode = findExact("steeringwheel");
+          if (steerNode && steerNode.parent) {
+            steerNode.updateMatrixWorld(true);
+            const sParent = steerNode.parent;
+            const sBox = new THREE.Box3().setFromObject(steerNode);
+            const sCenterW = sBox.getCenter(new THREE.Vector3());
+            const steerPivot = new THREE.Group();
+            steerPivot.position.copy(sParent.worldToLocal(sCenterW.clone()));
+            steerPivot.rotation.x = -0.34;
+            sParent.add(steerPivot);
+            steerPivot.attach(steerNode);
+            parts.steeringWheel = steerPivot;
+            parts.steeringAxis = "z";
+            parts.steeringDir = -1;
+          }
+
+          // Physical 3D Speedometer & RPM needles on Thar 2 Door RHD cluster
+          const needleShape = new THREE.Shape();
+          needleShape.moveTo(-0.0022, -0.007);
+          needleShape.lineTo(0.0022, -0.007);
+          needleShape.lineTo(0.0007, 0.032);
+          needleShape.lineTo(-0.0007, 0.032);
+          needleShape.closePath();
+          const ptrGeo = new THREE.ExtrudeGeometry(needleShape, { depth: 0.0018, bevelEnabled: false });
+          ptrGeo.translate(0, 0, -0.0009);
+          const needleMat = new THREE.MeshBasicMaterial({ color: 0xff2b1a, side: THREE.DoubleSide });
+          const capMat = new THREE.MeshStandardMaterial({ color: 0x161a22, metalness: 0.55, roughness: 0.32, side: THREE.DoubleSide });
+          const makeTharNeedle = (xPos, yPos, zPos) => {
+            const piv = new THREE.Group();
+            piv.position.set(xPos, yPos, zPos);
+            piv.rotation.x = -0.26;
+            const body = new THREE.Group();
+            body.rotation.z = (135 * Math.PI) / 180;
+            const ptr = new THREE.Mesh(ptrGeo, needleMat);
+            ptr.renderOrder = 3;
+            const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0065, 0.0072, 0.0026, 20), capMat);
+            cap.rotation.x = Math.PI / 2;
+            cap.renderOrder = 4;
+            body.add(ptr, cap);
+            piv.add(body);
+            rawScene.add(piv);
+            interiorMeshes.push(ptr, cap);
+            return piv;
+          };
+          const tharRpmPivot = makeTharNeedle(0.328, 0.735, -0.256);
+          const tharSpeedPivot = makeTharNeedle(0.468, 0.735, -0.256);
+          parts.custom.fortunerNeedles = { rpmPivot: tharRpmPivot, speedPivot: tharSpeedPivot, rpmSmooth: 0, spdSmooth: 0 };
+
+          // Mount IND "RAO 0001" plates front & rear
+          const plateAssets = getIndPlateAssets();
+          if (plateAssets) {
+            const fp = new THREE.Mesh(plateAssets.plateGeo, plateAssets.plateMats);
+            fp.position.set(0.0, 0.025, -2.315);
+            fp.rotation.y = Math.PI;
+            fp.scale.set(0.82, 0.90, 1.0);
+            rawScene.add(fp);
+
+            const rp = new THREE.Mesh(plateAssets.plateGeo, plateAssets.plateMats);
+            rp.position.set(-0.007, -0.055, 2.062);
+            rp.scale.set(0.78, 0.92, 1.0);
+            rawScene.add(rp);
+          }
+
+          // Scorpio Classic Red & Blue Police Grille LED Strobe Modules
+          {
+            const strobeGroup = new THREE.Group();
+            const housingMat = new THREE.MeshStandardMaterial({ color: 0x111418, roughness: 0.45, metalness: 0.35 });
+            const redLedMat = new THREE.MeshStandardMaterial({ color: 0x3b0808, emissive: 0xff1111, emissiveIntensity: 0, roughness: 0.2, metalness: 0.1 });
+            const blueLedMat = new THREE.MeshStandardMaterial({ color: 0x08193b, emissive: 0x1a75ff, emissiveIntensity: 0, roughness: 0.2, metalness: 0.1 });
+            const glowCanvas = document.createElement("canvas");
+            glowCanvas.width = 64; glowCanvas.height = 64;
+            const gCtx = glowCanvas.getContext("2d");
+            const grad = gCtx.createRadialGradient(32, 32, 2, 32, 32, 30);
+            grad.addColorStop(0, "rgba(255,255,255,0.95)");
+            grad.addColorStop(0.35, "rgba(255,255,255,0.45)");
+            grad.addColorStop(1, "rgba(255,255,255,0)");
+            gCtx.fillStyle = grad; gCtx.fillRect(0, 0, 64, 64);
+            const glowTex = new THREE.CanvasTexture(glowCanvas);
+            const redGlowMat = new THREE.MeshBasicMaterial({ map: glowTex, color: 0xff2222, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+            const blueGlowMat = new THREE.MeshBasicMaterial({ map: glowTex, color: 0x2288ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+            const podGeo = new THREE.BoxGeometry(0.15, 0.038, 0.034);
+            const ledGeo = new THREE.BoxGeometry(0.13, 0.024, 0.014);
+            const glowGeo = new THREE.PlaneGeometry(0.38, 0.22);
+
+            const makeStrobePod = (xPos, ledMat, glowMat) => {
+              const pod = new THREE.Group();
+              pod.position.set(xPos, 0.33, -2.02);
+              const housing = new THREE.Mesh(podGeo, housingMat);
+              const led = new THREE.Mesh(ledGeo, ledMat);
+              led.position.z = -0.015;
+              const glow = new THREE.Mesh(glowGeo, glowMat);
+              glow.position.z = -0.026;
+              glow.rotation.y = Math.PI;
+              pod.add(housing, led, glow);
+              strobeGroup.add(pod);
+            };
+            makeStrobePod(-0.18, redLedMat, redGlowMat);
+            makeStrobePod(0.18, blueLedMat, blueGlowMat);
+
+            const strobeLight = new THREE.PointLight(0xff1a1a, 0, 8.5, 1.8);
+            strobeLight.position.set(0, 0.33, -2.22);
+            strobeGroup.add(strobeLight);
+            rawScene.add(strobeGroup);
+            parts.custom.policeStrobe = {
+              redMat: redLedMat,
+              blueMat: blueLedMat,
+              redGlow: redGlowMat,
+              blueGlow: blueGlowMat,
+              pointLight: strobeLight,
+            };
+          }
+
+          if (typeof onReady === "function") onReady(parts);
+          resolve(parts);
+        },
+        (err) => {
+          setModelLoadStatus("Failed to load Thar 2 Door — please refresh", 100);
+          console.error("Failed to load mahindra_thar_2door:", err);
+          reject(err);
+        }
+      );
+    });
+    return parts;
+  }
+
   const REGISTRY = {
     scorpio_n: buildScorpioNModel,
     defender_110: buildDefenderModel,
     fortuner_2021: buildFortunerModel,
     mahindra_bolero: buildBoleroModel,
     mahindra_thar_roxx: buildTharRoxxModel,
+    mahindra_thar_2door: buildThar2DoorModel,
     mahindra_scorpio_s11: buildScorpioS11Model,
     mahindra_xuv_7xo: buildXuv7xoModel,
     hyundai_creta: buildCretaModel,

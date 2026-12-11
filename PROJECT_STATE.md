@@ -1,7 +1,8 @@
 # PROJECT_STATE.md — BharatDrive-3D (RaoSahab Game)
 
-- **Active Live Version**: `v268` (`cloudflare-pages`)
+- **Active Live Version**: `v269` (`cloudflare-pages`)
 - **Integrated Vehicles**:
+  - `mahindra_thar_2door` (THAR 2 DOOR, 2.2L mHawk 4x4 AT, Scorpio Classic grille flashers + independent siren)
   - `fortuner_legender` (Toyota Fortuner Legender 2.8L 4x4 AT)
   - `ford_endeavour` (Ford Endeavour 3.2L 5-Cyl TDCi 4x4 AT)
   - `scorpio_n_z8l_4wd` (Mahindra Scorpio-N Z8L 4WD)

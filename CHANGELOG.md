@@ -1,5 +1,12 @@
 # CHANGELOG.md
 
+## v269 — Mahindra Thar 2 Door Complete Integration
+- Added `assets/vehicles/mahindra_thar_2door.glb.gz` (`15,510,739` bytes) compressed from `C:\Users\vy807\OneDrive\Desktop\all cars\thar2door\mxthar21_hi.glb`.
+- `src/vehicles.js`: Added `VEHICLES.mahindra_thar_2door` (`THAR 2 DOOR`, 2.2L mHawk `132 PS / 300 Nm`, 6-Spd AT, 4x4 `2H/4H/4L`, `2713 mm` wheelbase, `2003/2012 mm` track, `0.544 m` tyres, Summit White `#f1f5f9` default).
+- `src/vehicle_models.js`: Added `buildThar2DoorModel` with original exterior & RHD interior, fixed purple tint on `vehicle_dash_emissive`, tapered 3D RPM & Speedo needles, centered X/Y/Z wheel mounting, working lights/indicators/reverse, OG IND plates, and Scorpio Classic grille flashers (`policeStrobe`).
+- `src/ui.js`, `src/audio.js`, `src/main.js`: Added `THAR 2 DOOR` to vehicle pills & showroom catalog, enabled Scorpio Classic siren (`policeSiren`) on `GRID HORN` (`H`), and kept steering-wheel centre horn (`wheelHorn`) independent for normal Thar horn.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"269"`.
+
 ## v268 — Maruti Baleno Scorpio Classic Flashers & Siren
 - `src/vehicle_models.js`: Added Scorpio Classic (S11) red/blue front grille LED strobe flasher pods (`policeStrobe`) to `buildBalenoModel` at `(±0.20, -0.21, -1.94)`.
 - `src/audio.js`, `src/main.js`: Enabled Scorpio Classic's `policeStrobe` (headlight switch) and `policeSiren` (`HORN` / `H`) behavior on `maruti_baleno`.

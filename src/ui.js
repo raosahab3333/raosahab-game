@@ -357,6 +357,7 @@
           ...(ApexSim.VEHICLES.re_bullet_350 ? [{ id: "re_bullet_350", label: "BULLET 350", tag: "349cc · 20.2 PS" }] : []),
           ...(ApexSim.VEHICLES.ford_endeavour ? [{ id: "ford_endeavour", label: "ENDEAVOUR", tag: "4x4 · 200 PS" }] : []),
           ...(ApexSim.VEHICLES.fortuner_legender ? [{ id: "fortuner_legender", label: "LEGENDER", tag: "4x4 · 204 PS" }] : []),
+          ...(ApexSim.VEHICLES.mahindra_thar_2door ? [{ id: "mahindra_thar_2door", label: "THAR 2 DOOR", tag: "4x4 · 132 PS" }] : []),
         ];
         for (const ch of choices) {
           const vSpec = ApexSim.VEHICLES[ch.id];
@@ -511,6 +512,27 @@
         `;
         card.querySelector("button").addEventListener("click", () => {
           if (callbacks.onSelectVehicle) callbacks.onSelectVehicle(bolero.id);
+        });
+        els.vehicleCatalog.appendChild(card);
+      }
+
+      // 5. Mahindra Thar 2 Door Card
+      const thar2Door = ApexSim.VEHICLES.mahindra_thar_2door;
+      if (thar2Door) {
+        const isActive = currentCatalogVehicleId === thar2Door.id;
+        const card = document.createElement("div");
+        card.className = `veh-card ${isActive ? "active" : ""}`;
+        card.innerHTML = `
+          <div class="veh-card-head">
+            <span class="veh-card-title-wrap">${suvThumbSvg(thar2Door.accentColor)}<strong>${thar2Door.name}</strong></span>
+            <button class="veh-eng-btn ${isActive ? "active" : ""}" data-vid="${thar2Door.id}">${isActive ? "ACTIVE" : "SELECT & DRIVE"}</button>
+          </div>
+          <div class="veh-card-sub">${thar2Door.subtitle}</div>
+          <div class="veh-card-meta">Length ${thar2Door.dimensions.lengthMm} mm · Wheelbase ${thar2Door.dimensions.wheelbaseMm} mm · Mass ${thar2Door.chassis.massKg} kg · 6-Spd AT · 4XPLOR 4x4</div>
+        `;
+        card.querySelector("button").addEventListener("click", () => {
+          if (els.vehicleCatalog.dataset.justDragged) return;
+          if (callbacks.onSelectVehicle) callbacks.onSelectVehicle(thar2Door.id);
         });
         els.vehicleCatalog.appendChild(card);
       }
