@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v273 — Thar 2 Door Updated Stance & Wheel Calibration
+- `src/vehicle_models.js` (`buildThar2DoorModel`): Applied Studio calibration `bodyTiltGroup.position.set(0, 0.152, 0.230)`, Front `spinGroup.position.y = 0.096` / `scale = 1.170`, Rear `spinGroup.position.y = 0.102` / `scale = 1.170`.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"273"`.
+
 ## v272 — Thar 2 Door Exterior Material Restoration & Lock
 - `src/vehicle_models.js` (`buildThar2DoorModel`): Restored exact `v269` exterior material handling (removed `m.clone()` / `vehicle_interior2` / `mirror` overrides on exterior meshes) while preserving all `v271` interior-only lighting, cockpit camera, dial contrast, and single-needle fixes.
 - Saved permanent Thar 2 Door exterior protection and token-efficiency rules to persistent memory.
