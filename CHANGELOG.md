@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v257 — Fortuner Legender Speedometer Needle Centering Fix
+- `src/vehicle_models.js`: Centered `fortunerSpeedPivot` on the right speedometer dial hub (`pCenter.x + 0.244, dialY, needleZ`) in `buildFortunerLegenderModel`, symmetric with the left RPM needle (`pCenter.x - 0.236, dialY, needleZ`).
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"257"`.
+
 ## v256 — Fortuner Legender Speedometer Needle Hub Update
 - `src/vehicle_models.js`: Updated `fortunerSpeedPivot` to `(0.15350, 0.96430, 0.03146)` in `buildFortunerLegenderModel`.
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"256"`.
