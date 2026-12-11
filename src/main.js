@@ -80,7 +80,7 @@
 
     const kbFilterRef = { enabled: true };
     const keys = Object.create(null);
-    const touchState = { left: false, right: false, throttle: false, brake: false, handbrake: false, horn: false };
+    const touchState = { left: false, right: false, throttle: false, brake: false, handbrake: false, horn: false, wheelHorn: false };
     let gpPrevUp = false;
     let gpPrevDown = false;
     let smoothSteer = 0;
@@ -854,8 +854,14 @@
       onHornHold(down) {
         const was = touchState.horn;
         touchState.horn = !!down;
-        if (down && !was && (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero" || sim.spec.id === "ford_endeavour")) {
-          sim.lighting.policeSiren = !sim.lighting.policeSiren;
+        if (down && !was) {
+          if (sim.spec.id === "hyundai_creta") {
+            const next = !sim.lighting.policeSiren;
+            sim.lighting.policeSiren = next;
+            sim.lighting.policeStrobe = next;
+          } else if (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero" || sim.spec.id === "ford_endeavour") {
+            sim.lighting.policeSiren = !sim.lighting.policeSiren;
+          }
         }
       },
       onToggleRoadWet() {
@@ -875,8 +881,14 @@
       onTouchInput(name, down) {
         const was = !!touchState[name];
         touchState[name] = !!down;
-        if (name === "horn" && down && !was && (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero" || sim.spec.id === "ford_endeavour")) {
-          sim.lighting.policeSiren = !sim.lighting.policeSiren;
+        if (name === "horn" && down && !was) {
+          if (sim.spec.id === "hyundai_creta") {
+            const next = !sim.lighting.policeSiren;
+            sim.lighting.policeSiren = next;
+            sim.lighting.policeStrobe = next;
+          } else if (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero" || sim.spec.id === "ford_endeavour") {
+            sim.lighting.policeSiren = !sim.lighting.policeSiren;
+          }
         }
       },
       onTouchSteerAnalog(val) {
@@ -890,6 +902,7 @@
         touchState.brake = false;
         touchState.handbrake = false;
         touchState.horn = false;
+        touchState.wheelHorn = false;
       },
       onDeviceModeChange(mode) {
         renderer.resize();
@@ -1197,8 +1210,14 @@
         } else if (code === keybinds.hazard) {
           sim.lighting.hazards = !sim.lighting.hazards;
           refreshHUD();
-        } else if (code === keybinds.horn && (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero" || sim.spec.id === "ford_endeavour")) {
-          sim.lighting.policeSiren = !sim.lighting.policeSiren;
+        } else if (code === keybinds.horn) {
+          if (sim.spec.id === "hyundai_creta") {
+            const next = !sim.lighting.policeSiren;
+            sim.lighting.policeSiren = next;
+            sim.lighting.policeStrobe = next;
+          } else if (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero" || sim.spec.id === "ford_endeavour") {
+            sim.lighting.policeSiren = !sim.lighting.policeSiren;
+          }
         } else if (code === keybinds.pause) {
           sim.paused = !sim.paused;
           refreshHUD();
@@ -1388,7 +1407,7 @@
         rawSteer = Math.max(-1, Math.min(1, touchState.wheelSteer));
       }
       const handbrake = keys[keybinds.handbrake] || touchState.handbrake ? 1 : 0;
-      const horn = !!keys[keybinds.horn] || touchState.horn;
+      const horn = !!keys[keybinds.horn] || touchState.horn || touchState.wheelHorn;
 
       let usingGamepad = false;
       if (navigator.getGamepads) {
@@ -1425,7 +1444,8 @@
       }
 
       const isS11 = sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero" || sim.spec.id === "ford_endeavour";
-      const hornOut = isS11 ? false : horn;
+      const isCreta = sim.spec.id === "hyundai_creta";
+      const hornOut = isS11 ? false : isCreta ? !!touchState.wheelHorn : horn;
 
       const hasAnyInput = rawThrottle !== 0 || rawBrake !== 0 || rawSteer !== 0 || handbrake !== 0 || horn || sim.cruiseControl.enabled;
       if (hasAnyInput) sim.rawControls.active = true;

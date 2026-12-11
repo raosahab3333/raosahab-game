@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## v265 — Hyundai Creta Emergency Flashers & Independent Siren
+- `src/vehicle_models.js`: Added Scorpio Classic (S11) red/blue front grille LED strobe flasher pods (`policeStrobe`) to `buildCretaModel` at `(±0.22, -0.02, -2.32)`.
+- `src/audio.js`, `src/ui.js`, `src/main.js`: Separated virtual steering-wheel centre horn (`wheelHorn` → normal Creta horn) from `GRID HORN` / `H` (`horn` → toggles `policeSiren` and `policeStrobe` on/off together without duplicate horn audio).
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"265"`.
+
 ## v264 — BeamNG-Style Flyby Camera Director
 - `src/cinematic_camera.js`: Added `{ id: "flyby_camera", type: "flyby" }` to `SHOTS` with automatic road-relative roadside camera placement (`ApexSim.Track.getPointAtS`, `getExpresswayProfileAtS`, `getGroundSample`), stationary world-space camera & fixed lookAt framing, road-relative pass/exit detection (`along > passExitDist` + `switchDelay`), reversing/stopping hysteresis, and 9:16 portrait / 16:9 landscape FOV adaptation.
 - `src/renderer.js`, `src/main.js`, `index.html`, `styles.css`: Exposed Flyby API (`isFlyby`, `getFlybyConfig`, `setFlybyConfig`, `nextFlybyShot`), bypassed `avoidCameraCollisions` and FOV override during Flyby, and added `#flyby-controls` (`ZOOM`, `HEIGHT`, `ANGLE`, `DELAY`, `AUTO/MANUAL`, `NEXT`) plus `✕ EXIT` inside `#cinematic-overlay`.

@@ -1261,7 +1261,7 @@
     bindHold("mob-brake", "brake");
     bindHold("mob-handbrake", "handbrake");
     bindHold("mob-act-horn", "horn");
-    bindHold("mob-wheel-horn", "horn");
+    bindHold("mob-wheel-horn", "wheelHorn");
 
     // 2D Virtual Steering Wheel (multi-touch drag + smooth spring-back + Settings mode)
     const mobSteerBtns = document.getElementById("mob-steer-btns");
