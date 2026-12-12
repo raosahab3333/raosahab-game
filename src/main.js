@@ -813,15 +813,7 @@
       onHornHold(down) {
         const was = touchState.horn;
         touchState.horn = !!down;
-        if (down && !was) {
-          if (sim.spec.id === "hyundai_creta" || sim.spec.id === "mahindra_thar_2door") {
-            const next = !sim.lighting.policeSiren;
-            sim.lighting.policeSiren = next;
-            sim.lighting.policeStrobe = next;
-          } else if (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero" || sim.spec.id === "ford_endeavour" || sim.spec.id === "maruti_baleno") {
-            sim.lighting.policeSiren = !sim.lighting.policeSiren;
-          }
-        }
+        if (down && !was) toggleCarSiren();
       },
       onToggleRoadWet() {
         sim.roadCondition = sim.roadCondition === "wet" ? "dry" : "wet";
@@ -840,15 +832,7 @@
       onTouchInput(name, down) {
         const was = !!touchState[name];
         touchState[name] = !!down;
-        if (name === "horn" && down && !was) {
-          if (sim.spec.id === "hyundai_creta" || sim.spec.id === "mahindra_thar_2door") {
-            const next = !sim.lighting.policeSiren;
-            sim.lighting.policeSiren = next;
-            sim.lighting.policeStrobe = next;
-          } else if (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero" || sim.spec.id === "ford_endeavour" || sim.spec.id === "maruti_baleno") {
-            sim.lighting.policeSiren = !sim.lighting.policeSiren;
-          }
-        }
+        if (name === "horn" && down && !was) toggleCarSiren();
       },
       onTouchSteerAnalog(val) {
         touchState.wheelSteer = Number.isFinite(val) ? Math.max(-1, Math.min(1, val)) : 0;
@@ -1195,13 +1179,7 @@
           sim.lighting.hazards = !sim.lighting.hazards;
           refreshHUD();
         } else if (code === keybinds.horn) {
-          if (sim.spec.id === "hyundai_creta" || sim.spec.id === "mahindra_thar_2door") {
-            const next = !sim.lighting.policeSiren;
-            sim.lighting.policeSiren = next;
-            sim.lighting.policeStrobe = next;
-          } else if (sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero" || sim.spec.id === "ford_endeavour" || sim.spec.id === "maruti_baleno") {
-            sim.lighting.policeSiren = !sim.lighting.policeSiren;
-          }
+          toggleCarSiren();
         } else if (code === keybinds.pause) {
           sim.paused = !sim.paused;
           refreshHUD();
@@ -1380,6 +1358,15 @@
     document.body.classList.add("showroom-active");
     if (renderer.setShowroomMode) renderer.setShowroomMode(false);
 
+    function toggleCarSiren() {
+      if (!sim || !sim.spec || sim.spec.isMotorcycle || !sim.lighting) return;
+      const next = !sim.lighting.policeSiren;
+      sim.lighting.policeSiren = next;
+      if (sim.spec.id === "hyundai_creta" || sim.spec.id === "mahindra_thar_2door") {
+        sim.lighting.policeStrobe = next;
+      }
+    }
+
     function readRawInputs() {
       let rawThrottle = keys[keybinds.throttle] || keys["ArrowUp"] || touchState.throttle ? 1 : 0;
       let rawBrake = keys[keybinds.brake] || keys["ArrowDown"] || touchState.brake ? 1 : 0;
@@ -1427,9 +1414,7 @@
         }
       }
 
-      const isS11 = sim.spec.id === "mahindra_scorpio_s11" || sim.spec.id === "mahindra_bolero" || sim.spec.id === "ford_endeavour" || sim.spec.id === "maruti_baleno";
-      const isCreta = sim.spec.id === "hyundai_creta" || sim.spec.id === "mahindra_thar_2door";
-      const hornOut = isS11 ? false : isCreta ? !!touchState.wheelHorn : horn;
+      const hornOut = (sim.spec && sim.spec.isMotorcycle) ? horn : !!touchState.wheelHorn;
 
       const hasAnyInput = rawThrottle !== 0 || rawBrake !== 0 || rawSteer !== 0 || handbrake !== 0 || horn || sim.cruiseControl.enabled;
       if (hasAnyInput) sim.rawControls.active = true;
