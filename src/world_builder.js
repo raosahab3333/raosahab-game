@@ -9,35 +9,35 @@
     c.width = 512;
     c.height = 512;
     const ctx = c.getContext("2d");
-    // Natural charcoal-black dry asphalt base (richer than washed grey, never pure black)
-    ctx.fillStyle = isDark ? "#262a30" : "#3a3f47";
+    // Natural medium-dark charcoal dry asphalt base (balanced, never pure black)
+    ctx.fillStyle = isDark ? "#383d45" : "#484e58";
     ctx.fillRect(0, 0, 512, 512);
     // Subtle seamless longitudinal roller & tyre-wear bands
     for (let s = 0; s < 24; s++) {
       const yBand = (s / 24) * 512;
-      ctx.fillStyle = s % 2 === 0 ? "rgba(255,255,255,0.015)" : "rgba(0,0,0,0.035)";
+      ctx.fillStyle = s % 2 === 0 ? "rgba(255,255,255,0.018)" : "rgba(0,0,0,0.025)";
       ctx.fillRect(0, yBand, 512, 10 + (s % 4));
     }
     // Soft tyre-track polish gradients
     for (const tx of [96, 176, 336, 416]) {
       const g = ctx.createLinearGradient(tx - 28, 0, tx + 28, 0);
       g.addColorStop(0, "rgba(0,0,0,0)");
-      g.addColorStop(0.5, "rgba(12,14,18,0.16)");
+      g.addColorStop(0.5, "rgba(24,27,32,0.11)");
       g.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = g;
       ctx.fillRect(tx - 28, 0, 56, 512);
     }
     // Fine asphalt grain & mineral stone aggregate flecks (seamless across edges)
     for (let i = 0; i < 30000; i++) {
-      const v = (isDark ? 24 : 40) + Math.floor(Math.random() * 48);
+      const v = (isDark ? 38 : 54) + Math.floor(Math.random() * 52);
       const isSpark = i % 29 === 0;
       const sz = i % 11 === 0 ? 2 : 1;
-      const colV = isSpark ? Math.min(98, v + 22) : v;
+      const colV = isSpark ? Math.min(116, v + 22) : v;
       ctx.fillStyle = `rgb(${colV},${colV + 1},${colV + 3})`;
       ctx.fillRect(Math.random() * 512, Math.random() * 512, sz, sz);
     }
     // Subtle hairline bitumen cracks
-    ctx.strokeStyle = "rgba(12,14,18,0.22)";
+    ctx.strokeStyle = "rgba(18,20,25,0.18)";
     ctx.lineWidth = 1.0;
     for (let k = 0; k < 10; k++) {
       ctx.beginPath();
