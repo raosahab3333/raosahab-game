@@ -9,53 +9,44 @@
     c.width = 512;
     c.height = 512;
     const ctx = c.getContext("2d");
-    ctx.fillStyle = isDark ? "#3f444c" : "#505660";
+    // Natural charcoal-black dry asphalt base (richer than washed grey, never pure black)
+    ctx.fillStyle = isDark ? "#262a30" : "#3a3f47";
     ctx.fillRect(0, 0, 512, 512);
-    // Longitudinal roller & tyre-track wear bands
-    for (let s = 0; s < 32; s++) {
-      const yBand = (s / 32) * 512;
-      ctx.fillStyle = s % 2 === 0 ? "rgba(255,255,255,0.025)" : "rgba(0,0,0,0.048)";
-      ctx.fillRect(0, yBand, 512, 8 + (s % 5));
+    // Subtle seamless longitudinal roller & tyre-wear bands
+    for (let s = 0; s < 24; s++) {
+      const yBand = (s / 24) * 512;
+      ctx.fillStyle = s % 2 === 0 ? "rgba(255,255,255,0.015)" : "rgba(0,0,0,0.035)";
+      ctx.fillRect(0, yBand, 512, 10 + (s % 4));
     }
-    // Realistic bitumen repaired patches & worn edge strips
-    for (let p = 0; p < 7; p++) {
-      const px = (p * 79 + 24) % 440;
-      const py = (p * 113 + 18) % 440;
-      const pw = 28 + (p % 3) * 22;
-      const ph = 42 + (p % 4) * 26;
-      ctx.fillStyle = p % 2 === 0 ? "rgba(26,29,34,0.28)" : "rgba(58,62,68,0.24)";
-      ctx.fillRect(px, py, pw, ph);
-      ctx.strokeStyle = "rgba(18,20,24,0.36)";
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(px, py, pw, ph);
-    }
-    // Subtle dark tyre-polish strips
+    // Soft tyre-track polish gradients
     for (const tx of [96, 176, 336, 416]) {
-      const g = ctx.createLinearGradient(tx - 26, 0, tx + 26, 0);
+      const g = ctx.createLinearGradient(tx - 28, 0, tx + 28, 0);
       g.addColorStop(0, "rgba(0,0,0,0)");
-      g.addColorStop(0.5, "rgba(16,19,24,0.18)");
+      g.addColorStop(0.5, "rgba(12,14,18,0.16)");
       g.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = g;
-      ctx.fillRect(tx - 26, 0, 52, 512);
+      ctx.fillRect(tx - 28, 0, 56, 512);
     }
-    // Mineral stone aggregate flecks (visible cleanly across mip levels)
-    for (let i = 0; i < 20000; i++) {
-      const v = (isDark ? 42 : 55) + Math.floor(Math.random() * 76);
-      const sz = i % 6 === 0 ? 3 : 2;
-      ctx.fillStyle = `rgb(${v},${v + 2},${v + 4})`;
+    // Fine asphalt grain & mineral stone aggregate flecks (seamless across edges)
+    for (let i = 0; i < 30000; i++) {
+      const v = (isDark ? 24 : 40) + Math.floor(Math.random() * 48);
+      const isSpark = i % 29 === 0;
+      const sz = i % 11 === 0 ? 2 : 1;
+      const colV = isSpark ? Math.min(98, v + 22) : v;
+      ctx.fillStyle = `rgb(${colV},${colV + 1},${colV + 3})`;
       ctx.fillRect(Math.random() * 512, Math.random() * 512, sz, sz);
     }
-    // Subtle hairline bitumen cracks & tar seams
-    ctx.strokeStyle = "rgba(18,20,24,0.28)";
-    ctx.lineWidth = 1.2;
-    for (let k = 0; k < 14; k++) {
+    // Subtle hairline bitumen cracks
+    ctx.strokeStyle = "rgba(12,14,18,0.22)";
+    ctx.lineWidth = 1.0;
+    for (let k = 0; k < 10; k++) {
       ctx.beginPath();
       let x = Math.random() * 512;
       let y = Math.random() * 512;
       ctx.moveTo(x, y);
       for (let seg = 0; seg < 4; seg++) {
-        x += (Math.random() - 0.5) * 48;
-        y += 14 + Math.random() * 24;
+        x += (Math.random() - 0.5) * 44;
+        y += 14 + Math.random() * 22;
         ctx.lineTo(x, y);
       }
       ctx.stroke();
@@ -63,7 +54,7 @@
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(7, 7);
-    tex.anisotropy = 2;
+    tex.anisotropy = 4;
     return tex;
   }
 
@@ -1182,7 +1173,7 @@
     scene.add(rootGrp);
 
     // Shared GPU Materials & Unit Geometries (zero per-chunk shader churn!)
-    const expMat = new THREE.MeshStandardMaterial({ map: darkAsphaltTex, vertexColors: true, roughness: 0.86, metalness: 0.02 });
+    const expMat = new THREE.MeshStandardMaterial({ map: darkAsphaltTex, vertexColors: true, roughness: 0.72, metalness: 0.08 });
     const shoulderMat = new THREE.MeshStandardMaterial({ map: reg.shoulderTex || null, vertexColors: true, roughness: 0.94, metalness: 0.0 });
     const turnMat = new THREE.MeshStandardMaterial({ map: darkAsphaltTex, color: 0x6e737c, roughness: 0.86, metalness: 0.02 });
     const skirtMat = new THREE.MeshStandardMaterial({ map: reg.terrainTex || null, vertexColors: true, roughness: 0.96, metalness: 0.0 });

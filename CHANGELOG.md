@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v285 — Realistic Charcoal Asphalt Texture & Roughness
+- `src/world_builder.js` (`makeAsphaltTexture`, `expMat`): Upgraded `darkAsphaltTex` (`512×512` mipmapped `CanvasTexture`, zero extra GPU memory or draw calls) to a natural charcoal-black dry asphalt (`#262a30`) with fine mineral aggregate grain, soft tyre-polish bands, and hairline bitumen cracks, and tuned `expMat` to `roughness: 0.72, metalness: 0.08` for subtle dry-asphalt sun specular highlights without FPS loss.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"285"`.
+
 ## v284 — Remove Remaining Greenish Skirt Strip Across Temple Road
 - `src/world_builder.js` (`computeSkirtZ`): Clamped `zVal <= -1.60` (absolute world Z, well below the `0.00 m` temple road floor) across `s = 1860..2320` (`lat > prof.leftShoulder + 2.0`) so the expressway ground skirt stays cleanly below the entire winding Milak Madhwa Temple Road.
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"284"`.
