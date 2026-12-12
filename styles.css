@@ -4449,6 +4449,15 @@ body.launch-active #model-loading-pill {
   cursor: pointer;
 }
 
+.bls-brand-portrait-only { display: none; }
+@media (orientation: portrait) {
+  .bls-brand-portrait-only { display: block; top: max(48px, env(safe-area-inset-top, 48px)); }
+  .bls-vignette {
+    background:
+      linear-gradient(180deg, #05070b 0%, #05070b 29%, rgba(5, 7, 11, 0.35) 45%, rgba(5, 7, 11, 0.12) 68%, rgba(5, 7, 11, 0.86) 100%);
+  }
+}
+
 @media (max-height: 440px) and (orientation: landscape) {
   .bls-start-btn { margin-top: 18px; padding: 12px 32px; }
   .bload-progress-wrap { bottom: 16px; }
