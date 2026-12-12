@@ -1770,8 +1770,9 @@
       const endSeatPreview = () => {
         if (els.mainMenu) els.mainMenu.classList.remove("is-adjusting-seat");
       };
-      mobSeatHeight.addEventListener("pointerdown", startSeatPreview);
-      mobSeatHeight.addEventListener("touchstart", startSeatPreview, { passive: true });
+      mobSeatHeight.addEventListener("pointerdown", (e) => {
+        if (e.pointerType !== "touch") startSeatPreview();
+      });
       mobSeatHeight.addEventListener("input", (e) => {
         startSeatPreview();
         if (callbacks.onSetSeatPrefs) callbacks.onSetSeatPrefs({ heightCm: Number(e.target.value) });
@@ -1905,6 +1906,91 @@
     }
 
     syncMobileSettingsUI();
+
+    // Separate vertical touch scrolling from deliberate horizontal slider dragging
+    document.querySelectorAll("#mobile-settings-ui .mob-range").forEach((sl) => {
+      sl.addEventListener("input", (e) => {
+        if (sl._mobTouchActive && sl._mobLock !== "drag") {
+          e.stopImmediatePropagation();
+          if (sl._mobStartVal !== undefined) sl.value = sl._mobStartVal;
+        }
+      }, true);
+
+      sl.addEventListener("touchstart", (e) => {
+        if (!e.touches || !e.touches.length) return;
+        const t = e.touches[0];
+        sl._mobTouchActive = true;
+        sl._mobTouchId = t.identifier;
+        sl._mobStartX = t.clientX;
+        sl._mobStartY = t.clientY;
+        sl._mobStartVal = sl.value;
+        sl._mobLock = null;
+      }, { passive: true });
+
+      const findTouch = (list) => {
+        if (!list) return null;
+        for (let i = 0; i < list.length; i++) {
+          if (list[i].identifier === sl._mobTouchId) return list[i];
+        }
+        return list[0] || null;
+      };
+
+      sl.addEventListener("touchmove", (e) => {
+        if (!sl._mobTouchActive || sl._mobLock === "scroll") return;
+        const t = findTouch(e.touches);
+        if (!t) return;
+        const dx = Math.abs(t.clientX - sl._mobStartX);
+        const dy = Math.abs(t.clientY - sl._mobStartY);
+
+        if (sl._mobLock === null) {
+          if (dy > 6 && dy >= dx) {
+            sl._mobLock = "scroll";
+            sl.value = sl._mobStartVal;
+            return;
+          }
+          if (dx > 7 && dx > dy * 1.2) {
+            sl._mobLock = "drag";
+          } else {
+            return;
+          }
+        }
+
+        if (sl._mobLock === "drag") {
+          if (e.cancelable) e.preventDefault();
+          e.stopPropagation();
+          const rect = sl.getBoundingClientRect();
+          if (rect.width > 0) {
+            const min = Number(sl.min || 0);
+            const max = Number(sl.max || 100);
+            const step = Number(sl.step || 1);
+            const ratio = Math.max(0, Math.min(1, (t.clientX - rect.left) / rect.width));
+            const raw = min + ratio * (max - min);
+            const snapped = Math.max(min, Math.min(max, Math.round((raw - min) / step) * step + min));
+            const decimals = (String(step).split(".")[1] || "").length;
+            const nextStr = snapped.toFixed(decimals);
+            if (sl.value !== nextStr) {
+              sl.value = nextStr;
+              sl.dispatchEvent(new Event("input", { bubbles: true }));
+            }
+          }
+        }
+      }, { passive: false });
+
+      const finishTouch = () => {
+        if (!sl._mobTouchActive) return;
+        const wasDrag = sl._mobLock === "drag";
+        if (!wasDrag && sl._mobStartVal !== undefined) {
+          sl.value = sl._mobStartVal;
+        }
+        sl._mobTouchActive = false;
+        sl._mobLock = null;
+        if (wasDrag) {
+          sl.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      };
+      sl.addEventListener("touchend", finishTouch, { passive: true });
+      sl.addEventListener("touchcancel", finishTouch, { passive: true });
+    });
 
     // Radio Widget controls
     if (els.radioPrev) {
