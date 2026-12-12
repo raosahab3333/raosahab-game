@@ -1907,8 +1907,17 @@
 
     syncMobileSettingsUI();
 
-    // Separate vertical touch scrolling from deliberate horizontal slider dragging
+    // Separate vertical touch scrolling from deliberate horizontal slider dragging (white thumb only)
     document.querySelectorAll("#mobile-settings-ui .mob-range").forEach((sl) => {
+      const getThumbX = () => {
+        const rect = sl.getBoundingClientRect();
+        const min = Number(sl.min || 0);
+        const max = Number(sl.max || 100);
+        const ratio = max > min ? Math.max(0, Math.min(1, (Number(sl.value) - min) / (max - min))) : 0;
+        const thumbR = 9;
+        return rect.left + thumbR + ratio * Math.max(1, rect.width - thumbR * 2);
+      };
+
       sl.addEventListener("input", (e) => {
         if (sl._mobTouchActive && sl._mobLock !== "drag") {
           e.stopImmediatePropagation();
@@ -1916,15 +1925,24 @@
         }
       }, true);
 
+      sl.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "touch") return;
+        if (Math.abs(e.clientX - getThumbX()) > 16) {
+          e.preventDefault();
+        }
+      });
+
       sl.addEventListener("touchstart", (e) => {
         if (!e.touches || !e.touches.length) return;
         const t = e.touches[0];
+        const nearThumb = Math.abs(t.clientX - getThumbX()) <= 22;
         sl._mobTouchActive = true;
         sl._mobTouchId = t.identifier;
         sl._mobStartX = t.clientX;
         sl._mobStartY = t.clientY;
         sl._mobStartVal = sl.value;
-        sl._mobLock = null;
+        sl._mobFromThumb = nearThumb;
+        sl._mobLock = nearThumb ? null : "scroll";
       }, { passive: true });
 
       const findTouch = (list) => {
