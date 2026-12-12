@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v284 — Remove Remaining Greenish Skirt Strip Across Temple Road
+- `src/world_builder.js` (`computeSkirtZ`): Clamped `zVal <= -1.60` (absolute world Z, well below the `0.00 m` temple road floor) across `s = 1860..2320` (`lat > prof.leftShoulder + 2.0`) so the expressway ground skirt stays cleanly below the entire winding Milak Madhwa Temple Road.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"284"`.
+
 ## v283 — Remove Greenish Skirt Strip on Temple Exit Road
 - `src/world_builder.js` (`computeSkirtZ`): Applied the `s = 1955..2045` (`lat > prof.leftRoad`) `-0.85 m` elevation cut to the ground skirt mesh so the green countryside skirt never pokes through the Km 2 Milak Madhwa Temple exit road.
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"283"`.
