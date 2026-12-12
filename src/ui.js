@@ -715,6 +715,14 @@
         tabBtn.classList.add("active");
         const target = document.getElementById(`tab-${tabBtn.dataset.tab}`);
         if (target) target.classList.remove("hidden");
+        if (els.mainMenu) {
+          const isMob = document.body.classList.contains("mobile-mode");
+          els.mainMenu.classList.toggle("is-mob-settings", isMob && tabBtn.dataset.tab === "settings");
+          if (tabBtn.dataset.tab !== "settings") els.mainMenu.classList.remove("is-adjusting-seat");
+        }
+        if (tabBtn.dataset.tab === "settings" && typeof syncMobileSettingsUI === "function") {
+          syncMobileSettingsUI();
+        }
       });
     });
 
@@ -757,6 +765,10 @@
       if (els.seatValHeight) els.seatValHeight.textContent = `${Number(p.heightCm).toFixed(1)} cm`;
       if (els.setSeatHeight) els.setSeatHeight.value = p.heightCm;
       if (els.setSeatHeightVal) els.setSeatHeightVal.textContent = `${Number(p.heightCm).toFixed(1)} cm`;
+      const mobSeat = document.getElementById("mob-seat-height");
+      const mobSeatVal = document.getElementById("mob-seat-height-val");
+      if (mobSeat) mobSeat.value = p.heightCm;
+      if (mobSeatVal) mobSeatVal.textContent = `${Number(p.heightCm).toFixed(1)} cm`;
       if (els.seatValEye) els.seatValEye.textContent = `${Number(p.eyeHeightCm).toFixed(1)} cm`;
       if (els.seatValTilt) els.seatValTilt.textContent = `${Number(p.tiltDeg || 0).toFixed(1)}°`;
       if (els.seatValFov) els.seatValFov.textContent = `${Math.round(p.fovDeg)}°`;
@@ -1340,6 +1352,9 @@
       if (mobSteerBtns) mobSteerBtns.classList.toggle("hidden", steerMode === "wheel");
       if (wheelWrap) wheelWrap.classList.toggle("hidden", steerMode !== "wheel");
       if (els.setSteerMode) els.setSteerMode.value = steerMode;
+      document.querySelectorAll(".mob-layout-card[data-mob-steer]").forEach((c) => {
+        c.classList.toggle("active", c.dataset.mobSteer === steerMode);
+      });
       wheelDragging = false;
       wheelTouchId = null;
       wheelDeg = 0;
@@ -1350,6 +1365,10 @@
       wheelSens = Math.max(0.5, Math.min(2.0, Number(v) || 1.0));
       if (els.setWheelSens) els.setWheelSens.value = wheelSens.toFixed(1);
       if (els.setWheelSensVal) els.setWheelSensVal.textContent = `${wheelSens.toFixed(1)}x`;
+      const mobSens = document.getElementById("mob-wheel-sens");
+      const mobSensVal = document.getElementById("mob-wheel-sens-val");
+      if (mobSens) mobSens.value = wheelSens.toFixed(1);
+      if (mobSensVal) mobSensVal.textContent = `${wheelSens.toFixed(1)}x`;
     };
 
     applyMobileSteerMode(steerMode);
@@ -1609,6 +1628,284 @@
     els.setKbFilter.addEventListener("change", (e) => callbacks.onSetKbFilter(e.target.checked));
     els.btnResetKeys.addEventListener("click", () => callbacks.onResetKeys());
 
+    // Mobile-Only Redesigned Settings UI Wiring
+    const TRAFFIC_LEVELS = ["off", "low", "normal", "high", "very_high"];
+    const TRAFFIC_LABELS = {
+      off: "Off · 0",
+      low: "Low · 14",
+      normal: "Normal · 26",
+      high: "High · 42",
+      very_high: "Very High · 64",
+    };
+
+    function setMobCustomState(isCustom, activePreset) {
+      const badge = document.getElementById("mob-gfx-custom-badge");
+      if (badge) badge.classList.toggle("hidden", !isCustom);
+      document.querySelectorAll(".mob-preset-card[data-mob-preset]").forEach((card) => {
+        card.classList.toggle("active", !isCustom && card.dataset.mobPreset === activePreset);
+      });
+    }
+
+    function setMobSegActive(segName, val) {
+      const wrap = document.querySelector(`.mob-seg-ctrl[data-mob-seg="${segName}"]`);
+      if (!wrap) return;
+      wrap.querySelectorAll(".mob-seg-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.val === val);
+      });
+    }
+
+    function syncMobileSettingsUI() {
+      // Control layout & sensitivity
+      document.querySelectorAll(".mob-layout-card[data-mob-steer]").forEach((c) => {
+        c.classList.toggle("active", c.dataset.mobSteer === steerMode);
+      });
+      const mobSens = document.getElementById("mob-wheel-sens");
+      const mobSensVal = document.getElementById("mob-wheel-sens-val");
+      if (mobSens) mobSens.value = wheelSens.toFixed(1);
+      if (mobSensVal) mobSensVal.textContent = `${wheelSens.toFixed(1)}x`;
+
+      // Seat height
+      syncSeatControls();
+
+      // Audio volumes
+      if (callbacks.onGetAudioVolumes) {
+        const vols = callbacks.onGetAudioVolumes();
+        const syncVol = (id, v) => {
+          const sl = document.getElementById(id);
+          const lb = document.getElementById(`${id}-val`);
+          const pct = Math.round(Math.max(0, Math.min(1, Number(v ?? 1))) * 100);
+          if (sl) sl.value = String(pct);
+          if (lb) lb.textContent = `${pct}%`;
+        };
+        syncVol("mob-vol-engine", vols.engine);
+        syncVol("mob-vol-sfx", vols.sfx);
+        syncVol("mob-vol-radio", vols.radio);
+        syncVol("mob-vol-master", vols.master);
+      }
+
+      // Graphics
+      const curPreset = els.gfxPreset ? els.gfxPreset.value : "medium";
+      const pr = ApexSim.Renderer && ApexSim.Renderer.GRAPHICS_PRESETS ? ApexSim.Renderer.GRAPHICS_PRESETS[curPreset] : null;
+      const curScale = els.gfxScale ? Number(els.gfxScale.value) : 1.0;
+      const curDist = els.gfxDist ? Number(els.gfxDist.value) : 1200;
+      const curVeg = els.gfxVeg ? els.gfxVeg.value : "medium";
+      const curDetail = els.gfxDetail ? els.gfxDetail.value : "medium";
+      const curAA = els.gfxAA ? !!els.gfxAA.checked : true;
+
+      const mobScale = document.getElementById("mob-gfx-scale");
+      const mobScaleVal = document.getElementById("mob-gfx-scale-val");
+      if (mobScale) mobScale.value = curScale.toFixed(2);
+      if (mobScaleVal) mobScaleVal.textContent = `${curScale.toFixed(2)}x`;
+
+      const mobDist = document.getElementById("mob-gfx-dist");
+      const mobDistVal = document.getElementById("mob-gfx-dist-val");
+      if (mobDist) mobDist.value = String(curDist);
+      if (mobDistVal) mobDistVal.textContent = `${curDist} m`;
+
+      setMobSegActive("detail", curDetail);
+      setMobSegActive("veg", curVeg);
+
+      const mobAA = document.getElementById("mob-gfx-aa");
+      if (mobAA) mobAA.checked = curAA;
+
+      const isCustom = !pr ||
+        Math.abs(curScale - pr.pixelRatioScale) > 0.02 ||
+        Math.abs(curDist - pr.drawDist) > 10 ||
+        curVeg !== pr.vegetationDensity ||
+        curDetail !== pr.envDetail ||
+        curAA !== (pr.antialias !== false);
+      setMobCustomState(isCustom, curPreset);
+
+      // Traffic density
+      const tdSel = document.getElementById("set-traffic-density");
+      const tdVal = tdSel ? tdSel.value : "low";
+      const tdIdx = Math.max(0, TRAFFIC_LEVELS.indexOf(tdVal));
+      const mobTd = document.getElementById("mob-traffic-density");
+      const mobTdVal = document.getElementById("mob-traffic-val");
+      if (mobTd) mobTd.value = String(tdIdx);
+      if (mobTdVal) mobTdVal.textContent = TRAFFIC_LABELS[TRAFFIC_LEVELS[tdIdx]] || "Low · 14";
+    }
+
+    // Section switcher (CONTROLS / GRAPHICS)
+    document.querySelectorAll(".mob-set-nav-btn[data-mob-sec]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const sec = btn.dataset.mobSec;
+        document.querySelectorAll(".mob-set-nav-btn[data-mob-sec]").forEach((b) => {
+          const on = b.dataset.mobSec === sec;
+          b.classList.toggle("active", on);
+          b.setAttribute("aria-selected", on ? "true" : "false");
+        });
+        document.querySelectorAll(".mob-set-section").forEach((s) => {
+          s.classList.toggle("active", s.id === `mob-sec-${sec}`);
+        });
+      });
+    });
+
+    // Control layout cards
+    document.querySelectorAll(".mob-layout-card[data-mob-steer]").forEach((card) => {
+      card.addEventListener("click", () => {
+        const mode = card.dataset.mobSteer;
+        applyMobileSteerMode(mode);
+        try { global.localStorage.setItem(STEER_MODE_KEY, steerMode); } catch (_) {}
+      });
+    });
+
+    // Steering sensitivity
+    const mobWheelSens = document.getElementById("mob-wheel-sens");
+    if (mobWheelSens) {
+      mobWheelSens.addEventListener("input", (e) => {
+        applyWheelSens(e.target.value);
+        try { global.localStorage.setItem(WHEEL_SENS_KEY, wheelSens.toFixed(1)); } catch (_) {}
+      });
+    }
+
+    // Live Driver Seat Height
+    const mobSeatHeight = document.getElementById("mob-seat-height");
+    const mobSeatReset = document.getElementById("mob-seat-reset");
+    if (mobSeatHeight) {
+      const startSeatPreview = () => {
+        if (els.mainMenu) els.mainMenu.classList.add("is-adjusting-seat");
+        if (callbacks.onEnsureCockpitView) callbacks.onEnsureCockpitView();
+      };
+      const endSeatPreview = () => {
+        if (els.mainMenu) els.mainMenu.classList.remove("is-adjusting-seat");
+      };
+      mobSeatHeight.addEventListener("pointerdown", startSeatPreview);
+      mobSeatHeight.addEventListener("touchstart", startSeatPreview, { passive: true });
+      mobSeatHeight.addEventListener("input", (e) => {
+        startSeatPreview();
+        if (callbacks.onSetSeatPrefs) callbacks.onSetSeatPrefs({ heightCm: Number(e.target.value) });
+        if (callbacks.onSaveSeatPrefs) callbacks.onSaveSeatPrefs();
+        syncSeatControls("Saved");
+      });
+      mobSeatHeight.addEventListener("pointerup", endSeatPreview);
+      mobSeatHeight.addEventListener("pointercancel", endSeatPreview);
+      mobSeatHeight.addEventListener("touchend", endSeatPreview);
+      mobSeatHeight.addEventListener("change", endSeatPreview);
+    }
+    if (mobSeatReset) {
+      mobSeatReset.addEventListener("click", () => {
+        if (callbacks.onResetSeatPrefs) callbacks.onResetSeatPrefs();
+        syncSeatControls("Reset");
+      });
+    }
+
+    // Audio Volume sliders
+    [
+      ["mob-vol-engine", "engine"],
+      ["mob-vol-sfx", "sfx"],
+      ["mob-vol-radio", "radio"],
+      ["mob-vol-master", "master"],
+    ].forEach(([elId, key]) => {
+      const sl = document.getElementById(elId);
+      const lb = document.getElementById(`${elId}-val`);
+      if (!sl) return;
+      sl.addEventListener("input", (e) => {
+        const pct = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+        if (lb) lb.textContent = `${Math.round(pct)}%`;
+        if (callbacks.onSetAudioVolumes) callbacks.onSetAudioVolumes({ [key]: pct / 100 });
+      });
+    });
+
+    // Graphics Presets (LOW / MEDIUM / HIGH)
+    document.querySelectorAll(".mob-preset-card[data-mob-preset]").forEach((card) => {
+      card.addEventListener("click", () => {
+        const p = card.dataset.mobPreset;
+        if (els.gfxPreset) {
+          els.gfxPreset.value = p;
+          els.gfxPreset.dispatchEvent(new Event("change"));
+        }
+        syncMobileSettingsUI();
+      });
+    });
+
+    // Manual Graphics Controls (update preset indicator to CUSTOM)
+    const applyMobGfxManual = (patch) => {
+      callbacks.onGraphicsChange(patch);
+      setMobCustomState(true, null);
+    };
+    const mobGfxScale = document.getElementById("mob-gfx-scale");
+    const mobGfxScaleVal = document.getElementById("mob-gfx-scale-val");
+    if (mobGfxScale) {
+      mobGfxScale.addEventListener("input", (e) => {
+        const v = Number(e.target.value);
+        if (mobGfxScaleVal) mobGfxScaleVal.textContent = `${v.toFixed(2)}x`;
+        if (els.gfxScale) els.gfxScale.value = v;
+        if (els.gfxScaleVal) els.gfxScaleVal.textContent = `${v.toFixed(2)}x`;
+        applyMobGfxManual({ renderScale: v });
+      });
+    }
+    const mobGfxDist = document.getElementById("mob-gfx-dist");
+    const mobGfxDistVal = document.getElementById("mob-gfx-dist-val");
+    if (mobGfxDist) {
+      mobGfxDist.addEventListener("input", (e) => {
+        const v = Number(e.target.value);
+        if (mobGfxDistVal) mobGfxDistVal.textContent = `${v} m`;
+        if (els.gfxDist) els.gfxDist.value = v;
+        if (els.gfxDistVal) els.gfxDistVal.textContent = `${v} m`;
+        applyMobGfxManual({ drawDistance: v });
+      });
+    }
+    document.querySelectorAll('.mob-seg-ctrl[data-mob-seg="detail"] .mob-seg-btn').forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const val = btn.dataset.val;
+        setMobSegActive("detail", val);
+        if (els.gfxDetail) els.gfxDetail.value = val;
+        applyMobGfxManual({ envDetail: val });
+      });
+    });
+    document.querySelectorAll('.mob-seg-ctrl[data-mob-seg="veg"] .mob-seg-btn').forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const val = btn.dataset.val;
+        setMobSegActive("veg", val);
+        if (els.gfxVeg) els.gfxVeg.value = val;
+        applyMobGfxManual({ vegetationDensity: val });
+      });
+    });
+    const mobGfxAA = document.getElementById("mob-gfx-aa");
+    if (mobGfxAA) {
+      mobGfxAA.addEventListener("change", (e) => {
+        const checked = !!e.target.checked;
+        if (els.gfxAA) els.gfxAA.checked = checked;
+        applyMobGfxManual({ antialias: checked });
+      });
+    }
+
+    // Traffic Density slider (0..4)
+    const mobTraffic = document.getElementById("mob-traffic-density");
+    const mobTrafficVal = document.getElementById("mob-traffic-val");
+    if (mobTraffic) {
+      const onMobTraffic = (e) => {
+        const idx = Math.max(0, Math.min(4, Math.round(Number(e.target.value) || 0)));
+        const val = TRAFFIC_LEVELS[idx];
+        if (mobTrafficVal) mobTrafficVal.textContent = TRAFFIC_LABELS[val];
+        const tdSel = document.getElementById("set-traffic-density");
+        if (tdSel) tdSel.value = val;
+        try { global.localStorage.setItem("bharatdrive_traffic_density_v1", val); } catch (_) {}
+        if (callbacks.onTrafficDensityChange) callbacks.onTrafficDensityChange(val);
+      };
+      mobTraffic.addEventListener("input", onMobTraffic);
+      mobTraffic.addEventListener("change", onMobTraffic);
+    }
+
+    // Reset Graphics Defaults
+    const mobGfxReset = document.getElementById("mob-gfx-reset");
+    if (mobGfxReset) {
+      mobGfxReset.addEventListener("click", () => {
+        if (els.gfxPreset) {
+          els.gfxPreset.value = "medium";
+          els.gfxPreset.dispatchEvent(new Event("change"));
+        }
+        const tdSel = document.getElementById("set-traffic-density");
+        if (tdSel) tdSel.value = "low";
+        try { global.localStorage.setItem("bharatdrive_traffic_density_v1", "low"); } catch (_) {}
+        if (callbacks.onTrafficDensityChange) callbacks.onTrafficDensityChange("low");
+        syncMobileSettingsUI();
+      });
+    }
+
+    syncMobileSettingsUI();
+
     // Radio Widget controls
     if (els.radioPrev) {
       els.radioPrev.addEventListener("click", () => {
@@ -1843,6 +2140,20 @@
     function toggleMenu(force) {
       const open = force !== undefined ? force : els.mainMenu.classList.contains("hidden");
       els.mainMenu.classList.toggle("hidden", !open);
+      if (els.mainMenu) {
+        if (!open) {
+          els.mainMenu.classList.remove("is-adjusting-seat");
+          els.mainMenu.classList.remove("is-mob-settings");
+        } else {
+          const isMob = document.body.classList.contains("mobile-mode");
+          const setBody = document.getElementById("tab-settings");
+          const isSettingsActive = setBody && !setBody.classList.contains("hidden");
+          els.mainMenu.classList.toggle("is-mob-settings", !!(isMob && isSettingsActive));
+          if (isMob && isSettingsActive && typeof syncMobileSettingsUI === "function") {
+            syncMobileSettingsUI();
+          }
+        }
+      }
     }
 
     function toggleMap(force) {

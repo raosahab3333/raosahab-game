@@ -586,6 +586,24 @@
       refreshHUD();
     }
 
+    const audioVolPrefs = {
+      master: 1.0,
+      engine: 1.0,
+      sfx: 1.0,
+      radio: radio && radio.getState ? radio.getState().volume : 0.7,
+    };
+    try {
+      const savedVols = JSON.parse(global.localStorage.getItem("bharatdrive_audio_vols_v1") || "null");
+      if (savedVols && typeof savedVols === "object") {
+        if (savedVols.master !== undefined) audioVolPrefs.master = M.clamp(Number(savedVols.master), 0, 1);
+        if (savedVols.engine !== undefined) audioVolPrefs.engine = M.clamp(Number(savedVols.engine), 0, 1);
+        if (savedVols.sfx !== undefined) audioVolPrefs.sfx = M.clamp(Number(savedVols.sfx), 0, 1);
+        if (savedVols.radio !== undefined) audioVolPrefs.radio = M.clamp(Number(savedVols.radio), 0, 1);
+      }
+    } catch (_) {}
+    audio.setVolumes({ master: audioVolPrefs.master, engine: audioVolPrefs.engine, sfx: audioVolPrefs.sfx });
+    if (radio) radio.setVolume(audioVolPrefs.radio * audioVolPrefs.master);
+
     const ui = ApexSim.UI.createUI({
       onStartDriving() {
         audio.init();
@@ -1026,10 +1044,35 @@
         if (radio) radio.selectStation(id, true);
       },
       onRadioVolume(vol) {
-        if (radio) radio.setVolume(vol);
+        audioVolPrefs.radio = M.clamp(Number(vol) || 0, 0, 1);
+        if (radio) radio.setVolume(audioVolPrefs.radio * audioVolPrefs.master);
       },
       onRadioMute() {
         if (radio) radio.toggleMute();
+      },
+      onSetAudioVolumes(patch = {}) {
+        if (patch.master !== undefined) audioVolPrefs.master = M.clamp(Number(patch.master), 0, 1);
+        if (patch.engine !== undefined) audioVolPrefs.engine = M.clamp(Number(patch.engine), 0, 1);
+        if (patch.sfx !== undefined) audioVolPrefs.sfx = M.clamp(Number(patch.sfx), 0, 1);
+        if (patch.radio !== undefined) audioVolPrefs.radio = M.clamp(Number(patch.radio), 0, 1);
+        audio.setVolumes({ master: audioVolPrefs.master, engine: audioVolPrefs.engine, sfx: audioVolPrefs.sfx });
+        if (radio && (patch.radio !== undefined || patch.master !== undefined)) {
+          radio.setVolume(audioVolPrefs.radio * audioVolPrefs.master);
+        }
+        try {
+          global.localStorage.setItem("bharatdrive_audio_vols_v1", JSON.stringify(audioVolPrefs));
+        } catch (_) {}
+        return { ...audioVolPrefs };
+      },
+      onGetAudioVolumes() {
+        return { ...audioVolPrefs };
+      },
+      onEnsureCockpitCamera() {
+        const cur = renderer.getCameraMode ? renderer.getCameraMode() : null;
+        if (cur && cur.id !== "cockpit" && renderer.setCameraIndex) {
+          renderer.setCameraIndex(1);
+          refreshHUD();
+        }
       },
     });
 

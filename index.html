@@ -13,35 +13,35 @@
   <meta name="apple-mobile-web-app-title" content="BharatSim">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=286">
-  <script defer src="vendor/three.min.js?v=286"></script>
-  <script defer src="vendor/GLTFLoader.js?v=286"></script>
-  <script defer src="src/asset_config.js?v=286"></script>
-  <script defer src="src/math.js?v=286"></script>
-  <script defer src="src/vehicles.js?v=286"></script>
-  <script defer src="src/track.js?v=286"></script>
-  <script defer src="src/toll.js?v=286"></script>
-  <script defer src="src/tire.js?v=286"></script>
-  <script defer src="src/drivetrain.js?v=286"></script>
-  <script defer src="src/physics.js?v=286"></script>
-  <script defer src="src/workshop.js?v=286"></script>
-  <script defer src="src/audio.js?v=286"></script>
-  <script defer src="src/radio.js?v=286"></script>
-  <script defer src="src/roadside_nature.js?v=286"></script>
-  <script defer src="src/world_builder.js?v=286"></script>
-  <script defer src="src/madhwa_mafi.js?v=286"></script>
-  <script defer src="src/scorpio_displays.js?v=286"></script>
-  <script defer src="src/defender_displays.js?v=286"></script>
-  <script defer src="src/fortuner_displays.js?v=286"></script>
-  <script defer src="src/vehicle_models.js?v=286"></script>
-  <script defer src="src/traffic.js?v=286"></script>
-  <script defer src="src/cinematic_camera.js?v=286"></script>
-  <script defer src="src/renderer.js?v=286"></script>
-  <script defer src="src/ui.js?v=286"></script>
-  <script defer src="src/support_modal.js?v=286"></script>
-  <script defer src="src/player_profile.js?v=286"></script>
-  <script defer src="src/analytics_client.js?v=286"></script>
-  <script defer src="src/main.js?v=286"></script>
+  <link rel="stylesheet" href="styles.css?v=287">
+  <script defer src="vendor/three.min.js?v=287"></script>
+  <script defer src="vendor/GLTFLoader.js?v=287"></script>
+  <script defer src="src/asset_config.js?v=287"></script>
+  <script defer src="src/math.js?v=287"></script>
+  <script defer src="src/vehicles.js?v=287"></script>
+  <script defer src="src/track.js?v=287"></script>
+  <script defer src="src/toll.js?v=287"></script>
+  <script defer src="src/tire.js?v=287"></script>
+  <script defer src="src/drivetrain.js?v=287"></script>
+  <script defer src="src/physics.js?v=287"></script>
+  <script defer src="src/workshop.js?v=287"></script>
+  <script defer src="src/audio.js?v=287"></script>
+  <script defer src="src/radio.js?v=287"></script>
+  <script defer src="src/roadside_nature.js?v=287"></script>
+  <script defer src="src/world_builder.js?v=287"></script>
+  <script defer src="src/madhwa_mafi.js?v=287"></script>
+  <script defer src="src/scorpio_displays.js?v=287"></script>
+  <script defer src="src/defender_displays.js?v=287"></script>
+  <script defer src="src/fortuner_displays.js?v=287"></script>
+  <script defer src="src/vehicle_models.js?v=287"></script>
+  <script defer src="src/traffic.js?v=287"></script>
+  <script defer src="src/cinematic_camera.js?v=287"></script>
+  <script defer src="src/renderer.js?v=287"></script>
+  <script defer src="src/ui.js?v=287"></script>
+  <script defer src="src/support_modal.js?v=287"></script>
+  <script defer src="src/player_profile.js?v=287"></script>
+  <script defer src="src/analytics_client.js?v=287"></script>
+  <script defer src="src/main.js?v=287"></script>
   <script>
     // Service Worker registration + automatic, non-disruptive update manager
     if ('serviceWorker' in navigator) {
@@ -1352,6 +1352,186 @@
             <span>Show Compact Touch / Manual Overlay</span>
             <input id="set-mobile-overlay" type="checkbox">
           </label>
+        </div>
+
+        <!-- MOBILE-ONLY REDESIGNED SETTINGS UI (Dark Glassmorphism) -->
+        <div id="mobile-settings-ui" class="mob-settings-ui">
+          <div class="mob-set-nav" role="tablist" aria-label="Mobile Settings Sections">
+            <button type="button" class="mob-set-nav-btn active" data-mob-sec="controls" role="tab" aria-selected="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="mob-ico"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.2"/><path d="M3.6 10.5h5.8M14.6 10.5h5.8M12 14.2V21"/></svg>
+              <span>CONTROLS</span>
+            </button>
+            <button type="button" class="mob-set-nav-btn" data-mob-sec="graphics" role="tab" aria-selected="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="mob-ico"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+              <span>GRAPHICS</span>
+            </button>
+          </div>
+
+          <!-- SECTION 1: CONTROLS -->
+          <div id="mob-sec-controls" class="mob-set-section active">
+            <div class="mob-glass-group">
+              <div class="mob-group-title">CONTROL LAYOUT</div>
+              <div class="mob-layout-grid">
+                <button type="button" class="mob-layout-card" data-mob-steer="wheel">
+                  <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" class="mob-layout-svg">
+                    <circle cx="24" cy="24" r="17"/>
+                    <circle cx="24" cy="24" r="4.5"/>
+                    <path d="M8 22h11.5M28.5 22H40M24 28.5V41"/>
+                  </svg>
+                  <span class="mob-layout-name">STEERING WHEEL</span>
+                  <span class="mob-layout-sub">Touch &amp; Drag</span>
+                </button>
+                <button type="button" class="mob-layout-card active" data-mob-steer="buttons">
+                  <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" class="mob-layout-svg">
+                    <rect x="4" y="13" width="17" height="22" rx="4"/>
+                    <path d="M14.5 19l-5 5 5 5"/>
+                    <rect x="27" y="13" width="17" height="22" rx="4"/>
+                    <path d="M33.5 19l5 5-5 5"/>
+                  </svg>
+                  <span class="mob-layout-name">BUTTONS</span>
+                  <span class="mob-layout-sub">Left / Right Tap</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="mob-glass-group">
+              <div class="mob-slider-row">
+                <div class="mob-row-head">
+                  <span class="mob-row-label">Steering Sensitivity</span>
+                  <span id="mob-wheel-sens-val" class="mob-val-pill">1.0x</span>
+                </div>
+                <input id="mob-wheel-sens" class="mob-range" type="range" min="0.5" max="2.0" step="0.1" value="1.0">
+              </div>
+
+              <div class="mob-slider-row mob-seat-row">
+                <div class="mob-row-head">
+                  <span class="mob-row-label">Driver Seat Height <em class="mob-live-tag">LIVE</em></span>
+                  <div class="mob-row-actions">
+                    <span id="mob-seat-height-val" class="mob-val-pill">0.0 cm</span>
+                    <button id="mob-seat-reset" type="button" class="mob-mini-reset">RESET</button>
+                  </div>
+                </div>
+                <input id="mob-seat-height" class="mob-range" type="range" min="-10" max="12" step="0.5" value="0">
+              </div>
+            </div>
+
+            <div class="mob-glass-group">
+              <div class="mob-group-title">SOUND SETTINGS</div>
+              <div class="mob-slider-row">
+                <div class="mob-row-head">
+                  <span class="mob-row-label">Engine Sound</span>
+                  <span id="mob-vol-engine-val" class="mob-val-pill">100%</span>
+                </div>
+                <input id="mob-vol-engine" class="mob-range" type="range" min="0" max="100" step="2" value="100">
+              </div>
+              <div class="mob-slider-row">
+                <div class="mob-row-head">
+                  <span class="mob-row-label">Vehicle SFX</span>
+                  <span id="mob-vol-sfx-val" class="mob-val-pill">100%</span>
+                </div>
+                <input id="mob-vol-sfx" class="mob-range" type="range" min="0" max="100" step="2" value="100">
+              </div>
+              <div class="mob-slider-row">
+                <div class="mob-row-head">
+                  <span class="mob-row-label">Radio / Music</span>
+                  <span id="mob-vol-radio-val" class="mob-val-pill">70%</span>
+                </div>
+                <input id="mob-vol-radio" class="mob-range" type="range" min="0" max="100" step="2" value="70">
+              </div>
+              <div class="mob-slider-row">
+                <div class="mob-row-head">
+                  <span class="mob-row-label">Overall Game Volume</span>
+                  <span id="mob-vol-master-val" class="mob-val-pill">100%</span>
+                </div>
+                <input id="mob-vol-master" class="mob-range" type="range" min="0" max="100" step="2" value="100">
+              </div>
+            </div>
+          </div>
+
+          <!-- SECTION 2: GRAPHICS -->
+          <div id="mob-sec-graphics" class="mob-set-section">
+            <div class="mob-glass-group">
+              <div class="mob-row-head" style="margin-bottom:8px;">
+                <span class="mob-group-title" style="margin:0;">GRAPHICS PRESET</span>
+                <span id="mob-gfx-custom-badge" class="mob-custom-badge hidden">CUSTOM</span>
+              </div>
+              <div class="mob-preset-grid">
+                <button type="button" class="mob-preset-card" data-mob-preset="low">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="mob-preset-ico"><path d="M4 18h4v-4H4v4zm6 0h4v-7h-4v7z" opacity="0.45"/><path d="M4 18h4v-4H4v4z"/></svg>
+                  <span class="mob-preset-name">LOW</span>
+                  <span class="mob-preset-sub">Max FPS</span>
+                </button>
+                <button type="button" class="mob-preset-card active" data-mob-preset="medium">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="mob-preset-ico"><path d="M4 18h4v-4H4v4zm6 0h4v-8h-4v8zm6 0h4V9h-4v9z" opacity="0.35"/><path d="M4 18h4v-4H4v4zm6 0h4v-8h-4v8z"/></svg>
+                  <span class="mob-preset-name">MEDIUM</span>
+                  <span class="mob-preset-sub">Balanced</span>
+                </button>
+                <button type="button" class="mob-preset-card" data-mob-preset="high">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="mob-preset-ico"><path d="M4 18h4v-4H4v4zm6 0h4v-8h-4v8zm6 0h4V6h-4v12z"/></svg>
+                  <span class="mob-preset-name">HIGH</span>
+                  <span class="mob-preset-sub">Best Look</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="mob-glass-group">
+              <div class="mob-group-title">MANUAL SETTINGS</div>
+
+              <div class="mob-seg-row">
+                <span class="mob-row-label">Texture Quality</span>
+                <div class="mob-seg-ctrl" data-mob-seg="detail">
+                  <button type="button" class="mob-seg-btn" data-val="low">LOW</button>
+                  <button type="button" class="mob-seg-btn active" data-val="medium">MED</button>
+                  <button type="button" class="mob-seg-btn" data-val="high">HIGH</button>
+                </div>
+              </div>
+
+              <div class="mob-slider-row">
+                <div class="mob-row-head">
+                  <span class="mob-row-label">Render Resolution</span>
+                  <span id="mob-gfx-scale-val" class="mob-val-pill">1.00x</span>
+                </div>
+                <input id="mob-gfx-scale" class="mob-range" type="range" min="0.35" max="1.25" step="0.05" value="1.0">
+              </div>
+
+              <div class="mob-slider-row">
+                <div class="mob-row-head">
+                  <span class="mob-row-label">Render Distance</span>
+                  <span id="mob-gfx-dist-val" class="mob-val-pill">1200 m</span>
+                </div>
+                <input id="mob-gfx-dist" class="mob-range" type="range" min="600" max="3000" step="100" value="1200">
+              </div>
+
+              <div class="mob-seg-row">
+                <span class="mob-row-label">Vegetation Quality</span>
+                <div class="mob-seg-ctrl" data-mob-seg="veg">
+                  <button type="button" class="mob-seg-btn" data-val="low">LOW</button>
+                  <button type="button" class="mob-seg-btn active" data-val="medium">MED</button>
+                  <button type="button" class="mob-seg-btn" data-val="high">HIGH</button>
+                </div>
+              </div>
+
+              <label class="mob-toggle-row">
+                <span class="mob-row-label">Anti-Aliasing <em class="mob-hint-tag">Reload</em></span>
+                <input id="mob-gfx-aa" class="mob-switch" type="checkbox" checked>
+              </label>
+            </div>
+
+            <div class="mob-glass-group">
+              <div class="mob-slider-row">
+                <div class="mob-row-head">
+                  <span class="mob-row-label">Traffic Density</span>
+                  <span id="mob-traffic-val" class="mob-val-pill">Low &middot; 14</span>
+                </div>
+                <input id="mob-traffic-density" class="mob-range" type="range" min="0" max="4" step="1" value="1">
+                <div class="mob-range-ends"><span>OFF</span><span>LOW</span><span>NORMAL</span><span>HIGH</span><span>MAX</span></div>
+              </div>
+            </div>
+
+            <div class="mob-gfx-footer">
+              <button id="mob-gfx-reset" type="button" class="mob-reset-btn">Reset Graphics Defaults</button>
+            </div>
+          </div>
         </div>
       </div>
 

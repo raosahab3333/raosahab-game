@@ -57,6 +57,10 @@
       masterGain: null,
       // Acoustic routing bus: Cabin muffled acoustic glass vs exterior open presence + distance gain
       worldBus: null,
+      sfxBus: null,
+      masterVol: 1.0,
+      engineVol: 1.0,
+      sfxVol: 1.0,
       cabinFilter: null,
       extDistGain: null,
       // Real sampled engine/exhaust/diesel audio graph
@@ -311,9 +315,13 @@
       engine.ctx = ctx;
 
       const master = ctx.createGain();
-      master.gain.value = engine.muted ? 0 : 0.36;
+      master.gain.value = engine.muted ? 0 : 0.36 * engine.masterVol;
       master.connect(ctx.destination);
       engine.masterGain = master;
+      const sfxBus = ctx.createGain();
+      sfxBus.gain.value = engine.sfxVol;
+      sfxBus.connect(master);
+      engine.sfxBus = sfxBus;
       if (ctx.createAnalyser) {
         const analyser = ctx.createAnalyser();
         analyser.fftSize = 1024;
@@ -324,7 +332,7 @@
 
       // Cabin vs Exterior Acoustic Bus (lowpass acoustic windshield damping in cockpit + distance attenuation outside)
       const worldBus = ctx.createGain();
-      worldBus.gain.value = 1.0;
+      worldBus.gain.value = engine.engineVol;
       const cabinFilter = ctx.createBiquadFilter();
       cabinFilter.type = "lowpass";
       cabinFilter.frequency.value = 14000;
@@ -503,7 +511,7 @@
       roadRumbleFilter.frequency.value = 140;
       const roadRumbleGain = ctx.createGain();
       roadRumbleGain.gain.value = 0;
-      roadNoise.connect(roadRumbleFilter).connect(roadRumbleGain).connect(master);
+      roadNoise.connect(roadRumbleFilter).connect(roadRumbleGain).connect(sfxBus);
       roadNoise.start();
       engine.roadRumbleFilter = roadRumbleFilter;
       engine.roadRumbleGain = roadRumbleGain;
@@ -517,7 +525,7 @@
       tireFilter.Q.value = 1.6;
       const tireGain = ctx.createGain();
       tireGain.gain.value = 0;
-      tireNoise.connect(tireFilter).connect(tireGain).connect(worldBus);
+      tireNoise.connect(tireFilter).connect(tireGain).connect(sfxBus);
       tireNoise.start();
       engine.tireFilter = tireFilter;
       engine.tireGain = tireGain;
@@ -531,7 +539,7 @@
       gravelFilter.Q.value = 1.6;
       const gravelGain = ctx.createGain();
       gravelGain.gain.value = 0;
-      gravelNoise.connect(gravelFilter).connect(gravelGain).connect(worldBus);
+      gravelNoise.connect(gravelFilter).connect(gravelGain).connect(sfxBus);
       gravelNoise.start();
       engine.gravelFilter = gravelFilter;
       engine.gravelGain = gravelGain;
@@ -544,7 +552,7 @@
       windFilter.frequency.value = 320;
       const windGain = ctx.createGain();
       windGain.gain.value = 0;
-      windNoise.connect(windFilter).connect(windGain).connect(worldBus);
+      windNoise.connect(windFilter).connect(windGain).connect(sfxBus);
       windNoise.start();
       engine.windFilter = windFilter;
       engine.windGain = windGain;
@@ -563,7 +571,7 @@
       hornGain.gain.value = 0;
       hornOsc1.connect(hornFilter);
       hornOsc2.connect(hornFilter);
-      hornFilter.connect(hornGain).connect(master);
+      hornFilter.connect(hornGain).connect(sfxBus);
       hornOsc1.start();
       hornOsc2.start();
       engine.hornOsc1 = hornOsc1;
@@ -583,7 +591,7 @@
       osc.frequency.setValueAtTime(freq, now);
       g.gain.setValueAtTime(vol, now);
       g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-      osc.connect(g).connect(engine.masterGain);
+      osc.connect(g).connect(engine.sfxBus || engine.masterGain);
       osc.start(now);
       osc.stop(now + dur + 0.005);
     }
@@ -601,7 +609,7 @@
       flt.frequency.setValueAtTime(115, now);
       g.gain.setValueAtTime(M.clamp(strength * 0.16, 0.02, 0.22), now);
       g.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
-      osc.connect(flt).connect(g).connect(engine.masterGain);
+      osc.connect(flt).connect(g).connect(engine.sfxBus || engine.masterGain);
       osc.start(now);
       osc.stop(now + 0.14);
     }
@@ -714,8 +722,24 @@
     function setMuted(muted) {
       engine.muted = !!muted;
       if (engine.masterGain && engine.ctx) {
-        engine.masterGain.gain.setTargetAtTime(engine.muted ? 0 : 0.36, engine.ctx.currentTime, 0.04);
+        engine.masterGain.gain.setTargetAtTime(engine.muted ? 0 : 0.36 * engine.masterVol, engine.ctx.currentTime, 0.04);
       }
+    }
+
+    function setVolumes(vols = {}) {
+      if (vols.master !== undefined) engine.masterVol = M.clamp(Number(vols.master), 0, 1);
+      if (vols.engine !== undefined) engine.engineVol = M.clamp(Number(vols.engine), 0, 1);
+      if (vols.sfx !== undefined) engine.sfxVol = M.clamp(Number(vols.sfx), 0, 1);
+      if (engine.ctx) {
+        const now = engine.ctx.currentTime;
+        if (engine.masterGain) engine.masterGain.gain.setTargetAtTime(engine.muted ? 0 : 0.36 * engine.masterVol, now, 0.03);
+        if (engine.worldBus) engine.worldBus.gain.setTargetAtTime(engine.engineVol, now, 0.03);
+        if (engine.sfxBus) engine.sfxBus.gain.setTargetAtTime(engine.sfxVol, now, 0.03);
+      }
+    }
+
+    function getVolumes() {
+      return { master: engine.masterVol, engine: engine.engineVol, sfx: engine.sfxVol };
     }
 
     function update(sim, camModeId = "chase", camDist = 6.4) {
@@ -1061,7 +1085,7 @@
           const src = engine.ctx.createBufferSource();
           src.buffer = engine.sirenSampleBuf;
           src.loop = true;
-          src.connect(sg).connect(engine.masterGain);
+          src.connect(sg).connect(engine.sfxBus || engine.masterGain);
           src.start(0);
           engine.sirenSampleSrc = src;
           engine.sirenSampleGain = sg;
@@ -1085,6 +1109,8 @@
     return {
       init,
       setMuted,
+      setVolumes,
+      getVolumes,
       update,
       isMuted: () => engine.muted,
       isEnabled: () => engine.enabled,
