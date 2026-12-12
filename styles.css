@@ -4280,35 +4280,45 @@ body.launch-active #model-loading-pill {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(circle at 50% 48%, rgba(5, 7, 11, 0.10) 0%, rgba(5, 7, 11, 0.68) 72%, rgba(5, 7, 11, 0.92) 100%),
-    linear-gradient(180deg, rgba(5, 7, 11, 0.72) 0%, rgba(5, 7, 11, 0.08) 28%, rgba(5, 7, 11, 0.15) 68%, rgba(5, 7, 11, 0.84) 100%);
+    radial-gradient(circle at 50% 54%, rgba(5, 7, 11, 0.06) 0%, rgba(5, 7, 11, 0.56) 74%, rgba(5, 7, 11, 0.90) 100%),
+    linear-gradient(180deg, #05070b 0%, #05070b 27%, rgba(5, 7, 11, 0.28) 44%, rgba(5, 7, 11, 0.10) 68%, rgba(5, 7, 11, 0.84) 100%);
   pointer-events: none;
 }
 
 .bls-brand-top {
   position: absolute;
-  top: max(22px, env(safe-area-inset-top, 22px));
+  top: clamp(24px, 5.5vh, 52px);
   left: 50%;
   transform: translateX(-50%);
-  text-align: center;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
   z-index: 2;
   pointer-events: none;
+  white-space: nowrap;
 }
 .bls-title {
-  font-size: clamp(22px, 3.2vw, 32px);
+  font-family: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+  font-size: clamp(54px, 10.5vw, 118px);
   font-weight: 800;
-  letter-spacing: 0.34em;
-  text-indent: 0.34em;
-  color: rgba(248, 250, 252, 0.94);
-  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.7);
+  letter-spacing: 0.05em;
+  line-height: 0.92;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.90) 0%, rgba(255, 255, 255, 0.58) 54%, rgba(203, 213, 225, 0.34) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 1px rgba(255, 255, 255, 0.24);
+  filter: drop-shadow(0 10px 26px rgba(0, 0, 0, 0.58)) drop-shadow(0 1px 0 rgba(255, 255, 255, 0.18));
 }
 .bls-sub {
-  margin-top: 4px;
-  font-size: clamp(10px, 1.3vw, 12px);
+  margin-top: 3px;
+  padding-right: 4px;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", sans-serif;
+  font-size: clamp(10px, 1.25vw, 13px);
   font-weight: 500;
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
-  color: rgba(203, 213, 225, 0.68);
+  letter-spacing: 0.14em;
+  color: rgba(226, 232, 240, 0.58);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
 }
 
 .bls-start-btn {
@@ -4449,16 +4459,16 @@ body.launch-active #model-loading-pill {
   cursor: pointer;
 }
 
-.bls-brand-portrait-only { display: none; }
 @media (orientation: portrait) {
-  .bls-brand-portrait-only { display: block; top: max(48px, env(safe-area-inset-top, 48px)); }
-  .bls-vignette {
-    background:
-      linear-gradient(180deg, #05070b 0%, #05070b 29%, rgba(5, 7, 11, 0.35) 45%, rgba(5, 7, 11, 0.12) 68%, rgba(5, 7, 11, 0.86) 100%);
-  }
+  .bls-brand-top { top: max(54px, env(safe-area-inset-top, 54px)); }
+  .bls-title { font-size: clamp(48px, 15vw, 76px); }
+  .bls-sub { font-size: 10.5px; letter-spacing: 0.12em; }
 }
 
 @media (max-height: 440px) and (orientation: landscape) {
+  .bls-brand-top { top: 14px; }
+  .bls-title { font-size: clamp(40px, 11vh, 62px); }
+  .bls-sub { font-size: 9.5px; }
   .bls-start-btn { margin-top: 18px; padding: 12px 32px; }
   .bload-progress-wrap { bottom: 16px; }
 }
