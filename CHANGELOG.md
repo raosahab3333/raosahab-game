@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v283 — Remove Greenish Skirt Strip on Temple Exit Road
+- `src/world_builder.js` (`computeSkirtZ`): Applied the `s = 1955..2045` (`lat > prof.leftRoad`) `-0.85 m` elevation cut to the ground skirt mesh so the green countryside skirt never pokes through the Km 2 Milak Madhwa Temple exit road.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"283"`.
+
 ## v282 — Clear Temple & Commercial Exit Roads from Roadside Nature
 - `src/roadside_nature.js`: Added `isBlocked(s, side, wx, wy)` exclusion check across grass tufts, wildflowers, stone walls, and trees (excluding Km 2 Milak Madhwa Exit & Temple road `s = 1830..2380`, `isLeftCommercialOpen`, and any non-offroad surface returned by `ApexSim.Track.getSurfaceInfo`).
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"282"`.

@@ -1886,6 +1886,7 @@
       const skIdx = new Uint16Array(nSteps * 6 * 6);
 
       const computeSkirtZ = (s, pt, prof, lat) => {
+        if (s >= 1955 && s <= 2045 && lat > prof.leftRoad) return pt.z - 0.85;
         const absLat = Math.abs(lat);
         const shEdge = (lat < 0 ? prof.rightShoulder : prof.leftShoulder) + 2.5;
         const zDrain = pt.z - 0.14;
