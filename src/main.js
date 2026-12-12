@@ -1460,7 +1460,7 @@
         if (traffic && !sim.paused) {
           traffic.resolvePlayerCollisions(sim);
           const camObj = renderer.getCamera ? renderer.getCamera() : null;
-          traffic.update(dt, sim, camObj ? camObj.position : null);
+          traffic.update(dt, sim, camObj ? camObj.position : null, camObj);
         }
       }
       renderer.update(sim, dt);

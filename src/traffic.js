@@ -7,15 +7,15 @@
   const _tmpTrafficPtAhead = {};
 
   // Streaming & LOD distances (metres)
-  const MAX_VISIBLE_DIST = 760;
-  const SPAWN_MIN_AHEAD = 530;
-  const SPAWN_MAX_AHEAD = 750;
-  const DESPAWN_AHEAD = 790;
-  const DESPAWN_BEHIND = 320;
-  const LOD2_ENTER_DIST = 260;
-  const LOD2_EXIT_DIST = 285;
-  const LOD3_ENTER_DIST = 135;
-  const LOD3_EXIT_DIST = 145;
+  const MAX_VISIBLE_DIST = 620;
+  const SPAWN_MIN_AHEAD = 460;
+  const SPAWN_MAX_AHEAD = 610;
+  const DESPAWN_AHEAD = 660;
+  const DESPAWN_BEHIND = 260;
+  const LOD2_ENTER_DIST = 175;
+  const LOD2_EXIT_DIST = 195;
+  const LOD3_ENTER_DIST = 82;
+  const LOD3_EXIT_DIST = 94;
   const SPATIAL_CELL_M = 40;
 
   // Road-type traffic profiles (Expressway active now; Village/Narrow ready for future maps)
@@ -618,7 +618,8 @@
       return null;
     }
 
-    function update(dt, sim, camPos3) {
+    const _tmpCamFwd = new THREE.Vector3();
+    function update(dt, sim, camPos3, camObj) {
       if (!state.enabled || !state.ready || !sim || sim.paused) return;
       const clampedDt = Math.min(dt, 0.05);
       state.simTime += clampedDt;
@@ -652,7 +653,7 @@
         }
       }
 
-      rebuildSpatialGrid();
+      if ((state.frameCounter & 1) === 0) rebuildSpatialGrid();
 
       state.lastSpawnCheck += clampedDt;
       if (state.lastSpawnCheck > 0.30) {
@@ -662,6 +663,18 @@
 
       const camX = camPos3 ? camPos3.x : 0;
       const camZ = camPos3 ? camPos3.z : 0;
+      let hasCamFwd = false;
+      let camFwdX = 0;
+      let camFwdZ = -1;
+      if (camObj && typeof camObj.getWorldDirection === "function") {
+        camObj.getWorldDirection(_tmpCamFwd);
+        const hLen = Math.hypot(_tmpCamFwd.x, _tmpCamFwd.z);
+        if (hLen > 1e-4) {
+          camFwdX = _tmpCamFwd.x / hLen;
+          camFwdZ = _tmpCamFwd.z / hLen;
+          hasCamFwd = true;
+        }
+      }
       const pFwdOnce = playerOk ? M.quatRotateVec(sim.quat, { x: 1, y: 0, z: 0 }) : null;
       const pHalfLatOnce = pFwdOnce ? (1.15 + Math.abs(pFwdOnce.y) * 1.4) : 1.15;
 
@@ -852,7 +865,7 @@
         const dz3 = p3z - camZ;
         const distSq = dx3 * dx3 + dz3 * dz3;
 
-        if (distSq > MAX_VISIBLE_DIST * MAX_VISIBLE_DIST) {
+        if (distSq > MAX_VISIBLE_DIST * MAX_VISIBLE_DIST || (hasCamFwd && distSq > 400 && (dx3 * camFwdX + dz3 * camFwdZ) < -22)) {
           if (v.group.visible) v.group.visible = false;
           v.lodLevel = 0;
           continue;

@@ -415,14 +415,10 @@
       const shRes = shQual === "low" ? 512 : shQual === "high" ? 2048 : 1024;
       const useEnv = gs.preset !== "low" && (gs.envDetail || preset.envDetail) !== "low";
 
-      const isMobHw = (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0 && Math.min(global.screen ? global.screen.width : 1280, global.screen ? global.screen.height : 720) <= 900);
-      const isMob = isMobHw || !!(document.body && document.body.classList.contains("mobile-mode"));
-      const maxDpr = (gs.preset === "ultra" || scale > 1.0) ? 3.0 : gs.preset === "high" ? 2.0 : gs.preset === "low" ? 1.15 : (isMob ? 1.35 : 1.5);
-      const baseDpr = Math.min(global.devicePixelRatio || 1, maxDpr);
-      renderer.setPixelRatio(Math.max(0.35, baseDpr * scale));
       const cw = canvas.clientWidth || global.innerWidth;
       const ch = canvas.clientHeight || global.innerHeight;
       if (cw > 0 && ch > 0) renderer.setSize(cw, ch, false);
+      renderer.setPixelRatio(computeEffectivePixelRatio());
       renderer.shadowMap.enabled = shEnabled;
       renderer.shadowMap.autoUpdate = false;
       sun.castShadow = shEnabled;
@@ -627,17 +623,67 @@
       if (dist !== undefined) state.orbitDist = M.clamp(dist, 2.3, 24);
     }
 
+    let _adaptiveScale = 1.0;
+    let _adaptiveAccumMs = 0;
+    let _adaptiveSamples = 0;
+    let _adaptiveLowStreak = 0;
+    let _adaptiveHighStreak = 0;
+    let _lastHudUpdateMs = 0;
+
+    function computeEffectivePixelRatio() {
+      const gs = state.graphicsSettings || {};
+      const preset = GRAPHICS_PRESETS[gs.preset] || GRAPHICS_PRESETS.medium;
+      const scale = gs.renderScale || preset.pixelRatioScale || 1.0;
+      const isMobHw = (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0 && Math.min(global.screen ? global.screen.width : 1280, global.screen ? global.screen.height : 720) <= 900);
+      const isMob = isMobHw || !!(document.body && document.body.classList.contains("mobile-mode"));
+      const maxDpr = (gs.preset === "ultra" || scale > 1.0)
+        ? 3.0
+        : gs.preset === "high"
+        ? (isMob ? 1.50 : 1.75)
+        : gs.preset === "low"
+        ? 1.05
+        : (isMob ? 1.20 : 1.35);
+      const baseDpr = Math.min(global.devicePixelRatio || 1, maxDpr);
+      return Math.max(0.35, baseDpr * scale * _adaptiveScale);
+    }
+
+    function updateAdaptiveScaler(frameMs) {
+      if (state.showroomMode || document.hidden) return;
+      _adaptiveAccumMs += Math.min(100, Math.max(1, frameMs));
+      _adaptiveSamples++;
+      if (_adaptiveSamples < 24 || _adaptiveAccumMs < 800) return;
+
+      const avgMs = _adaptiveAccumMs / _adaptiveSamples;
+      _adaptiveAccumMs = 0;
+      _adaptiveSamples = 0;
+
+      if (avgMs > 23.5) {
+        _adaptiveHighStreak = 0;
+        _adaptiveLowStreak++;
+        if (_adaptiveLowStreak >= 2 && _adaptiveScale > 0.68) {
+          _adaptiveScale = Math.max(0.68, Number((_adaptiveScale - 0.08).toFixed(2)));
+          renderer.setPixelRatio(computeEffectivePixelRatio());
+          _adaptiveLowStreak = 0;
+        }
+      } else if (avgMs < 15.2) {
+        _adaptiveLowStreak = 0;
+        _adaptiveHighStreak++;
+        if (_adaptiveHighStreak >= 3 && _adaptiveScale < 1.0) {
+          _adaptiveScale = Math.min(1.0, Number((_adaptiveScale + 0.05).toFixed(2)));
+          renderer.setPixelRatio(computeEffectivePixelRatio());
+          _adaptiveHighStreak = 0;
+        }
+      } else {
+        _adaptiveLowStreak = 0;
+        _adaptiveHighStreak = 0;
+      }
+    }
+
     function resize() {
       const w = canvas.clientWidth || global.innerWidth;
       const h = canvas.clientHeight || global.innerHeight;
       if (w <= 0 || h <= 0) return;
-      const isMobHw = (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0 && Math.min(global.screen ? global.screen.width : 1280, global.screen ? global.screen.height : 720) <= 900);
-      const isMob = isMobHw || !!(document.body && document.body.classList.contains("mobile-mode"));
-      const gs = state.graphicsSettings;
-      const scale = (gs && gs.renderScale) || 1.0;
-      const maxDpr = ((gs && gs.preset === "ultra") || scale > 1.0) ? 3.0 : (gs && gs.preset === "high") ? 2.0 : (gs && gs.preset === "low") ? 1.25 : (isMob ? 1.65 : 1.5);
-      const baseDpr = Math.min(global.devicePixelRatio || 1, maxDpr);
-      renderer.setPixelRatio(Math.max(0.35, baseDpr * scale));
+      renderer.setPixelRatio(computeEffectivePixelRatio());
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
@@ -922,40 +968,42 @@
           if (ic.dialMat) ic.dialMat.emissiveIntensity = engOn ? (hlOn ? 1.05 : 0.85) : 0.12;
         }
         state.screenFrameCounter++;
+        const screenFreq = isCockpit ? 4 : 30;
+        const infoFreq = isCockpit ? 12 : 60;
         if (parts.custom && parts.custom.isScorpioDisplay && ApexSim.ScorpioDisplays) {
           const hlOn = sim.lighting && sim.lighting.headlights > 0;
           if (parts.custom.clusterMat) parts.custom.clusterMat.emissiveIntensity = hlOn ? 1.05 : 0.92;
           if (parts.custom.infoMat) parts.custom.infoMat.emissiveIntensity = hlOn ? 1.02 : 0.92;
-          if (state.screenFrameCounter % 4 === 0) {
+          if (state.screenFrameCounter % screenFreq === 0) {
             if (typeof parts.custom.renderClusterFn === "function") {
               parts.custom.renderClusterFn(parts, sim);
             } else {
               ApexSim.ScorpioDisplays.renderCluster(parts, sim);
             }
           }
-          if (state.screenFrameCounter % 12 === 1) {
+          if (state.screenFrameCounter % infoFreq === 3) {
             ApexSim.ScorpioDisplays.renderInfotainment(parts, sim);
           }
         } else if (parts.custom && parts.custom.isDefenderDisplay && ApexSim.DefenderDisplays) {
           const hlOn = sim.lighting && sim.lighting.headlights > 0;
           if (parts.custom.clusterMat) parts.custom.clusterMat.emissiveIntensity = hlOn ? 1.05 : 0.92;
           if (parts.custom.infoMat) parts.custom.infoMat.emissiveIntensity = hlOn ? 1.02 : 0.92;
-          if (state.screenFrameCounter % 4 === 0) {
+          if (state.screenFrameCounter % screenFreq === 0) {
             ApexSim.DefenderDisplays.renderCluster(parts, sim);
           }
-          if (state.screenFrameCounter % 12 === 1) {
+          if (state.screenFrameCounter % infoFreq === 3) {
             ApexSim.DefenderDisplays.renderInfotainment(parts, sim);
           }
         } else if (parts.custom && typeof parts.custom.renderEndeavourCluster === "function") {
           parts.custom.renderEndeavourCluster(parts, sim, frameDt);
         } else if (parts.custom && parts.custom.isFortunerDisplay && ApexSim.FortunerDisplays) {
-          if (state.screenFrameCounter % 4 === 0) {
+          if (state.screenFrameCounter % screenFreq === 0) {
             ApexSim.FortunerDisplays.renderMid(parts, sim);
           }
-          if (state.screenFrameCounter % 12 === 1) {
+          if (state.screenFrameCounter % infoFreq === 3) {
             ApexSim.FortunerDisplays.renderInfotainment(parts, sim);
           }
-        } else if (state.screenFrameCounter % 4 === 0) {
+        } else if (state.screenFrameCounter % screenFreq === 0) {
           ApexSim.VehicleModels.updateInteriorScreens(parts, sim);
         }
       }
@@ -1038,10 +1086,15 @@
         state.worldCtrl.update(camera.position, state.graphicsSettings, false, sim, _frustum);
       }
 
+      const nowHudMs = performance.now();
+      if (_lastHudUpdateMs > 0) updateAdaptiveScaler(nowHudMs - _lastHudUpdateMs);
+      _lastHudUpdateMs = nowHudMs;
+
       if (renderer.shadowMap.enabled) {
         state._shadowSkip = (state._shadowSkip || 0) + 1;
         const moving = Math.abs(sim.speedKmh) > 0.4 || state.showroomMode;
-        if (state.showroomMode || (moving && (state._shadowSkip % 10 === 0)) || !state._shadowInitDone) {
+        const shInterval = _adaptiveScale < 0.86 ? 18 : 12;
+        if (state.showroomMode || (moving && (state._shadowSkip % shInterval === 0)) || !state._shadowInitDone) {
           renderer.shadowMap.needsUpdate = true;
           state._shadowInitDone = true;
         }

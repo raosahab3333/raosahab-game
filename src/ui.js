@@ -3345,7 +3345,8 @@
         }
       }
       if (uiFrameTick === 0) {
-        if (!isMobMode && !isCineHidden) drawWorldMap(els.minimapCanvas, sim, true);
+        this._hudFrame = (this._hudFrame || 0) + 1;
+      if (!isMobMode && !isCineHidden && (this._hudFrame % 3 === 0)) drawWorldMap(els.minimapCanvas, sim, true);
         if (!els.mapOverlay.classList.contains("hidden")) {
           drawWorldMap(els.fullMapCanvas, sim, false);
         }
