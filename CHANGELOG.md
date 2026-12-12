@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v282 — Clear Temple & Commercial Exit Roads from Roadside Nature
+- `src/roadside_nature.js`: Added `isBlocked(s, side, wx, wy)` exclusion check across grass tufts, wildflowers, stone walls, and trees (excluding Km 2 Milak Madhwa Exit & Temple road `s = 1830..2380`, `isLeftCommercialOpen`, and any non-offroad surface returned by `ApexSim.Track.getSurfaceInfo`).
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"282"`.
+
 ## v281 — Realistic Slow-Roads Roadside Nature Experiment
 - Added isolated, toggleable `src/roadside_nature.js` (`ApexSim.ENABLE_ROADSIDE_NATURE = true`) generating instanced branching mature trees with dense alpha-tested leaf-cluster foliage, dense roadside grass tufts, wildflowers, and mossy dry-stone boundary walls alongside both sides of the expressway without modifying any expressway geometry, asphalt, markings, shoulders, barriers, or toll plazas.
 - `src/world_builder.js`: Hooked `RoadsideNature.populateChunk()` and lush meadow green skirt-terrain palette when `ApexSim.ENABLE_ROADSIDE_NATURE` is enabled, with zero shadow passes on vegetation and chunked distance/frustum culling.

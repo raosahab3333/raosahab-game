@@ -305,6 +305,16 @@
 
     const dummy = new THREE.Object3D();
     const colTmp = new THREE.Color();
+    const T = ApexSim.Track;
+    const isBlocked = (s, side, wx, wy) => {
+      if (side > 0 && isLeftCommercialOpen && isLeftCommercialOpen(s, 55)) return true;
+      if (side > 0 && s >= 1830 && s <= 2380) return true;
+      if (T && T.getSurfaceInfo) {
+        const si = T.getSurfaceInfo(wx, wy);
+        if (si && si.roadType && si.roadType !== "offroad" && si.roadType !== "grass") return true;
+      }
+      return false;
+    };
 
     // 1. Dense roadside grass tufts & occasional wildflowers along both verges (every ~2.0m)
     const grassStep = 2.0;
@@ -319,8 +329,10 @@
           const offLat = baseLat + side * (0.7 + r * 1.7 + seededRand(jSeed) * 1.2);
           const jS = s + (seededRand(jSeed + 2.3) - 0.5) * 1.6;
           const pJ = ptAtS(jS);
+          const wx = pJ.x + pJ.nx * offLat, wy = pJ.y + pJ.ny * offLat;
+          if (isBlocked(jS, side, wx, wy)) continue;
           const zG = computeSkirtZ(jS, pJ, prof, offLat);
-          const pos3 = M.isoVecToThree({ x: pJ.x + pJ.nx * offLat, y: pJ.y + pJ.ny * offLat, z: zG });
+          const pos3 = M.isoVecToThree({ x: wx, y: wy, z: zG });
           const sc = 0.85 + seededRand(jSeed + 4.7) * 0.65;
           dummy.position.set(pos3.x, pos3.y - 0.04, pos3.z);
           dummy.rotation.set(0, yaw + seededRand(jSeed + 6.1) * Math.PI, 0);
@@ -343,12 +355,13 @@
       const pt = ptAtS(s);
       const yaw = Math.atan2(-pt.nx, pt.ny);
       for (const side of [-1, 1]) {
-        if (side > 0 && isLeftCommercialOpen && isLeftCommercialOpen(s, 45)) continue;
         if (side > 0 && Math.cos(s * 0.0062) < -0.45) continue;
         const baseLat = side < 0 ? -prof.rightShoulder : prof.leftShoulder;
         const wallLat = baseLat + side * 4.4;
+        const wx = pt.x + pt.nx * wallLat, wy = pt.y + pt.ny * wallLat;
+        if (isBlocked(s, side, wx, wy)) continue;
         const zW = computeSkirtZ(s, pt, prof, wallLat);
-        const pos3 = M.isoVecToThree({ x: pt.x + pt.nx * wallLat, y: pt.y + pt.ny * wallLat, z: zW });
+        const pos3 = M.isoVecToThree({ x: wx, y: wy, z: zW });
         dummy.position.set(pos3.x, pos3.y - 0.06, pos3.z);
         dummy.rotation.set(0, yaw, 0);
         dummy.scale.set(1, 0.92 + seededRand(s + side * 3) * 0.22, 1);
@@ -367,14 +380,15 @@
           const skipProb = k === 0 ? 0.20 : (k === 1 ? 0.35 : 0.48);
           if (seededRand(seed) < skipProb) continue;
           const tS = s + (seededRand(seed + 1.4) - 0.5) * 12;
-          if (side > 0 && isLeftCommercialOpen && isLeftCommercialOpen(tS, 55)) continue;
           const pt = ptAtS(tS);
           const latDist = k === 0
             ? (6.5 + seededRand(seed + 2.8) * 9.0)
             : (k === 1 ? (18.0 + seededRand(seed + 3.9) * 28.0) : (52.0 + seededRand(seed + 4.4) * 58.0));
           const tLat = baseLat + side * latDist;
+          const wx = pt.x + pt.nx * tLat, wy = pt.y + pt.ny * tLat;
+          if (isBlocked(tS, side, wx, wy)) continue;
           const zT = computeSkirtZ(tS, pt, prof, tLat);
-          const pos3 = M.isoVecToThree({ x: pt.x + pt.nx * tLat, y: pt.y + pt.ny * tLat, z: zT });
+          const pos3 = M.isoVecToThree({ x: wx, y: wy, z: zT });
           const sc = (k === 0 ? 0.92 : (k === 1 ? 1.05 : 1.15)) + seededRand(seed + 5.2) * 0.55;
           const rotY = seededRand(seed + 6.7) * Math.PI * 2;
           dummy.position.set(pos3.x, pos3.y - 0.18, pos3.z);
