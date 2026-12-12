@@ -13,35 +13,35 @@
   <meta name="apple-mobile-web-app-title" content="BharatSim">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=289">
-  <script defer src="vendor/three.min.js?v=289"></script>
-  <script defer src="vendor/GLTFLoader.js?v=289"></script>
-  <script defer src="src/asset_config.js?v=289"></script>
-  <script defer src="src/math.js?v=289"></script>
-  <script defer src="src/vehicles.js?v=289"></script>
-  <script defer src="src/track.js?v=289"></script>
-  <script defer src="src/toll.js?v=289"></script>
-  <script defer src="src/tire.js?v=289"></script>
-  <script defer src="src/drivetrain.js?v=289"></script>
-  <script defer src="src/physics.js?v=289"></script>
-  <script defer src="src/workshop.js?v=289"></script>
-  <script defer src="src/audio.js?v=289"></script>
-  <script defer src="src/radio.js?v=289"></script>
-  <script defer src="src/roadside_nature.js?v=289"></script>
-  <script defer src="src/world_builder.js?v=289"></script>
-  <script defer src="src/madhwa_mafi.js?v=289"></script>
-  <script defer src="src/scorpio_displays.js?v=289"></script>
-  <script defer src="src/defender_displays.js?v=289"></script>
-  <script defer src="src/fortuner_displays.js?v=289"></script>
-  <script defer src="src/vehicle_models.js?v=289"></script>
-  <script defer src="src/traffic.js?v=289"></script>
-  <script defer src="src/cinematic_camera.js?v=289"></script>
-  <script defer src="src/renderer.js?v=289"></script>
-  <script defer src="src/ui.js?v=289"></script>
-  <script defer src="src/support_modal.js?v=289"></script>
-  <script defer src="src/player_profile.js?v=289"></script>
-  <script defer src="src/analytics_client.js?v=289"></script>
-  <script defer src="src/main.js?v=289"></script>
+  <link rel="stylesheet" href="styles.css?v=290">
+  <script defer src="vendor/three.min.js?v=290"></script>
+  <script defer src="vendor/GLTFLoader.js?v=290"></script>
+  <script defer src="src/asset_config.js?v=290"></script>
+  <script defer src="src/math.js?v=290"></script>
+  <script defer src="src/vehicles.js?v=290"></script>
+  <script defer src="src/track.js?v=290"></script>
+  <script defer src="src/toll.js?v=290"></script>
+  <script defer src="src/tire.js?v=290"></script>
+  <script defer src="src/drivetrain.js?v=290"></script>
+  <script defer src="src/physics.js?v=290"></script>
+  <script defer src="src/workshop.js?v=290"></script>
+  <script defer src="src/audio.js?v=290"></script>
+  <script defer src="src/radio.js?v=290"></script>
+  <script defer src="src/roadside_nature.js?v=290"></script>
+  <script defer src="src/world_builder.js?v=290"></script>
+  <script defer src="src/madhwa_mafi.js?v=290"></script>
+  <script defer src="src/scorpio_displays.js?v=290"></script>
+  <script defer src="src/defender_displays.js?v=290"></script>
+  <script defer src="src/fortuner_displays.js?v=290"></script>
+  <script defer src="src/vehicle_models.js?v=290"></script>
+  <script defer src="src/traffic.js?v=290"></script>
+  <script defer src="src/cinematic_camera.js?v=290"></script>
+  <script defer src="src/renderer.js?v=290"></script>
+  <script defer src="src/ui.js?v=290"></script>
+  <script defer src="src/support_modal.js?v=290"></script>
+  <script defer src="src/player_profile.js?v=290"></script>
+  <script defer src="src/analytics_client.js?v=290"></script>
+  <script defer src="src/main.js?v=290"></script>
   <script>
     // Service Worker registration + automatic, non-disruptive update manager
     if ('serviceWorker' in navigator) {
@@ -54,6 +54,8 @@
         let _lastUpdateCheck = 0;
 
         function isSafeToReload() {
+          const startScr = document.getElementById('bharat-start-screen');
+          if (startScr && !startScr.classList.contains('hidden')) return true;
           const mainMenu = document.getElementById('lux-main-menu');
           if (mainMenu && !mainMenu.classList.contains('hidden')) return true;
           const vehSelect = document.getElementById('lux-veh-select');
@@ -199,8 +201,54 @@
       }
     };
   </script>
+  <style>
+    html, body { background: #05070b; margin: 0; padding: 0; }
+    .bharat-launch-screen, .bharat-loading-screen {
+      position: fixed; inset: 0; z-index: 9500;
+      background: #05070b; color: #f8fafc;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      overflow: hidden; user-select: none; -webkit-user-select: none;
+    }
+    .bharat-loading-screen { z-index: 9600; }
+    .bharat-launch-screen.hidden, .bharat-loading-screen.hidden { display: none !important; }
+  </style>
 </head>
-<body>
+<body class="showroom-active">
+  <!-- 1. Cinematic All-Vehicle Lineup Start Screen -->
+  <div id="bharat-start-screen" class="bharat-launch-screen" role="dialog" aria-label="Bharat by Vishal Yadav Start Screen">
+    <img class="bls-bg" src="assets/ui/launch_lineup.jpg?v=290" alt="Bharat by Vishal Yadav Vehicle Lineup" decoding="async" fetchpriority="high">
+    <div class="bls-vignette"></div>
+    <div class="bls-brand-top">
+      <div class="bls-title">BHARAT</div>
+      <div class="bls-sub">by Vishal Yadav</div>
+    </div>
+    <button id="btn-bharat-start" class="bls-start-btn" type="button">
+      <span class="bls-start-glow" aria-hidden="true"></span>
+      <span class="bls-start-label">START DRIVING</span>
+    </button>
+  </div>
+
+  <!-- 2. Cinematic Dark Loading Screen -->
+  <div id="bharat-loading-screen" class="bharat-loading-screen hidden" role="status" aria-live="polite">
+    <div class="bload-center">
+      <div class="bload-title">BHARAT</div>
+      <div class="bload-sub">by Vishal Yadav</div>
+    </div>
+    <div id="bharat-load-error" class="bload-error hidden">
+      <div class="bload-err-msg">Unable to initialize garage assets.</div>
+      <button id="btn-bharat-retry" class="bload-retry-btn" type="button">RETRY</button>
+    </div>
+    <div class="bload-progress-wrap">
+      <div class="bload-meta">
+        <span id="bharat-load-stage" class="bload-stage">PREPARING GARAGE</span>
+        <span id="bharat-load-pct" class="bload-pct">0%</span>
+      </div>
+      <div class="bload-track">
+        <div id="bharat-load-bar" class="bload-bar"></div>
+      </div>
+    </div>
+  </div>
   <canvas id="sim-canvas"></canvas>
 
   <!-- Minimal Always-Visible Top-Left GTA-Style FPS -->
@@ -1144,7 +1192,7 @@
   <!-- Minimal Black Luxury Showroom & Main Menu -->
   <div id="luxury-showroom-ui" class="luxury-showroom-ui">
     <!-- Step 1: Minimal Main Menu -->
-    <div id="lux-main-menu" class="lux-stage">
+    <div id="lux-main-menu" class="lux-stage hidden">
       <header class="lux-top-bar">
         <div class="lux-brand">BHARAT <span class="lux-by">by Vishal Yadav</span></div>
         <button id="btn-lux-settings-main" class="lux-glass-pill" type="button">SETTINGS</button>

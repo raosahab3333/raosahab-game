@@ -866,6 +866,143 @@
     const btnCloseMainMenu = document.getElementById("btn-close-main-menu");
     const btnMenuResume = document.getElementById("btn-menu-resume");
 
+    const bharatStartScreen = document.getElementById("bharat-start-screen");
+    const bharatLoadingScreen = document.getElementById("bharat-loading-screen");
+    const btnBharatStart = document.getElementById("btn-bharat-start");
+    const bharatLoadBar = document.getElementById("bharat-load-bar");
+    const bharatLoadPct = document.getElementById("bharat-load-pct");
+    const bharatLoadStage = document.getElementById("bharat-load-stage");
+    const bharatLoadErr = document.getElementById("bharat-load-error");
+    const btnBharatRetry = document.getElementById("btn-bharat-retry");
+
+    if (bharatStartScreen && !bharatStartScreen.classList.contains("hidden")) {
+      document.body.classList.add("launch-active");
+    }
+
+    const requestLandscapeSafe = () => {
+      try {
+        const ori = global.screen && global.screen.orientation;
+        if (ori && typeof ori.lock === "function") {
+          const p = ori.lock("landscape");
+          if (p && typeof p.catch === "function") p.catch(() => {});
+        }
+      } catch (_) {}
+    };
+
+    if (btnBharatRetry) {
+      btnBharatRetry.addEventListener("click", () => {
+        try { global.location.reload(); } catch (_) {}
+      });
+    }
+
+    let _launchStarted = false;
+    if (btnBharatStart && bharatStartScreen && bharatLoadingScreen) {
+      btnBharatStart.addEventListener("click", () => {
+        if (_launchStarted) return;
+        _launchStarted = true;
+        btnBharatStart.disabled = true;
+
+        // 1. Request Fullscreen & Landscape immediately on user gesture (fail gracefully)
+        tryRequestFullscreen();
+        requestLandscapeSafe();
+
+        // 2. Smoothly transition Start Screen -> Loading Screen
+        bharatStartScreen.classList.add("is-leaving");
+        bharatLoadingScreen.classList.remove("hidden");
+        setTimeout(() => {
+          bharatStartScreen.classList.add("hidden");
+          bharatStartScreen.classList.remove("is-leaving");
+        }, 420);
+
+        // 3. Real initialization + asset progress with ~5s minimum duration
+        const MIN_LOAD_MS = 5000;
+        const MAX_LOAD_MS = 60000;
+        const startMs = performance.now();
+        let glbDone = false;
+        try {
+          const pGlb = ApexSim.VehicleModels && ApexSim.VehicleModels.getGlbReadyPromise
+            ? ApexSim.VehicleModels.getGlbReadyPromise()
+            : Promise.resolve();
+          Promise.resolve(pGlb).then(() => { glbDone = true; }).catch(() => { glbDone = true; });
+        } catch (_) {
+          glbDone = true;
+        }
+
+        let displayPct = 4;
+        const tickLoad = () => {
+          const elapsed = performance.now() - startMs;
+          const appReady = !!(ApexSim && ApexSim.app && ApexSim.app.getRenderer);
+          let texReady = false;
+          if (appReady) {
+            try {
+              const st = ApexSim.app.getRenderer().getPerfStats();
+              texReady = !!(st && st.textures > 0);
+            } catch (_) {}
+          }
+          const pill = document.getElementById("model-loading-pill");
+          const modelReady = glbDone || (pill && pill.classList.contains("hidden") && texReady);
+          const essentialReady = appReady && texReady;
+          const allReady = essentialReady && (modelReady || elapsed >= 6500);
+
+          // Real milestone progress + smooth time floor
+          let realPct = 14;
+          if (appReady) realPct += 28;
+          if (texReady) realPct += 28;
+          if (modelReady) realPct += 30;
+          else {
+            const barEl = document.getElementById("model-loading-bar");
+            const rawW = barEl ? parseFloat(barEl.style.width || "0") : 0;
+            if (isFinite(rawW) && rawW > 0) realPct += Math.min(28, rawW * 0.28);
+            else if (essentialReady) realPct += Math.min(26, ((elapsed - 1500) / 5000) * 26);
+          }
+
+          const timePct = Math.min(98, (elapsed / MIN_LOAD_MS) * 98);
+          const targetPct = allReady
+            ? (elapsed >= MIN_LOAD_MS ? 100 : Math.min(98, Math.max(timePct, realPct * 0.96)))
+            : Math.min(96, Math.max(realPct, timePct * 0.9));
+
+          displayPct = Math.max(displayPct, displayPct + (targetPct - displayPct) * 0.22);
+          if (allReady && elapsed >= MIN_LOAD_MS) displayPct = 100;
+
+          if (bharatLoadBar) bharatLoadBar.style.width = `${displayPct.toFixed(1)}%`;
+          if (bharatLoadPct) bharatLoadPct.textContent = `${Math.round(displayPct)}%`;
+          if (bharatLoadStage) {
+            bharatLoadStage.textContent = !appReady
+              ? "INITIALIZING ENGINE"
+              : !modelReady
+              ? "LOADING SHOWROOM ASSETS"
+              : elapsed < MIN_LOAD_MS
+              ? "PREPARING GARAGE"
+              : "READY";
+          }
+
+          if (allReady && elapsed >= MIN_LOAD_MS) {
+            if (luxShowroomUi) luxShowroomUi.classList.remove("hidden");
+            if (luxMainMenu) luxMainMenu.classList.add("hidden");
+            if (luxVehSelect) luxVehSelect.classList.remove("hidden");
+            if (callbacks.onEnterGarage) callbacks.onEnterGarage();
+
+            bharatLoadingScreen.classList.add("is-leaving");
+            setTimeout(() => {
+              bharatLoadingScreen.classList.add("hidden");
+              bharatLoadingScreen.classList.remove("is-leaving");
+              document.body.classList.remove("launch-active");
+            }, 460);
+            return;
+          }
+
+          if (elapsed > MAX_LOAD_MS && !allReady) {
+            if (bharatLoadErr) bharatLoadErr.classList.remove("hidden");
+            if (bharatLoadStage) bharatLoadStage.textContent = "LOAD TIMEOUT";
+            return;
+          }
+
+          requestAnimationFrame(tickLoad);
+        };
+        requestAnimationFrame(tickLoad);
+      });
+    }
+
     if (btnLuxPlay) {
       btnLuxPlay.addEventListener("click", () => {
         tryRequestFullscreen();
