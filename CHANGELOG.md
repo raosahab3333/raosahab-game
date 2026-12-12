@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## v281 — Realistic Slow-Roads Roadside Nature Experiment
+- Added isolated, toggleable `src/roadside_nature.js` (`ApexSim.ENABLE_ROADSIDE_NATURE = true`) generating instanced branching mature trees with dense alpha-tested leaf-cluster foliage, dense roadside grass tufts, wildflowers, and mossy dry-stone boundary walls alongside both sides of the expressway without modifying any expressway geometry, asphalt, markings, shoulders, barriers, or toll plazas.
+- `src/world_builder.js`: Hooked `RoadsideNature.populateChunk()` and lush meadow green skirt-terrain palette when `ApexSim.ENABLE_ROADSIDE_NATURE` is enabled, with zero shadow passes on vegetation and chunked distance/frustum culling.
+- Registered `src/roadside_nature.js` in `index.html` and `sw.js`, and bumped `APP_VERSION` to `"281"`.
+
 ## v280 — Maruti Baleno Brake Light Fix
 - `src/vehicle_models.js` (`buildBalenoModel`), `src/renderer.js`: Added per-vehicle `parts.custom.brakeOffEmissive = 0` for `maruti_baleno` (and darker unlit `0x5c080c` housing base colour) so rear brake lights (`brakelight_l`, `brakelight_r`, `brakelight_m`) remain OFF (`emissiveIntensity = 0`) when the brake is released and illuminate immediately (`3.8`) when braking, leaving tail/reverse/indicator lights and all other vehicles unchanged.
 - Bumped asset versions and `sw.js` `APP_VERSION` to `"280"`.

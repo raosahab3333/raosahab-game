@@ -1972,7 +1972,17 @@
           const isBerm = k === 3 || k === 4;
           const altField = (k < 4 ? cropBand : -cropBand) > 0.22;
           const dryPatch = (k < 4 ? soilBand : -soilBand) > 0.55;
-          if (isBerm) {
+          if (ApexSim.ENABLE_ROADSIDE_NATURE) {
+            if (isBerm) {
+              skCol[vo] = 0.28; skCol[vo + 1] = 0.48; skCol[vo + 2] = 0.17;
+            } else if (dryPatch) {
+              skCol[vo] = 0.39; skCol[vo + 1] = 0.58; skCol[vo + 2] = 0.21;
+            } else {
+              skCol[vo] = altField ? 0.36 : 0.26;
+              skCol[vo + 1] = altField ? 0.56 : 0.45;
+              skCol[vo + 2] = altField ? 0.20 : 0.16;
+            }
+          } else if (isBerm) {
             skCol[vo] = 0.29; skCol[vo + 1] = 0.41; skCol[vo + 2] = 0.20;
           } else if (dryPatch) {
             skCol[vo] = 0.41; skCol[vo + 1] = 0.39; skCol[vo + 2] = 0.25;
@@ -2525,9 +2535,13 @@
       addInst(arrowGeo, arrowMat, arrM, false, false, true);
       addInst(fencePostGeo, fenceMat, fencePM, false, false, true);
       addInst(fenceRailGeo, fenceMat, fenceRM, false, false, true);
-      addInst(treeTrunkGeo, treeTrunkMat, trunkM, true, false, true);
-      addInst(treeCrownGeo, treeCrownMat, crownM, true, true);
-      addInst(acaciaCrownGeo, treeCrownMat, acaciaM, true, true);
+      if (ApexSim.ENABLE_ROADSIDE_NATURE && ApexSim.RoadsideNature) {
+        ApexSim.RoadsideNature.populateChunk({ s0, s1, prof: ringPts[0].prof, ptAtS: T.getPointAtS, computeSkirtZ, M, addInst, isLeftCommercialOpen });
+      } else {
+        addInst(treeTrunkGeo, treeTrunkMat, trunkM, true, false, true);
+        addInst(treeCrownGeo, treeCrownMat, crownM, true, true);
+        addInst(acaciaCrownGeo, treeCrownMat, acaciaM, true, true);
+      }
       addInst(pylonBodyGeo, pylonMat, pylonBM);
       addInst(pylonArmGeo, pylonMat, pylonAM);
       addInst(poleColGeo, poleConcreteMat, poleColM);
