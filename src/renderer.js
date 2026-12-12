@@ -688,7 +688,8 @@
 
       const parts = state.carParts;
       const braking = sim.controls.brake > 0.05 || sim.controls.handbrake > 0.1 || sim.escActive;
-      setEmissive(parts.brakeLightMat, braking ? 3.8 : 0.6);
+      const brakeOffEm = (parts.custom && parts.custom.brakeOffEmissive !== undefined) ? parts.custom.brakeOffEmissive : 0.6;
+      setEmissive(parts.brakeLightMat, braking ? 3.8 : brakeOffEm);
       setEmissive(parts.tailLightMat, 0.75);
       setEmissive(parts.reverseLightMat, sim.drivetrain.gear === -1 ? 2.8 : 0.04);
 

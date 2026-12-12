@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## v280 — Maruti Baleno Brake Light Fix
+- `src/vehicle_models.js` (`buildBalenoModel`), `src/renderer.js`: Added per-vehicle `parts.custom.brakeOffEmissive = 0` for `maruti_baleno` (and darker unlit `0x5c080c` housing base colour) so rear brake lights (`brakelight_l`, `brakelight_r`, `brakelight_m`) remain OFF (`emissiveIntensity = 0`) when the brake is released and illuminate immediately (`3.8`) when braking, leaving tail/reverse/indicator lights and all other vehicles unchanged.
+- Bumped asset versions and `sw.js` `APP_VERSION` to `"280"`.
+
 ## v279 — Full Game & Thar 2 Door FPS Optimization
 - `src/vehicle_models.js`: Added `mergeMeshesByMaterial()` static batching helper and applied it to `buildThar2DoorModel` (exterior shell, interior `int`/`sil_*` moved to `interiorMeshes` for exterior-view culling, and each of the 4 multi-primitive wheels), collapsing Thar 2 Door draw calls dramatically without altering geometry or materials; removed redundant `cabinFillLight` `PointLight` shader pass in favour of existing `hemiLight` cockpit lift + interior material lift.
 - `src/renderer.js`: Disabled `policeStrobe.pointLight.visible` when flashers are off so inactive strobe `PointLight`s do not trigger extra shader lighting passes.

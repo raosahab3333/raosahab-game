@@ -7122,7 +7122,7 @@
                 return lm;
               }
               if (pName.startsWith("brakelight")) {
-                const lm = getLightMat("brake", origMat, 0xe60000, 0xa80d14);
+                const lm = getLightMat("brake", origMat, 0xff1111, 0x5c080c);
                 if (!brakeMats.includes(lm)) brakeMats.push(lm);
                 return lm;
               }
@@ -7191,7 +7191,7 @@
           };
 
           parts.bodyPaintMat = stealthMat;
-          parts.custom = { stealthMat, clearGlassMat, envReflectiveMats: [stealthMat, clearGlassMat, lensGlassMat, trimBlackMat], interiorMats: [], balenoBacklightMats: [] };
+          parts.custom = { stealthMat, clearGlassMat, envReflectiveMats: [stealthMat, clearGlassMat, lensGlassMat, trimBlackMat], interiorMats: [], balenoBacklightMats: [], brakeOffEmissive: 0 };
 
           rawScene.traverse((obj) => {
             const nName = (obj.name || "").toLowerCase();
