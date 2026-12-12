@@ -905,6 +905,7 @@
         // 1. Request Fullscreen & Landscape immediately on user gesture (fail gracefully)
         tryRequestFullscreen();
         requestLandscapeSafe();
+        if (ApexSim.BGM) ApexSim.BGM.unlockAutoplay();
 
         // 2. Smoothly transition Start Screen -> Loading Screen
         bharatStartScreen.classList.add("is-leaving");
@@ -1765,6 +1766,53 @@
     els.setKbFilter.addEventListener("change", (e) => callbacks.onSetKbFilter(e.target.checked));
     els.btnResetKeys.addEventListener("click", () => callbacks.onResetKeys());
 
+    // Background Music Settings Sync (Desktop + Mobile)
+    const setBgmEn = document.getElementById("set-bgm-enabled");
+    const setBgmVol = document.getElementById("set-bgm-vol");
+    const setBgmVolVal = document.getElementById("set-bgm-vol-val");
+    const mobBgmEn = document.getElementById("mob-bgm-enabled");
+    const mobBgmVol = document.getElementById("mob-bgm-vol");
+    const mobBgmVolVal = document.getElementById("mob-bgm-vol-val");
+
+    function syncBgmSettingsUI() {
+      if (!ApexSim.BGM) return;
+      const st = ApexSim.BGM.getState();
+      const pct = Math.round((st.volume ?? 0.5) * 100);
+      if (setBgmEn) setBgmEn.checked = !!st.enabled;
+      if (mobBgmEn) mobBgmEn.checked = !!st.enabled;
+      if (setBgmVol) setBgmVol.value = String(pct);
+      if (mobBgmVol) mobBgmVol.value = String(pct);
+      if (setBgmVolVal) setBgmVolVal.textContent = `${pct}%`;
+      if (mobBgmVolVal) mobBgmVolVal.textContent = `${pct}%`;
+    }
+    if (setBgmEn) {
+      setBgmEn.addEventListener("change", (e) => {
+        if (ApexSim.BGM) ApexSim.BGM.setEnabled(e.target.checked);
+        syncBgmSettingsUI();
+      });
+    }
+    if (mobBgmEn) {
+      mobBgmEn.addEventListener("change", (e) => {
+        if (ApexSim.BGM) ApexSim.BGM.setEnabled(e.target.checked);
+        syncBgmSettingsUI();
+      });
+    }
+    if (setBgmVol) {
+      setBgmVol.addEventListener("input", (e) => {
+        const pct = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+        if (ApexSim.BGM) ApexSim.BGM.setVolume(pct / 100);
+        syncBgmSettingsUI();
+      });
+    }
+    if (mobBgmVol) {
+      mobBgmVol.addEventListener("input", (e) => {
+        const pct = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+        if (ApexSim.BGM) ApexSim.BGM.setVolume(pct / 100);
+        syncBgmSettingsUI();
+      });
+    }
+    syncBgmSettingsUI();
+
     // Mobile-Only Redesigned Settings UI Wiring
     const TRAFFIC_LEVELS = ["off", "low", "normal", "high", "very_high"];
     const TRAFFIC_LABELS = {
@@ -1805,6 +1853,7 @@
       syncSeatControls();
 
       // Audio volumes
+      syncBgmSettingsUI();
       if (callbacks.onGetAudioVolumes) {
         const vols = callbacks.onGetAudioVolumes();
         const syncVol = (id, v) => {

@@ -607,14 +607,17 @@
     const ui = ApexSim.UI.createUI({
       onStartDriving() {
         audio.init();
+        if (ApexSim.BGM) ApexSim.BGM.enterDrivingGameplay();
         document.body.classList.remove("showroom-active");
         if (renderer.setShowroomMode) renderer.setShowroomMode(false);
         refreshHUD();
       },
       onEnterGarage() {
+        if (ApexSim.BGM) ApexSim.BGM.enterMenuContext();
         if (renderer.setShowroomMode) renderer.setShowroomMode(false);
       },
       onReturnHome() {
+        if (ApexSim.BGM) ApexSim.BGM.enterMenuContext();
         if (cinematicActive) toggleCinematic(true);
         currentZoneId = "house";
         if (ui.els.zoneSelect) ui.els.zoneSelect.value = "house";

@@ -13,35 +13,36 @@
   <meta name="apple-mobile-web-app-title" content="BharatSim">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=292">
-  <script defer src="vendor/three.min.js?v=292"></script>
-  <script defer src="vendor/GLTFLoader.js?v=292"></script>
-  <script defer src="src/asset_config.js?v=292"></script>
-  <script defer src="src/math.js?v=292"></script>
-  <script defer src="src/vehicles.js?v=292"></script>
-  <script defer src="src/track.js?v=292"></script>
-  <script defer src="src/toll.js?v=292"></script>
-  <script defer src="src/tire.js?v=292"></script>
-  <script defer src="src/drivetrain.js?v=292"></script>
-  <script defer src="src/physics.js?v=292"></script>
-  <script defer src="src/workshop.js?v=292"></script>
-  <script defer src="src/audio.js?v=292"></script>
-  <script defer src="src/radio.js?v=292"></script>
-  <script defer src="src/roadside_nature.js?v=292"></script>
-  <script defer src="src/world_builder.js?v=292"></script>
-  <script defer src="src/madhwa_mafi.js?v=292"></script>
-  <script defer src="src/scorpio_displays.js?v=292"></script>
-  <script defer src="src/defender_displays.js?v=292"></script>
-  <script defer src="src/fortuner_displays.js?v=292"></script>
-  <script defer src="src/vehicle_models.js?v=292"></script>
-  <script defer src="src/traffic.js?v=292"></script>
-  <script defer src="src/cinematic_camera.js?v=292"></script>
-  <script defer src="src/renderer.js?v=292"></script>
-  <script defer src="src/ui.js?v=292"></script>
-  <script defer src="src/support_modal.js?v=292"></script>
-  <script defer src="src/player_profile.js?v=292"></script>
-  <script defer src="src/analytics_client.js?v=292"></script>
-  <script defer src="src/main.js?v=292"></script>
+  <link rel="stylesheet" href="styles.css?v=293">
+  <script defer src="vendor/three.min.js?v=293"></script>
+  <script defer src="vendor/GLTFLoader.js?v=293"></script>
+  <script defer src="src/asset_config.js?v=293"></script>
+  <script defer src="src/math.js?v=293"></script>
+  <script defer src="src/vehicles.js?v=293"></script>
+  <script defer src="src/track.js?v=293"></script>
+  <script defer src="src/toll.js?v=293"></script>
+  <script defer src="src/tire.js?v=293"></script>
+  <script defer src="src/drivetrain.js?v=293"></script>
+  <script defer src="src/physics.js?v=293"></script>
+  <script defer src="src/workshop.js?v=293"></script>
+  <script defer src="src/audio.js?v=293"></script>
+  <script defer src="src/radio.js?v=293"></script>
+  <script defer src="src/bgm.js?v=293"></script>
+  <script defer src="src/roadside_nature.js?v=293"></script>
+  <script defer src="src/world_builder.js?v=293"></script>
+  <script defer src="src/madhwa_mafi.js?v=293"></script>
+  <script defer src="src/scorpio_displays.js?v=293"></script>
+  <script defer src="src/defender_displays.js?v=293"></script>
+  <script defer src="src/fortuner_displays.js?v=293"></script>
+  <script defer src="src/vehicle_models.js?v=293"></script>
+  <script defer src="src/traffic.js?v=293"></script>
+  <script defer src="src/cinematic_camera.js?v=293"></script>
+  <script defer src="src/renderer.js?v=293"></script>
+  <script defer src="src/ui.js?v=293"></script>
+  <script defer src="src/support_modal.js?v=293"></script>
+  <script defer src="src/player_profile.js?v=293"></script>
+  <script defer src="src/analytics_client.js?v=293"></script>
+  <script defer src="src/main.js?v=293"></script>
   <script>
     // Service Worker registration + automatic, non-disruptive update manager
     if ('serviceWorker' in navigator) {
@@ -217,7 +218,7 @@
 <body class="showroom-active">
   <!-- 1. Cinematic All-Vehicle Lineup Start Screen -->
   <div id="bharat-start-screen" class="bharat-launch-screen" role="dialog" aria-label="Bharat by Vishal Yadav Start Screen">
-    <img class="bls-bg" src="assets/ui/launch_lineup.jpg?v=292" alt="Bharat by Vishal Yadav Vehicle Lineup" decoding="async" fetchpriority="high">
+    <img class="bls-bg" src="assets/ui/launch_lineup.jpg?v=293" alt="Bharat by Vishal Yadav Vehicle Lineup" decoding="async" fetchpriority="high">
     <div class="bls-vignette"></div>
     <div class="bls-brand-top">
       <div class="bls-title">BHARAT</div>
@@ -1393,6 +1394,14 @@
             <input id="set-audio" type="checkbox" checked>
           </label>
           <label class="check-line">
+            <span>Background Music (Menu / Garage)</span>
+            <input id="set-bgm-enabled" type="checkbox" checked>
+          </label>
+          <label>
+            <span>Music Volume (<em id="set-bgm-vol-val">50%</em>)</span>
+            <input id="set-bgm-vol" type="range" min="0" max="100" step="2" value="50">
+          </label>
+          <label class="check-line">
             <span>Keyboard Steering Assist Smoothing</span>
             <input id="set-kb-filter" type="checkbox" checked>
           </label>
@@ -1492,6 +1501,17 @@
                   <span id="mob-vol-master-val" class="mob-val-pill">100%</span>
                 </div>
                 <input id="mob-vol-master" class="mob-range" type="range" min="0" max="100" step="2" value="100">
+              </div>
+              <label class="mob-toggle-row">
+                <span class="mob-row-label">Background Music</span>
+                <input id="mob-bgm-enabled" class="mob-switch" type="checkbox" checked>
+              </label>
+              <div class="mob-slider-row">
+                <div class="mob-row-head">
+                  <span class="mob-row-label">Music Volume</span>
+                  <span id="mob-bgm-vol-val" class="mob-val-pill">50%</span>
+                </div>
+                <input id="mob-bgm-vol" class="mob-range" type="range" min="0" max="100" step="2" value="50">
               </div>
             </div>
           </div>
