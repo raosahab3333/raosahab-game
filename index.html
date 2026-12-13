@@ -28,65 +28,65 @@
 
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 
-  <link rel="stylesheet" href="styles.css?v=300">
+  <link rel="stylesheet" href="styles.css?v=301">
 
-  <script defer src="vendor/three.min.js?v=300"></script>
+  <script defer src="vendor/three.min.js?v=301"></script>
 
-  <script defer src="vendor/GLTFLoader.js?v=300"></script>
+  <script defer src="vendor/GLTFLoader.js?v=301"></script>
 
-  <script defer src="src/asset_config.js?v=300"></script>
+  <script defer src="src/asset_config.js?v=301"></script>
 
-  <script defer src="src/math.js?v=300"></script>
+  <script defer src="src/math.js?v=301"></script>
 
-  <script defer src="src/vehicles.js?v=300"></script>
+  <script defer src="src/vehicles.js?v=301"></script>
 
-  <script defer src="src/track.js?v=300"></script>
+  <script defer src="src/track.js?v=301"></script>
 
-  <script defer src="src/toll.js?v=300"></script>
+  <script defer src="src/toll.js?v=301"></script>
 
-  <script defer src="src/tire.js?v=300"></script>
+  <script defer src="src/tire.js?v=301"></script>
 
-  <script defer src="src/drivetrain.js?v=300"></script>
+  <script defer src="src/drivetrain.js?v=301"></script>
 
-  <script defer src="src/physics.js?v=300"></script>
+  <script defer src="src/physics.js?v=301"></script>
 
-  <script defer src="src/workshop.js?v=300"></script>
+  <script defer src="src/workshop.js?v=301"></script>
 
-  <script defer src="src/audio.js?v=300"></script>
+  <script defer src="src/audio.js?v=301"></script>
 
-  <script defer src="src/radio.js?v=300"></script>
+  <script defer src="src/radio.js?v=301"></script>
 
-  <script defer src="src/bgm.js?v=300"></script>
+  <script defer src="src/bgm.js?v=301"></script>
 
-  <script defer src="src/roadside_nature.js?v=300"></script>
+  <script defer src="src/roadside_nature.js?v=301"></script>
 
-  <script defer src="src/world_builder.js?v=300"></script>
+  <script defer src="src/world_builder.js?v=301"></script>
 
-  <script defer src="src/madhwa_mafi.js?v=300"></script>
+  <script defer src="src/madhwa_mafi.js?v=301"></script>
 
-  <script defer src="src/scorpio_displays.js?v=300"></script>
+  <script defer src="src/scorpio_displays.js?v=301"></script>
 
-  <script defer src="src/defender_displays.js?v=300"></script>
+  <script defer src="src/defender_displays.js?v=301"></script>
 
-  <script defer src="src/fortuner_displays.js?v=300"></script>
+  <script defer src="src/fortuner_displays.js?v=301"></script>
 
-  <script defer src="src/vehicle_models.js?v=300"></script>
+  <script defer src="src/vehicle_models.js?v=301"></script>
 
-  <script defer src="src/traffic.js?v=300"></script>
+  <script defer src="src/traffic.js?v=301"></script>
 
-  <script defer src="src/cinematic_camera.js?v=300"></script>
+  <script defer src="src/cinematic_camera.js?v=301"></script>
 
-  <script defer src="src/renderer.js?v=300"></script>
+  <script defer src="src/renderer.js?v=301"></script>
 
-  <script defer src="src/ui.js?v=300"></script>
+  <script defer src="src/ui.js?v=301"></script>
 
-  <script defer src="src/support_modal.js?v=300"></script>
+  <script defer src="src/support_modal.js?v=301"></script>
 
-  <script defer src="src/player_profile.js?v=300"></script>
+  <script defer src="src/player_profile.js?v=301"></script>
 
-  <script defer src="src/analytics_client.js?v=300"></script>
+  <script defer src="src/analytics_client.js?v=301"></script>
 
-  <script defer src="src/main.js?v=300"></script>
+  <script defer src="src/main.js?v=301"></script>
 
   <script>
 
@@ -394,61 +394,177 @@
 
     }
 
-    // PWA Installability & Standalone Detection
+    // PWA Installability, Platform & Standalone Detection
     let _pwaPrompt = null;
-    function _isPwaInstalled() {
+    const PWA_INSTALLED_KEY = 'bharat_pwa_installed';
+    const PWA_DISMISSED_KEY = 'bharat_pwa_dismissed';
+
+    function _isIosDevice() {
       try {
-        if (window.matchMedia && (window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches)) return true;
-        if (window.navigator && window.navigator.standalone === true) return true;
+        if (window.MSStream) return false;
+        const ua = navigator.userAgent || '';
+        if (/iphone|ipad|ipod/i.test(ua)) return true;
+        if (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1) return true;
+        if (/macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1) return true;
       } catch (_) {}
       return false;
     }
+    window._isIosDevice = _isIosDevice;
+
+    function _isAndroidDevice() {
+      try {
+        if (_isIosDevice()) return false;
+        return /android/i.test(navigator.userAgent || '');
+      } catch (_) {}
+      return false;
+    }
+
+    function _isStandalonePwa() {
+      try {
+        if (window.matchMedia && (window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches)) return true;
+        if (window.navigator && window.navigator.standalone === true) return true;
+        if (document.referrer && document.referrer.indexOf('android-app://') === 0) return true;
+      } catch (_) {}
+      return false;
+    }
+
+    function _isPwaInstalled() {
+      if (_isStandalonePwa()) return true;
+      try {
+        if (localStorage.getItem(PWA_INSTALLED_KEY) === '1') return true;
+      } catch (_) {}
+      return false;
+    }
+
+    function _isInstallDismissed() {
+      try {
+        return localStorage.getItem(PWA_DISMISSED_KEY) === '1';
+      } catch (_) {}
+      return false;
+    }
+
+    function _hideInstallCard(rememberDismiss) {
+      if (rememberDismiss) {
+        try { localStorage.setItem(PWA_DISMISSED_KEY, '1'); } catch (_) {}
+      }
+      const card = document.getElementById('bls-install-card');
+      if (!card || card.hidden) return;
+      card.classList.remove('is-visible');
+      card.classList.add('is-leaving');
+      setTimeout(() => {
+        card.hidden = true;
+        card.classList.remove('is-leaving');
+      }, 340);
+    }
+
+    function _maybeShowAndroidInstallCard() {
+      const card = document.getElementById('bls-install-card');
+      if (!card) return;
+      if (_isIosDevice() || !_isAndroidDevice() || _isPwaInstalled() || _isInstallDismissed() || !_pwaPrompt) {
+        return;
+      }
+      card.hidden = false;
+      card.classList.remove('is-leaving');
+      requestAnimationFrame(() => card.classList.add('is-visible'));
+    }
+
     function _syncInstallButtons() {
+      const ios = _isIosDevice();
+      const android = _isAndroidDevice();
       const installed = _isPwaInstalled();
       const mobHudBtn = document.getElementById('mob-install');
       const mobSetBtn = document.getElementById('mob-set-install');
       const deskSetBtn = document.getElementById('btn-desk-install');
-      if (mobHudBtn) mobHudBtn.classList.toggle('hidden', installed || !_pwaPrompt);
-      if (mobSetBtn) mobSetBtn.classList.toggle('hidden', installed);
-      if (deskSetBtn) deskSetBtn.classList.toggle('hidden', installed);
+
+      if (mobHudBtn) mobHudBtn.classList.toggle('hidden', ios || installed || !_pwaPrompt);
+      if (mobSetBtn) mobSetBtn.classList.toggle('hidden', ios || installed || !android);
+      if (deskSetBtn) deskSetBtn.classList.toggle('hidden', ios || android || installed || !_pwaPrompt);
+
+      if (ios || installed) {
+        _hideInstallCard(false);
+      } else {
+        _maybeShowAndroidInstallCard();
+      }
     }
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', _syncInstallButtons);
-    } else {
+
+    function _bindInstallCardButtons() {
+      const installBtn = document.getElementById('btn-bls-install');
+      const dismissBtn = document.getElementById('btn-bls-browser');
+      if (installBtn && !installBtn._bound) {
+        installBtn._bound = true;
+        installBtn.addEventListener('click', () => {
+          if (_isIosDevice() || _isPwaInstalled()) {
+            _hideInstallCard(false);
+            return;
+          }
+          if (_pwaPrompt) {
+            const promptEvt = _pwaPrompt;
+            promptEvt.prompt();
+            promptEvt.userChoice.then(choice => {
+              _pwaPrompt = null;
+              if (choice && choice.outcome === 'accepted') {
+                try { localStorage.setItem(PWA_INSTALLED_KEY, '1'); } catch (_) {}
+                _hideInstallCard(false);
+              } else {
+                _hideInstallCard(true);
+              }
+              _syncInstallButtons();
+            }).catch(() => {
+              _hideInstallCard(true);
+            });
+          } else {
+            _hideInstallCard(true);
+            alert('Install Bharat on Android:\nOpen your browser menu (three dots) and tap "Install app" or "Add to Home screen".');
+          }
+        });
+      }
+      if (dismissBtn && !dismissBtn._bound) {
+        dismissBtn._bound = true;
+        dismissBtn.addEventListener('click', () => {
+          _hideInstallCard(true);
+        });
+      }
       _syncInstallButtons();
     }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', _bindInstallCardButtons);
+    } else {
+      _bindInstallCardButtons();
+    }
+
     window.addEventListener('beforeinstallprompt', e => {
+      if (_isIosDevice()) return;
       e.preventDefault();
       _pwaPrompt = e;
       _syncInstallButtons();
     });
+
     window.addEventListener('appinstalled', () => {
       _pwaPrompt = null;
+      try { localStorage.setItem(PWA_INSTALLED_KEY, '1'); } catch (_) {}
+      _hideInstallCard(false);
       _syncInstallButtons();
     });
+
     window._triggerPwaInstall = () => {
-      if (_isPwaInstalled()) {
+      if (_isIosDevice() || _isPwaInstalled()) {
         _syncInstallButtons();
         return;
       }
       if (_pwaPrompt) {
         const promptEvt = _pwaPrompt;
         promptEvt.prompt();
-        promptEvt.userChoice.then((choice) => {
+        promptEvt.userChoice.then(choice => {
           _pwaPrompt = null;
           if (choice && choice.outcome === 'accepted') {
-            _syncInstallButtons();
-          } else {
-            _syncInstallButtons();
+            try { localStorage.setItem(PWA_INSTALLED_KEY, '1'); } catch (_) {}
+            _hideInstallCard(false);
           }
+          _syncInstallButtons();
         }).catch(() => {});
-      } else {
-        const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent || '');
-        if (isIos) {
-          alert('Install Bharat on iPhone/iPad:\nTap the Share button in Safari, then choose "Add to Home Screen".');
-        } else {
-          alert('Install Bharat on Android/Desktop:\nOpen your browser menu (three dots) and tap "Install app" or "Add to Home screen".');
-        }
+      } else if (_isAndroidDevice()) {
+        alert('Install Bharat on Android:\nOpen your browser menu (three dots) and tap "Install app" or "Add to Home screen".');
       }
     };
   </script>
@@ -485,7 +601,7 @@
 
   <div id="bharat-start-screen" class="bharat-launch-screen" role="dialog" aria-label="Bharat by Vishal Yadav Start Screen">
 
-    <img class="bls-bg" src="assets/ui/launch_lineup.jpg?v=300" alt="Bharat by Vishal Yadav Vehicle Lineup" decoding="async" fetchpriority="high">
+    <img class="bls-bg" src="assets/ui/launch_lineup.jpg?v=301" alt="Bharat by Vishal Yadav Vehicle Lineup" decoding="async" fetchpriority="high">
 
     <div class="bls-vignette"></div>
 
@@ -504,6 +620,19 @@
       <span class="bls-start-label">START DRIVING</span>
 
     </button>
+    <div id="bls-install-card" class="bls-install-card" role="region" aria-label="Install Bharat" hidden>
+      <div class="bls-ic-head">
+        <img class="bls-ic-icon" src="icons/icon-192.png?v=301" alt="Bharat App Icon">
+        <div class="bls-ic-copy">
+          <div class="bls-ic-title">Install Bharat</div>
+          <div class="bls-ic-sub">Get the full Indian driving experience directly on your home screen.</div>
+        </div>
+      </div>
+      <div class="bls-ic-actions">
+        <button id="btn-bls-install" class="bls-ic-btn-primary" type="button">INSTALL APP</button>
+        <button id="btn-bls-browser" class="bls-ic-btn-secondary" type="button">Continue in Browser</button>
+      </div>
+    </div>
     <div id="bls-update-pill" class="bls-update-pill state-checking" aria-live="polite" hidden>
       <span class="bls-upd-dot"></span>
       <span class="bls-upd-text">Checking for updates...</span>

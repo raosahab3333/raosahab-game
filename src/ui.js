@@ -880,6 +880,7 @@
     }
 
     const requestLandscapeSafe = () => {
+      if (global._isIosDevice && global._isIosDevice()) return;
       try {
         const ori = global.screen && global.screen.orientation;
         if (ori && typeof ori.lock === "function") {
@@ -902,9 +903,11 @@
         _launchStarted = true;
         btnBharatStart.disabled = true;
 
-        // 1. Request Fullscreen & Landscape immediately on user gesture (fail gracefully)
-        tryRequestFullscreen();
-        requestLandscapeSafe();
+        // 1. Request Fullscreen & Landscape immediately on user gesture (fail gracefully; skip on iOS)
+        if (!(global._isIosDevice && global._isIosDevice())) {
+          tryRequestFullscreen();
+          requestLandscapeSafe();
+        }
         if (ApexSim.BGM) ApexSim.BGM.unlockAutoplay();
 
         // 2. Smoothly transition Start Screen -> Loading Screen
@@ -1240,6 +1243,7 @@
       }
     }
     function tryRequestFullscreen() {
+      if (global._isIosDevice && global._isIosDevice()) return;
       const el = document.documentElement;
       const req = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen;
       if (!req) {
@@ -1261,6 +1265,7 @@
     }
     // Auto-fullscreen in landscape mobile mode
     function checkAutoFullscreen() {
+      if (global._isIosDevice && global._isIosDevice()) return;
       if (currentDeviceMode !== "mobile") return;
       const isLandscape = global.innerWidth > global.innerHeight;
       if (isLandscape && !isFullscreen()) tryRequestFullscreen();
