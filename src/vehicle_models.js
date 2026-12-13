@@ -11068,7 +11068,7 @@
     const len = spec.style.length;
 
     const bodyTiltGroup = new THREE.Group();
-    bodyTiltGroup.position.set(0, 0.450 - cgH, 0.068);
+    bodyTiltGroup.position.set(0, 0.052, 0.123);
     carRoot.add(bodyTiltGroup);
 
     const corners = [0, 1, 2, 3].map(() => ({
