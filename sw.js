@@ -1,5 +1,5 @@
 // BharatDrive / Bharat Simulator — Service Worker (Atomic versioned precache + safe auto-update)
-const APP_VERSION = "297";
+const APP_VERSION = "298";
 const CACHE = `bharatdrive-v${APP_VERSION}`;
 const PRESERVE_CACHES = new Set([CACHE, "bharatdrive-glb-v2"]);
 
@@ -9,6 +9,10 @@ const PRECACHE = [
   "./manifest.json",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
+  "./icons/icon-192-maskable.png",
+  "./icons/icon-512-maskable.png",
+  "./icons/apple-touch-icon.png",
+  `./assets/ui/launch_lineup.jpg?v=${APP_VERSION}`,
   `./styles.css?v=${APP_VERSION}`,
   `./vendor/three.min.js?v=${APP_VERSION}`,
   `./vendor/GLTFLoader.js?v=${APP_VERSION}`,
@@ -85,6 +89,7 @@ self.addEventListener("fetch", e => {
     url.includes(".mp3") ||
     url.includes(".wav") ||
     url.includes(".ogg") ||
+    url.includes(".opus") ||
     e.request.headers.has("range")
   ) {
     return;
@@ -100,7 +105,7 @@ self.addEventListener("fetch", e => {
           caches.open(CACHE).then(c => c.put("./index.html", clone)).catch(() => {});
         }
         return resp;
-      }).catch(() => caches.match("./index.html").then(r => r || caches.match("./")))
+      }).catch(() => caches.match("./index.html").then(r => r || caches.match("./")).then(r => r || new Response("<!doctype html><html><body style='background:#06090f;color:#f8fafc;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;text-align:center'><div><h2>Bharat by Vishal Yadav</h2><p>You are offline. Reconnect to load missing assets.</p></div></body></html>", { headers: { "Content-Type": "text/html" } })))
     );
     return;
   }

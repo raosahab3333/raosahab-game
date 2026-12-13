@@ -14,7 +14,7 @@
 
   <link rel="manifest" href="manifest.json">
 
-  <meta name="theme-color" content="#0a0d12">
+  <meta name="theme-color" content="#06090f">
 
   <meta name="mobile-web-app-capable" content="yes">
 
@@ -24,69 +24,69 @@
 
   <meta name="apple-mobile-web-app-title" content="BharatSim">
 
-  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 
-  <link rel="stylesheet" href="styles.css?v=297">
+  <link rel="stylesheet" href="styles.css?v=298">
 
-  <script defer src="vendor/three.min.js?v=297"></script>
+  <script defer src="vendor/three.min.js?v=298"></script>
 
-  <script defer src="vendor/GLTFLoader.js?v=297"></script>
+  <script defer src="vendor/GLTFLoader.js?v=298"></script>
 
-  <script defer src="src/asset_config.js?v=297"></script>
+  <script defer src="src/asset_config.js?v=298"></script>
 
-  <script defer src="src/math.js?v=297"></script>
+  <script defer src="src/math.js?v=298"></script>
 
-  <script defer src="src/vehicles.js?v=297"></script>
+  <script defer src="src/vehicles.js?v=298"></script>
 
-  <script defer src="src/track.js?v=297"></script>
+  <script defer src="src/track.js?v=298"></script>
 
-  <script defer src="src/toll.js?v=297"></script>
+  <script defer src="src/toll.js?v=298"></script>
 
-  <script defer src="src/tire.js?v=297"></script>
+  <script defer src="src/tire.js?v=298"></script>
 
-  <script defer src="src/drivetrain.js?v=297"></script>
+  <script defer src="src/drivetrain.js?v=298"></script>
 
-  <script defer src="src/physics.js?v=297"></script>
+  <script defer src="src/physics.js?v=298"></script>
 
-  <script defer src="src/workshop.js?v=297"></script>
+  <script defer src="src/workshop.js?v=298"></script>
 
-  <script defer src="src/audio.js?v=297"></script>
+  <script defer src="src/audio.js?v=298"></script>
 
-  <script defer src="src/radio.js?v=297"></script>
+  <script defer src="src/radio.js?v=298"></script>
 
-  <script defer src="src/bgm.js?v=297"></script>
+  <script defer src="src/bgm.js?v=298"></script>
 
-  <script defer src="src/roadside_nature.js?v=297"></script>
+  <script defer src="src/roadside_nature.js?v=298"></script>
 
-  <script defer src="src/world_builder.js?v=297"></script>
+  <script defer src="src/world_builder.js?v=298"></script>
 
-  <script defer src="src/madhwa_mafi.js?v=297"></script>
+  <script defer src="src/madhwa_mafi.js?v=298"></script>
 
-  <script defer src="src/scorpio_displays.js?v=297"></script>
+  <script defer src="src/scorpio_displays.js?v=298"></script>
 
-  <script defer src="src/defender_displays.js?v=297"></script>
+  <script defer src="src/defender_displays.js?v=298"></script>
 
-  <script defer src="src/fortuner_displays.js?v=297"></script>
+  <script defer src="src/fortuner_displays.js?v=298"></script>
 
-  <script defer src="src/vehicle_models.js?v=297"></script>
+  <script defer src="src/vehicle_models.js?v=298"></script>
 
-  <script defer src="src/traffic.js?v=297"></script>
+  <script defer src="src/traffic.js?v=298"></script>
 
-  <script defer src="src/cinematic_camera.js?v=297"></script>
+  <script defer src="src/cinematic_camera.js?v=298"></script>
 
-  <script defer src="src/renderer.js?v=297"></script>
+  <script defer src="src/renderer.js?v=298"></script>
 
-  <script defer src="src/ui.js?v=297"></script>
+  <script defer src="src/ui.js?v=298"></script>
 
-  <script defer src="src/support_modal.js?v=297"></script>
+  <script defer src="src/support_modal.js?v=298"></script>
 
-  <script defer src="src/player_profile.js?v=297"></script>
+  <script defer src="src/player_profile.js?v=298"></script>
 
-  <script defer src="src/analytics_client.js?v=297"></script>
+  <script defer src="src/analytics_client.js?v=298"></script>
 
-  <script defer src="src/main.js?v=297"></script>
+  <script defer src="src/main.js?v=298"></script>
 
   <script>
 
@@ -340,70 +340,63 @@
 
     }
 
-    // Store beforeinstallprompt - fires before DOM ready, so just store it
-
+    // PWA Installability & Standalone Detection
     let _pwaPrompt = null;
-
-    function _showInstallBtn() {
-
-      const btn = document.getElementById('mob-install');
-
-      if (btn) btn.classList.remove('hidden');
-
+    function _isPwaInstalled() {
+      try {
+        if (window.matchMedia && (window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches)) return true;
+        if (window.navigator && window.navigator.standalone === true) return true;
+      } catch (_) {}
+      return false;
     }
-
-    function _hideInstallBtn() {
-
-      const btn = document.getElementById('mob-install');
-
-      if (btn) btn.classList.add('hidden');
-
+    function _syncInstallButtons() {
+      const installed = _isPwaInstalled();
+      const mobHudBtn = document.getElementById('mob-install');
+      const mobSetBtn = document.getElementById('mob-set-install');
+      const deskSetBtn = document.getElementById('btn-desk-install');
+      if (mobHudBtn) mobHudBtn.classList.toggle('hidden', installed || !_pwaPrompt);
+      if (mobSetBtn) mobSetBtn.classList.toggle('hidden', installed);
+      if (deskSetBtn) deskSetBtn.classList.toggle('hidden', installed);
     }
-
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', _syncInstallButtons);
+    } else {
+      _syncInstallButtons();
+    }
     window.addEventListener('beforeinstallprompt', e => {
-
       e.preventDefault();
-
       _pwaPrompt = e;
-
-      // Show button once DOM is ready
-
-      if (document.readyState === 'loading') {
-
-        document.addEventListener('DOMContentLoaded', _showInstallBtn);
-
-      } else {
-
-        _showInstallBtn();
-
-      }
-
+      _syncInstallButtons();
     });
-
     window.addEventListener('appinstalled', () => {
-
       _pwaPrompt = null;
-
-      _hideInstallBtn();
-
+      _syncInstallButtons();
     });
-
     window._triggerPwaInstall = () => {
-
-      if (_pwaPrompt) {
-
-        _pwaPrompt.prompt();
-
-        _pwaPrompt.userChoice.then(() => { _pwaPrompt = null; _hideInstallBtn(); });
-
-      } else {
-
-        alert('To install on iPhone: tap Share → "Add to Home Screen"\nOn Android: tap menu → "Add to Home Screen"');
-
+      if (_isPwaInstalled()) {
+        _syncInstallButtons();
+        return;
       }
-
+      if (_pwaPrompt) {
+        const promptEvt = _pwaPrompt;
+        promptEvt.prompt();
+        promptEvt.userChoice.then((choice) => {
+          _pwaPrompt = null;
+          if (choice && choice.outcome === 'accepted') {
+            _syncInstallButtons();
+          } else {
+            _syncInstallButtons();
+          }
+        }).catch(() => {});
+      } else {
+        const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent || '');
+        if (isIos) {
+          alert('Install Bharat on iPhone/iPad:\nTap the Share button in Safari, then choose "Add to Home Screen".');
+        } else {
+          alert('Install Bharat on Android/Desktop:\nOpen your browser menu (three dots) and tap "Install app" or "Add to Home screen".');
+        }
+      }
     };
-
   </script>
 
   <style>
@@ -438,7 +431,7 @@
 
   <div id="bharat-start-screen" class="bharat-launch-screen" role="dialog" aria-label="Bharat by Vishal Yadav Start Screen">
 
-    <img class="bls-bg" src="assets/ui/launch_lineup.jpg?v=297" alt="Bharat by Vishal Yadav Vehicle Lineup" decoding="async" fetchpriority="high">
+    <img class="bls-bg" src="assets/ui/launch_lineup.jpg?v=298" alt="Bharat by Vishal Yadav Vehicle Lineup" decoding="async" fetchpriority="high">
 
     <div class="bls-vignette"></div>
 
@@ -2840,6 +2833,9 @@
           </label>
 
         </div>
+        <div id="btn-desk-install" style="margin-top:8px;">
+          <button type="button" class="mini-btn" style="width:100%;padding:8px 12px;border-color:rgba(56,189,248,0.35);color:#7dd3fc;" onclick="window._triggerPwaInstall()">INSTALL BHARAT APP</button>
+        </div>
 
 
 
@@ -3052,6 +3048,11 @@
           </div>
 
 
+
+          <div id="mob-set-install" class="mob-glass-group">
+              <button type="button" class="mob-reset-btn" style="border-color:rgba(56,189,248,0.42);background:rgba(56,189,248,0.12);color:#e0f2fe;font-weight:700;letter-spacing:0.1em;" onclick="window._triggerPwaInstall()">INSTALL BHARAT APP</button>
+            </div>
+          </div>
 
           <!-- SECTION 2: GRAPHICS -->
 
