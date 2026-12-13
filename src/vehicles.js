@@ -3374,7 +3374,7 @@
       casterTrailM: 0.032,
       maxRackForceN: 7200,
       speedSensitive: true,
-      highSpeedSteerScale: 0.34,
+      highSpeedSteerScale: 0.72,
     },
     suspension: {
       front: {

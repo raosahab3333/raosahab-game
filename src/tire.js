@@ -96,8 +96,12 @@
     const vEff = Math.max(maxContactSpeed, 0.55);
     const relaxBleed = 1 - 0.90 * staticHoldBlend;
 
-    tire.dx += (-vsx - (vEff / relX) * relaxBleed * tire.dx) * dt;
-    tire.dy += (-vsy - (vEff / relY) * relaxBleed * tire.dy) * dt;
+    const lamX = (vEff / relX) * relaxBleed;
+    const lamY = (vEff / relY) * relaxBleed;
+    const exX = Math.exp(-lamX * dt);
+    const exY = Math.exp(-lamY * dt);
+    tire.dx = tire.dx * exX + (-vsx / lamX) * (1 - exX);
+    tire.dy = tire.dy * exY + (-vsy / lamY) * (1 - exY);
 
     // Clamp contact patch deflection to physical slip bounds
     tire.dx = M.clamp(tire.dx, -relX * 1.35, relX * 1.35);
