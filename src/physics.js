@@ -268,8 +268,8 @@
       rearDiffType: spec.drivetrain.rearDiff.type,
       frontDiffType: spec.drivetrain.frontDiff.type,
       absMode: spec.electronics.absMode,
-      tcsLevel: spec.id === "hyundai_creta" ? (spec.electronics.tcsLevel || 2) : 0,
-      escMode: spec.id === "hyundai_creta" ? (spec.electronics.escMode || "on") : "off",
+      tcsLevel: (spec.id === "hyundai_creta" || spec.id === "bmw_m4") ? (spec.electronics.tcsLevel || 2) : 0,
+      escMode: (spec.id === "hyundai_creta" || spec.id === "bmw_m4") ? (spec.electronics.escMode || "on") : "off",
       // Engine
       ecuMap: "stock",
       turboBoostBar: spec.engine.turbo ? spec.engine.turbo.maxBoostBar : 0,
@@ -928,7 +928,10 @@
   function computeSteerAngles(sim, steerInput) {
     const st = sim.spec.steering;
     const maxSteer = st.maxWheelAngleDeg * M.DEG2RAD;
-    const avg = steerInput * maxSteer;
+    const speedFactor = st.speedSensitive
+      ? M.lerp(1.0, st.highSpeedSteerScale || 0.34, M.smoothstep(8.0, 55.0, M.vec3Len(sim.vel)))
+      : 1.0;
+    const avg = steerInput * maxSteer * speedFactor;
     const L = sim.spec.chassis.wheelbase;
     const Tf = sim.spec.chassis.trackFront;
     const ack = st.ackermannPct;
