@@ -28,65 +28,65 @@
 
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 
-  <link rel="stylesheet" href="styles.css?v=299">
+  <link rel="stylesheet" href="styles.css?v=300">
 
-  <script defer src="vendor/three.min.js?v=299"></script>
+  <script defer src="vendor/three.min.js?v=300"></script>
 
-  <script defer src="vendor/GLTFLoader.js?v=299"></script>
+  <script defer src="vendor/GLTFLoader.js?v=300"></script>
 
-  <script defer src="src/asset_config.js?v=299"></script>
+  <script defer src="src/asset_config.js?v=300"></script>
 
-  <script defer src="src/math.js?v=299"></script>
+  <script defer src="src/math.js?v=300"></script>
 
-  <script defer src="src/vehicles.js?v=299"></script>
+  <script defer src="src/vehicles.js?v=300"></script>
 
-  <script defer src="src/track.js?v=299"></script>
+  <script defer src="src/track.js?v=300"></script>
 
-  <script defer src="src/toll.js?v=299"></script>
+  <script defer src="src/toll.js?v=300"></script>
 
-  <script defer src="src/tire.js?v=299"></script>
+  <script defer src="src/tire.js?v=300"></script>
 
-  <script defer src="src/drivetrain.js?v=299"></script>
+  <script defer src="src/drivetrain.js?v=300"></script>
 
-  <script defer src="src/physics.js?v=299"></script>
+  <script defer src="src/physics.js?v=300"></script>
 
-  <script defer src="src/workshop.js?v=299"></script>
+  <script defer src="src/workshop.js?v=300"></script>
 
-  <script defer src="src/audio.js?v=299"></script>
+  <script defer src="src/audio.js?v=300"></script>
 
-  <script defer src="src/radio.js?v=299"></script>
+  <script defer src="src/radio.js?v=300"></script>
 
-  <script defer src="src/bgm.js?v=299"></script>
+  <script defer src="src/bgm.js?v=300"></script>
 
-  <script defer src="src/roadside_nature.js?v=299"></script>
+  <script defer src="src/roadside_nature.js?v=300"></script>
 
-  <script defer src="src/world_builder.js?v=299"></script>
+  <script defer src="src/world_builder.js?v=300"></script>
 
-  <script defer src="src/madhwa_mafi.js?v=299"></script>
+  <script defer src="src/madhwa_mafi.js?v=300"></script>
 
-  <script defer src="src/scorpio_displays.js?v=299"></script>
+  <script defer src="src/scorpio_displays.js?v=300"></script>
 
-  <script defer src="src/defender_displays.js?v=299"></script>
+  <script defer src="src/defender_displays.js?v=300"></script>
 
-  <script defer src="src/fortuner_displays.js?v=299"></script>
+  <script defer src="src/fortuner_displays.js?v=300"></script>
 
-  <script defer src="src/vehicle_models.js?v=299"></script>
+  <script defer src="src/vehicle_models.js?v=300"></script>
 
-  <script defer src="src/traffic.js?v=299"></script>
+  <script defer src="src/traffic.js?v=300"></script>
 
-  <script defer src="src/cinematic_camera.js?v=299"></script>
+  <script defer src="src/cinematic_camera.js?v=300"></script>
 
-  <script defer src="src/renderer.js?v=299"></script>
+  <script defer src="src/renderer.js?v=300"></script>
 
-  <script defer src="src/ui.js?v=299"></script>
+  <script defer src="src/ui.js?v=300"></script>
 
-  <script defer src="src/support_modal.js?v=299"></script>
+  <script defer src="src/support_modal.js?v=300"></script>
 
-  <script defer src="src/player_profile.js?v=299"></script>
+  <script defer src="src/player_profile.js?v=300"></script>
 
-  <script defer src="src/analytics_client.js?v=299"></script>
+  <script defer src="src/analytics_client.js?v=300"></script>
 
-  <script defer src="src/main.js?v=299"></script>
+  <script defer src="src/main.js?v=300"></script>
 
   <script>
 
@@ -107,6 +107,42 @@
         let _safePollTimer = null;
 
         let _lastUpdateCheck = 0;
+    let _launchUpdTimer = 0;
+    let _launchUpdState = 'hidden';
+    function setLaunchUpdateState(mode) {
+      if (mode === 'uptodate' && _launchUpdState === 'uptodate') return;
+      const pill = document.getElementById('bls-update-pill');
+      if (!pill) return;
+      clearTimeout(_launchUpdTimer);
+      _launchUpdState = mode;
+      pill.classList.remove('is-fading', 'state-checking', 'state-updating', 'state-uptodate');
+      if (mode === 'hidden') {
+        pill.hidden = true;
+        return;
+      }
+      pill.hidden = false;
+      const txt = pill.querySelector('.bls-upd-text');
+      if (mode === 'checking') {
+        pill.classList.add('state-checking');
+        if (txt) txt.textContent = 'Checking for updates...';
+        _launchUpdTimer = setTimeout(() => {
+          if (_launchUpdState === 'checking') setLaunchUpdateState('hidden');
+        }, 8000);
+      } else if (mode === 'updating') {
+        pill.classList.add('state-updating');
+        if (txt) txt.textContent = 'Updating Bharat...';
+      } else if (mode === 'uptodate') {
+        pill.classList.add('state-uptodate');
+        if (txt) txt.textContent = "You're up to date";
+        _launchUpdTimer = setTimeout(() => {
+          pill.classList.add('is-fading');
+          _launchUpdTimer = setTimeout(() => {
+            pill.hidden = true;
+            pill.classList.remove('is-fading');
+          }, 320);
+        }, 2200);
+      }
+    }
 
 
 
@@ -190,7 +226,7 @@
 
           if (!canAutoReload()) return;
 
-          showUpdateToast(true);
+          setLaunchUpdateState('updating'); showUpdateToast(true);
 
           worker.postMessage({ type: 'SKIP_WAITING' });
 
@@ -272,7 +308,7 @@
 
           try { sessionStorage.setItem('sw_last_reload', String(Date.now())); } catch {}
 
-          showUpdateToast(true);
+          setLaunchUpdateState('updating'); showUpdateToast(true);
 
           window.location.reload();
 
@@ -280,35 +316,53 @@
 
 
 
+        if (navigator.onLine !== false) setLaunchUpdateState('checking');
         navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(reg => {
+          let hasUpdate = !!(reg.waiting && navigator.serviceWorker.controller);
 
-          if (navigator.onLine !== false) reg.update().catch(() => {});
-
-          if (reg.waiting && navigator.serviceWorker.controller) {
-
-            handleWaitingWorker(reg.waiting);
-
+          function watchWorker(nw, isGenuineUpdate) {
+            if (!nw) return;
+            if (isGenuineUpdate) {
+              hasUpdate = true;
+              setLaunchUpdateState('updating');
+            }
+            nw.addEventListener('statechange', () => {
+              if (nw.state === 'installed') {
+                if (navigator.serviceWorker.controller) {
+                  hasUpdate = true;
+                  setLaunchUpdateState('updating');
+                  handleWaitingWorker(nw);
+                } else {
+                  setLaunchUpdateState('uptodate');
+                }
+              } else if (nw.state === 'redundant' && !reg.waiting && !reg.installing && !hasUpdate) {
+                setLaunchUpdateState('uptodate');
+              }
+            });
           }
 
-
+          if (hasUpdate) {
+            setLaunchUpdateState('updating');
+            handleWaitingWorker(reg.waiting);
+          } else if (reg.installing) {
+            watchWorker(reg.installing, !!navigator.serviceWorker.controller);
+          }
 
           reg.addEventListener('updatefound', () => {
-
-            const nw = reg.installing;
-
-            if (!nw) return;
-
-            nw.addEventListener('statechange', () => {
-
-              if (nw.state === 'installed' && navigator.serviceWorker.controller) {
-
-                handleWaitingWorker(nw);
-
-              }
-
-            });
-
+            watchWorker(reg.installing, !!navigator.serviceWorker.controller);
           });
+
+          if (navigator.onLine !== false) {
+            reg.update().then(() => {
+              if (!reg.installing && !reg.waiting && !hasUpdate) {
+                setLaunchUpdateState('uptodate');
+              }
+            }).catch(() => {
+              if (!hasUpdate) setLaunchUpdateState('hidden');
+            });
+          } else {
+            setLaunchUpdateState('hidden');
+          }
 
 
 
@@ -431,7 +485,7 @@
 
   <div id="bharat-start-screen" class="bharat-launch-screen" role="dialog" aria-label="Bharat by Vishal Yadav Start Screen">
 
-    <img class="bls-bg" src="assets/ui/launch_lineup.jpg?v=299" alt="Bharat by Vishal Yadav Vehicle Lineup" decoding="async" fetchpriority="high">
+    <img class="bls-bg" src="assets/ui/launch_lineup.jpg?v=300" alt="Bharat by Vishal Yadav Vehicle Lineup" decoding="async" fetchpriority="high">
 
     <div class="bls-vignette"></div>
 
@@ -450,6 +504,11 @@
       <span class="bls-start-label">START DRIVING</span>
 
     </button>
+    <div id="bls-update-pill" class="bls-update-pill state-checking" aria-live="polite" hidden>
+      <span class="bls-upd-dot"></span>
+      <span class="bls-upd-text">Checking for updates...</span>
+      <span class="bls-upd-bar"><span></span></span>
+    </div>
 
   </div>
 
