@@ -396,6 +396,18 @@
     };
   }
 
+  const NON_WINDOW_GLASS_RE = /headlight|head_light|headlamp|taillight|tail_light|taillamp|brakelight|brake_light|reversinglight|reverse|indicator|blinker|turn|drl|fog|lamp|extralight|mirror|orvm|irvm|screen|cluster|dial|speedo|logo|badge|emblem|hl_glass|tl_glass|fglass|gls/i;
+  function isNonWindowGlassTarget(obj, pName, nName) {
+    if (pName && NON_WINDOW_GLASS_RE.test(pName)) return true;
+    if (nName && NON_WINDOW_GLASS_RE.test(nName)) return true;
+    let cur = obj;
+    for (let d = 0; d < 6 && cur; d++) {
+      if (cur.name && NON_WINDOW_GLASS_RE.test(cur.name)) return true;
+      cur = cur.parent;
+    }
+    return false;
+  }
+
   function applyCustomizationToParts(parts, setup, sim) {
     if (!parts || !parts.custom || !setup) return;
     const c = parts.custom;
@@ -1399,7 +1411,13 @@
               obj.material.metalness = 0.35;
               obj.material.roughness = 0.45;
             } else if (matName === "glass" || matName === "glass.001" || matName === "glass.002") {
-              obj.material = nm.includes("scorpion_screen_glass") ? screenGlassMat : clearGlassMat;
+              if (nm.includes("scorpion_screen_glass")) {
+                obj.material = screenGlassMat;
+              } else if (isNonWindowGlassTarget(obj, nm, nm)) {
+                const lm = obj.material.clone(); lm.transparent = true; lm.depthWrite = false; obj.material = lm;
+              } else {
+                obj.material = clearGlassMat;
+              }
               obj.userData.baseGlassOpacity = obj.material.opacity;
               obj.castShadow = false;
               glassMeshes.push(obj);
@@ -2238,6 +2256,11 @@
             } else if (mName === "2020chrome" || mName === "2020chrome_bump" || mName === "2020silver") {
               cloned.material = chromeTrimMat;
             } else if (mName === "2020glass" || mName === "2020d_glass") {
+              if (isNonWindowGlassTarget(obj, obj.name, mName)) {
+                const lm = obj.material.clone(); lm.transparent = true; lm.depthWrite = false; cloned.material = lm;
+                carRoot.add(cloned);
+                return;
+              }
               cloned.material = clearGlassMat;
               cloned.userData.baseGlassOpacity = clearGlassMat.opacity;
               glassMeshes.push(cloned);
@@ -3230,6 +3253,10 @@
             } else if (mName === "rim" || mName.startsWith("rim.")) {
               obj.material = rimBlackMat;
             } else if (mName.startsWith("glass")) {
+              if (isNonWindowGlassTarget(obj, obj.name, mName)) {
+                const lm = obj.material.clone(); lm.transparent = true; lm.depthWrite = false; obj.material = lm;
+                return;
+              }
               obj.material = clearGlassMat;
               obj.userData.baseGlassOpacity = clearGlassMat.opacity;
               glassMeshes.push(obj);
@@ -5320,7 +5347,7 @@
               return stealthMat;
             }
             if (mName === "vehicle_vehglass") {
-              if (nName === "drl-glass" || nName === "braklightglass" || nName === "android_glass" || nName === "fglass" || pName.startsWith("headlight") || (nName === "glass" && !pName.startsWith("door_"))) {
+              if (nName === "drl-glass" || nName === "braklightglass" || nName === "android_glass" || nName === "fglass" || pName.startsWith("headlight") || isNonWindowGlassTarget(obj, pName, nName) || (nName === "glass" && !pName.startsWith("door_"))) {
                 return lensGlassMat;
               }
               return clearGlassMat;
@@ -5930,7 +5957,7 @@
               return origMat;
             }
             if (mName === "vehicle_vehglass") {
-              if (nName === "gls" || (nName === "glass" && pName !== "glass")) {
+              if (nName === "gls" || isNonWindowGlassTarget(obj, pName, nName) || (nName === "glass" && pName !== "glass")) {
                 return lensGlassMat;
               }
               return clearGlassMat;
@@ -6564,7 +6591,7 @@
               return origMat;
             }
             if (mName === "vehicle_vehglass") {
-              if (samplerDiff === "red") return lensGlassMat;
+              if (samplerDiff === "red" || isNonWindowGlassTarget(obj, pName, nName)) return lensGlassMat;
               return clearGlassMat;
             }
             if (mName === "vehicle_licenseplate") return trimBlackMat;
@@ -7125,7 +7152,7 @@
               return origMat;
             }
             if (mName === "vehicle_vehglass") {
-              if (samplerDiff === "darkredglass" || samplerDiff === "red") return lensGlassMat;
+              if (samplerDiff === "darkredglass" || samplerDiff === "red" || isNonWindowGlassTarget(obj, pName, nName)) return lensGlassMat;
               return clearGlassMat;
             }
             if (mName === "vehicle_licenseplate") return trimBlackMat;
@@ -7841,7 +7868,7 @@
 
             if (mName === "vehicle_paint1") return stealthMat;
             if (mName === "vehicle_vehglass") {
-              if (samplerDiff === "glass_red" || samplerDiff === "darkredglass" || samplerDiff === "red") return lensGlassMat;
+              if (samplerDiff === "glass_red" || samplerDiff === "darkredglass" || samplerDiff === "red" || isNonWindowGlassTarget(obj, pName, nName)) return lensGlassMat;
               return clearGlassMat;
             }
             if (mName === "vehicle_lightsemissive") {
@@ -9130,7 +9157,8 @@
             const mName = (m.name || "").toLowerCase();
             if (mName === "vehicle_paint1") return bodyPaintMat;
             if (mName === "vehicle_vehglass" || mName === "vehicle_vehglass_inner") {
-              const g = (pName === "windscreen" || pName.startsWith("window_")) ? glassFrontMat : glassExtMat;
+              const isWin = !isNonWindowGlassTarget(obj, pName, obj.name) && (pName.startsWith("windscreen") || pName.startsWith("window_") || pName.startsWith("door_") || pName === "boot" || pName === "tailgate");
+              const g = isWin ? glassFrontMat : glassExtMat;
               glassMeshes.push(obj);
               return g;
             }
@@ -9316,8 +9344,8 @@
           parts.custom = {
             paintMat: bodyPaintMat,
             stealthMat: bodyPaintMat,
-            clearGlassMat: glassExtMat,
-            glassMats: [glassExtMat, glassFrontMat],
+            clearGlassMat: glassFrontMat,
+            glassMats: [glassFrontMat],
             envReflectiveMats: [bodyPaintMat, glassExtMat, glassFrontMat],
             interiorMats: [],
             clusterMat,
@@ -9719,7 +9747,8 @@
             const gb = obj.geometry.boundingBox;
             if (gb && gb.min.x > 0.608 && gb.max.z < 0.125) return hideMat;
           }
-          const g = (pName === "windscreen" || pName.startsWith("window_") || pName.startsWith("door_")) ? glassFrontMat : glassExtMat;
+          const isWin = !isNonWindowGlassTarget(obj, pName, obj.name) && (pName.startsWith("windscreen") || pName.startsWith("window_") || pName.startsWith("door_") || pName === "boot" || pName === "tailgate");
+          const g = isWin ? glassFrontMat : glassExtMat;
           obj.renderOrder = 4;
           glassMeshes.push(obj);
           return g;
@@ -9755,8 +9784,8 @@
       parts.custom = {
         paintMat: bodyPaintMat,
         stealthMat: bodyPaintMat,
-        clearGlassMat: glassExtMat,
-        glassMats: [glassExtMat, glassFrontMat],
+        clearGlassMat: glassFrontMat,
+        glassMats: [glassFrontMat],
         envReflectiveMats: [bodyPaintMat, glassExtMat, glassFrontMat],
         interiorMats,
       };
@@ -10396,7 +10425,8 @@
               return dm;
             }
             if (mName === "vehicle_vehglass" || mName === "vehicle_vehglass_inner") {
-              const g = (pName === "windscreen" || pName.startsWith("window_") || pName.startsWith("door_")) ? glassFrontMat : glassExtMat;
+              const isWin = !isNonWindowGlassTarget(obj, pName, obj.name) && (pName.startsWith("windscreen") || pName.startsWith("window_") || pName.startsWith("door_") || pName === "boot" || pName === "tailgate");
+          const g = isWin ? glassFrontMat : glassExtMat;
               obj.renderOrder = 4;
               glassMeshes.push(obj);
               return g;
@@ -10463,8 +10493,8 @@
           parts.custom = {
             paintMat: bodyPaintMat,
             stealthMat: bodyPaintMat,
-            clearGlassMat: glassExtMat,
-            glassMats: [glassExtMat, glassFrontMat],
+            clearGlassMat: glassFrontMat,
+            glassMats: [glassFrontMat],
             envReflectiveMats: [bodyPaintMat, glassExtMat, glassFrontMat],
             interiorMats,
           };
