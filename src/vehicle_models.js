@@ -396,7 +396,7 @@
     };
   }
 
-  const NON_WINDOW_GLASS_RE = /headlight|head_light|headlamp|taillight|tail_light|taillamp|brakelight|brake_light|reversinglight|reverse|indicator|blinker|turn|drl|fog|lamp|extralight|mirror|orvm|irvm|screen|cluster|dial|speedo|logo|badge|emblem|hl_glass|tl_glass|fglass|gls/i;
+  const NON_WINDOW_GLASS_RE = /headlight|head_light|headlamp|taillight|tail_light|taillamp|brakelight|brake_light|reversinglight|reverse|indicator|blinker|turn|drl|fog|lamp|extralight|mirror|orvm|irvm|scorpion_screen|infotainment|cluster|dial|speedo|logo|badge|emblem|hl_glass|tl_glass|fglass|gls|android_glass|braklightglass/i;
   function isNonWindowGlassTarget(obj, pName, nName) {
     if (pName && NON_WINDOW_GLASS_RE.test(pName)) return true;
     if (nName && NON_WINDOW_GLASS_RE.test(nName)) return true;
@@ -485,11 +485,11 @@
       : (c.clearGlassMat ? [c.clearGlassMat] : []);
     if (glassList.length && (setup.windowTint !== undefined || setup.windowTintPreset)) {
       const presetMap = {
-        clear:  { op: 0.16, hex: 0xdbeafe },
-        light:  { op: 0.36, hex: 0x162230 },
-        medium: { op: 0.56, hex: 0x0e1722 },
-        dark:   { op: 0.78, hex: 0x090e16 },
-        limo:   { op: 0.94, hex: 0x05070b },
+        clear:  { op: 0.16, hex: 0xe2e8f0 },
+        light:  { op: 0.34, hex: 0x1e293b },
+        medium: { op: 0.54, hex: 0x111827 },
+        dark:   { op: 0.76, hex: 0x090d14 },
+        limo:   { op: 0.92, hex: 0x05070b },
       };
       const pInfo = setup.windowTintPreset ? presetMap[setup.windowTintPreset] : null;
       for (const gm of glassList) {
@@ -5347,7 +5347,7 @@
               return stealthMat;
             }
             if (mName === "vehicle_vehglass") {
-              if (nName === "drl-glass" || nName === "braklightglass" || nName === "android_glass" || nName === "fglass" || pName.startsWith("headlight") || isNonWindowGlassTarget(obj, pName, nName) || (nName === "glass" && !pName.startsWith("door_"))) {
+              if (nName === "drl-glass" || nName === "braklightglass" || nName.startsWith("android_glass") || nName === "fglass" || pName.startsWith("headlight") || isNonWindowGlassTarget(obj, pName, nName)) {
                 return lensGlassMat;
               }
               return clearGlassMat;
@@ -5957,7 +5957,7 @@
               return origMat;
             }
             if (mName === "vehicle_vehglass") {
-              if (nName === "gls" || isNonWindowGlassTarget(obj, pName, nName) || (nName === "glass" && pName !== "glass")) {
+              if (nName === "gls" || isNonWindowGlassTarget(obj, pName, nName)) {
                 return lensGlassMat;
               }
               return clearGlassMat;
@@ -6591,7 +6591,12 @@
               return origMat;
             }
             if (mName === "vehicle_vehglass") {
-              if (samplerDiff === "red" || isNonWindowGlassTarget(obj, pName, nName)) return lensGlassMat;
+              const isWin = !isNonWindowGlassTarget(obj, pName, nName) && (pName.startsWith("windscreen") || nName.startsWith("windscreen") || pName.startsWith("window") || nName.startsWith("window") || pName.startsWith("door_") || pName === "misc_glass" || pName === "boot");
+              if (isWin) return clearGlassMat;
+              if (samplerDiff === "red") return lensGlassMat;
+              if (isNonWindowGlassTarget(obj, pName, nName)) {
+                const cm = origMat.clone(); cm.color.setHex(0xdbeafe); cm.transparent = true; cm.opacity = 0.24; cm.depthWrite = false; return cm;
+              }
               return clearGlassMat;
             }
             if (mName === "vehicle_licenseplate") return trimBlackMat;
@@ -7152,7 +7157,12 @@
               return origMat;
             }
             if (mName === "vehicle_vehglass") {
-              if (samplerDiff === "darkredglass" || samplerDiff === "red" || isNonWindowGlassTarget(obj, pName, nName)) return lensGlassMat;
+              const isWin = !isNonWindowGlassTarget(obj, pName, nName) && (pName.startsWith("windscreen") || nName.startsWith("windscreen") || pName.startsWith("window") || nName.startsWith("window") || pName.startsWith("door_") || pName === "boot" || pName === "misc_a" || pName === "misc_b");
+              if (isWin) return clearGlassMat;
+              if (samplerDiff === "darkredglass" || samplerDiff === "red") return lensGlassMat;
+              if (isNonWindowGlassTarget(obj, pName, nName)) {
+                const cm = origMat.clone(); cm.color.setHex(0xdbeafe); cm.transparent = true; cm.opacity = 0.24; cm.depthWrite = false; return cm;
+              }
               return clearGlassMat;
             }
             if (mName === "vehicle_licenseplate") return trimBlackMat;
@@ -7799,7 +7809,7 @@
             clearcoatRoughness: 0.05,
             envMap: envTex,
             envMapIntensity: 1.35,
-            side: THREE.FrontSide,
+            side: THREE.DoubleSide,
           });
           stealthMat.userData.scorpioS11BlackTuning = true;
 
@@ -7868,7 +7878,12 @@
 
             if (mName === "vehicle_paint1") return stealthMat;
             if (mName === "vehicle_vehglass") {
-              if (samplerDiff === "glass_red" || samplerDiff === "darkredglass" || samplerDiff === "red" || isNonWindowGlassTarget(obj, pName, nName)) return lensGlassMat;
+              const isWin = !isNonWindowGlassTarget(obj, pName, parentDoorName) && (pName.startsWith("windscreen") || pName.startsWith("window") || pName.startsWith("door_") || pName === "boot" || pName === "gla");
+              if (isWin) return clearGlassMat;
+              if (samplerDiff === "glass_red" || samplerDiff === "darkredglass" || samplerDiff === "red") return lensGlassMat;
+              if (isNonWindowGlassTarget(obj, pName, parentDoorName)) {
+                const cm = origMat.clone(); cm.color.setHex(0xdbeafe); cm.transparent = true; cm.opacity = 0.24; cm.depthWrite = false; return cm;
+              }
               return clearGlassMat;
             }
             if (mName === "vehicle_lightsemissive") {
