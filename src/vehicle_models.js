@@ -8576,6 +8576,7 @@
             envMapIntensity: 1.35,
             side: THREE.DoubleSide,
           });
+          bodyPaintMat.userData = { scorpioS11DeepGlossBlack: true };
 
           // 2023+ Royal Enfield Bullet 350 analogue+digital instrument cluster mapped to exact GLB dials UVs (flipY=false)
           const dialCanvas = document.createElement("canvas");
@@ -10578,6 +10579,7 @@
             envMapIntensity: 1.35,
             side: THREE.DoubleSide,
           });
+          bodyPaintMat.userData = { scorpioS11DeepGlossBlack: true };
           const trimMat = new THREE.MeshStandardMaterial({
             color: 0x161a20, metalness: 0.18, roughness: 0.58, envMap: envTex, envMapIntensity: 0.6, side: THREE.DoubleSide,
           });
@@ -10692,7 +10694,7 @@
           parts.bodyPaintMat = bodyPaintMat;
           parts.custom = {
             paintMat: bodyPaintMat,
-            stealthMat: trimMat,
+            stealthMat: bodyPaintMat,
             envReflectiveMats: [bodyPaintMat],
             interiorMats,
           };
