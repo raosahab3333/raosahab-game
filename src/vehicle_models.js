@@ -11058,6 +11058,426 @@
     return parts;
   }
 
+  function buildBmwM4Model(carRoot, spec, assets, onReady) {
+    const buildGen = _buildGeneration;
+    const L = spec.chassis.wheelbase;
+    const wf = spec.chassis.frontWeightBias;
+    const a = L * (1 - wf);
+    const b = L * wf;
+    const cgH = spec.chassis.cgHeight;
+    const len = spec.style.length;
+
+    const bodyTiltGroup = new THREE.Group();
+    bodyTiltGroup.position.set(0, 0.450 - cgH, 0.068);
+    carRoot.add(bodyTiltGroup);
+
+    const corners = [0, 1, 2, 3].map(() => ({
+      hubGroup: new THREE.Group(),
+      knuckleYaw: new THREE.Group(),
+      knuckleCamber: new THREE.Group(),
+      spinGroup: new THREE.Group(),
+      rotorMat: new THREE.MeshStandardMaterial({ color: 0x565e69 }),
+    }));
+    const tf = spec.chassis.trackFront * 0.5;
+    const tr = spec.chassis.trackRear * 0.5;
+    const cornerPos = [
+      { x: -tf, y: spec.tires.front.radiusM - cgH, z: -b },
+      { x:  tf, y: spec.tires.front.radiusM - cgH, z: -b },
+      { x: -tr, y: spec.tires.rear.radiusM - cgH,  z:  a },
+      { x:  tr, y: spec.tires.rear.radiusM - cgH,  z:  a },
+    ];
+    for (let i = 0; i < 4; i++) {
+      corners[i].hubGroup.position.set(cornerPos[i].x, cornerPos[i].y, cornerPos[i].z);
+      corners[i].hubGroup.add(corners[i].knuckleYaw);
+      corners[i].knuckleYaw.add(corners[i].knuckleCamber);
+      corners[i].knuckleCamber.add(corners[i].spinGroup);
+      carRoot.add(corners[i].hubGroup);
+    }
+
+    const attachments = createAttachmentGroup(cgH);
+    carRoot.add(attachments.group);
+
+    const shadowProxyGrp = new THREE.Group();
+    const shadowProxyMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+    const proxyHull = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.52, len * 0.86), shadowProxyMat);
+    proxyHull.position.set(0, 0.62 - cgH, 0.0);
+    proxyHull.castShadow = true;
+    shadowProxyGrp.add(proxyHull);
+    carRoot.add(shadowProxyGrp);
+
+    const aoShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.35, len + 0.55),
+      new THREE.MeshBasicMaterial({ map: assets && assets.aoBlobTex ? assets.aoBlobTex : null, transparent: true, opacity: 0.78, depthWrite: false })
+    );
+    aoShadow.rotation.x = -Math.PI / 2;
+    aoShadow.position.set(0, 0.025 - cgH, 0.0);
+    aoShadow.visible = false;
+    carRoot.add(aoShadow);
+
+    const mechFrameGroup = new THREE.Group();
+    mechFrameGroup.visible = false;
+    carRoot.add(mechFrameGroup);
+
+    const wireOverlay = new THREE.Group();
+    wireOverlay.visible = false;
+    carRoot.add(wireOverlay);
+
+    const shellMeshes = [], glassMeshes = [], interiorMeshes = [];
+    const headMats = [], drlMats = [], brakeMats = [], tailMats = [], revMats = [], indLeftMats = [], indRightMats = [];
+
+    let _readyPromise = null;
+    const parts = {
+      bodyTiltGroup,
+      corners,
+      baseWheelRadius: spec.tires.front.radiusM,
+      specWidthMm: Math.round((spec.tires.front.widthM || 0.275) * 1000),
+      shellMeshes,
+      glassMeshes,
+      interiorMeshes,
+      shadowProxyGrp,
+      aoShadow,
+      mechFrameGroup,
+      wireOverlay,
+      attachments,
+      headLightMat: headMats,
+      drlMat: drlMats,
+      brakeLightMat: brakeMats,
+      tailLightMat: tailMats,
+      reverseLightMat: revMats,
+      indLeftMat: indLeftMats,
+      indRightMat: indRightMats,
+      steeringWheel: null,
+      steeringAxis: "z",
+      steeringDir: -1,
+      gearStickGroup: new THREE.Group(),
+      bodyPaintMat: null,
+      readyPromise: () => _readyPromise,
+      custom: {},
+    };
+
+    const loader = new THREE.GLTFLoader();
+    setModelLoadStatus("Loading BMW M4 CSL 3D model: 0%", 2);
+    _readyPromise = new Promise((resolve, reject) => {
+      loadGlbResilient(
+        loader,
+        "assets/vehicles/bmw_m4.glb",
+        "BMW M4 CSL",
+        22177240,
+        (gltf) => {
+          setModelLoadStatus(null);
+          if (buildGen !== _buildGeneration) { resolve(parts); return; }
+          const rawScene = gltf.scene;
+          bodyTiltGroup.add(rawScene);
+          carRoot.updateMatrixWorld(true);
+
+          const findExact = (name) => {
+            let found = null;
+            rawScene.traverse((o) => {
+              if (!found && (o.name || "").toLowerCase() === name.toLowerCase()) found = o;
+            });
+            return found;
+          };
+
+          const wLF = findExact("wheel_lf_wheel");
+          const wRF = findExact("wheel_rf_wheel");
+          const wLR = findExact("wheel_lr_wheel");
+          const wRR = findExact("wheel_rr_wheel");
+          const steerNode = findExact("steeringwheel");
+
+          const wheelSet = new Set();
+          for (const wn of [wLF, wRF, wLR, wRR]) {
+            if (wn) wn.traverse((o) => wheelSet.add(o));
+          }
+
+          const envTex = assets && assets.envTex ? assets.envTex : null;
+          const bodyPaintMat = new THREE.MeshPhysicalMaterial({
+            color: new THREE.Color(spec.color || "#f8fafc"),
+            metalness: 0.24,
+            roughness: 0.14,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.04,
+            envMap: envTex,
+            envMapIntensity: 1.45,
+            side: THREE.DoubleSide,
+          });
+          bodyPaintMat.userData = { scorpioS11DeepGlossBlack: true };
+
+          const glassFrontMat = new THREE.MeshPhysicalMaterial({
+            color: 0x162230,
+            metalness: 0.04,
+            roughness: 0.06,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.04,
+            transparent: true,
+            opacity: 0.34,
+            depthWrite: false,
+            envMap: envTex,
+            envMapIntensity: 1.35,
+            side: THREE.DoubleSide,
+          });
+          const glassExtMat = new THREE.MeshPhysicalMaterial({
+            color: 0xdbeafe,
+            metalness: 0.06,
+            roughness: 0.04,
+            clearcoat: 1.0,
+            transparent: true,
+            opacity: 0.22,
+            depthWrite: false,
+            envMap: envTex,
+            envMapIntensity: 1.5,
+            side: THREE.FrontSide,
+          });
+          const tailGlassMat = new THREE.MeshPhysicalMaterial({
+            color: 0x7f1d1d,
+            metalness: 0.10,
+            roughness: 0.08,
+            clearcoat: 1.0,
+            transparent: true,
+            opacity: 0.52,
+            depthWrite: false,
+            envMap: envTex,
+            envMapIntensity: 1.5,
+            side: THREE.FrontSide,
+          });
+          const drlLedMat = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            emissive: new THREE.Color(0xf8fafc),
+            emissiveIntensity: 2.8,
+            roughness: 0.14,
+            metalness: 0.05,
+            toneMapped: false,
+            side: THREE.DoubleSide,
+          });
+          const hideMat = new THREE.MeshBasicMaterial({ visible: false });
+
+          const makeLightClone = (origMat, hex, baseHex) => {
+            const cm = origMat.clone();
+            cm.vertexColors = false;
+            if (cm.map) cm.emissiveMap = cm.map;
+            if (baseHex !== undefined) cm.color.setHex(baseHex);
+            cm.emissive = new THREE.Color(hex);
+            cm.emissiveIntensity = 0;
+            cm.roughness = 0.16;
+            cm.metalness = 0.20;
+            cm.side = THREE.DoubleSide;
+            return cm;
+          };
+
+          const handleMat = (obj, m, pName) => {
+            const mName = (m.name || "").toLowerCase();
+            const sd = (m.userData && m.userData.samplers && m.userData.samplers.DiffuseSampler || "").toLowerCase();
+            if (mName === "vehicle_paint1") return bodyPaintMat;
+            if (mName === "vehicle_licenseplate") return hideMat;
+            if (mName === "vehicle_dash_emissive") {
+              const dm = m.clone();
+              dm.vertexColors = false;
+              dm.color.setHex(0xffffff);
+              dm.emissive = new THREE.Color(0xffffff);
+              if (dm.map) dm.emissiveMap = dm.map;
+              dm.emissiveIntensity = 0.55;
+              dm.roughness = 0.35;
+              dm.metalness = 0.05;
+              dm.side = THREE.DoubleSide;
+              dm.needsUpdate = true;
+              return dm;
+            }
+            if (mName === "vehicle_vehglass" || mName === "vehicle_vehglass_inner") {
+              const isWindow = pName === "windscreen" || pName === "windscreen_r" || pName.startsWith("window_");
+              if (isWindow) {
+                obj.renderOrder = 4;
+                parts.glassMeshes.push(obj);
+                return glassFrontMat;
+              }
+              obj.renderOrder = 4;
+              return sd === "bwglssr" ? tailGlassMat : glassExtMat;
+            }
+            if (mName === "vehicle_lightsemissive") {
+              if (pName === "extralight_1" || pName === "extralight_2") {
+                if (!drlMats.includes(drlLedMat)) drlMats.push(drlLedMat);
+                return drlLedMat;
+              }
+              if (pName === "glass" && obj.geometry) {
+                if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+                const bb = obj.geometry.boundingBox;
+                if (bb && bb.max.z < -1.8 && sd === "light_d") {
+                  if (!drlMats.includes(drlLedMat)) drlMats.push(drlLedMat);
+                  return drlLedMat;
+                }
+              }
+              if (pName.startsWith("headlight")) {
+                const lm = makeLightClone(m, 0xfff4d6); headMats.push(lm); return lm;
+              }
+              if (pName.startsWith("brakelight")) {
+                const lm = makeLightClone(m, 0xe60000, 0x990c12); brakeMats.push(lm); return lm;
+              }
+              if (pName.startsWith("taillight")) {
+                const lm = makeLightClone(m, 0xe60000, 0x990c12); tailMats.push(lm); brakeMats.push(lm); return lm;
+              }
+              if (pName.startsWith("reversinglight")) {
+                const lm = makeLightClone(m, 0xffffff, 0xcbd5e1); revMats.push(lm); return lm;
+              }
+              if (pName.startsWith("indicator_l")) {
+                const lm = makeLightClone(m, 0xff9800, 0xb45309); indLeftMats.push(lm); return lm;
+              }
+              if (pName.startsWith("indicator_r")) {
+                const lm = makeLightClone(m, 0xff9800, 0xb45309); indRightMats.push(lm); return lm;
+              }
+            }
+            if (m.roughness !== undefined) {
+              m.vertexColors = false;
+              if (envTex) { m.envMap = envTex; m.envMapIntensity = 0.85; }
+              m.side = THREE.DoubleSide;
+              m.needsUpdate = true;
+            }
+            return m;
+          };
+
+          parts.bodyPaintMat = bodyPaintMat;
+          parts.custom = {
+            paintMat: bodyPaintMat,
+            stealthMat: bodyPaintMat,
+            clearGlassMat: glassFrontMat,
+            glassMats: [glassFrontMat],
+            envReflectiveMats: [bodyPaintMat, glassFrontMat, glassExtMat],
+            interiorMats: [],
+          };
+
+          rawScene.traverse((obj) => {
+            if (wheelSet.has(obj)) {
+              if (!obj.isMesh || !obj.material) return;
+              obj.castShadow = false;
+              obj.receiveShadow = false;
+              if (Array.isArray(obj.material)) obj.material = obj.material.map((m) => handleMat(obj, m, "wheel"));
+              else obj.material = handleMat(obj, obj.material, "wheel");
+              return;
+            }
+            const nm = (obj.name || "").toLowerCase();
+            if (nm.startsWith("phys_wheel") || nm.includes("lowlod") || nm === "chassis_dummy") {
+              obj.visible = false;
+              return;
+            }
+            if (!obj.isMesh || !obj.material) return;
+            obj.castShadow = false;
+            obj.receiveShadow = false;
+            let pName = nm, cur = obj;
+            while (cur && cur !== rawScene) {
+              const cn = (cur.name || "").toLowerCase();
+              if (
+                cn.startsWith("headlight") || cn.startsWith("brakelight") || cn.startsWith("taillight") ||
+                cn.startsWith("reversinglight") || cn.startsWith("indicator_") || cn === "extralight_1" ||
+                cn === "extralight_2" || cn === "windscreen" || cn === "windscreen_r" ||
+                cn.startsWith("window_") || cn === "glass" || cn === "steeringwheel" || cn === "dials"
+              ) { pName = cn; break; }
+              cur = cur.parent;
+            }
+            if (Array.isArray(obj.material)) obj.material = obj.material.map((m) => handleMat(obj, m, pName));
+            else obj.material = handleMat(obj, obj.material, pName);
+            if (pName === "interior" || pName === "steeringwheel" || pName === "dials") parts.interiorMeshes.push(obj);
+            else if (parts.glassMeshes.indexOf(obj) === -1) parts.shellMeshes.push(obj);
+          });
+
+          const mountWheel = (wNode, idx, targetRadius) => {
+            if (!wNode) return;
+            const origSignX = wNode.scale.x < 0 ? -1 : 1;
+            if (wNode.parent) wNode.parent.remove(wNode);
+            wNode.position.set(0, 0, 0);
+            wNode.rotation.set(0, 0, 0);
+            wNode.scale.set(origSignX, 1, 1);
+            let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, minZ = 1e9, maxZ = -1e9;
+            wNode.traverse((o) => {
+              if (o.isMesh && o.geometry) {
+                if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+                const bb = o.geometry.boundingBox;
+                if (bb) {
+                  minX = Math.min(minX, bb.min.x); maxX = Math.max(maxX, bb.max.x);
+                  minY = Math.min(minY, bb.min.y); maxY = Math.max(maxY, bb.max.y);
+                  minZ = Math.min(minZ, bb.min.z); maxZ = Math.max(maxZ, bb.max.z);
+                }
+              }
+            });
+            const cx = isFinite(minX) ? (minX + maxX) * 0.5 : 0;
+            const cy = isFinite(minY) ? (minY + maxY) * 0.5 : 0;
+            const cz = isFinite(minZ) ? (minZ + maxZ) * 0.5 : 0;
+            const rawR = isFinite(minY) ? Math.max(maxY - minY, maxZ - minZ) * 0.5 : targetRadius;
+            const s = rawR > 0.05 ? (targetRadius / rawR) : 1.0;
+            wNode.scale.set(origSignX * s, s, s);
+            wNode.position.set(-cx * origSignX * s, -cy * s, -cz * s);
+            const c = parts.corners[idx];
+            if (c && c.spinGroup) c.spinGroup.add(wNode);
+          };
+          mountWheel(wLF, 0, spec.tires.front.radiusM);
+          mountWheel(wRF, 1, spec.tires.front.radiusM);
+          mountWheel(wLR, 2, spec.tires.rear.radiusM);
+          mountWheel(wRR, 3, spec.tires.rear.radiusM);
+
+          if (steerNode && steerNode.parent) {
+            const box = new THREE.Box3().setFromObject(steerNode);
+            const cW = new THREE.Vector3();
+            box.getCenter(cW);
+            const swPivot = new THREE.Group();
+            const pInv = steerNode.parent;
+            pInv.worldToLocal(cW);
+            swPivot.position.copy(cW);
+            pInv.add(swPivot);
+            swPivot.attach(steerNode);
+            parts.steeringWheel = swPivot;
+            parts.steeringAxis = "z";
+            parts.steeringDir = -1;
+          }
+
+          // Scorpio Classic-style red/blue emergency flasher pods behind kidney grille
+          {
+            const strobeGroup = new THREE.Group();
+            const podGeo = new THREE.BoxGeometry(0.11, 0.042, 0.04);
+            const ledGeo = new THREE.BoxGeometry(0.088, 0.024, 0.012);
+            const housingMat = new THREE.MeshStandardMaterial({ color: 0x090b10, roughness: 0.5, metalness: 0.4 });
+            const redLedMat = new THREE.MeshStandardMaterial({ color: 0x3a0505, emissive: new THREE.Color(0xff1414), emissiveIntensity: 0, roughness: 0.15 });
+            const blueLedMat = new THREE.MeshStandardMaterial({ color: 0x05153a, emissive: new THREE.Color(0x1e7bff), emissiveIntensity: 0, roughness: 0.15 });
+            const glowCanvas = document.createElement("canvas");
+            glowCanvas.width = 64; glowCanvas.height = 64;
+            const gCtx = glowCanvas.getContext("2d");
+            const grad = gCtx.createRadialGradient(32, 32, 2, 32, 32, 30);
+            grad.addColorStop(0, "rgba(255,255,255,0.95)");
+            grad.addColorStop(0.45, "rgba(255,255,255,0.42)");
+            grad.addColorStop(1, "rgba(255,255,255,0)");
+            gCtx.fillStyle = grad; gCtx.fillRect(0, 0, 64, 64);
+            const glowTex = new THREE.CanvasTexture(glowCanvas);
+            const redGlowMat = new THREE.MeshBasicMaterial({ map: glowTex, color: 0xff2222, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+            const blueGlowMat = new THREE.MeshBasicMaterial({ map: glowTex, color: 0x2288ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+            const glowGeo = new THREE.PlaneGeometry(0.38, 0.22);
+            const makeStrobePod = (xPos, ledMat, glowMat) => {
+              const pod = new THREE.Group();
+              pod.position.set(xPos, 0.18, -2.18);
+              const housing = new THREE.Mesh(podGeo, housingMat);
+              const led = new THREE.Mesh(ledGeo, ledMat);
+              led.position.z = -0.015;
+              const glow = new THREE.Mesh(glowGeo, glowMat);
+              glow.position.z = -0.026; glow.rotation.y = Math.PI;
+              pod.add(housing, led, glow);
+              strobeGroup.add(pod);
+            };
+            makeStrobePod(-0.18, redLedMat, redGlowMat);
+            makeStrobePod(0.18, blueLedMat, blueGlowMat);
+            const strobeLight = new THREE.PointLight(0xff1a1a, 0, 8.5, 1.8);
+            strobeLight.position.set(0, 0.18, -2.35);
+            strobeGroup.add(strobeLight);
+            rawScene.add(strobeGroup);
+            parts.custom.policeStrobe = { redMat: redLedMat, blueMat: blueLedMat, redGlow: redGlowMat, blueGlow: blueGlowMat, pointLight: strobeLight };
+          }
+
+          if (typeof onReady === "function") onReady(parts);
+          resolve(parts);
+        },
+        (err) => {
+          setModelLoadStatus("Failed to load BMW M4 — please refresh", 100);
+          console.error("Failed to load bmw_m4:", err);
+          reject(err);
+        }
+      );
+    });
+    return parts;
+  }
+
   const REGISTRY = {
     scorpio_n: buildScorpioNModel,
     defender_110: buildDefenderModel,
@@ -11074,6 +11494,7 @@
     re_bullet_350: buildBullet350Model,
     ford_endeavour: buildFordEndeavourModel,
     fortuner_legender: buildFortunerLegenderModel,
+    bmw_m4: buildBmwM4Model,
   };
 
   function buildVehicleModel(carRoot, spec, assets, onReady) {

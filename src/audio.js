@@ -757,8 +757,11 @@
       const isFortuner = (spec.modelId === "fortuner_2021") || (spec.id && spec.id.includes("fortuner"));
       const isCreta = (spec.modelId === "hyundai_creta") || (spec.id && spec.id.includes("creta"));
       const isSwift = (spec.modelId === "maruti_swift") || (spec.id && spec.id.includes("swift"));
+      const isBmwM4 = (spec.modelId === "bmw_m4") || (spec.id === "bmw_m4");
       const profileId = isV8
         ? "defender_octa_tt_v8"
+        : isBmwM4
+          ? "bmw_m4_s58"
         : isCreta
           ? "creta_15_tgdi"
           : isSwift
@@ -767,6 +770,7 @@
               ? (isI6 ? "defender_i6_diesel" : isFortuner ? "fortuner_1gd_diesel" : "scorpio_mhawk_diesel")
               : "petrol_generic";
       const isOcta = profileId === "defender_octa_tt_v8";
+      const isBmwSport = isBmwM4 && sim.controls && sim.controls.ecoSportMode === "sport";
       const isDefDiesel = profileId === "defender_i6_diesel";
       const isScorpioDiesel = profileId === "scorpio_mhawk_diesel";
       const isFortDiesel = profileId === "fortuner_1gd_diesel";
@@ -870,6 +874,8 @@
       if (!isSuv4Diesel && !isMoto && engine.samplesReady && engine.sampleMasterGain) {
         const pitchMult = isOcta
           ? 0.76
+          : isBmwM4
+            ? 0.86
           : isDefDiesel
             ? 0.85
             : isDiesel
@@ -883,6 +889,8 @@
           const wEng = computeBandWeights(sampleRpm, engine.sampleEngBands);
           const engMix = isOcta
             ? (0.64 + 0.50 * load) * cruiseFactor
+            : isBmwM4
+              ? (isBmwSport ? (0.66 + 0.50 * load) : (0.52 + 0.44 * load)) * cruiseFactor
             : isDefDiesel
               ? (isDecel ? 0.46 : 0.40 + 0.42 * load) * (1 - 0.30 * idleBlend)
               : isSuv4Diesel
@@ -902,9 +910,9 @@
 
         // Equal-power crossfade across recorded exhaust RPM bands (muted on 4-cyl SUV diesels so no petrol exhaust leaks in)
         if (engine.sampleExhBands.length > 0) {
-          const exhEffRpm = sampleRpm * (isOcta ? 0.74 : isDefDiesel ? 0.88 : isCreta ? 1.14 : 1.04);
+          const exhEffRpm = sampleRpm * (isOcta ? 0.74 : isBmwM4 ? 0.94 : isDefDiesel ? 0.88 : isCreta ? 1.14 : 1.04);
           const wExh = computeBandWeights(exhEffRpm, engine.sampleExhBands);
-          const exhWeight = isOcta ? 1.05 : isDefDiesel ? (isDecel ? 0.62 : 0.48) : isSuv4Diesel ? 0 : isCreta ? (isDecel ? 0.45 : 0.56) : isSwift ? (isDecel ? 0.38 : 0.48) : 0.68;
+          const exhWeight = isOcta ? 1.05 : isBmwM4 ? (isBmwSport ? (isDecel ? 0.92 : 1.08) : (isDecel ? 0.56 : 0.70)) : isDefDiesel ? (isDecel ? 0.62 : 0.48) : isSuv4Diesel ? 0 : isCreta ? (isDecel ? 0.45 : 0.56) : isSwift ? (isDecel ? 0.38 : 0.48) : 0.68;
           const exhMix = exhWeight * (0.40 + 0.80 * load) * cruiseFactor * (inCabin ? 0.68 : 1.0);
           for (let i = 0; i < engine.sampleExhBands.length; i++) {
             const band = engine.sampleExhBands[i];
@@ -941,7 +949,7 @@
 
         // Overrun exhaust burble: suppressed on all diesels and stock Swift (no throttle-lift crackle/pop)
         if (engine.sampleBurbleSrc && engine.sampleBurbleGain) {
-          const burbleScale = isOcta ? 0.07 : (isDiesel || isSwift) ? 0 : 0.24;
+          const burbleScale = isBmwM4 ? (isBmwSport ? 0.34 : 0) : isOcta ? 0.07 : (isDiesel || isSwift) ? 0 : 0.24;
           const burbleOn = running && isDecel && rpm > 2500 ? burbleScale * (inCabin ? 0.30 : 1.0) : 0;
           engine.sampleBurbleSrc.playbackRate.setTargetAtTime(M.clamp(rpm / 2900, 0.58, 1.25), now, 0.05);
           engine.sampleBurbleGain.gain.setTargetAtTime(burbleOn, now, 0.06);
@@ -961,11 +969,11 @@
           engine.sampleResEQ.gain.setTargetAtTime(isOcta ? 4.2 : isFortDiesel ? 3.5 : isScorpioDiesel ? 2.6 : isDefDiesel ? (isDecel ? 3.5 : 2.2) : 0, now, 0.04);
         }
 
-        const toneMax = isOcta ? 3900 : isDefDiesel ? 1950 : isFortDiesel ? 1450 : isScorpioDiesel ? 1680 : 3400;
-        const toneBase = isOcta ? 420 : isFortDiesel ? 380 : isScorpioDiesel ? 440 : isDefDiesel ? 460 : 520;
-        const decelWarm = (isOcta || isSuv4Diesel || isSwift) && isDecel ? 0.76 : 1.0;
+        const toneMax = isOcta ? 3900 : isBmwM4 ? (isBmwSport ? 4300 : 3200) : isDefDiesel ? 1950 : isFortDiesel ? 1450 : isScorpioDiesel ? 1680 : 3400;
+        const toneBase = isOcta ? 420 : isBmwM4 ? (isBmwSport ? 520 : 440) : isFortDiesel ? 380 : isScorpioDiesel ? 440 : isDefDiesel ? 460 : 520;
+        const decelWarm = (isOcta || isSuv4Diesel || isSwift || (isBmwM4 && !isBmwSport)) && isDecel ? 0.76 : 1.0;
         engine.sampleToneFilter.frequency.setTargetAtTime((toneBase + rpmNorm * toneMax * (0.42 + 0.58 * load) * cruiseFactor) * decelWarm, now, 0.045);
-        engine.sampleMasterGain.gain.setTargetAtTime(spinAudible ? (isOcta ? 0.68 : 0.64) * limiterMod : 0, now, 0.04);
+        engine.sampleMasterGain.gain.setTargetAtTime(spinAudible ? (isOcta ? 0.68 : isBmwM4 ? (isBmwSport ? 0.74 : 0.62) : 0.64) * limiterMod : 0, now, 0.04);
       }
 
       // Cross-Plane 4.4L Twin-Turbo V8 Pulsation Layer (adds unmistakable V8 burble & growl to OCTA!)
@@ -1022,11 +1030,26 @@
         engine.lastBovTime = now;
       }
 
+      // BMW M4 Sport-only condition-driven exhaust pops & bangs (throttle lift-off & downshifts)
+      if (isBmwM4 && running && isBmwSport) {
+        if ((engine.bmwPrevThrottle || 0) >= 0.35 && drv.throttleEffective < 0.08 && rpm > 3100 && now - (engine.lastBmwPopTime || 0) > 0.38) {
+          engine.lastBmwPopTime = now;
+          playThud(inCabin ? 0.24 : 0.44);
+          setTimeout(() => { try { playThud(inCabin ? 0.18 : 0.34); } catch (_) {} }, 110);
+          setTimeout(() => { try { playThud(inCabin ? 0.14 : 0.26); } catch (_) {} }, 230);
+        }
+      }
+      engine.bmwPrevThrottle = drv.throttleEffective;
+
       // Gear shift acoustic transition (SUV 4-cyl diesels rely on natural RPM drop without synthetic shift boop)
       if (drv.gear !== engine.lastGear) {
         const isUp = drv.gear > engine.lastGear;
-        if (isOcta || isDefDiesel) playDefenderEvent(profileId, "shift", isUp, inCabin);
+        if (isOcta || isDefDiesel || isBmwM4) playDefenderEvent(profileId, "shift", isUp, inCabin);
         else if (!isSuv4Diesel) playThud(0.28);
+        if (isBmwSport && !isUp && rpm > 2900 && now - (engine.lastBmwPopTime || 0) > 0.30) {
+          engine.lastBmwPopTime = now;
+          playThud(inCabin ? 0.22 : 0.42);
+        }
         engine.lastGear = drv.gear;
       }
 

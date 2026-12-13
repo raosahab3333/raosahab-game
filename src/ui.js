@@ -358,6 +358,7 @@
           ...(ApexSim.VEHICLES.ford_endeavour ? [{ id: "ford_endeavour", label: "ENDEAVOUR", tag: "4x4 · 200 PS" }] : []),
           ...(ApexSim.VEHICLES.fortuner_legender ? [{ id: "fortuner_legender", label: "LEGENDER", tag: "4x4 · 204 PS" }] : []),
           ...(ApexSim.VEHICLES.mahindra_thar_2door ? [{ id: "mahindra_thar_2door", label: "THAR 2 DOOR", tag: "4x4 · 132 PS" }] : []),
+          ...(ApexSim.VEHICLES.bmw_m4 ? [{ id: "bmw_m4", label: "BMW M4", tag: "I6 · 550 PS" }] : []),
         ];
         for (const ch of choices) {
           const vSpec = ApexSim.VEHICLES[ch.id];
@@ -533,6 +534,27 @@
         card.querySelector("button").addEventListener("click", () => {
           if (els.vehicleCatalog.dataset.justDragged) return;
           if (callbacks.onSelectVehicle) callbacks.onSelectVehicle(thar2Door.id);
+        });
+        els.vehicleCatalog.appendChild(card);
+      }
+
+      // BMW M4 CSL Card
+      const bmwM4 = ApexSim.VEHICLES.bmw_m4;
+      if (bmwM4) {
+        const isActive = currentCatalogVehicleId === bmwM4.id;
+        const card = document.createElement("div");
+        card.className = `veh-card ${isActive ? "active" : ""}`;
+        card.innerHTML = `
+          <div class="veh-card-head">
+            <span class="veh-card-title-wrap">${suvThumbSvg(bmwM4.accentColor)}<strong>${bmwM4.name}</strong></span>
+            <button class="veh-eng-btn ${isActive ? "active" : ""}" data-vid="${bmwM4.id}">${isActive ? "ACTIVE" : "SELECT & DRIVE"}</button>
+          </div>
+          <div class="veh-card-sub">${bmwM4.subtitle}</div>
+          <div class="veh-card-meta">Length ${bmwM4.dimensions.lengthMm} mm · Wheelbase ${bmwM4.dimensions.wheelbaseMm} mm · Mass ${bmwM4.chassis.massKg} kg · 8-Spd M Steptronic · RWD</div>
+        `;
+        card.querySelector("button").addEventListener("click", () => {
+          if (els.vehicleCatalog.dataset.justDragged) return;
+          if (callbacks.onSelectVehicle) callbacks.onSelectVehicle(bmwM4.id);
         });
         els.vehicleCatalog.appendChild(card);
       }
