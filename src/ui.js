@@ -1685,29 +1685,74 @@
     });
 
     // Graphics & Audio Settings
+    const gfxFpsCap = document.getElementById("gfx-fps-cap");
+    const gfxShadowDist = document.getElementById("gfx-shadow-dist");
+    const gfxShadowDistVal = document.getElementById("gfx-shadow-dist-val");
+    const gfxPost = document.getElementById("gfx-post");
+
+    function updateSettingsPerfBadge(fpsVal) {
+      if (!ApexSim.app || !ApexSim.app.getPerfInfo) return;
+      const info = ApexSim.app.getPerfInfo();
+      const f = fpsVal ? Math.max(1, Math.round(fpsVal)) : (info.fps || 0);
+      const capLabel = info.fpsCap === "UNLIMITED" ? "MAX" : info.fpsCap;
+      const dEl = document.getElementById("desk-perf-text");
+      if (dEl) setText(dEl, `${f || "--"} FPS · ${info.profile} · ${capLabel} CAP`);
+      const mEl = document.getElementById("mob-perf-pill");
+      if (mEl) setText(mEl, `${f || "--"} FPS · ${info.profile.slice(0, 3)} · ${capLabel}`);
+    }
+
+    const markDeskCustom = (patch) => {
+      if (els.gfxPreset) els.gfxPreset.value = "custom";
+      callbacks.onGraphicsChange({ preset: "custom", ...patch });
+      updateSettingsPerfBadge();
+    };
+
     els.gfxPreset.addEventListener("change", (e) => {
       const p = e.target.value;
       const preset = ApexSim.Renderer.GRAPHICS_PRESETS[p];
       if (preset) {
+        if (gfxFpsCap && preset.fpsCap !== undefined) gfxFpsCap.value = String(preset.fpsCap);
         els.gfxScale.value = preset.pixelRatioScale;
         els.gfxScaleVal.textContent = `${preset.pixelRatioScale.toFixed(2)}x`;
         els.gfxDist.value = preset.drawDist;
         els.gfxDistVal.textContent = `${preset.drawDist} m`;
         if (els.gfxShadows) els.gfxShadows.value = preset.shadowQuality;
+        if (gfxShadowDist && preset.shadowDistance) {
+          gfxShadowDist.value = String(preset.shadowDistance);
+          if (gfxShadowDistVal) gfxShadowDistVal.textContent = `${preset.shadowDistance} m`;
+        }
         if (els.gfxVeg) els.gfxVeg.value = preset.vegetationDensity;
         if (els.gfxDetail) els.gfxDetail.value = preset.envDetail;
+        if (gfxPost) gfxPost.checked = preset.postProcessing !== false;
         if (els.gfxAA) els.gfxAA.checked = preset.antialias !== false;
       }
       callbacks.onGraphicsChange({
         preset: p,
+        fpsCap: gfxFpsCap ? Number(gfxFpsCap.value) : undefined,
         renderScale: Number(els.gfxScale.value),
         shadowQuality: els.gfxShadows ? els.gfxShadows.value : undefined,
+        shadowDistance: gfxShadowDist ? Number(gfxShadowDist.value) : undefined,
         drawDistance: Number(els.gfxDist.value),
         vegetationDensity: els.gfxVeg ? els.gfxVeg.value : undefined,
         envDetail: els.gfxDetail ? els.gfxDetail.value : undefined,
+        postProcessing: gfxPost ? gfxPost.checked : undefined,
         antialias: els.gfxAA ? els.gfxAA.checked : undefined,
       });
+      updateSettingsPerfBadge();
     });
+    if (gfxFpsCap) {
+      gfxFpsCap.addEventListener("change", (e) => markDeskCustom({ fpsCap: Number(e.target.value) }));
+    }
+    if (gfxShadowDist) {
+      gfxShadowDist.addEventListener("input", (e) => {
+        const v = Number(e.target.value);
+        if (gfxShadowDistVal) gfxShadowDistVal.textContent = `${v} m`;
+        markDeskCustom({ shadowDistance: v });
+      });
+    }
+    if (gfxPost) {
+      gfxPost.addEventListener("change", (e) => markDeskCustom({ postProcessing: !!e.target.checked }));
+    }
     const gfxResPreset = document.getElementById("gfx-res-preset");
     if (gfxResPreset) {
       gfxResPreset.addEventListener("change", (e) => {
@@ -1894,13 +1939,22 @@
       const mobAA = document.getElementById("mob-gfx-aa");
       if (mobAA) mobAA.checked = curAA;
 
-      const isCustom = !pr ||
+      const mobFps = document.getElementById("mob-gfx-fps");
+      if (mobFps && gfxFpsCap) mobFps.value = gfxFpsCap.value;
+
+      const mobPost = document.getElementById("mob-gfx-post");
+      if (mobPost && gfxPost) mobPost.checked = !!gfxPost.checked;
+
+      const isCustom = curPreset === "custom" || !pr ||
+        (gfxFpsCap && Number(gfxFpsCap.value) !== pr.fpsCap) ||
+        (gfxPost && !!gfxPost.checked !== (pr.postProcessing !== false)) ||
         Math.abs(curScale - pr.pixelRatioScale) > 0.02 ||
         Math.abs(curDist - pr.drawDist) > 10 ||
         curVeg !== pr.vegetationDensity ||
         curDetail !== pr.envDetail ||
         curAA !== (pr.antialias !== false);
       setMobCustomState(isCustom, curPreset);
+      updateSettingsPerfBadge();
 
       // Traffic density
       const tdSel = document.getElementById("set-traffic-density");
@@ -2008,9 +2062,26 @@
 
     // Manual Graphics Controls (update preset indicator to CUSTOM)
     const applyMobGfxManual = (patch) => {
-      callbacks.onGraphicsChange(patch);
+      if (els.gfxPreset) els.gfxPreset.value = "custom";
+      callbacks.onGraphicsChange({ preset: "custom", ...patch });
       setMobCustomState(true, null);
+      updateSettingsPerfBadge();
     };
+    const mobGfxFps = document.getElementById("mob-gfx-fps");
+    if (mobGfxFps) {
+      mobGfxFps.addEventListener("change", (e) => {
+        if (gfxFpsCap) gfxFpsCap.value = e.target.value;
+        applyMobGfxManual({ fpsCap: Number(e.target.value) });
+      });
+    }
+    const mobGfxPost = document.getElementById("mob-gfx-post");
+    if (mobGfxPost) {
+      mobGfxPost.addEventListener("change", (e) => {
+        const checked = !!e.target.checked;
+        if (gfxPost) gfxPost.checked = checked;
+        applyMobGfxManual({ postProcessing: checked });
+      });
+    }
     const mobGfxScale = document.getElementById("mob-gfx-scale");
     const mobGfxScaleVal = document.getElementById("mob-gfx-scale-val");
     if (mobGfxScale) {
@@ -3346,6 +3417,9 @@
       }
       if (uiFrameTick === 0) {
         this._hudFrame = (this._hudFrame || 0) + 1;
+      if ((this._hudFrame % 15 === 0) && els.mainMenu && !els.mainMenu.classList.contains("hidden")) {
+        updateSettingsPerfBadge(fpsVal);
+      }
       if (!isMobMode && !isCineHidden && (this._hudFrame % 3 === 0)) drawWorldMap(els.minimapCanvas, sim, true);
         if (!els.mapOverlay.classList.contains("hidden")) {
           drawWorldMap(els.fullMapCanvas, sim, false);

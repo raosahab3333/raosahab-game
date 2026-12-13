@@ -1080,12 +1080,41 @@
     renderer.rebuildCar(sim.spec, sim);
     renderer.applyCustomization(sim.setup, sim);
 
-    // Restore saved graphics settings cleanly (defaulting to Medium preset for iGPUs)
+    // Restore saved graphics settings or smart-detect profile on first visit
     try {
       const savedRaw = global.localStorage.getItem("bharatdrive_gfx_v2") || global.localStorage.getItem("bharatdrive_gfx");
-      const gs = savedRaw ? JSON.parse(savedRaw) : { ...renderer.getGraphicsSettings(), perfMonitor: false };
+      let gs;
+      if (savedRaw) {
+        gs = JSON.parse(savedRaw);
+      } else {
+        const autoProf = renderer.detectDeviceProfile ? renderer.detectDeviceProfile() : "medium";
+        const pr = (ApexSim.Renderer.GRAPHICS_PRESETS && ApexSim.Renderer.GRAPHICS_PRESETS[autoProf]) || {};
+        gs = {
+          preset: autoProf,
+          fpsCap: pr.fpsCap || (autoProf === "low" ? 60 : autoProf === "high" ? 120 : 90),
+          renderScale: pr.pixelRatioScale || 1.0,
+          shadowQuality: pr.shadowQuality || "medium",
+          shadowDistance: pr.shadowDistance || 75,
+          drawDistance: pr.drawDist || 1200,
+          vegetationDensity: pr.vegetationDensity || "medium",
+          envDetail: pr.envDetail || "medium",
+          postProcessing: pr.postProcessing !== false,
+          antialias: pr.antialias !== false,
+          perfMonitor: false,
+        };
+      }
       renderer.applyGraphicsSettings(gs);
       if (gs.preset && ui.els.gfxPreset) ui.els.gfxPreset.value = gs.preset;
+      const gfxFpsEl = document.getElementById("gfx-fps-cap");
+      if (gfxFpsEl && gs.fpsCap !== undefined) gfxFpsEl.value = String(gs.fpsCap);
+      const gfxShDistEl = document.getElementById("gfx-shadow-dist");
+      const gfxShDistVal = document.getElementById("gfx-shadow-dist-val");
+      if (gfxShDistEl && gs.shadowDistance) {
+        gfxShDistEl.value = String(gs.shadowDistance);
+        if (gfxShDistVal) gfxShDistVal.textContent = `${gs.shadowDistance} m`;
+      }
+      const gfxPostEl = document.getElementById("gfx-post");
+      if (gfxPostEl) gfxPostEl.checked = gs.postProcessing !== false;
       if (gs.renderScale && ui.els.gfxScale) {
         ui.els.gfxScale.value = gs.renderScale;
         ui.els.gfxScaleVal.textContent = `${Number(gs.renderScale).toFixed(2)}x`;
@@ -1429,11 +1458,44 @@
 
     let lastTimeMs = performance.now();
     let fpsLastMs = performance.now();
+    let prevRafMs = performance.now();
+    let minRafDeltaMs = 16.67;
+    let rafSampleCount = 0;
+    let detectedHz = 60;
     let fpsSmoothed = 0;
     let frameMsSmoothed = 16.67;
     let fpsAccumSec = 0;
     let fpsFrames = 0;
     function loop(nowMs) {
+      requestAnimationFrame(loop);
+
+      if (document.hidden) {
+        lastTimeMs = nowMs;
+        fpsLastMs = nowMs;
+        prevRafMs = nowMs;
+        return;
+      }
+
+      // Detect actual display refresh rate from raw rAF cadence
+      const rawRafDt = nowMs - prevRafMs;
+      prevRafMs = nowMs;
+      if (rawRafDt > 2.5 && rawRafDt < 40 && rafSampleCount < 45) {
+        rafSampleCount++;
+        if (rawRafDt < minRafDeltaMs) minRafDeltaMs = rawRafDt;
+        if (rafSampleCount >= 12) {
+          const estHz = Math.round(1000 / Math.max(4, minRafDeltaMs));
+          detectedHz = estHz >= 135 ? 144 : estHz >= 110 ? 120 : estHz >= 82 ? 90 : estHz >= 70 ? 75 : 60;
+        }
+      }
+
+      // Proper FPS Limiter (supports 30, 45, 50, 60, 75, 90, 120, Unlimited=0)
+      const gsNow = renderer.getGraphicsSettings ? renderer.getGraphicsSettings() : null;
+      const fpsCap = gsNow && gsNow.fpsCap !== undefined ? Number(gsNow.fpsCap) : 90;
+      if (fpsCap > 0 && fpsCap < detectedHz - 3) {
+        const minInterval = 1000 / fpsCap;
+        if (nowMs - lastTimeMs < minInterval - 1.2) return;
+      }
+
       const dt = M.clamp((nowMs - lastTimeMs) / 1000, 0.001, 0.05);
       lastTimeMs = nowMs;
 
@@ -1479,8 +1541,6 @@
           : null;
         ui.updateHUD(sim, renderer.getCameraMode(), fpsSmoothed || (1 / realDt), perfData);
       }
-
-      requestAnimationFrame(loop);
     }
 
     requestAnimationFrame(loop);
@@ -1491,6 +1551,15 @@
       getUI: () => ui,
       getAudio: () => audio,
       getFps: () => fpsSmoothed,
+      getPerfInfo: () => {
+        const gs = renderer.getGraphicsSettings ? renderer.getGraphicsSettings() : {};
+        return {
+          fps: Math.round(fpsSmoothed || 0),
+          profile: String(gs.preset || "medium").toUpperCase(),
+          fpsCap: gs.fpsCap === 0 ? "UNLIMITED" : String(gs.fpsCap || 90),
+          detectedHz,
+        };
+      },
       getKeybinds: () => ({ ...keybinds }),
       selectVehicle,
       setZone: (zid) => {

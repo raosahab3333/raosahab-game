@@ -2,7 +2,7 @@
   "use strict";
 
   const ApexSim = (global.ApexSim = global.ApexSim || {});
-  ApexSim.ENABLE_ROADSIDE_NATURE = true;
+  ApexSim.ENABLE_ROADSIDE_NATURE = false;
 
   let _shared = null;
 

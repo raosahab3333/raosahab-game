@@ -16,44 +16,55 @@
 
   const GRAPHICS_PRESETS = {
     low: {
+      fpsCap: 60,
       pixelRatioScale: 0.70,
       shadowQuality: "off",
+      shadowDistance: 40,
       shadows: false,
       shadowRes: 512,
       drawDist: 850,
       vegetationDensity: "low",
       envDetail: "low",
       envMap: false,
+      postProcessing: false,
       fogDensity: 0.00088,
       antialias: false,
     },
     medium: {
+      fpsCap: 90,
       pixelRatioScale: 1.0,
       shadowQuality: "medium",
+      shadowDistance: 75,
       shadows: true,
       shadowRes: 1024,
       drawDist: 1200,
       vegetationDensity: "medium",
       envDetail: "medium",
       envMap: true,
+      postProcessing: true,
       fogDensity: 0.00058,
       antialias: true,
     },
     high: {
+      fpsCap: 120,
       pixelRatioScale: 1.0,
       shadowQuality: "high",
+      shadowDistance: 120,
       shadows: true,
       shadowRes: 2048,
       drawDist: 2000,
       vegetationDensity: "high",
       envDetail: "high",
       envMap: true,
+      postProcessing: true,
       fogDensity: 0.00042,
       antialias: true,
     },
     ultra: {
+      fpsCap: 120,
       pixelRatioScale: 1.15,
       shadowQuality: "high",
+      shadowDistance: 150,
       shadows: true,
       shadowRes: 2048,
       drawDist: 2600,
@@ -395,12 +406,16 @@
     function applyGraphicsSettings(patch) {
       if (patch && patch.preset && GRAPHICS_PRESETS[patch.preset]) {
         const pr = GRAPHICS_PRESETS[patch.preset];
+        _adaptiveScale = 1.0;
         Object.assign(state.graphicsSettings, {
+          fpsCap: pr.fpsCap,
           renderScale: pr.pixelRatioScale,
           shadowQuality: pr.shadowQuality,
+          shadowDistance: pr.shadowDistance,
           drawDistance: pr.drawDist,
           vegetationDensity: pr.vegetationDensity,
           envDetail: pr.envDetail,
+          postProcessing: pr.postProcessing !== false,
           antialias: pr.antialias !== false,
         }, patch);
       } else {
@@ -411,9 +426,10 @@
       const scale = gs.renderScale || preset.pixelRatioScale;
       const dist = gs.drawDistance || preset.drawDist;
       const shQual = gs.shadowQuality || preset.shadowQuality;
+      const shDist = gs.shadowDistance || preset.shadowDistance || 75;
       const shEnabled = shQual !== "off";
       const shRes = shQual === "low" ? 512 : shQual === "high" ? 2048 : 1024;
-      const useEnv = gs.preset !== "low" && (gs.envDetail || preset.envDetail) !== "low";
+      const useEnv = gs.postProcessing !== false && gs.preset !== "low" && (gs.envDetail || preset.envDetail) !== "low";
 
       const cw = canvas.clientWidth || global.innerWidth;
       const ch = canvas.clientHeight || global.innerHeight;
@@ -423,12 +439,21 @@
       renderer.shadowMap.autoUpdate = false;
       sun.castShadow = shEnabled;
       sun.shadow.autoUpdate = false;
-      if (shEnabled && sun.shadow.mapSize.width !== shRes) {
-        sun.shadow.mapSize.width = shRes;
-        sun.shadow.mapSize.height = shRes;
-        if (sun.shadow.map) {
-          sun.shadow.map.dispose();
-          sun.shadow.map = null;
+      if (shEnabled) {
+        if (sun.shadow.mapSize.width !== shRes) {
+          sun.shadow.mapSize.width = shRes;
+          sun.shadow.mapSize.height = shRes;
+          if (sun.shadow.map) {
+            sun.shadow.map.dispose();
+            sun.shadow.map = null;
+          }
+        }
+        if (sun.shadow.camera.right !== shDist) {
+          sun.shadow.camera.left = -shDist;
+          sun.shadow.camera.right = shDist;
+          sun.shadow.camera.top = shDist;
+          sun.shadow.camera.bottom = -shDist;
+          sun.shadow.camera.updateProjectionMatrix();
         }
       }
 
@@ -647,8 +672,32 @@
       return Math.max(0.35, baseDpr * scale * _adaptiveScale);
     }
 
+    function detectDeviceProfile() {
+      let gpuStr = "";
+      try {
+        const gl = renderer.getContext();
+        const dbg = gl && gl.getExtension("WEBGL_debug_renderer_info");
+        if (dbg) gpuStr = String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || "").toLowerCase();
+      } catch (_) {}
+      const mem = Number(navigator.deviceMemory || 0);
+      const cores = Number(navigator.hardwareConcurrency || 0);
+      const isMobHw = (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0 && Math.min(global.screen ? global.screen.width : 1280, global.screen ? global.screen.height : 720) <= 900);
+
+      if (gpuStr.includes("swiftshader") || gpuStr.includes("mali-g31") || gpuStr.includes("mali-g52") || gpuStr.includes("adreno (tm) 5") || gpuStr.includes("adreno (tm) 61") || (mem > 0 && mem <= 3) || (cores > 0 && cores <= 4 && isMobHw)) {
+        return "low";
+      }
+      if (!isMobHw && (gpuStr.includes("rtx") || gpuStr.includes("radeon rx") || gpuStr.includes("apple m") || gpuStr.includes("gtx 16") || gpuStr.includes("gtx 20") || (mem >= 8 && cores >= 8))) {
+        return "high";
+      }
+      if (isMobHw && (gpuStr.includes("adreno (tm) 7") || gpuStr.includes("apple gpu") || gpuStr.includes("immortalis"))) {
+        return "high";
+      }
+      return isMobHw ? "medium" : "medium";
+    }
+
     function updateAdaptiveScaler(frameMs) {
       if (state.showroomMode || document.hidden) return;
+      if (state.graphicsSettings && state.graphicsSettings.preset === "custom") return;
       _adaptiveAccumMs += Math.min(100, Math.max(1, frameMs));
       _adaptiveSamples++;
       if (_adaptiveSamples < 24 || _adaptiveAccumMs < 800) return;
@@ -1185,6 +1234,7 @@
       update,
       resize,
       applyGraphicsSettings,
+      detectDeviceProfile,
       getGraphicsSettings: () => ({ ...state.graphicsSettings }),
       getPerfStats: () => ({
         calls: renderer.info.render.calls,
