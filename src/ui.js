@@ -1065,9 +1065,23 @@
         btn.classList.toggle("active", (btn.dataset.bcColor || "").toLowerCase() === cur);
       });
     };
+    const BC_TINTS = { clear: 0.0, light: 0.28, medium: 0.52, dark: 0.76, limo: 0.96 };
+    const syncCustomiseTints = () => {
+      if (!bcModal) return;
+      const isMoto = !!(latestSimRef && latestSimRef.spec && latestSimRef.spec.isMotorcycle);
+      const statusEl = document.getElementById("bc-tint-status");
+      if (statusEl) statusEl.classList.toggle("hidden", !isMoto);
+      const curPreset = (latestSimRef && latestSimRef.setup && latestSimRef.setup.windowTintPreset) || "light";
+      bcModal.querySelectorAll(".bc-tint-chip").forEach((chip) => {
+        chip.disabled = isMoto;
+        chip.style.opacity = isMoto ? "0.42" : "";
+        chip.classList.toggle("active", !isMoto && chip.dataset.tint === curPreset);
+      });
+    };
     const openCustomiseModal = () => {
       if (!bcModal) return;
       syncCustomiseSwatches();
+      syncCustomiseTints();
       bcModal.classList.remove("hidden");
     };
     const closeCustomiseModal = () => {
@@ -1094,7 +1108,11 @@
       });
       bcModal.querySelectorAll(".bc-tint-chip").forEach((chip) => {
         chip.addEventListener("click", () => {
-          bcModal.querySelectorAll(".bc-tint-chip").forEach((c) => c.classList.toggle("active", c === chip));
+          if (latestSimRef && latestSimRef.spec && latestSimRef.spec.isMotorcycle) return;
+          const key = chip.dataset.tint;
+          if (!key || BC_TINTS[key] === undefined) return;
+          if (callbacks.onSetupChange) callbacks.onSetupChange({ windowTintPreset: key, windowTint: BC_TINTS[key] });
+          syncCustomiseTints();
         });
       });
     }

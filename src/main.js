@@ -542,6 +542,7 @@
     }
     /* ─────────────────────────────────────────────────────────────── */
 
+    const vehicleModifyState = {};
     function selectVehicle(vehicleId) {
       if (!ApexSim.VEHICLES[vehicleId]) return;
       if (cinematicActive) toggleCinematic(true);
@@ -566,11 +567,19 @@
       sim.lighting = prevLight;
       sim.infotainmentPage = "map";
 
+      const savedMod = vehicleModifyState[vehicleId];
+      if (savedMod) {
+        ApexSim.Physics.applySetupToSpec(sim, savedMod);
+      }
+
       renderer.rebuildCar(sim.spec, sim);
       renderer.applyCustomization(sim.setup, sim);
       const newParts = renderer.getCarParts ? renderer.getCarParts() : null;
       if (newParts && typeof newParts.readyPromise === "function") {
         newParts.readyPromise().then(() => {
+          if (vehicleModifyState[vehicleId]) {
+            renderer.applyCustomization(sim.setup, sim);
+          }
           devOrig = null;
           applySavedStudioTyres();
           syncDevSliders();
@@ -883,6 +892,12 @@
         }
       },
       onSetupChange(patch) {
+        if (patch && sim && sim.spec) {
+          const curMod = vehicleModifyState[sim.spec.id] || (vehicleModifyState[sim.spec.id] = {});
+          if (patch.paintColor !== undefined) curMod.paintColor = patch.paintColor;
+          if (patch.windowTint !== undefined) curMod.windowTint = patch.windowTint;
+          if (patch.windowTintPreset !== undefined) curMod.windowTintPreset = patch.windowTintPreset;
+        }
         ApexSim.Physics.applySetupToSpec(sim, patch);
         renderer.applyCustomization(sim.setup, sim);
         refreshHUD();

@@ -901,22 +901,30 @@
         }
         if (parts.clusterPlane) parts.clusterPlane.visible = showInt;
         if (parts.infoPlane) parts.infoPlane.visible = showInt;
-        if (parts.custom && parts.custom.clearGlassMat && !state.xRayMode) {
-          const gm = parts.custom.clearGlassMat;
-          const baseGlass = parts.glassMeshes && parts.glassMeshes[0] && parts.glassMeshes[0].userData.baseGlassOpacity !== undefined
-            ? parts.glassMeshes[0].userData.baseGlassOpacity
-            : 0.34;
-          if (isCockpit) {
-            // Crystal-clear windscreen inside cockpit: remove muddy blue-black tint & glare washout
-            gm.opacity = 0.06;
-            gm.color.setHex(0xe8f3fc);
-            gm.clearcoat = 0.08;
-            gm.envMapIntensity = 0.18;
-          } else {
-            gm.opacity = showInt ? baseGlass : Math.max(baseGlass, 0.42);
-            gm.color.setHex(gm.userData && gm.userData.exteriorTintHex !== undefined ? gm.userData.exteriorTintHex : 0x101c26);
-            gm.clearcoat = 1.0;
-            gm.envMapIntensity = 1.35;
+        if (parts.custom && (parts.custom.clearGlassMat || parts.custom.glassMats) && !state.xRayMode) {
+          const gMats = parts.custom.glassMats && parts.custom.glassMats.length
+            ? parts.custom.glassMats
+            : [parts.custom.clearGlassMat];
+          for (const gm of gMats) {
+            if (!gm) continue;
+            const matchMesh = parts.glassMeshes && parts.glassMeshes.find((m) => m.material === gm);
+            const baseGlass = matchMesh && matchMesh.userData.baseGlassOpacity !== undefined
+              ? matchMesh.userData.baseGlassOpacity
+              : (parts.glassMeshes && parts.glassMeshes[0] && parts.glassMeshes[0].userData.baseGlassOpacity !== undefined
+                ? parts.glassMeshes[0].userData.baseGlassOpacity
+                : 0.34);
+            if (isCockpit) {
+              // Crystal-clear windscreen inside cockpit: remove muddy blue-black tint & glare washout
+              gm.opacity = 0.06;
+              gm.color.setHex(0xe8f3fc);
+              gm.clearcoat = 0.08;
+              gm.envMapIntensity = 0.18;
+            } else {
+              gm.opacity = (showInt || gm.userData.userTintActive) ? baseGlass : Math.max(baseGlass, 0.42);
+              gm.color.setHex(gm.userData && gm.userData.exteriorTintHex !== undefined ? gm.userData.exteriorTintHex : 0x101c26);
+              gm.clearcoat = 1.0;
+              gm.envMapIntensity = 1.35;
+            }
           }
         }
       }

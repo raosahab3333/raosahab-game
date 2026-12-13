@@ -468,14 +468,38 @@
       }
       c.stealthMat.needsUpdate = true;
     }
-    if (c.clearGlassMat && setup.windowTint !== undefined) {
-      const op = c.clearGlassMat.userData.forceExteriorOpacity !== undefined
-        ? c.clearGlassMat.userData.forceExteriorOpacity
-        : M.lerp(0.18, 0.88, M.clamp(setup.windowTint, 0, 1));
-      c.clearGlassMat.opacity = op;
-      if (parts.glassMeshes) {
-        for (const gm of parts.glassMeshes) {
-          if (gm.material === c.clearGlassMat) gm.userData.baseGlassOpacity = op;
+    const glassList = c.glassMats && c.glassMats.length
+      ? c.glassMats
+      : (c.clearGlassMat ? [c.clearGlassMat] : []);
+    if (glassList.length && (setup.windowTint !== undefined || setup.windowTintPreset)) {
+      const presetMap = {
+        clear:  { op: 0.16, hex: 0xdbeafe },
+        light:  { op: 0.36, hex: 0x162230 },
+        medium: { op: 0.56, hex: 0x0e1722 },
+        dark:   { op: 0.78, hex: 0x090e16 },
+        limo:   { op: 0.94, hex: 0x05070b },
+      };
+      const pInfo = setup.windowTintPreset ? presetMap[setup.windowTintPreset] : null;
+      for (const gm of glassList) {
+        if (!gm) continue;
+        let op;
+        if (pInfo) {
+          op = pInfo.op;
+          gm.color.setHex(pInfo.hex);
+          gm.userData.exteriorTintHex = pInfo.hex;
+          gm.userData.userTintActive = true;
+        } else {
+          op = gm.userData.forceExteriorOpacity !== undefined
+            ? gm.userData.forceExteriorOpacity
+            : M.lerp(0.18, 0.88, M.clamp(setup.windowTint, 0, 1));
+        }
+        gm.opacity = op;
+        gm.transparent = true;
+        gm.needsUpdate = true;
+        if (parts.glassMeshes) {
+          for (const gmMesh of parts.glassMeshes) {
+            if (gmMesh.material === gm) gmMesh.userData.baseGlassOpacity = op;
+          }
         }
       }
     }
@@ -9292,7 +9316,9 @@
           parts.custom = {
             paintMat: bodyPaintMat,
             stealthMat: bodyPaintMat,
-            envReflectiveMats: [bodyPaintMat],
+            clearGlassMat: glassExtMat,
+            glassMats: [glassExtMat, glassFrontMat],
+            envReflectiveMats: [bodyPaintMat, glassExtMat, glassFrontMat],
             interiorMats: [],
             clusterMat,
             renderEndeavourCluster: (_p, sim, dt) => {
@@ -9729,7 +9755,9 @@
       parts.custom = {
         paintMat: bodyPaintMat,
         stealthMat: bodyPaintMat,
-        envReflectiveMats: [bodyPaintMat],
+        clearGlassMat: glassExtMat,
+        glassMats: [glassExtMat, glassFrontMat],
+        envReflectiveMats: [bodyPaintMat, glassExtMat, glassFrontMat],
         interiorMats,
       };
 
@@ -10435,7 +10463,9 @@
           parts.custom = {
             paintMat: bodyPaintMat,
             stealthMat: bodyPaintMat,
-            envReflectiveMats: [bodyPaintMat],
+            clearGlassMat: glassExtMat,
+            glassMats: [glassExtMat, glassFrontMat],
+            envReflectiveMats: [bodyPaintMat, glassExtMat, glassFrontMat],
             interiorMats,
           };
 
