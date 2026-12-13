@@ -1032,11 +1032,74 @@
       callbacks.onStartDriving();
       toggleMenu(false);
     });
-    if (btnLuxGarage) {
-      btnLuxGarage.addEventListener("click", () => {
-        const wsBtn = document.getElementById("btn-custom");
-        if (wsBtn) wsBtn.click();
+    const BC_SWATCHES = [
+      { name: "Obsidian Black", hex: "#0b0b0d" },
+      { name: "Summit White", hex: "#dfe5ed" },
+      { name: "Forest Green", hex: "#1e3226" },
+      { name: "Crimson Red", hex: "#6d1a1a" },
+      { name: "Desert Sand", hex: "#9e8560" },
+      { name: "Midnight Blue", hex: "#2f3d52" },
+      { name: "Flame Orange", hex: "#ea580c" },
+      { name: "Sterling Silver", hex: "#94a3b8" },
+    ];
+    const bcModal = document.getElementById("bharat-customise-modal");
+    const bcCloseBtn = document.getElementById("btn-bc-close");
+    const bcSwatchGrid = document.getElementById("bc-swatch-grid");
+    const syncCustomiseSwatches = () => {
+      if (!bcSwatchGrid) return;
+      const cur = ((latestSimRef && latestSimRef.setup && latestSimRef.setup.paintColor) || (latestSimRef && latestSimRef.spec && latestSimRef.spec.color) || "#0b0b0d").toLowerCase();
+      if (!bcSwatchGrid.childElementCount) {
+        bcSwatchGrid.innerHTML = BC_SWATCHES.map((s) =>
+          `<button type="button" class="bc-swatch-item" data-bc-color="${s.hex}"><span class="bc-swatch-dot" style="background:${s.hex}"></span><span class="bc-swatch-name">${s.name}</span></button>`
+        ).join("");
+        bcSwatchGrid.querySelectorAll(".bc-swatch-item").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const hex = btn.dataset.bcColor;
+            if (!hex) return;
+            if (callbacks.onSetupChange) callbacks.onSetupChange({ paintColor: hex });
+            syncCustomiseSwatches();
+          });
+        });
+      }
+      bcSwatchGrid.querySelectorAll(".bc-swatch-item").forEach((btn) => {
+        btn.classList.toggle("active", (btn.dataset.bcColor || "").toLowerCase() === cur);
       });
+    };
+    const openCustomiseModal = () => {
+      if (!bcModal) return;
+      syncCustomiseSwatches();
+      bcModal.classList.remove("hidden");
+    };
+    const closeCustomiseModal = () => {
+      if (bcModal) bcModal.classList.add("hidden");
+    };
+    if (bcCloseBtn) bcCloseBtn.addEventListener("click", closeCustomiseModal);
+    if (bcModal) {
+      bcModal.addEventListener("click", (e) => {
+        if (e.target === bcModal) closeCustomiseModal();
+      });
+      bcModal.querySelectorAll(".bc-tab").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          const target = tab.dataset.bcTab;
+          bcModal.querySelectorAll(".bc-tab").forEach((t) => {
+            const active = t.dataset.bcTab === target;
+            t.classList.toggle("active", active);
+            t.setAttribute("aria-selected", active ? "true" : "false");
+          });
+          ["colours", "tints", "tuning"].forEach((k) => {
+            const pane = document.getElementById("bc-pane-" + k);
+            if (pane) pane.classList.toggle("hidden", k !== target);
+          });
+        });
+      });
+      bcModal.querySelectorAll(".bc-tint-chip").forEach((chip) => {
+        chip.addEventListener("click", () => {
+          bcModal.querySelectorAll(".bc-tint-chip").forEach((c) => c.classList.toggle("active", c === chip));
+        });
+      });
+    }
+    if (btnLuxGarage) {
+      btnLuxGarage.addEventListener("click", openCustomiseModal);
     }
     if (btnLuxPc && btnLuxMob) {
       const syncLuxMode = (isMob) => {
@@ -1658,7 +1721,7 @@
     };
     bindTap("mob-gear-up", () => callbacks.onShiftUp());
     bindTap("mob-gear-down", () => callbacks.onShiftDown());
-    bindTap("mob-paint-btn", () => callbacks.onCyclePaint && callbacks.onCyclePaint());
+    bindTap("mob-paint-btn", openCustomiseModal);
     bindTap("mob-engine", () => callbacks.onToggleEngine());
     bindTap("mob-drive-mode", () => { if (callbacks.onCycleEcoSportMode) callbacks.onCycleEcoSportMode(); });
     bindTap("mob-act-tcs", () => callbacks.onToggleTcs());
