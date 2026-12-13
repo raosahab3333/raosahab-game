@@ -4363,6 +4363,18 @@ body.launch-active #model-loading-pill {
     0 8px 24px rgba(0, 0, 0, 0.58),
     inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
+.bls-start-btn:disabled,
+.bls-start-btn.is-checking {
+  opacity: 0.62;
+  cursor: wait;
+  pointer-events: none;
+  filter: saturate(0.72);
+  transform: none;
+}
+.bls-start-btn:disabled .bls-start-glow,
+.bls-start-btn.is-checking .bls-start-glow {
+  opacity: 0.28;
+}
 .bls-start-glow {
   position: absolute;
   inset: -40%;

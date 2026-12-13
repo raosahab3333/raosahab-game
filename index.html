@@ -28,65 +28,65 @@
 
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 
-  <link rel="stylesheet" href="styles.css?v=310">
+  <link rel="stylesheet" href="styles.css?v=311">
 
-  <script defer src="vendor/three.min.js?v=310"></script>
+  <script defer src="vendor/three.min.js?v=311"></script>
 
-  <script defer src="vendor/GLTFLoader.js?v=310"></script>
+  <script defer src="vendor/GLTFLoader.js?v=311"></script>
 
-  <script defer src="src/asset_config.js?v=310"></script>
+  <script defer src="src/asset_config.js?v=311"></script>
 
-  <script defer src="src/math.js?v=310"></script>
+  <script defer src="src/math.js?v=311"></script>
 
-  <script defer src="src/vehicles.js?v=310"></script>
+  <script defer src="src/vehicles.js?v=311"></script>
 
-  <script defer src="src/track.js?v=310"></script>
+  <script defer src="src/track.js?v=311"></script>
 
-  <script defer src="src/toll.js?v=310"></script>
+  <script defer src="src/toll.js?v=311"></script>
 
-  <script defer src="src/tire.js?v=310"></script>
+  <script defer src="src/tire.js?v=311"></script>
 
-  <script defer src="src/drivetrain.js?v=310"></script>
+  <script defer src="src/drivetrain.js?v=311"></script>
 
-  <script defer src="src/physics.js?v=310"></script>
+  <script defer src="src/physics.js?v=311"></script>
 
-  <script defer src="src/workshop.js?v=310"></script>
+  <script defer src="src/workshop.js?v=311"></script>
 
-  <script defer src="src/audio.js?v=310"></script>
+  <script defer src="src/audio.js?v=311"></script>
 
-  <script defer src="src/radio.js?v=310"></script>
+  <script defer src="src/radio.js?v=311"></script>
 
-  <script defer src="src/bgm.js?v=310"></script>
+  <script defer src="src/bgm.js?v=311"></script>
 
-  <script defer src="src/roadside_nature.js?v=310"></script>
+  <script defer src="src/roadside_nature.js?v=311"></script>
 
-  <script defer src="src/world_builder.js?v=310"></script>
+  <script defer src="src/world_builder.js?v=311"></script>
 
-  <script defer src="src/madhwa_mafi.js?v=310"></script>
+  <script defer src="src/madhwa_mafi.js?v=311"></script>
 
-  <script defer src="src/scorpio_displays.js?v=310"></script>
+  <script defer src="src/scorpio_displays.js?v=311"></script>
 
-  <script defer src="src/defender_displays.js?v=310"></script>
+  <script defer src="src/defender_displays.js?v=311"></script>
 
-  <script defer src="src/fortuner_displays.js?v=310"></script>
+  <script defer src="src/fortuner_displays.js?v=311"></script>
 
-  <script defer src="src/vehicle_models.js?v=310"></script>
+  <script defer src="src/vehicle_models.js?v=311"></script>
 
-  <script defer src="src/traffic.js?v=310"></script>
+  <script defer src="src/traffic.js?v=311"></script>
 
-  <script defer src="src/cinematic_camera.js?v=310"></script>
+  <script defer src="src/cinematic_camera.js?v=311"></script>
 
-  <script defer src="src/renderer.js?v=310"></script>
+  <script defer src="src/renderer.js?v=311"></script>
 
-  <script defer src="src/ui.js?v=310"></script>
+  <script defer src="src/ui.js?v=311"></script>
 
-  <script defer src="src/support_modal.js?v=310"></script>
+  <script defer src="src/support_modal.js?v=311"></script>
 
-  <script defer src="src/player_profile.js?v=310"></script>
+  <script defer src="src/player_profile.js?v=311"></script>
 
-  <script defer src="src/analytics_client.js?v=310"></script>
+  <script defer src="src/analytics_client.js?v=311"></script>
 
-  <script defer src="src/main.js?v=310"></script>
+  <script defer src="src/main.js?v=311"></script>
 
   <script>
 
@@ -109,12 +109,20 @@
         let _lastUpdateCheck = 0;
     let _launchUpdTimer = 0;
     let _launchUpdState = 'hidden';
+    function setStartButtonGate(locked) {
+      const btn = document.getElementById('btn-bharat-start');
+      if (!btn) return;
+      btn.disabled = !!locked;
+      btn.classList.toggle('is-checking', !!locked);
+      btn.setAttribute('aria-busy', locked ? 'true' : 'false');
+    }
     function setLaunchUpdateState(mode) {
       if (mode === 'uptodate' && _launchUpdState === 'uptodate') return;
       const pill = document.getElementById('bls-update-pill');
-      if (!pill) return;
       clearTimeout(_launchUpdTimer);
       _launchUpdState = mode;
+      setStartButtonGate(mode === 'checking' || mode === 'updating');
+      if (!pill) return;
       pill.classList.remove('is-fading', 'state-checking', 'state-updating', 'state-uptodate');
       if (mode === 'hidden') {
         pill.hidden = true;
@@ -126,11 +134,14 @@
         pill.classList.add('state-checking');
         if (txt) txt.textContent = 'Checking for updates...';
         _launchUpdTimer = setTimeout(() => {
-          if (_launchUpdState === 'checking') setLaunchUpdateState('hidden');
-        }, 8000);
+          if (_launchUpdState === 'checking') setLaunchUpdateState('failed');
+        }, 10000);
       } else if (mode === 'updating') {
         pill.classList.add('state-updating');
         if (txt) txt.textContent = 'Updating Bharat...';
+        _launchUpdTimer = setTimeout(() => {
+          if (_launchUpdState === 'updating') setLaunchUpdateState('failed');
+        }, 25000);
       } else if (mode === 'uptodate') {
         pill.classList.add('state-uptodate');
         if (txt) txt.textContent = "You're up to date";
@@ -141,6 +152,25 @@
             pill.classList.remove('is-fading');
           }, 320);
         }, 2200);
+      } else if (mode === 'failed') {
+        pill.classList.add('state-uptodate');
+        if (txt) txt.textContent = 'Using current version';
+        _launchUpdTimer = setTimeout(() => {
+          pill.classList.add('is-fading');
+          _launchUpdTimer = setTimeout(() => {
+            pill.hidden = true;
+            pill.classList.remove('is-fading');
+          }, 320);
+        }, 2600);
+      }
+    }
+    if ('serviceWorker' in navigator && navigator.onLine !== false) {
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => {
+          if (_launchUpdState === 'hidden') setLaunchUpdateState('checking');
+        }, { once: true });
+      } else {
+        setLaunchUpdateState('checking');
       }
     }
 
@@ -335,7 +365,9 @@
                 } else {
                   setLaunchUpdateState('uptodate');
                 }
-              } else if (nw.state === 'redundant' && !reg.waiting && !reg.installing && !hasUpdate) {
+              } else if (nw.state === 'redundant' && !reg.waiting && !reg.installing) {
+                setLaunchUpdateState(hasUpdate ? 'failed' : 'uptodate');
+              } else if (nw.state === 'activated' && hasUpdate && !canAutoReload()) {
                 setLaunchUpdateState('uptodate');
               }
             });
@@ -358,7 +390,7 @@
                 setLaunchUpdateState('uptodate');
               }
             }).catch(() => {
-              if (!hasUpdate) setLaunchUpdateState('hidden');
+              setLaunchUpdateState('failed');
             });
           } else {
             setLaunchUpdateState('hidden');
@@ -388,7 +420,7 @@
 
           setInterval(checkUpdate, 30000);
 
-        }).catch(() => {});
+        }).catch(() => { setLaunchUpdateState('failed'); });
 
       });
 
@@ -589,7 +621,7 @@
 
   <div id="bharat-start-screen" class="bharat-launch-screen" role="dialog" aria-label="Bharat by Vishal Yadav Start Screen">
 
-    <img class="bls-bg" src="assets/ui/launch_lineup.jpg?v=310" alt="Bharat by Vishal Yadav Vehicle Lineup" decoding="async" fetchpriority="high">
+    <img class="bls-bg" src="assets/ui/launch_lineup.jpg?v=311" alt="Bharat by Vishal Yadav Vehicle Lineup" decoding="async" fetchpriority="high">
 
     <div class="bls-vignette"></div>
 
@@ -610,7 +642,7 @@
     </button>
     <div id="bls-install-card" class="bls-install-card" role="region" aria-label="Install Bharat" hidden>
       <div class="bls-ic-head">
-        <img class="bls-ic-icon" src="icons/icon-192.png?v=310" alt="Bharat App Icon">
+        <img class="bls-ic-icon" src="icons/icon-192.png?v=311" alt="Bharat App Icon">
         <div class="bls-ic-copy">
           <div class="bls-ic-title">Install Bharat</div>
           <div class="bls-ic-sub">Get the full Indian driving experience directly on your home screen.</div>
@@ -628,6 +660,14 @@
       </div>
       <span class="bls-upd-bar"><span></span></span>
     </div>
+    <script>
+      if ('serviceWorker' in navigator && navigator.onLine !== false) {
+        var _bs = document.getElementById('btn-bharat-start');
+        var _bp = document.getElementById('bls-update-pill');
+        if (_bs) { _bs.disabled = true; _bs.classList.add('is-checking'); _bs.setAttribute('aria-busy', 'true'); }
+        if (_bp) { _bp.hidden = false; }
+      }
+    </script>
 
   </div>
 

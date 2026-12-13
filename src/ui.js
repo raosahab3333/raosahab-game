@@ -899,7 +899,7 @@
     let _launchStarted = false;
     if (btnBharatStart && bharatStartScreen && bharatLoadingScreen) {
       btnBharatStart.addEventListener("click", () => {
-        if (_launchStarted) return;
+        if (btnBharatStart.disabled || _launchStarted) return;
         _launchStarted = true;
         btnBharatStart.disabled = true;
 
@@ -932,9 +932,16 @@
           glbDone = true;
         }
 
-        let displayPct = 4;
+        let displayPct = 0;
+        let lastFrameMs = startMs;
+        if (bharatLoadBar) bharatLoadBar.style.width = "0%";
+        if (bharatLoadPct) bharatLoadPct.textContent = "0%";
         const tickLoad = () => {
-          const elapsed = performance.now() - startMs;
+          const nowMs = performance.now();
+          const elapsed = nowMs - startMs;
+          const dtSec = Math.min(0.05, Math.max(0.004, (nowMs - lastFrameMs) / 1000));
+          lastFrameMs = nowMs;
+
           const appReady = !!(ApexSim && ApexSim.app && ApexSim.app.getRenderer);
           let texReady = false;
           if (appReady) {
@@ -948,25 +955,16 @@
           const essentialReady = appReady && texReady;
           const allReady = essentialReady && (modelReady || elapsed >= 6500);
 
-          // Real milestone progress + smooth time floor
-          let realPct = 14;
-          if (appReady) realPct += 28;
-          if (texReady) realPct += 28;
-          if (modelReady) realPct += 30;
-          else {
-            const barEl = document.getElementById("model-loading-bar");
-            const rawW = barEl ? parseFloat(barEl.style.width || "0") : 0;
-            if (isFinite(rawW) && rawW > 0) realPct += Math.min(28, rawW * 0.28);
-            else if (essentialReady) realPct += Math.min(26, ((elapsed - 1500) / 5000) * 26);
-          }
+          // Continuous time curve (0 -> 99% over MIN_LOAD_MS) capped by real readiness milestones
+          const timeFrac = Math.min(1, elapsed / MIN_LOAD_MS);
+          const readinessCap = !appReady ? 35 : !texReady ? 65 : !allReady ? 92 : 99.5;
+          const targetPct = (allReady && elapsed >= MIN_LOAD_MS)
+            ? 100
+            : Math.min(readinessCap, timeFrac * 99);
 
-          const timePct = Math.min(98, (elapsed / MIN_LOAD_MS) * 98);
-          const targetPct = allReady
-            ? (elapsed >= MIN_LOAD_MS ? 100 : Math.min(98, Math.max(timePct, realPct * 0.96)))
-            : Math.min(96, Math.max(realPct, timePct * 0.9));
-
-          displayPct = Math.max(displayPct, displayPct + (targetPct - displayPct) * 0.22);
-          if (allReady && elapsed >= MIN_LOAD_MS) displayPct = 100;
+          const smoothAlpha = 1 - Math.exp(-8 * dtSec);
+          displayPct = Math.max(displayPct, displayPct + (targetPct - displayPct) * smoothAlpha);
+          if (allReady && elapsed >= MIN_LOAD_MS && displayPct >= 99.2) displayPct = 100;
 
           if (bharatLoadBar) bharatLoadBar.style.width = `${displayPct.toFixed(1)}%`;
           if (bharatLoadPct) bharatLoadPct.textContent = `${Math.round(displayPct)}%`;
@@ -980,7 +978,7 @@
               : "READY";
           }
 
-          if (allReady && elapsed >= MIN_LOAD_MS) {
+          if (allReady && elapsed >= MIN_LOAD_MS && displayPct >= 100) {
             if (luxShowroomUi) luxShowroomUi.classList.remove("hidden");
             if (luxMainMenu) luxMainMenu.classList.add("hidden");
             if (luxVehSelect) luxVehSelect.classList.remove("hidden");
