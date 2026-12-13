@@ -28,65 +28,65 @@
 
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 
-  <link rel="stylesheet" href="styles.css?v=301">
+  <link rel="stylesheet" href="styles.css?v=302">
 
-  <script defer src="vendor/three.min.js?v=301"></script>
+  <script defer src="vendor/three.min.js?v=302"></script>
 
-  <script defer src="vendor/GLTFLoader.js?v=301"></script>
+  <script defer src="vendor/GLTFLoader.js?v=302"></script>
 
-  <script defer src="src/asset_config.js?v=301"></script>
+  <script defer src="src/asset_config.js?v=302"></script>
 
-  <script defer src="src/math.js?v=301"></script>
+  <script defer src="src/math.js?v=302"></script>
 
-  <script defer src="src/vehicles.js?v=301"></script>
+  <script defer src="src/vehicles.js?v=302"></script>
 
-  <script defer src="src/track.js?v=301"></script>
+  <script defer src="src/track.js?v=302"></script>
 
-  <script defer src="src/toll.js?v=301"></script>
+  <script defer src="src/toll.js?v=302"></script>
 
-  <script defer src="src/tire.js?v=301"></script>
+  <script defer src="src/tire.js?v=302"></script>
 
-  <script defer src="src/drivetrain.js?v=301"></script>
+  <script defer src="src/drivetrain.js?v=302"></script>
 
-  <script defer src="src/physics.js?v=301"></script>
+  <script defer src="src/physics.js?v=302"></script>
 
-  <script defer src="src/workshop.js?v=301"></script>
+  <script defer src="src/workshop.js?v=302"></script>
 
-  <script defer src="src/audio.js?v=301"></script>
+  <script defer src="src/audio.js?v=302"></script>
 
-  <script defer src="src/radio.js?v=301"></script>
+  <script defer src="src/radio.js?v=302"></script>
 
-  <script defer src="src/bgm.js?v=301"></script>
+  <script defer src="src/bgm.js?v=302"></script>
 
-  <script defer src="src/roadside_nature.js?v=301"></script>
+  <script defer src="src/roadside_nature.js?v=302"></script>
 
-  <script defer src="src/world_builder.js?v=301"></script>
+  <script defer src="src/world_builder.js?v=302"></script>
 
-  <script defer src="src/madhwa_mafi.js?v=301"></script>
+  <script defer src="src/madhwa_mafi.js?v=302"></script>
 
-  <script defer src="src/scorpio_displays.js?v=301"></script>
+  <script defer src="src/scorpio_displays.js?v=302"></script>
 
-  <script defer src="src/defender_displays.js?v=301"></script>
+  <script defer src="src/defender_displays.js?v=302"></script>
 
-  <script defer src="src/fortuner_displays.js?v=301"></script>
+  <script defer src="src/fortuner_displays.js?v=302"></script>
 
-  <script defer src="src/vehicle_models.js?v=301"></script>
+  <script defer src="src/vehicle_models.js?v=302"></script>
 
-  <script defer src="src/traffic.js?v=301"></script>
+  <script defer src="src/traffic.js?v=302"></script>
 
-  <script defer src="src/cinematic_camera.js?v=301"></script>
+  <script defer src="src/cinematic_camera.js?v=302"></script>
 
-  <script defer src="src/renderer.js?v=301"></script>
+  <script defer src="src/renderer.js?v=302"></script>
 
-  <script defer src="src/ui.js?v=301"></script>
+  <script defer src="src/ui.js?v=302"></script>
 
-  <script defer src="src/support_modal.js?v=301"></script>
+  <script defer src="src/support_modal.js?v=302"></script>
 
-  <script defer src="src/player_profile.js?v=301"></script>
+  <script defer src="src/player_profile.js?v=302"></script>
 
-  <script defer src="src/analytics_client.js?v=301"></script>
+  <script defer src="src/analytics_client.js?v=302"></script>
 
-  <script defer src="src/main.js?v=301"></script>
+  <script defer src="src/main.js?v=302"></script>
 
   <script>
 
@@ -396,8 +396,12 @@
 
     // PWA Installability, Platform & Standalone Detection
     let _pwaPrompt = null;
-    const PWA_INSTALLED_KEY = 'bharat_pwa_installed';
-    const PWA_DISMISSED_KEY = 'bharat_pwa_dismissed';
+    let _dismissedThisVisit = false;
+    let _installedThisVisit = false;
+    try {
+      localStorage.removeItem('bharat_pwa_installed');
+      localStorage.removeItem('bharat_pwa_dismissed');
+    } catch (_) {}
 
     function _isIosDevice() {
       try {
@@ -419,7 +423,7 @@
       return false;
     }
 
-    function _isStandalonePwa() {
+    function _isPwaInstalled() {
       try {
         if (window.matchMedia && (window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches)) return true;
         if (window.navigator && window.navigator.standalone === true) return true;
@@ -428,25 +432,8 @@
       return false;
     }
 
-    function _isPwaInstalled() {
-      if (_isStandalonePwa()) return true;
-      try {
-        if (localStorage.getItem(PWA_INSTALLED_KEY) === '1') return true;
-      } catch (_) {}
-      return false;
-    }
-
-    function _isInstallDismissed() {
-      try {
-        return localStorage.getItem(PWA_DISMISSED_KEY) === '1';
-      } catch (_) {}
-      return false;
-    }
-
-    function _hideInstallCard(rememberDismiss) {
-      if (rememberDismiss) {
-        try { localStorage.setItem(PWA_DISMISSED_KEY, '1'); } catch (_) {}
-      }
+    function _hideInstallCard(isDismiss) {
+      if (isDismiss) _dismissedThisVisit = true;
       const card = document.getElementById('bls-install-card');
       if (!card || card.hidden) return;
       card.classList.remove('is-visible');
@@ -454,13 +441,13 @@
       setTimeout(() => {
         card.hidden = true;
         card.classList.remove('is-leaving');
-      }, 340);
+      }, 360);
     }
 
     function _maybeShowAndroidInstallCard() {
       const card = document.getElementById('bls-install-card');
       if (!card) return;
-      if (_isIosDevice() || !_isAndroidDevice() || _isPwaInstalled() || _isInstallDismissed() || !_pwaPrompt) {
+      if (_isIosDevice() || !_isAndroidDevice() || _isPwaInstalled() || _installedThisVisit || _dismissedThisVisit || !_pwaPrompt) {
         return;
       }
       card.hidden = false;
@@ -471,7 +458,7 @@
     function _syncInstallButtons() {
       const ios = _isIosDevice();
       const android = _isAndroidDevice();
-      const installed = _isPwaInstalled();
+      const installed = _isPwaInstalled() || _installedThisVisit;
       const mobHudBtn = document.getElementById('mob-install');
       const mobSetBtn = document.getElementById('mob-set-install');
       const deskSetBtn = document.getElementById('btn-desk-install');
@@ -503,7 +490,7 @@
             promptEvt.userChoice.then(choice => {
               _pwaPrompt = null;
               if (choice && choice.outcome === 'accepted') {
-                try { localStorage.setItem(PWA_INSTALLED_KEY, '1'); } catch (_) {}
+                _installedThisVisit = true;
                 _hideInstallCard(false);
               } else {
                 _hideInstallCard(true);
@@ -537,12 +524,13 @@
       if (_isIosDevice()) return;
       e.preventDefault();
       _pwaPrompt = e;
+      _installedThisVisit = false;
       _syncInstallButtons();
     });
 
     window.addEventListener('appinstalled', () => {
       _pwaPrompt = null;
-      try { localStorage.setItem(PWA_INSTALLED_KEY, '1'); } catch (_) {}
+      _installedThisVisit = true;
       _hideInstallCard(false);
       _syncInstallButtons();
     });
@@ -558,7 +546,7 @@
         promptEvt.userChoice.then(choice => {
           _pwaPrompt = null;
           if (choice && choice.outcome === 'accepted') {
-            try { localStorage.setItem(PWA_INSTALLED_KEY, '1'); } catch (_) {}
+            _installedThisVisit = true;
             _hideInstallCard(false);
           }
           _syncInstallButtons();
@@ -601,7 +589,7 @@
 
   <div id="bharat-start-screen" class="bharat-launch-screen" role="dialog" aria-label="Bharat by Vishal Yadav Start Screen">
 
-    <img class="bls-bg" src="assets/ui/launch_lineup.jpg?v=301" alt="Bharat by Vishal Yadav Vehicle Lineup" decoding="async" fetchpriority="high">
+    <img class="bls-bg" src="assets/ui/launch_lineup.jpg?v=302" alt="Bharat by Vishal Yadav Vehicle Lineup" decoding="async" fetchpriority="high">
 
     <div class="bls-vignette"></div>
 
@@ -622,20 +610,22 @@
     </button>
     <div id="bls-install-card" class="bls-install-card" role="region" aria-label="Install Bharat" hidden>
       <div class="bls-ic-head">
-        <img class="bls-ic-icon" src="icons/icon-192.png?v=301" alt="Bharat App Icon">
+        <img class="bls-ic-icon" src="icons/icon-192.png?v=302" alt="Bharat App Icon">
         <div class="bls-ic-copy">
           <div class="bls-ic-title">Install Bharat</div>
           <div class="bls-ic-sub">Get the full Indian driving experience directly on your home screen.</div>
         </div>
       </div>
       <div class="bls-ic-actions">
-        <button id="btn-bls-install" class="bls-ic-btn-primary" type="button">INSTALL APP</button>
+        <button id="btn-bls-install" class="bls-ic-btn-primary" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>INSTALL BHARAT</span></button>
         <button id="btn-bls-browser" class="bls-ic-btn-secondary" type="button">Continue in Browser</button>
       </div>
     </div>
     <div id="bls-update-pill" class="bls-update-pill state-checking" aria-live="polite" hidden>
-      <span class="bls-upd-dot"></span>
-      <span class="bls-upd-text">Checking for updates...</span>
+      <div class="bls-upd-row">
+        <span class="bls-upd-dot"></span>
+        <span class="bls-upd-text">Checking for updates...</span>
+      </div>
       <span class="bls-upd-bar"><span></span></span>
     </div>
 
