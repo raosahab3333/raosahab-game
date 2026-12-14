@@ -11294,7 +11294,6 @@
                     const rm = new THREE.MeshBasicMaterial({
                       color: 0xffffff,
                       transparent: true,
-                      blending: THREE.AdditiveBlending,
                       depthWrite: false,
                       polygonOffset: true,
                       polygonOffsetFactor: -8,
@@ -11477,46 +11476,62 @@
               const pos = rGeo.attributes.position;
               const uvs = new Float32Array(pos.count * 2);
               const yMin = 0.4452, yMax = 0.5218, ySpan = yMax - yMin;
+              // Compute outer (0) -> inner (1) U across each curved track's local width at height Y
+              const leftPts = [], rightPts = [];
               for (let i = 0; i < pos.count; i++) {
-                uvs[i * 2] = 0.5;
-                uvs[i * 2 + 1] = Math.max(0, Math.min(1, (pos.getY(i) - yMin) / ySpan));
+                const x = pos.getX(i), y = pos.getY(i);
+                (x < -0.393 ? leftPts : rightPts).push({ i, x, y });
               }
+              const assignSideU = (pts, isLeft) => {
+                // Sort by Y and find local [outerX, innerX] envelope at each vertex's Y
+                for (const p of pts) {
+                  let minX = p.x, maxX = p.x;
+                  for (const q of pts) {
+                    if (Math.abs(q.y - p.y) < 0.016) {
+                      if (q.x < minX) minX = q.x;
+                      if (q.x > maxX) maxX = q.x;
+                    }
+                  }
+                  const span = Math.max(0.012, maxX - minX);
+                  // u = 0 at outer edge of curve, u = 1 at inner edge
+                  const u = isLeft ? (p.x - minX) / span : (maxX - p.x) / span;
+                  uvs[p.i * 2] = Math.max(0, Math.min(1, u));
+                  uvs[p.i * 2 + 1] = Math.max(0, Math.min(1, (p.y - yMin) / ySpan));
+                }
+              };
+              assignSideU(leftPts, true);
+              assignSideU(rightPts, false);
               rGeo.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
 
               const rCanvas = document.createElement("canvas");
-              rCanvas.width = 16; rCanvas.height = 128;
+              rCanvas.width = 64; rCanvas.height = 128;
               const rCtx = rCanvas.getContext("2d");
               const rTex = new THREE.CanvasTexture(rCanvas);
               rTex.colorSpace = THREE.SRGBColorSpace;
               rMat.map = rTex;
               rMat.needsUpdate = true;
 
-              let lFrac = -1, lEng = null, lFlash = false;
-              updateBmwRpmBars = (rpmVal, engOn, timeSec) => {
+              let lFrac = -1, lEng = null;
+              // Narrow curved track sits at u = 0.28..0.46 (x = 18..29 px in 64px width)
+              const trackX = 18, trackW = 11;
+              updateBmwRpmBars = (rpmVal, engOn) => {
                 const frac = engOn ? Math.max(0, Math.min(1, rpmVal / 8000)) : 0;
-                const redFlash = engOn && rpmVal > 6850 && Math.sin(timeSec * 28) > 0;
-                if (Math.abs(frac - lFrac) < 0.008 && engOn === lEng && redFlash === lFlash) return;
-                lFrac = frac; lEng = engOn; lFlash = redFlash;
-                rCtx.clearRect(0, 0, 16, 128);
+                if (Math.abs(frac - lFrac) < 0.008 && engOn === lEng) return;
+                lFrac = frac; lEng = engOn;
+                rCtx.clearRect(0, 0, 64, 128);
                 if (engOn && frac > 0.005) {
-                  const fillH = Math.max(4, Math.round(frac * 128));
-                  const grad = rCtx.createLinearGradient(0, 128, 0, 0);
-                  if (redFlash) {
-                    grad.addColorStop(0.0, "rgb(255, 35, 35)");
-                    grad.addColorStop(1.0, "rgb(255, 35, 35)");
-                  } else {
-                    grad.addColorStop(0.0, "rgb(180, 225, 255)");
-                    grad.addColorStop(0.50, "rgb(40, 180, 255)");
-                    grad.addColorStop(0.74, "rgb(255, 185, 20)");
-                    grad.addColorStop(0.86, "rgb(255, 35, 35)");
-                    grad.addColorStop(1.0, "rgb(255, 35, 35)");
-                  }
+                  const fillH = Math.max(5, Math.round(frac * 128));
+                  const grad = rCtx.createLinearGradient(trackX, 0, trackX + trackW, 0);
+                  grad.addColorStop(0.0, "rgba(255, 28, 28, 0.25)");
+                  grad.addColorStop(0.25, "rgba(255, 24, 24, 0.96)");
+                  grad.addColorStop(0.75, "rgba(255, 24, 24, 0.96)");
+                  grad.addColorStop(1.0, "rgba(255, 28, 28, 0.25)");
                   rCtx.fillStyle = grad;
-                  rCtx.fillRect(0, 128 - fillH, 16, fillH);
+                  rCtx.fillRect(trackX, 128 - fillH, trackW, fillH);
                 }
                 rTex.needsUpdate = true;
               };
-              updateBmwRpmBars(780, true, 0);
+              updateBmwRpmBars(780, true);
             }
           }
 
