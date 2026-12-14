@@ -11287,16 +11287,22 @@
                   parts.custom._bmwDials1Mat = dm;
                   return dm;
                 }
-                if (nm === "dials_3") {
-                  const rm = new THREE.MeshBasicMaterial({
-                    color: 0xffffff,
-                    vertexColors: true,
-                    toneMapped: false,
-                    side: THREE.DoubleSide,
-                  });
-                  parts.custom._bmwDials3Obj = obj;
-                  parts.custom._bmwDials3Mat = rm;
-                  return rm;
+                if (obj.geometry && obj.geometry.attributes && obj.geometry.attributes.position) {
+                  if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+                  const bb = obj.geometry.boundingBox;
+                  if (bb && bb.min.x < -0.46 && bb.max.x > -0.33 && bb.min.y > 0.43 && bb.max.y < 0.54 && obj.geometry.attributes.position.count === 22) {
+                    const rm = new THREE.MeshBasicMaterial({
+                      color: 0xffffff,
+                      transparent: true,
+                      depthWrite: false,
+                      toneMapped: false,
+                      side: THREE.DoubleSide,
+                    });
+                    obj.renderOrder = 3;
+                    parts.custom._bmwRpmCurvesObj = obj;
+                    parts.custom._bmwRpmCurvesMat = rm;
+                    return rm;
+                  }
                 }
                 return hideMat;
               }
@@ -11457,47 +11463,54 @@
             parts.steeringDir = 1;
           }
 
-          // Connect original BMW M4 dials_1 (speed/gear) & dials_3 (two vertical RPM bars) to live telemetry
+          // Connect original BMW M4 dials_1 (speed/gear) & original curved 0..8 RPM scales (chassis prim[39]) to live telemetry
           let updateBmwRpmBars = null;
-          if (parts.custom._bmwDials3Obj) {
-            const rObj = parts.custom._bmwDials3Obj;
+          if (parts.custom._bmwRpmCurvesObj && parts.custom._bmwRpmCurvesMat) {
+            const rObj = parts.custom._bmwRpmCurvesObj;
+            const rMat = parts.custom._bmwRpmCurvesMat;
             const rGeo = rObj.geometry;
             if (rGeo && rGeo.attributes && rGeo.attributes.position) {
               const pos = rGeo.attributes.position;
-              const nVerts = pos.count;
-              const colors = new Float32Array(nVerts * 3);
-              const yMin = 0.4365, yMax = 0.4909, ySpan = yMax - yMin;
-              // Group vertices by segment Y height (normalized 0..1 from bottom to top)
-              const vNorm = new Float32Array(nVerts);
-              for (let i = 0; i < nVerts; i++) {
-                vNorm[i] = Math.max(0, Math.min(1, (pos.getY(i) - yMin) / ySpan));
+              const uvs = new Float32Array(pos.count * 2);
+              const yMin = 0.4452, yMax = 0.5218, ySpan = yMax - yMin;
+              for (let i = 0; i < pos.count; i++) {
+                uvs[i * 2] = 0.5;
+                uvs[i * 2 + 1] = Math.max(0, Math.min(1, (pos.getY(i) - yMin) / ySpan));
               }
-              const colAttr = new THREE.BufferAttribute(colors, 3);
-              rGeo.setAttribute("color", colAttr);
+              rGeo.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
 
+              const rCanvas = document.createElement("canvas");
+              rCanvas.width = 16; rCanvas.height = 128;
+              const rCtx = rCanvas.getContext("2d");
+              const rTex = new THREE.CanvasTexture(rCanvas);
+              rTex.colorSpace = THREE.SRGBColorSpace;
+              rMat.map = rTex;
+              rMat.needsUpdate = true;
+
+              let lFrac = -1, lEng = null, lFlash = false;
               updateBmwRpmBars = (rpmVal, engOn, timeSec) => {
-                const frac = engOn ? Math.max(0, Math.min(1, (rpmVal - 400) / 6800)) : 0;
+                const frac = engOn ? Math.max(0, Math.min(1, rpmVal / 8000)) : 0;
                 const redFlash = engOn && rpmVal > 6850 && Math.sin(timeSec * 28) > 0;
-                for (let i = 0; i < nVerts; i++) {
-                  const yn = vNorm[i];
-                  const lit = engOn && frac >= yn * 0.92;
-                  let r = 0.08, g = 0.10, b = 0.14;
-                  if (lit) {
-                    if (redFlash) {
-                      r = 1.0; g = 0.12; b = 0.12;
-                    } else if (yn > 0.72) {
-                      r = 1.0; g = 0.16; b = 0.14; // Redline top segment
-                    } else if (yn > 0.48) {
-                      r = 1.0; g = 0.74; b = 0.12; // Amber/Yellow mid-high
-                    } else {
-                      r = 0.18; g = 0.85; b = 0.45; // Crisp M green/cyan low-mid
-                    }
+                if (Math.abs(frac - lFrac) < 0.008 && engOn === lEng && redFlash === lFlash) return;
+                lFrac = frac; lEng = engOn; lFlash = redFlash;
+                rCtx.clearRect(0, 0, 16, 128);
+                if (engOn && frac > 0.005) {
+                  const fillH = Math.round(frac * 128);
+                  const grad = rCtx.createLinearGradient(0, 128, 0, 0);
+                  if (redFlash) {
+                    grad.addColorStop(0.0, "rgba(255, 45, 45, 0.92)");
+                    grad.addColorStop(1.0, "rgba(255, 45, 45, 0.95)");
+                  } else {
+                    grad.addColorStop(0.0, "rgba(226, 242, 255, 0.85)");
+                    grad.addColorStop(0.55, "rgba(56, 189, 248, 0.88)");
+                    grad.addColorStop(0.76, "rgba(250, 204, 21, 0.92)");
+                    grad.addColorStop(0.88, "rgba(239, 68, 68, 0.96)");
+                    grad.addColorStop(1.0, "rgba(239, 68, 68, 0.98)");
                   }
-                  colors[i * 3] = r;
-                  colors[i * 3 + 1] = g;
-                  colors[i * 3 + 2] = b;
+                  rCtx.fillStyle = grad;
+                  rCtx.fillRect(0, 128 - fillH, 16, fillH);
                 }
-                colAttr.needsUpdate = true;
+                rTex.needsUpdate = true;
               };
               updateBmwRpmBars(780, true, 0);
             }
