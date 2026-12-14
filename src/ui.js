@@ -359,6 +359,7 @@
           ...(ApexSim.VEHICLES.fortuner_legender ? [{ id: "fortuner_legender", label: "LEGENDER", tag: "4x4 · 204 PS" }] : []),
           ...(ApexSim.VEHICLES.mahindra_thar_2door ? [{ id: "mahindra_thar_2door", label: "THAR 2 DOOR", tag: "4x4 · 132 PS" }] : []),
           ...(ApexSim.VEHICLES.bmw_m4 ? [{ id: "bmw_m4", label: "BMW M4", tag: "I6 · 550 PS" }] : []),
+          ...(ApexSim.VEHICLES.maruti_brezza ? [{ id: "maruti_brezza", label: "MARUTI BREZZA", tag: "1.5L · 105 PS" }] : []),
         ];
         for (const ch of choices) {
           const vSpec = ApexSim.VEHICLES[ch.id];
@@ -534,6 +535,27 @@
         card.querySelector("button").addEventListener("click", () => {
           if (els.vehicleCatalog.dataset.justDragged) return;
           if (callbacks.onSelectVehicle) callbacks.onSelectVehicle(thar2Door.id);
+        });
+        els.vehicleCatalog.appendChild(card);
+      }
+
+      // MARUTI BREZZA Card
+      const brezza = ApexSim.VEHICLES.maruti_brezza;
+      if (brezza) {
+        const isActive = currentCatalogVehicleId === brezza.id;
+        const card = document.createElement("div");
+        card.className = `veh-card ${isActive ? "active" : ""}`;
+        card.innerHTML = `
+          <div class="veh-card-head">
+            <span class="veh-card-title-wrap">${suvThumbSvg(brezza.accentColor)}<strong>${brezza.name}</strong></span>
+            <button class="veh-eng-btn ${isActive ? "active" : ""}" data-vid="${brezza.id}">${isActive ? "ACTIVE" : "SELECT & DRIVE"}</button>
+          </div>
+          <div class="veh-card-sub">${brezza.subtitle}</div>
+          <div class="veh-card-meta">Length ${brezza.dimensions.lengthMm} mm · Wheelbase ${brezza.dimensions.wheelbaseMm} mm · Mass ${brezza.chassis.massKg} kg · Automatic · FWD</div>
+        `;
+        card.querySelector("button").addEventListener("click", () => {
+          if (els.vehicleCatalog.dataset.justDragged) return;
+          if (callbacks.onSelectVehicle) callbacks.onSelectVehicle(brezza.id);
         });
         els.vehicleCatalog.appendChild(card);
       }
