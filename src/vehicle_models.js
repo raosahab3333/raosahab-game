@@ -12001,9 +12001,10 @@
           mountWheel(wRR, 3, spec.tires.rear.radiusM);
 
           if (steerNode && steerNode.parent) {
+            // Exact rim center & column normal from maruti_brezza.glb node[82] prim[6]
             const swTilt = new THREE.Group();
-            swTilt.position.set(0.3547, 0.4433, -0.3025);
-            swTilt.rotation.x = -0.499;
+            swTilt.position.set(0.3547, 0.4921, -0.3181);
+            swTilt.rotation.x = -0.4662;
             const swSpin = new THREE.Group();
             swTilt.add(swSpin);
             steerNode.parent.add(swTilt);
@@ -12041,54 +12042,88 @@
               bCtx.fillStyle = "#070a10";
               bCtx.fillRect(0, 0, 1024, 384);
 
-              const drawGauge = (cx, cy, r, maxVal, majorStep, minorDivs, unitLbl, isRpm) => {
-                // Outer metallic bezel + subtle Suzuki blue-white backlit ring
-                const ringG = bCtx.createRadialGradient(cx, cy, r - 24, cx, cy, r + 4);
-                ringG.addColorStop(0, "rgba(15, 23, 42, 0)");
-                ringG.addColorStop(0.75, engOn ? "rgba(56, 189, 248, 0.22)" : "rgba(30, 41, 59, 0.10)");
-                ringG.addColorStop(1, "rgba(148, 163, 184, 0.55)");
-                bCtx.fillStyle = ringG;
-                bCtx.beginPath(); bCtx.arc(cx, cy, r + 4, 0, Math.PI * 2); bCtx.fill();
+              const drawGauge = (cx, cy, rx, ry, maxVal, majorStep, minorDivs, unitLbl, isRpm) => {
+                const sqPt = (rScale, ang) => {
+                  const ca = Math.cos(ang), sa = Math.sin(ang);
+                  const n = 3.4;
+                  const denom = Math.pow(Math.pow(Math.abs(ca), n) + Math.pow(Math.abs(sa), n), 1 / n) || 1;
+                  return [cx + (rx * rScale * ca) / denom, cy + (ry * rScale * sa) / denom];
+                };
+                const traceSquircle = (rScale, a0 = 0, a1 = Math.PI * 2, steps = 96) => {
+                  bCtx.beginPath();
+                  for (let i = 0; i <= steps; i++) {
+                    const a = a0 + (a1 - a0) * (i / steps);
+                    const [px, py] = sqPt(rScale, a);
+                    if (i === 0) bCtx.moveTo(px, py);
+                    else bCtx.lineTo(px, py);
+                  }
+                  if (Math.abs(a1 - a0 - Math.PI * 2) < 0.01) bCtx.closePath();
+                };
 
-                bCtx.strokeStyle = "#cbd5e1"; bCtx.lineWidth = 3;
-                bCtx.beginPath(); bCtx.arc(cx, cy, r, Math.PI * 0.75, Math.PI * 2.25); bCtx.stroke();
+                // Squircle dial face (2020-2022 Vitara Brezza ZXi+ factory shape)
+                const bgGrad = bCtx.createRadialGradient(cx, cy, rx * 0.1, cx, cy, rx * 1.1);
+                bgGrad.addColorStop(0, "#101622");
+                bgGrad.addColorStop(0.75, "#090d14");
+                bgGrad.addColorStop(1, "#05070b");
+                traceSquircle(1.02);
+                bCtx.fillStyle = bgGrad;
+                bCtx.fill();
+
+                // Outer metallic chrome squircle bezel + subtle Suzuki ambient blue ring
+                traceSquircle(1.03);
+                bCtx.strokeStyle = "#cbd5e1";
+                bCtx.lineWidth = 4;
+                bCtx.stroke();
+
+                traceSquircle(0.96);
+                bCtx.strokeStyle = engOn ? "rgba(56, 189, 248, 0.32)" : "rgba(30, 41, 59, 0.15)";
+                bCtx.lineWidth = 2.5;
+                bCtx.stroke();
 
                 const startA = Math.PI * 0.75, sweepA = Math.PI * 1.5;
                 const majors = Math.round(maxVal / majorStep);
                 const totalTicks = majors * minorDivs;
-                bCtx.font = "bold 24px system-ui, sans-serif";
+                bCtx.font = "bold 22px system-ui, sans-serif";
                 bCtx.textAlign = "center";
                 bCtx.textBaseline = "middle";
+
+                if (isRpm) {
+                  const redStart = startA + sweepA * 0.775;
+                  traceSquircle(0.91, redStart, startA + sweepA, 28);
+                  bCtx.strokeStyle = "#ef4444";
+                  bCtx.lineWidth = 5;
+                  bCtx.stroke();
+                }
 
                 for (let t = 0; t <= totalTicks; t++) {
                   const frac = t / totalTicks;
                   const a = startA + sweepA * frac;
                   const isMaj = (t % minorDivs) === 0;
                   const inRed = isRpm && frac >= 0.775; // 6.2k - 8k redline
-                  const rOut = r - 4;
-                  const rIn = isMaj ? r - 22 : r - 13;
+                  const [x1, y1] = sqPt(isMaj ? 0.80 : 0.86, a);
+                  const [x2, y2] = sqPt(0.94, a);
                   bCtx.strokeStyle = inRed ? "#ef4444" : (engOn ? "#f8fafc" : "#64748b");
-                  bCtx.lineWidth = isMaj ? 4 : 2;
+                  bCtx.lineWidth = isMaj ? 3.8 : 1.8;
                   bCtx.beginPath();
-                  bCtx.moveTo(cx + Math.cos(a) * rIn, cy + Math.sin(a) * rIn);
-                  bCtx.lineTo(cx + Math.cos(a) * rOut, cy + Math.sin(a) * rOut);
+                  bCtx.moveTo(x1, y1);
+                  bCtx.lineTo(x2, y2);
                   bCtx.stroke();
 
                   if (isMaj) {
                     const num = Math.round(frac * maxVal);
-                    const tr = r - 44;
+                    const [tx, ty] = sqPt(0.65, a);
                     bCtx.fillStyle = inRed ? "#ef4444" : (engOn ? "#f8fafc" : "#64748b");
-                    bCtx.fillText(String(num), cx + Math.cos(a) * tr, cy + Math.sin(a) * tr);
+                    bCtx.fillText(String(num), tx, ty);
                   }
                 }
                 bCtx.fillStyle = "#94a3b8";
-                bCtx.font = "bold 16px system-ui, sans-serif";
-                bCtx.fillText(unitLbl, cx, cy + r * 0.56);
+                bCtx.font = "bold 15px system-ui, sans-serif";
+                bCtx.fillText(unitLbl, cx, cy + ry * 0.56);
               };
 
               // Left: 0-8 x1000 RPM (x = 0.2734 -> canvas cx = 242), Right: 0-220 km/h (x = 0.4292 -> canvas cx = 782)
-              drawGauge(242, 192, 162, 8, 1, 5, "x1000 RPM", true);
-              drawGauge(782, 192, 162, 220, 20, 2, "km/h", false);
+              drawGauge(242, 192, 166, 148, 8, 1, 5, "x1000 RPM", true);
+              drawGauge(782, 192, 166, 148, 220, 20, 2, "km/h", false);
 
               // Center MID display
               bCtx.fillStyle = "#0b1220";
