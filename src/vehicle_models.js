@@ -11325,6 +11325,9 @@
             }
             if (m.roughness !== undefined) {
               m.vertexColors = false;
+              if (pName === "steeringwheel" && !m.map && m.color) {
+                m.color.setHex(0x1b1d22);
+              }
               if (envTex) { m.envMap = envTex; m.envMapIntensity = 0.85; }
               m.side = THREE.DoubleSide;
               m.needsUpdate = true;
@@ -11411,18 +11414,90 @@
           mountWheel(wRR, 3, spec.tires.rear.radiusM);
 
           if (steerNode && steerNode.parent) {
-            const box = new THREE.Box3().setFromObject(steerNode);
-            const cW = new THREE.Vector3();
-            box.getCenter(cW);
-            const swPivot = new THREE.Group();
-            const pInv = steerNode.parent;
-            pInv.worldToLocal(cW);
-            swPivot.position.copy(cW);
-            pInv.add(swPivot);
-            swPivot.attach(steerNode);
-            parts.steeringWheel = swPivot;
+            const swTilt = new THREE.Group();
+            swTilt.position.set(-0.3945, 0.4560, -0.3002);
+            swTilt.rotation.x = -0.441;
+            const swSpin = new THREE.Group();
+            swTilt.add(swSpin);
+            steerNode.parent.add(swTilt);
+            swSpin.attach(steerNode);
+            parts.steeringWheel = swSpin;
             parts.steeringAxis = "z";
-            parts.steeringDir = -1;
+            parts.steeringDir = 1;
+          }
+
+          // BMW M4 Live Cockpit digital instrument cluster (mounted on original dials_3 screen)
+          {
+            const bmwCanvas = document.createElement("canvas");
+            bmwCanvas.width = 512; bmwCanvas.height = 192;
+            const bCtx = bmwCanvas.getContext("2d");
+            const bmwTex = new THREE.CanvasTexture(bmwCanvas);
+            bmwTex.colorSpace = THREE.SRGBColorSpace;
+            const bmwMat = new THREE.MeshStandardMaterial({
+              map: bmwTex,
+              emissiveMap: bmwTex,
+              emissive: new THREE.Color(0xffffff),
+              emissiveIntensity: 1.15,
+              roughness: 0.25,
+              metalness: 0.05,
+              toneMapped: false,
+            });
+            const bmwScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.325, 0.068), bmwMat);
+            bmwScreen.position.set(-0.393, 0.464, -0.589);
+            bmwScreen.rotation.x = -0.14;
+            rawScene.add(bmwScreen);
+            parts.interiorMeshes.push(bmwScreen);
+
+            let spdS = 0, rpmS = 780, acc = 0, lSpd = -1, lRpm = -1, lGear = "", lMode = "";
+            const drawBmw = (spd, rpm, gear, modeStr, engOn) => {
+              bCtx.fillStyle = "#060912";
+              bCtx.fillRect(0, 0, 512, 192);
+              if (!engOn) { bmwTex.needsUpdate = true; return; }
+              bCtx.strokeStyle = "#1e293b"; bCtx.lineWidth = 8;
+              bCtx.beginPath(); bCtx.arc(102, 112, 66, Math.PI * 0.78, Math.PI * 1.92); bCtx.stroke();
+              const sFrac = Math.min(1, spd / 300);
+              bCtx.strokeStyle = "#38bdf8"; bCtx.lineWidth = 8;
+              bCtx.beginPath(); bCtx.arc(102, 112, 66, Math.PI * 0.78, Math.PI * (0.78 + 1.14 * sFrac)); bCtx.stroke();
+              bCtx.fillStyle = "#f8fafc"; bCtx.font = "bold 46px system-ui, sans-serif"; bCtx.textAlign = "center";
+              bCtx.fillText(String(Math.round(spd)), 102, 118);
+              bCtx.fillStyle = "#94a3b8"; bCtx.font = "bold 14px system-ui, sans-serif";
+              bCtx.fillText("KM/H", 102, 140);
+
+              bCtx.fillStyle = "#ef4444"; bCtx.fillRect(216, 20, 80, 4);
+              bCtx.fillStyle = "#3b82f6"; bCtx.fillRect(216, 16, 40, 4);
+              bCtx.fillStyle = "#f8fafc"; bCtx.font = "bold 42px system-ui, sans-serif";
+              bCtx.fillText(gear, 256, 98);
+              bCtx.fillStyle = "#38bdf8"; bCtx.font = "bold 15px system-ui, sans-serif";
+              bCtx.fillText(modeStr, 256, 134);
+
+              bCtx.strokeStyle = "#1e293b"; bCtx.lineWidth = 8;
+              bCtx.beginPath(); bCtx.arc(410, 112, 66, Math.PI * 1.08, Math.PI * 2.22); bCtx.stroke();
+              const rFrac = Math.min(1, rpm / 8000);
+              bCtx.strokeStyle = rpm > 6500 ? "#ef4444" : "#f59e0b"; bCtx.lineWidth = 8;
+              bCtx.beginPath(); bCtx.arc(410, 112, 66, Math.PI * 2.22 - Math.PI * 1.14 * rFrac, Math.PI * 2.22); bCtx.stroke();
+              bCtx.fillStyle = "#f8fafc"; bCtx.font = "bold 28px system-ui, sans-serif";
+              bCtx.fillText((rpm / 1000).toFixed(1), 410, 114);
+              bCtx.fillStyle = "#94a3b8"; bCtx.font = "bold 13px system-ui, sans-serif";
+              bCtx.fillText("x1000 RPM", 410, 138);
+              bmwTex.needsUpdate = true;
+            };
+            drawBmw(0, 780, "D1", "AWD", true);
+            parts.custom.renderEndeavourCluster = (_p, sim, dt) => {
+              const engOn = !!(sim && sim.drivetrain && sim.drivetrain.engineRunning);
+              const hlOn = !!(sim && sim.lighting && sim.lighting.headlights > 0);
+              const alpha = 1 - Math.exp(-16 * Math.min(0.05, dt || 0.016));
+              spdS += (Math.abs(sim && sim.speedKmh || 0) - spdS) * alpha;
+              rpmS += ((engOn && sim.drivetrain ? sim.drivetrain.rpm : 0) - rpmS) * alpha;
+              const g = sim && sim.drivetrain ? sim.drivetrain.gear : 1;
+              const gearStr = g === 0 ? "N" : (g < 0 ? "R" : `D${g}`);
+              const modeStr = sim && sim.drivetrain && sim.drivetrain.transferMode === "2H" ? "2WD" : "AWD";
+              bmwMat.emissiveIntensity = engOn ? (hlOn ? 1.45 : 1.15) : 0.10;
+              acc += (dt || 0.016);
+              if (acc >= 0.045 && (Math.abs(spdS - lSpd) >= 0.4 || Math.abs(rpmS - lRpm) >= 40 || gearStr !== lGear || modeStr !== lMode)) {
+                acc = 0; lSpd = spdS; lRpm = rpmS; lGear = gearStr; lMode = modeStr;
+                drawBmw(spdS, rpmS, gearStr, modeStr, engOn);
+              }
+            };
           }
 
           // Scorpio Classic-style red/blue emergency flasher pods behind kidney grille
@@ -11737,6 +11812,9 @@
             }
             if (m.roughness !== undefined) {
               m.vertexColors = false;
+              if (pName === "steeringwheel" && !m.map && m.color) {
+                m.color.setHex(0x1b1d22);
+              }
               if (envTex) { m.envMap = envTex; m.envMapIntensity = 0.85; }
               m.side = THREE.DoubleSide;
               m.needsUpdate = true;
@@ -11827,18 +11905,98 @@
           mountWheel(wRR, 3, spec.tires.rear.radiusM);
 
           if (steerNode && steerNode.parent) {
-            const box = new THREE.Box3().setFromObject(steerNode);
-            const cW = new THREE.Vector3();
-            box.getCenter(cW);
-            const swPivot = new THREE.Group();
-            const pInv = steerNode.parent;
-            pInv.worldToLocal(cW);
-            swPivot.position.copy(cW);
-            pInv.add(swPivot);
-            swPivot.attach(steerNode);
-            parts.steeringWheel = swPivot;
+            const swTilt = new THREE.Group();
+            swTilt.position.set(0.3547, 0.4433, -0.3025);
+            swTilt.rotation.x = -0.499;
+            const swSpin = new THREE.Group();
+            swTilt.add(swSpin);
+            steerNode.parent.add(swTilt);
+            swSpin.attach(steerNode);
+            parts.steeringWheel = swSpin;
             parts.steeringAxis = "z";
-            parts.steeringDir = -1;
+            parts.steeringDir = 1;
+          }
+
+          // Maruti Brezza dual-dial + central MID instrument cluster inside original dials binnacle
+          {
+            const brzCanvas = document.createElement("canvas");
+            brzCanvas.width = 512; brzCanvas.height = 224;
+            const zCtx = brzCanvas.getContext("2d");
+            const brzTex = new THREE.CanvasTexture(brzCanvas);
+            brzTex.colorSpace = THREE.SRGBColorSpace;
+            const brzMat = new THREE.MeshStandardMaterial({
+              map: brzTex,
+              emissiveMap: brzTex,
+              emissive: new THREE.Color(0xffffff),
+              emissiveIntensity: 1.25,
+              roughness: 0.25,
+              metalness: 0.05,
+              toneMapped: false,
+            });
+            const brzScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.255, 0.098), brzMat);
+            brzScreen.position.set(0.353, 0.466, -0.625);
+            brzScreen.rotation.x = -0.18;
+            rawScene.add(brzScreen);
+            parts.interiorMeshes.push(brzScreen);
+
+            let spdS = 0, rpmS = 750, acc = 0, lSpd = -1, lRpm = -1, lGear = "";
+            const drawDial = (cx, cy, r, frac, valMax, step, label, isRed) => {
+              zCtx.strokeStyle = "#cbd5e1"; zCtx.lineWidth = 3;
+              zCtx.beginPath(); zCtx.arc(cx, cy, r, 0, Math.PI * 2); zCtx.stroke();
+              const startA = Math.PI * 0.75, sweepA = Math.PI * 1.5;
+              const ticks = Math.round(valMax / step);
+              zCtx.font = "bold 14px system-ui, sans-serif"; zCtx.textAlign = "center"; zCtx.textBaseline = "middle";
+              for (let i = 0; i <= ticks; i++) {
+                const a = startA + sweepA * (i / ticks);
+                const x1 = cx + Math.cos(a) * (r - 11), y1 = cy + Math.sin(a) * (r - 11);
+                const x2 = cx + Math.cos(a) * (r - 4), y2 = cy + Math.sin(a) * (r - 4);
+                zCtx.strokeStyle = (isRed && i >= ticks - 2) ? "#ef4444" : "#f8fafc";
+                zCtx.lineWidth = 2.5;
+                zCtx.beginPath(); zCtx.moveTo(x1, y1); zCtx.lineTo(x2, y2); zCtx.stroke();
+                const tx = cx + Math.cos(a) * (r - 24), ty = cy + Math.sin(a) * (r - 24);
+                zCtx.fillStyle = (isRed && i >= ticks - 2) ? "#ef4444" : "#e2e8f0";
+                zCtx.fillText(String(i * step), tx, ty);
+              }
+              zCtx.fillStyle = "#94a3b8"; zCtx.font = "bold 11px system-ui, sans-serif";
+              zCtx.fillText(label, cx, cy + r * 0.48);
+              const na = startA + sweepA * Math.max(0, Math.min(1, frac));
+              zCtx.save(); zCtx.translate(cx, cy); zCtx.rotate(na);
+              zCtx.fillStyle = "#ef4444";
+              zCtx.beginPath(); zCtx.moveTo(-10, -3); zCtx.lineTo(r - 10, -1); zCtx.lineTo(r - 10, 1); zCtx.lineTo(-10, 3); zCtx.closePath(); zCtx.fill();
+              zCtx.restore();
+              zCtx.fillStyle = "#1e293b"; zCtx.beginPath(); zCtx.arc(cx, cy, 10, 0, Math.PI * 2); zCtx.fill();
+            };
+            const drawBrezza = (spd, rpm, gear, engOn) => {
+              zCtx.fillStyle = "#070b14"; zCtx.fillRect(0, 0, 512, 224);
+              if (!engOn) { brzTex.needsUpdate = true; return; }
+              drawDial(104, 114, 82, rpm / 8000, 8, 1, "x1000 RPM", true);
+              drawDial(408, 114, 82, spd / 220, 220, 20, "km/h", false);
+              zCtx.fillStyle = "#0f172a"; zCtx.fillRect(204, 42, 104, 140);
+              zCtx.strokeStyle = "#38bdf8"; zCtx.lineWidth = 2; zCtx.strokeRect(204, 42, 104, 140);
+              zCtx.fillStyle = "#f8fafc"; zCtx.font = "bold 36px system-ui, sans-serif"; zCtx.textAlign = "center";
+              zCtx.fillText(String(Math.round(spd)), 256, 102);
+              zCtx.fillStyle = "#94a3b8"; zCtx.font = "bold 12px system-ui, sans-serif";
+              zCtx.fillText("KM/H", 256, 122);
+              zCtx.fillStyle = "#38bdf8"; zCtx.font = "bold 24px system-ui, sans-serif";
+              zCtx.fillText(gear, 256, 162);
+              brzTex.needsUpdate = true;
+            };
+            drawBrezza(0, 750, "D1", true);
+            parts.custom.renderEndeavourCluster = (_p, sim, dt) => {
+              const engOn = !!(sim && sim.drivetrain && sim.drivetrain.engineRunning);
+              const hlOn = !!(sim && sim.lighting && sim.lighting.headlights > 0);
+              const alpha = 1 - Math.exp(-16 * Math.min(0.05, dt || 0.016));
+              spdS += (Math.abs(sim && sim.speedKmh || 0) - spdS) * alpha;
+              rpmS += ((engOn && sim.drivetrain ? sim.drivetrain.rpm : 0) - rpmS) * alpha;
+              const g = sim && sim.drivetrain ? sim.drivetrain.gear : 1;
+              const gearStr = g === 0 ? "N" : (g < 0 ? "R" : `D${g}`);
+              brzMat.emissiveIntensity = engOn ? (hlOn ? 1.65 : 1.25) : 0.10;
+              acc += (dt || 0.016);
+              if (acc >= 0.045 && (Math.abs(spdS - lSpd) >= 0.4 || Math.abs(rpmS - lRpm) >= 40 || gearStr !== lGear)) {
+                acc = 0; lSpd = spdS; lRpm = rpmS; lGear = gearStr;
+                drawBrezza(spdS, rpmS, gearStr, engOn);
+              }
+            };
           }
 
           // Scorpio Classic-style red/blue emergency flasher pods behind front grille
