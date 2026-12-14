@@ -11287,6 +11287,17 @@
                   parts.custom._bmwDials1Mat = dm;
                   return dm;
                 }
+                if (nm === "dials_3") {
+                  const rm = new THREE.MeshBasicMaterial({
+                    color: 0xffffff,
+                    vertexColors: true,
+                    toneMapped: false,
+                    side: THREE.DoubleSide,
+                  });
+                  parts.custom._bmwDials3Obj = obj;
+                  parts.custom._bmwDials3Mat = rm;
+                  return rm;
+                }
                 return hideMat;
               }
               const dm = m.clone();
@@ -11446,7 +11457,52 @@
             parts.steeringDir = 1;
           }
 
-          // Connect original BMW M4 dials_1 digital speed/gear readout mesh to live telemetry
+          // Connect original BMW M4 dials_1 (speed/gear) & dials_3 (two vertical RPM bars) to live telemetry
+          let updateBmwRpmBars = null;
+          if (parts.custom._bmwDials3Obj) {
+            const rObj = parts.custom._bmwDials3Obj;
+            const rGeo = rObj.geometry;
+            if (rGeo && rGeo.attributes && rGeo.attributes.position) {
+              const pos = rGeo.attributes.position;
+              const nVerts = pos.count;
+              const colors = new Float32Array(nVerts * 3);
+              const yMin = 0.4365, yMax = 0.4909, ySpan = yMax - yMin;
+              // Group vertices by segment Y height (normalized 0..1 from bottom to top)
+              const vNorm = new Float32Array(nVerts);
+              for (let i = 0; i < nVerts; i++) {
+                vNorm[i] = Math.max(0, Math.min(1, (pos.getY(i) - yMin) / ySpan));
+              }
+              const colAttr = new THREE.BufferAttribute(colors, 3);
+              rGeo.setAttribute("color", colAttr);
+
+              updateBmwRpmBars = (rpmVal, engOn, timeSec) => {
+                const frac = engOn ? Math.max(0, Math.min(1, (rpmVal - 400) / 6800)) : 0;
+                const redFlash = engOn && rpmVal > 6850 && Math.sin(timeSec * 28) > 0;
+                for (let i = 0; i < nVerts; i++) {
+                  const yn = vNorm[i];
+                  const lit = engOn && frac >= yn * 0.92;
+                  let r = 0.08, g = 0.10, b = 0.14;
+                  if (lit) {
+                    if (redFlash) {
+                      r = 1.0; g = 0.12; b = 0.12;
+                    } else if (yn > 0.72) {
+                      r = 1.0; g = 0.16; b = 0.14; // Redline top segment
+                    } else if (yn > 0.48) {
+                      r = 1.0; g = 0.74; b = 0.12; // Amber/Yellow mid-high
+                    } else {
+                      r = 0.18; g = 0.85; b = 0.45; // Crisp M green/cyan low-mid
+                    }
+                  }
+                  colors[i * 3] = r;
+                  colors[i * 3 + 1] = g;
+                  colors[i * 3 + 2] = b;
+                }
+                colAttr.needsUpdate = true;
+              };
+              updateBmwRpmBars(780, true, 0);
+            }
+          }
+
           if (parts.custom._bmwDials1Obj && parts.custom._bmwDials1Mat) {
             const dObj = parts.custom._bmwDials1Obj;
             const dMat = parts.custom._bmwDials1Mat;
@@ -11473,7 +11529,7 @@
             dMat.emissiveMap = dTex;
             dMat.needsUpdate = true;
 
-            let spdS = 0, acc = 0, lSpd = -1, lGear = "";
+            let spdS = 0, rpmS = 780, acc = 0, tSec = 0, lSpd = -1, lGear = "";
             const drawReadout = (spd, gear, engOn) => {
               dCtx.clearRect(0, 0, 192, 96);
               if (!engOn) { dTex.needsUpdate = true; return; }
@@ -11493,12 +11549,16 @@
             parts.custom.renderEndeavourCluster = (_p, sim, dt) => {
               const engOn = !!(sim && sim.drivetrain && sim.drivetrain.engineRunning);
               const hlOn = !!(sim && sim.lighting && sim.lighting.headlights > 0);
-              const alpha = 1 - Math.exp(-18 * Math.min(0.05, dt || 0.016));
+              const stepDt = Math.min(0.05, dt || 0.016);
+              tSec += stepDt;
+              const alpha = 1 - Math.exp(-18 * stepDt);
               spdS += (Math.abs(sim && sim.speedKmh || 0) - spdS) * alpha;
+              rpmS += ((engOn && sim.drivetrain ? sim.drivetrain.rpm : 0) - rpmS) * alpha;
+              if (updateBmwRpmBars) updateBmwRpmBars(rpmS, engOn, tSec);
               const g = sim && sim.drivetrain ? sim.drivetrain.gear : 1;
               const gearStr = g === 0 ? "N" : (g < 0 ? "R" : `D${g}`);
               dMat.emissiveIntensity = engOn ? (hlOn ? 1.55 : 1.25) : 0.08;
-              acc += (dt || 0.016);
+              acc += stepDt;
               if (acc >= 0.04 && (Math.abs(spdS - lSpd) >= 0.4 || gearStr !== lGear)) {
                 acc = 0; lSpd = spdS; lGear = gearStr;
                 drawReadout(spdS, gearStr, engOn);
