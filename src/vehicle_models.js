@@ -11294,11 +11294,15 @@
                     const rm = new THREE.MeshBasicMaterial({
                       color: 0xffffff,
                       transparent: true,
+                      blending: THREE.AdditiveBlending,
                       depthWrite: false,
+                      polygonOffset: true,
+                      polygonOffsetFactor: -8,
+                      polygonOffsetUnits: -8,
                       toneMapped: false,
                       side: THREE.DoubleSide,
                     });
-                    obj.renderOrder = 3;
+                    obj.renderOrder = 6;
                     parts.custom._bmwRpmCurvesObj = obj;
                     parts.custom._bmwRpmCurvesMat = rm;
                     return rm;
@@ -11495,17 +11499,17 @@
                 lFrac = frac; lEng = engOn; lFlash = redFlash;
                 rCtx.clearRect(0, 0, 16, 128);
                 if (engOn && frac > 0.005) {
-                  const fillH = Math.round(frac * 128);
+                  const fillH = Math.max(4, Math.round(frac * 128));
                   const grad = rCtx.createLinearGradient(0, 128, 0, 0);
                   if (redFlash) {
-                    grad.addColorStop(0.0, "rgba(255, 45, 45, 0.92)");
-                    grad.addColorStop(1.0, "rgba(255, 45, 45, 0.95)");
+                    grad.addColorStop(0.0, "rgb(255, 35, 35)");
+                    grad.addColorStop(1.0, "rgb(255, 35, 35)");
                   } else {
-                    grad.addColorStop(0.0, "rgba(226, 242, 255, 0.85)");
-                    grad.addColorStop(0.55, "rgba(56, 189, 248, 0.88)");
-                    grad.addColorStop(0.76, "rgba(250, 204, 21, 0.92)");
-                    grad.addColorStop(0.88, "rgba(239, 68, 68, 0.96)");
-                    grad.addColorStop(1.0, "rgba(239, 68, 68, 0.98)");
+                    grad.addColorStop(0.0, "rgb(180, 225, 255)");
+                    grad.addColorStop(0.50, "rgb(40, 180, 255)");
+                    grad.addColorStop(0.74, "rgb(255, 185, 20)");
+                    grad.addColorStop(0.86, "rgb(255, 35, 35)");
+                    grad.addColorStop(1.0, "rgb(255, 35, 35)");
                   }
                   rCtx.fillStyle = grad;
                   rCtx.fillRect(0, 128 - fillH, 16, fillH);
