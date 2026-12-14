@@ -11854,8 +11854,23 @@
 
           const handleMat = (obj, m, pName) => {
             const mName = (m.name || "").toLowerCase();
+            const sd = (m.userData && m.userData.samplers && m.userData.samplers.DiffuseSampler || "").toLowerCase();
             if (mName === "vehicle_paint1" && pName !== "steeringwheel") return bodyPaintMat;
             if (mName === "vehicle_licenseplate") return hideMat;
+            if (sd === "script_rt_dials_race") return hideMat;
+            if (sd === "digialpha") {
+              const dm = m.clone();
+              dm.vertexColors = false;
+              dm.color.setHex(0xffffff);
+              dm.emissive = new THREE.Color(0xffffff);
+              if (dm.map) dm.emissiveMap = dm.map;
+              dm.emissiveIntensity = 2.4;
+              dm.roughness = 0.25;
+              dm.metalness = 0.05;
+              dm.side = THREE.DoubleSide;
+              dm.needsUpdate = true;
+              return dm;
+            }
             if (mName === "vehicle_dash_emissive") {
               const dm = m.clone();
               dm.vertexColors = false;
