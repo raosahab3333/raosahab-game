@@ -9429,7 +9429,7 @@
 
           const handleMat = (obj, m, pName) => {
             const mName = (m.name || "").toLowerCase();
-            if (mName === "vehicle_paint1") return bodyPaintMat;
+            if (mName === "vehicle_paint1" && pName !== "steeringwheel") return bodyPaintMat;
             if (mName === "vehicle_vehglass" || mName === "vehicle_vehglass_inner") {
               const isWin = !isNonWindowGlassTarget(obj, pName, obj.name) && (pName.startsWith("windscreen") || pName.startsWith("window_") || pName.startsWith("door_") || pName === "boot" || pName === "tailgate");
               const g = isWin ? glassFrontMat : glassExtMat;
@@ -10682,7 +10682,7 @@
 
           const handleMat = (obj, m, pName) => {
             const mName = (m.name || "").toLowerCase();
-            if (mName === "vehicle_paint1") return bodyPaintMat;
+            if (mName === "vehicle_paint1" && pName !== "steeringwheel") return bodyPaintMat;
             if (mName === "vehicle_paint2") return trimMat;
             if (mName === "vehicle_licenseplate") return hideMat;
             if (mName === "vehicle_dash_emissive") {
@@ -11685,7 +11685,7 @@
 
           const handleMat = (obj, m, pName) => {
             const mName = (m.name || "").toLowerCase();
-            if (mName === "vehicle_paint1") return bodyPaintMat;
+            if (mName === "vehicle_paint1" && pName !== "steeringwheel") return bodyPaintMat;
             if (mName === "vehicle_licenseplate") return hideMat;
             if (mName === "vehicle_dash_emissive") {
               const dm = m.clone();

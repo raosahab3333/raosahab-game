@@ -3429,8 +3429,8 @@
       chaseHeight: 1.62,
       tightDist: 3.9,
       tightHeight: 1.38,
-      hoodOffset: { x: 0.0, y: 0.18, z: -0.35 },
-      cockpitOffset: { x: -0.39, y: 0.02, z: 0.02 },
+      hoodOffset: { x: 0.55, y: 0.0, z: 0.56 },
+      cockpitOffset: { x: -0.195, y: 0.394, z: 0.694 },
       steeringWheelPos: { x: -0.394, y: 0.402, z: -0.348 },
     },
   };
@@ -3601,8 +3601,8 @@
       chaseHeight: 1.72,
       tightDist: 3.7,
       tightHeight: 1.48,
-      hoodOffset: { x: 0.0, y: 0.26, z: -0.45 },
-      cockpitOffset: { x: 0.355, y: 0.145, z: -0.02 },
+      hoodOffset: { x: 0.55, y: 0.0, z: 0.72 },
+      cockpitOffset: { x: -0.117, y: -0.355, z: 0.745 },
       steeringWheelPos: { x: 0.355, y: 0.458, z: -0.303 },
     },
   };
