@@ -11287,26 +11287,6 @@
                   parts.custom._bmwDials1Mat = dm;
                   return dm;
                 }
-                if (obj.geometry && obj.geometry.attributes && obj.geometry.attributes.position) {
-                  if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
-                  const bb = obj.geometry.boundingBox;
-                  if (bb && bb.min.x < -0.46 && bb.max.x > -0.33 && bb.min.y > 0.43 && bb.max.y < 0.54 && obj.geometry.attributes.position.count === 22) {
-                    const rm = new THREE.MeshBasicMaterial({
-                      color: 0xffffff,
-                      transparent: true,
-                      depthWrite: false,
-                      polygonOffset: true,
-                      polygonOffsetFactor: -8,
-                      polygonOffsetUnits: -8,
-                      toneMapped: false,
-                      side: THREE.DoubleSide,
-                    });
-                    obj.renderOrder = 6;
-                    parts.custom._bmwRpmCurvesObj = obj;
-                    parts.custom._bmwRpmCurvesMat = rm;
-                    return rm;
-                  }
-                }
                 return hideMat;
               }
               const dm = m.clone();
@@ -11314,11 +11294,14 @@
               dm.color.setHex(0xffffff);
               dm.emissive = new THREE.Color(0xffffff);
               if (dm.map) dm.emissiveMap = dm.map;
-              dm.emissiveIntensity = 0.65;
+              dm.emissiveIntensity = 0.85;
               dm.roughness = 0.35;
               dm.metalness = 0.05;
               dm.side = THREE.DoubleSide;
               dm.needsUpdate = true;
+              if (sd === "dash" && dm.map && !parts.custom._bmwDashMat) {
+                parts.custom._bmwDashMat = dm;
+              }
               return dm;
             }
             if (mName === "vehicle_vehglass" || mName === "vehicle_vehglass_inner") {
@@ -11466,73 +11449,86 @@
             parts.steeringDir = 1;
           }
 
-          // Connect original BMW M4 dials_1 (speed/gear) & original curved 0..8 RPM scales (chassis prim[39]) to live telemetry
+          // Connect original BMW M4 dials_1 (speed/gear) & original dash texture curved RPM tracks to live telemetry
           let updateBmwRpmBars = null;
-          if (parts.custom._bmwRpmCurvesObj && parts.custom._bmwRpmCurvesMat) {
-            const rObj = parts.custom._bmwRpmCurvesObj;
-            const rMat = parts.custom._bmwRpmCurvesMat;
-            const rGeo = rObj.geometry;
-            if (rGeo && rGeo.attributes && rGeo.attributes.position) {
-              const pos = rGeo.attributes.position;
-              const uvs = new Float32Array(pos.count * 2);
-              const yMin = 0.4452, yMax = 0.5218, ySpan = yMax - yMin;
-              // Compute outer (0) -> inner (1) U across each curved track's local width at height Y
-              const leftPts = [], rightPts = [];
-              for (let i = 0; i < pos.count; i++) {
-                const x = pos.getX(i), y = pos.getY(i);
-                (x < -0.393 ? leftPts : rightPts).push({ i, x, y });
+          if (parts.custom._bmwDashMat && parts.custom._bmwDashMat.map && parts.custom._bmwDashMat.map.image) {
+            const dashMat = parts.custom._bmwDashMat;
+            const origImg = dashMat.map.image;
+            const dw = origImg.width || 1024;
+            const dh = origImg.height || 1024;
+            const dCan = document.createElement("canvas");
+            dCan.width = dw; dCan.height = dh;
+            const dCtx = dCan.getContext("2d", { willReadFrequently: true });
+            dCtx.drawImage(origImg, 0, 0, dw, dh);
+
+            const sx = dw / 1024, sy = dh / 1024;
+            const lPts = [[106,353,363],[115,345,355],[140,324,335],[180,295,307],[220,283,296],[260,293,306],[300,308,322],[338,326,351],[346,331,357]];
+            const rPts = [[106,650,660],[115,658,668],[140,678,689],[180,706,718],[220,717,730],[260,707,720],[300,691,705],[338,662,687],[346,656,682]];
+            const lx0 = Math.floor(278 * sx), lw = Math.ceil(92 * sx);
+            const rx0 = Math.floor(646 * sx), rw = Math.ceil(92 * sx);
+            const yMinP = Math.floor(104 * sy), yMaxP = Math.ceil(348 * sy), yh = yMaxP - yMinP;
+            const lOrig = dCtx.getImageData(lx0, yMinP, lw, yh);
+            const rOrig = dCtx.getImageData(rx0, yMinP, rw, yh);
+            const lWork = dCtx.createImageData(lw, yh);
+            const rWork = dCtx.createImageData(rw, yh);
+
+            const dashTex = new THREE.CanvasTexture(dCan);
+            dashTex.colorSpace = THREE.SRGBColorSpace;
+            dashTex.flipY = dashMat.map.flipY;
+            dashTex.anisotropy = 8;
+            dashMat.map = dashTex;
+            dashMat.emissiveMap = dashTex;
+            dashMat.needsUpdate = true;
+
+            const interpX = (pts, y1024) => {
+              for (let i = 0; i < pts.length - 1; i++) {
+                const p0 = pts[i], p1 = pts[i + 1];
+                if (y1024 >= p0[0] && y1024 <= p1[0]) {
+                  const t = (y1024 - p0[0]) / (p1[0] - p0[0]);
+                  return [Math.round((p0[1] + (p1[1] - p0[1]) * t) * sx), Math.round((p0[2] + (p1[2] - p0[2]) * t) * sx)];
+                }
               }
-              const assignSideU = (pts, isLeft) => {
-                // Sort by Y and find local [outerX, innerX] envelope at each vertex's Y
-                for (const p of pts) {
-                  let minX = p.x, maxX = p.x;
-                  for (const q of pts) {
-                    if (Math.abs(q.y - p.y) < 0.016) {
-                      if (q.x < minX) minX = q.x;
-                      if (q.x > maxX) maxX = q.x;
+              const last = pts[pts.length - 1];
+              return [Math.round(last[1] * sx), Math.round(last[2] * sx)];
+            };
+
+            let lFrac = -1, lEng = null;
+            updateBmwRpmBars = (rpmVal, engOn) => {
+              const frac = engOn ? Math.max(0, Math.min(1, rpmVal / 8000)) : 0;
+              if (Math.abs(frac - lFrac) < 0.005 && engOn === lEng) return;
+              lFrac = frac; lEng = engOn;
+              lWork.data.set(lOrig.data);
+              rWork.data.set(rOrig.data);
+              if (engOn && frac > 0.005) {
+                const yStartP = Math.max(yMinP, Math.round((346 - frac * (346 - 106)) * sy));
+                for (let py = yStartP; py < yMaxP; py++) {
+                  const y1024 = py / sy;
+                  const [la, lb] = interpX(lPts, y1024);
+                  const [ra, rb] = interpX(rPts, y1024);
+                  const rowOff = (py - yMinP);
+                  for (let px = la + 1; px < lb; px++) {
+                    const idx = (rowOff * lw + (px - lx0)) * 4;
+                    if (idx >= 0 && idx + 3 < lWork.data.length) {
+                      if (lWork.data[idx] + lWork.data[idx + 1] + lWork.data[idx + 2] < 245) {
+                        lWork.data[idx] = 238; lWork.data[idx + 1] = 24; lWork.data[idx + 2] = 24; lWork.data[idx + 3] = 255;
+                      }
                     }
                   }
-                  const span = Math.max(0.012, maxX - minX);
-                  // u = 0 at outer edge of curve, u = 1 at inner edge
-                  const u = isLeft ? (p.x - minX) / span : (maxX - p.x) / span;
-                  uvs[p.i * 2] = Math.max(0, Math.min(1, u));
-                  uvs[p.i * 2 + 1] = Math.max(0, Math.min(1, (p.y - yMin) / ySpan));
+                  for (let px = ra + 1; px < rb; px++) {
+                    const idx = (rowOff * rw + (px - rx0)) * 4;
+                    if (idx >= 0 && idx + 3 < rWork.data.length) {
+                      if (rWork.data[idx] + rWork.data[idx + 1] + rWork.data[idx + 2] < 245) {
+                        rWork.data[idx] = 238; rWork.data[idx + 1] = 24; rWork.data[idx + 2] = 24; rWork.data[idx + 3] = 255;
+                      }
+                    }
+                  }
                 }
-              };
-              assignSideU(leftPts, true);
-              assignSideU(rightPts, false);
-              rGeo.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
-
-              const rCanvas = document.createElement("canvas");
-              rCanvas.width = 64; rCanvas.height = 128;
-              const rCtx = rCanvas.getContext("2d");
-              const rTex = new THREE.CanvasTexture(rCanvas);
-              rTex.colorSpace = THREE.SRGBColorSpace;
-              rMat.map = rTex;
-              rMat.needsUpdate = true;
-
-              let lFrac = -1, lEng = null;
-              // Narrow curved track sits at u = 0.28..0.46 (x = 18..29 px in 64px width)
-              const trackX = 18, trackW = 11;
-              updateBmwRpmBars = (rpmVal, engOn) => {
-                const frac = engOn ? Math.max(0, Math.min(1, rpmVal / 8000)) : 0;
-                if (Math.abs(frac - lFrac) < 0.008 && engOn === lEng) return;
-                lFrac = frac; lEng = engOn;
-                rCtx.clearRect(0, 0, 64, 128);
-                if (engOn && frac > 0.005) {
-                  const fillH = Math.max(5, Math.round(frac * 128));
-                  const grad = rCtx.createLinearGradient(trackX, 0, trackX + trackW, 0);
-                  grad.addColorStop(0.0, "rgba(255, 28, 28, 0.25)");
-                  grad.addColorStop(0.25, "rgba(255, 24, 24, 0.96)");
-                  grad.addColorStop(0.75, "rgba(255, 24, 24, 0.96)");
-                  grad.addColorStop(1.0, "rgba(255, 28, 28, 0.25)");
-                  rCtx.fillStyle = grad;
-                  rCtx.fillRect(trackX, 128 - fillH, trackW, fillH);
-                }
-                rTex.needsUpdate = true;
-              };
-              updateBmwRpmBars(780, true);
-            }
+              }
+              dCtx.putImageData(lWork, lx0, yMinP);
+              dCtx.putImageData(rWork, rx0, yMinP);
+              dashTex.needsUpdate = true;
+            };
+            updateBmwRpmBars(780, true);
           }
 
           if (parts.custom._bmwDials1Obj && parts.custom._bmwDials1Mat) {
