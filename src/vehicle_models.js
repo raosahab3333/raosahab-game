@@ -11857,20 +11857,7 @@
             const sd = (m.userData && m.userData.samplers && m.userData.samplers.DiffuseSampler || "").toLowerCase();
             if (mName === "vehicle_paint1" && pName !== "steeringwheel") return bodyPaintMat;
             if (mName === "vehicle_licenseplate") return hideMat;
-            if (sd === "script_rt_dials_race") return hideMat;
-            if (sd === "digialpha") {
-              const dm = m.clone();
-              dm.vertexColors = false;
-              dm.color.setHex(0xffffff);
-              dm.emissive = new THREE.Color(0xffffff);
-              if (dm.map) dm.emissiveMap = dm.map;
-              dm.emissiveIntensity = 2.4;
-              dm.roughness = 0.25;
-              dm.metalness = 0.05;
-              dm.side = THREE.DoubleSide;
-              dm.needsUpdate = true;
-              return dm;
-            }
+            if (sd === "script_rt_dials_race" || sd === "digialpha") return hideMat;
             if (mName === "vehicle_dash_emissive") {
               const dm = m.clone();
               dm.vertexColors = false;
@@ -12024,6 +12011,193 @@
             parts.steeringWheel = swSpin;
             parts.steeringAxis = "z";
             parts.steeringDir = 1;
+          }
+
+          // 2020-2022 Maruti Vitara Brezza Petrol ZXi+ Instrument Cluster + Physical 3D Needles
+          {
+            const dialTilt = -0.3956;
+            const bCan = document.createElement("canvas");
+            bCan.width = 1024; bCan.height = 384;
+            const bCtx = bCan.getContext("2d");
+            const bTex = new THREE.CanvasTexture(bCan);
+            bTex.colorSpace = THREE.SRGBColorSpace;
+            bTex.anisotropy = 8;
+            const bMat = new THREE.MeshStandardMaterial({
+              map: bTex,
+              emissiveMap: bTex,
+              emissive: new THREE.Color(0xffffff),
+              emissiveIntensity: 1.35,
+              roughness: 0.28,
+              metalness: 0.05,
+              toneMapped: false,
+            });
+            const bPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.295, 0.106), bMat);
+            bPlane.position.set(0.3513, 0.4805, -0.6485);
+            bPlane.rotation.x = dialTilt;
+            rawScene.add(bPlane);
+            parts.interiorMeshes.push(bPlane);
+
+            const drawBrezzaFace = (gearStr, spdVal, engOn) => {
+              bCtx.fillStyle = "#070a10";
+              bCtx.fillRect(0, 0, 1024, 384);
+
+              const drawGauge = (cx, cy, r, maxVal, majorStep, minorDivs, unitLbl, isRpm) => {
+                // Outer metallic bezel + subtle Suzuki blue-white backlit ring
+                const ringG = bCtx.createRadialGradient(cx, cy, r - 24, cx, cy, r + 4);
+                ringG.addColorStop(0, "rgba(15, 23, 42, 0)");
+                ringG.addColorStop(0.75, engOn ? "rgba(56, 189, 248, 0.22)" : "rgba(30, 41, 59, 0.10)");
+                ringG.addColorStop(1, "rgba(148, 163, 184, 0.55)");
+                bCtx.fillStyle = ringG;
+                bCtx.beginPath(); bCtx.arc(cx, cy, r + 4, 0, Math.PI * 2); bCtx.fill();
+
+                bCtx.strokeStyle = "#cbd5e1"; bCtx.lineWidth = 3;
+                bCtx.beginPath(); bCtx.arc(cx, cy, r, Math.PI * 0.75, Math.PI * 2.25); bCtx.stroke();
+
+                const startA = Math.PI * 0.75, sweepA = Math.PI * 1.5;
+                const majors = Math.round(maxVal / majorStep);
+                const totalTicks = majors * minorDivs;
+                bCtx.font = "bold 24px system-ui, sans-serif";
+                bCtx.textAlign = "center";
+                bCtx.textBaseline = "middle";
+
+                for (let t = 0; t <= totalTicks; t++) {
+                  const frac = t / totalTicks;
+                  const a = startA + sweepA * frac;
+                  const isMaj = (t % minorDivs) === 0;
+                  const inRed = isRpm && frac >= 0.775; // 6.2k - 8k redline
+                  const rOut = r - 4;
+                  const rIn = isMaj ? r - 22 : r - 13;
+                  bCtx.strokeStyle = inRed ? "#ef4444" : (engOn ? "#f8fafc" : "#64748b");
+                  bCtx.lineWidth = isMaj ? 4 : 2;
+                  bCtx.beginPath();
+                  bCtx.moveTo(cx + Math.cos(a) * rIn, cy + Math.sin(a) * rIn);
+                  bCtx.lineTo(cx + Math.cos(a) * rOut, cy + Math.sin(a) * rOut);
+                  bCtx.stroke();
+
+                  if (isMaj) {
+                    const num = Math.round(frac * maxVal);
+                    const tr = r - 44;
+                    bCtx.fillStyle = inRed ? "#ef4444" : (engOn ? "#f8fafc" : "#64748b");
+                    bCtx.fillText(String(num), cx + Math.cos(a) * tr, cy + Math.sin(a) * tr);
+                  }
+                }
+                bCtx.fillStyle = "#94a3b8";
+                bCtx.font = "bold 16px system-ui, sans-serif";
+                bCtx.fillText(unitLbl, cx, cy + r * 0.56);
+              };
+
+              // Left: 0-8 x1000 RPM (x = 0.2734 -> canvas cx = 242), Right: 0-220 km/h (x = 0.4292 -> canvas cx = 782)
+              drawGauge(242, 192, 162, 8, 1, 5, "x1000 RPM", true);
+              drawGauge(782, 192, 162, 220, 20, 2, "km/h", false);
+
+              // Center MID display
+              bCtx.fillStyle = "#0b1220";
+              bCtx.fillRect(436, 56, 152, 272);
+              bCtx.strokeStyle = engOn ? "#334155" : "#1e293b";
+              bCtx.lineWidth = 2;
+              bCtx.strokeRect(436, 56, 152, 272);
+              if (engOn) {
+                bCtx.fillStyle = "#38bdf8";
+                bCtx.font = "bold 40px system-ui, sans-serif";
+                bCtx.textAlign = "center";
+                bCtx.fillText(gearStr, 512, 122);
+                bCtx.fillStyle = "#f8fafc";
+                bCtx.font = "bold 48px system-ui, sans-serif";
+                bCtx.fillText(String(Math.round(spdVal)), 512, 202);
+                bCtx.fillStyle = "#94a3b8";
+                bCtx.font = "bold 16px system-ui, sans-serif";
+                bCtx.fillText("km/h", 512, 236);
+                // Fuel & Temp bars
+                bCtx.fillStyle = "#22c55e"; bCtx.fillRect(454, 286, 50, 8);
+                bCtx.fillStyle = "#38bdf8"; bCtx.fillRect(520, 286, 50, 8);
+                bCtx.fillStyle = "#94a3b8"; bCtx.font = "bold 12px system-ui, sans-serif";
+                bCtx.fillText("FUEL", 479, 310);
+                bCtx.fillText("TEMP", 545, 310);
+              }
+              bTex.needsUpdate = true;
+            };
+            drawBrezzaFace("D1", 0, true);
+
+            // Physical 3D Needles (tapered red blade + white spine + dark cap + silver ring)
+            const needleBladeMat = new THREE.MeshStandardMaterial({
+              color: 0xff2e1f,
+              emissive: new THREE.Color(0xff2e1f),
+              emissiveIntensity: 1.15,
+              roughness: 0.24,
+              metalness: 0.1,
+            });
+            const needleTipMat = new THREE.MeshStandardMaterial({
+              color: 0xffffff,
+              emissive: new THREE.Color(0xffffff),
+              emissiveIntensity: 0.95,
+              roughness: 0.2,
+              metalness: 0.1,
+            });
+            const capMat = new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.35, metalness: 0.45 });
+            const ringMat = new THREE.MeshStandardMaterial({ color: 0xb8bec8, roughness: 0.22, metalness: 0.82 });
+
+            const startAng = (135 * Math.PI) / 180;
+            const sweepAng = (270 * Math.PI) / 180;
+            const makeBrezzaNeedle = (cx, cy, cz) => {
+              const holder = new THREE.Group();
+              holder.position.set(cx, cy, cz);
+              holder.rotation.x = dialTilt;
+              const pivot = new THREE.Group();
+              pivot.rotation.z = startAng;
+              const bladeShape = new THREE.Shape();
+              bladeShape.moveTo(-0.0015, -0.0065);
+              bladeShape.lineTo(0.0015, -0.0065);
+              bladeShape.lineTo(0.00045, 0.0365);
+              bladeShape.lineTo(-0.00045, 0.0365);
+              bladeShape.closePath();
+              const blade = new THREE.Mesh(new THREE.ShapeGeometry(bladeShape), needleBladeMat);
+              blade.position.z = 0.0014;
+              pivot.add(blade);
+              const spine = new THREE.Mesh(new THREE.PlaneGeometry(0.0006, 0.028), needleTipMat);
+              spine.position.set(0, 0.021, 0.0018);
+              pivot.add(spine);
+              const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0058, 0.0064, 0.0024, 24), capMat);
+              cap.rotation.x = Math.PI / 2;
+              cap.position.z = 0.0020;
+              pivot.add(cap);
+              const ring = new THREE.Mesh(new THREE.RingGeometry(0.0058, 0.0070, 24), ringMat);
+              ring.position.z = 0.0024;
+              pivot.add(ring);
+              holder.add(pivot);
+              rawScene.add(holder);
+              parts.interiorMeshes.push(blade, spine, cap, ring);
+              return pivot;
+            };
+
+            const rpmPivot = makeBrezzaNeedle(0.2734, 0.4805, -0.6462);
+            const speedPivot = makeBrezzaNeedle(0.4292, 0.4805, -0.6462);
+
+            let rpmS = 0, spdS = 0, acc = 0, lSpd = -1, lGear = "", lEng = null;
+            parts.custom.renderEndeavourCluster = (_p, sim, dt) => {
+              const engOn = !!(sim && sim.drivetrain && sim.drivetrain.engineRunning);
+              const hlOn = !!(sim && sim.lighting && sim.lighting.headlights > 0);
+              const stepDt = Math.min(0.05, dt || 0.016);
+              const alpha = 1 - Math.exp(-16 * stepDt);
+              const tgtRpm = engOn && sim.drivetrain ? Math.max(0, Math.min(1, (sim.drivetrain.rpm || 0) / 8000)) : 0;
+              const tgtSpd = Math.max(0, Math.min(1, Math.abs(sim && sim.speedKmh || 0) / 220));
+              rpmS += (tgtRpm - rpmS) * alpha;
+              spdS += (tgtSpd - spdS) * alpha;
+
+              rpmPivot.rotation.z = startAng - rpmS * sweepAng;
+              speedPivot.rotation.z = startAng - spdS * sweepAng;
+              needleBladeMat.emissiveIntensity = engOn ? (hlOn ? 1.40 : 1.15) : 0.10;
+              needleTipMat.emissiveIntensity = engOn ? (hlOn ? 1.25 : 0.95) : 0.08;
+              bMat.emissiveIntensity = engOn ? (hlOn ? 1.60 : 1.30) : 0.12;
+
+              const g = sim && sim.drivetrain ? sim.drivetrain.gear : 1;
+              const gearStr = g === 0 ? "N" : (g < 0 ? "R" : `D${g}`);
+              const spdDisp = Math.round(Math.abs(sim && sim.speedKmh || 0));
+              acc += stepDt;
+              if (acc >= 0.06 && (Math.abs(spdDisp - lSpd) >= 1 || gearStr !== lGear || engOn !== lEng)) {
+                acc = 0; lSpd = spdDisp; lGear = gearStr; lEng = engOn;
+                drawBrezzaFace(gearStr, spdDisp, engOn);
+              }
+            };
           }
 
           // Scorpio Classic-style red/blue emergency flasher pods behind front grille
