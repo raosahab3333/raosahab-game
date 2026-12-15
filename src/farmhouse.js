@@ -737,7 +737,7 @@
       if (!displayCarsStarted && dist < 500) {
         loadDisplayVehicles();
       }
-      const showCars = dist < 360;
+      const showCars = dist < 240;
       for (let ci = 0; ci < displayCarWraps.length; ci++) {
         if (displayCarWraps[ci].visible !== showCars) displayCarWraps[ci].visible = showCars;
       }

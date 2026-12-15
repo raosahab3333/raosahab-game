@@ -653,10 +653,10 @@
         }
       }
 
-      if ((state.frameCounter & 1) === 0) rebuildSpatialGrid();
+      if ((state.frameCounter & 3) === 0) rebuildSpatialGrid();
 
       state.lastSpawnCheck += clampedDt;
-      if (state.lastSpawnCheck > 0.30) {
+      if (state.lastSpawnCheck > 0.45) {
         state.lastSpawnCheck = 0;
         spawnAroundPlayer(playerS, playerD, playerOk);
       }
@@ -686,9 +686,9 @@
         const catSpec = CATEGORY_SPECS[v.proto.category] || CATEGORY_SPECS.hatchback;
         const pSpec = PERSONALITIES[v.personality] || PERSONALITIES.normal;
 
-        // Throttle AI neighbor checks for far LOD 1 vehicles (update every 3rd frame)
+        // Throttle AI neighbor checks for far LOD 1 vehicles (update every 4th frame)
         const isFarLod = v.lodLevel === 1;
-        const runAi = !isFarLod || ((i + state.frameCounter) % 3 === 0);
+        const runAi = !isFarLod || ((i + state.frameCounter) & 3) === 0;
 
         let minGap = 999;
         let leaderSpeed = v.desiredSpeedMps;

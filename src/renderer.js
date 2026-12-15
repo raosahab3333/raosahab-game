@@ -700,7 +700,7 @@
       if (state.graphicsSettings && state.graphicsSettings.preset === "custom") return;
       _adaptiveAccumMs += Math.min(100, Math.max(1, frameMs));
       _adaptiveSamples++;
-      if (_adaptiveSamples < 24 || _adaptiveAccumMs < 800) return;
+      if (_adaptiveSamples < 18 || _adaptiveAccumMs < 600) return;
 
       const avgMs = _adaptiveAccumMs / _adaptiveSamples;
       _adaptiveAccumMs = 0;
@@ -1150,7 +1150,7 @@
       if (renderer.shadowMap.enabled) {
         state._shadowSkip = (state._shadowSkip || 0) + 1;
         const moving = Math.abs(sim.speedKmh) > 0.4 || state.showroomMode;
-        const shInterval = _adaptiveScale < 0.86 ? 18 : 12;
+        const shInterval = _adaptiveScale < 0.86 ? 28 : 20;
         if (state.showroomMode || (moving && (state._shadowSkip % shInterval === 0)) || !state._shadowInitDone) {
           renderer.shadowMap.needsUpdate = true;
           state._shadowInitDone = true;
