@@ -98,6 +98,16 @@
       bulletToneFilter: null,
       bulletIdle: null,
       bulletRev: null,
+      // Swaraj 855 3-cylinder diesel tractor audio (lazy-loaded only when Swaraj 855 is selected)
+      tractorLoading: false,
+      tractorReady: false,
+      tractorMasterGain: null,
+      tractorToneFilter: null,
+      tractorIdle: null,
+      tractorDrive: null,
+      tractorPulseOsc: null,
+      tractorPulseFilter: null,
+      tractorPulseGain: null,
       hasBooted: false,
       // Fallback oscillator layers (auto-fades to 0 once real samples decode)
       idleOsc: null,
@@ -758,10 +768,13 @@
       const isCreta = (spec.modelId === "hyundai_creta") || (spec.id && spec.id.includes("creta"));
       const isSwift = (spec.modelId === "maruti_swift") || (spec.id && spec.id.includes("swift"));
       const isBmwM4 = (spec.modelId === "bmw_m4") || (spec.id === "bmw_m4");
+      const isTractor = (spec.modelId === "swaraj_855") || (spec.id === "swaraj_855");
       const profileId = isV8
         ? "defender_octa_tt_v8"
         : isBmwM4
           ? "bmw_m4_s58"
+        : isTractor
+          ? "swaraj_855_diesel"
         : isCreta
           ? "creta_15_tgdi"
           : isSwift
@@ -839,8 +852,90 @@
       } else if (engine.scorpioMasterGain) {
         engine.scorpioMasterGain.gain.setTargetAtTime(0, now, 0.03);
       }
-      if ((isSuv4Diesel || isMoto) && engine.sampleMasterGain) {
+      if ((isSuv4Diesel || isMoto || isTractor) && engine.sampleMasterGain) {
         engine.sampleMasterGain.gain.setTargetAtTime(0, now, 0.03);
+      }
+
+      // Lazy-load & play Swaraj 855 3-cylinder diesel tractor audio (isolated to Swaraj 855 only)
+      if (isTractor && !engine.tractorLoading && !engine.tractorReady && typeof fetch === "function") {
+        engine.tractorLoading = true;
+        const ctx = engine.ctx;
+        const tractorMasterGain = ctx.createGain();
+        tractorMasterGain.gain.value = 0;
+        const tractorToneFilter = ctx.createBiquadFilter();
+        tractorToneFilter.type = "lowpass";
+        tractorToneFilter.frequency.value = 1100;
+        tractorToneFilter.Q.value = 0.75;
+        tractorToneFilter.connect(tractorMasterGain).connect(engine.worldBus);
+        engine.tractorMasterGain = tractorMasterGain;
+        engine.tractorToneFilter = tractorToneFilter;
+
+        // Subtle 3-cylinder firing pulse (rpm / 40 Hz) for Swaraj 3-cyl diesel thump
+        const pulseOsc = ctx.createOscillator();
+        pulseOsc.type = "sawtooth";
+        pulseOsc.frequency.value = 17;
+        const pulseFilter = ctx.createBiquadFilter();
+        pulseFilter.type = "lowpass";
+        pulseFilter.frequency.value = 115;
+        pulseFilter.Q.value = 1.4;
+        const pulseGain = ctx.createGain();
+        pulseGain.gain.value = 0;
+        pulseOsc.connect(pulseFilter).connect(pulseGain).connect(tractorMasterGain);
+        pulseOsc.start();
+        engine.tractorPulseOsc = pulseOsc;
+        engine.tractorPulseFilter = pulseFilter;
+        engine.tractorPulseGain = pulseGain;
+
+        const fetchDecode = (url) => fetch(url).then((r) => r.ok ? r.arrayBuffer() : null).then((ab) => ab ? ctx.decodeAudioData(ab).catch(() => null) : null).catch(() => null);
+        Promise.all([
+          fetchDecode("assets/audio/tractor_idle.ogg"),
+          fetchDecode("assets/audio/tractor_drive.ogg"),
+        ]).then(([idleBuf, drvBuf]) => {
+          if (idleBuf) {
+            const s = ctx.createBufferSource();
+            const g = ctx.createGain();
+            s.buffer = idleBuf; s.loop = true; g.gain.value = 0;
+            s.connect(g).connect(tractorToneFilter); s.start();
+            engine.tractorIdle = { src: s, gain: g };
+          }
+          if (drvBuf) {
+            const s = ctx.createBufferSource();
+            const g = ctx.createGain();
+            s.buffer = drvBuf; s.loop = true; g.gain.value = 0;
+            s.connect(g).connect(tractorToneFilter); s.start();
+            engine.tractorDrive = { src: s, gain: g };
+          }
+          engine.tractorReady = !!(idleBuf || drvBuf);
+        });
+      }
+
+      const useTractorAudio = isTractor && engine.tractorReady && !!engine.tractorMasterGain;
+      if (useTractorAudio) {
+        const rpmSpan = M.clamp((rpm - 680) / 1400, 0, 1);
+        const idleRate = M.clamp(0.84 + 0.56 * Math.pow(rpmSpan, 0.85), 0.72, 1.45);
+        const drvRate = M.clamp(0.76 + 0.68 * Math.pow(rpmSpan, 0.88), 0.70, 1.50);
+        if (engine.tractorIdle) {
+          engine.tractorIdle.src.playbackRate.setTargetAtTime(idleRate, now, 0.035);
+          const xfade = M.smoothstep(950, 1450, rpm);
+          engine.tractorIdle.gain.gain.setTargetAtTime(running ? Math.sqrt(Math.max(0, 1 - xfade)) : 0, now, 0.04);
+        }
+        if (engine.tractorDrive) {
+          engine.tractorDrive.src.playbackRate.setTargetAtTime(drvRate, now, 0.035);
+          const xfade = M.smoothstep(950, 1450, rpm);
+          engine.tractorDrive.gain.gain.setTargetAtTime(running ? Math.sqrt(xfade) * (0.68 + 0.32 * load) : 0, now, 0.04);
+        }
+        if (engine.tractorPulseOsc && engine.tractorPulseGain) {
+          // 3-cylinder 4-stroke firing frequency = (rpm / 60) * 1.5 = rpm / 40
+          engine.tractorPulseOsc.frequency.setTargetAtTime(Math.max(12, rpm / 40), now, 0.025);
+          engine.tractorPulseFilter.frequency.setTargetAtTime(95 + rpmSpan * 110 * (0.5 + 0.5 * load), now, 0.03);
+          engine.tractorPulseGain.gain.setTargetAtTime(running ? (0.045 + 0.055 * load) : 0, now, 0.04);
+        }
+        const tCut = (640 + rpmSpan * 1450 * (0.45 + 0.55 * load)) * (isDecel ? 0.78 : 1.0);
+        engine.tractorToneFilter.frequency.setTargetAtTime(tCut, now, 0.035);
+        const tMaster = (running && !sim.paused) ? (0.58 + 0.36 * load) * (inCabin ? 0.88 : 1.0) * limiterMod : 0;
+        engine.tractorMasterGain.gain.setTargetAtTime(tMaster, now, 0.03);
+      } else if (engine.tractorMasterGain) {
+        engine.tractorMasterGain.gain.setTargetAtTime(0, now, 0.03);
       }
 
       // Dedicated Royal Enfield Bullet 350 exhaust/thump audio (Bullet 350 only; zero effect on cars)
@@ -871,7 +966,7 @@
       }
 
       // Real Sampled Multi-RPM Engine + Exhaust + Diesel Playback (Defender, Generic)
-      if (!isSuv4Diesel && !isMoto && engine.samplesReady && engine.sampleMasterGain) {
+      if (!isSuv4Diesel && !isMoto && !isTractor && engine.samplesReady && engine.sampleMasterGain) {
         const pitchMult = isOcta
           ? 0.76
           : isBmwM4
@@ -987,7 +1082,7 @@
       }
 
       // Legacy synth fallback (muted cleanly to 0 once sample loops finish decoding, and always 0 for Scorpio-N & Fortuner)
-      const synthGate = isMoto ? (useBulletAudio ? 0 : 1.35) : (engine.samplesReady || isSuv4Diesel) ? 0 : 1;
+      const synthGate = isMoto ? (useBulletAudio ? 0 : 1.35) : isTractor ? (useTractorAudio ? 0 : 1.10) : (engine.samplesReady || isSuv4Diesel) ? 0 : 1;
       const fireHz = (rpm / 60) * (cyl * 0.5);
       engine.idleOsc.frequency.setTargetAtTime(isV8 ? fireHz * 0.75 : fireHz * 2.0, now, 0.025);
       engine.oscSub.frequency.setTargetAtTime(isV8 ? fireHz * 0.5 : fireHz, now, 0.025);

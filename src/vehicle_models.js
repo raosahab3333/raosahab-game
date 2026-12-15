@@ -12592,6 +12592,375 @@
     return parts;
   }
 
+  function buildSwaraj855Model(carRoot, spec, assets, onReady) {
+    const buildGen = _buildGeneration;
+    const L = spec.chassis.wheelbase;
+    const wf = spec.chassis.frontWeightBias;
+    const a = L * (1 - wf);
+    const b = L * wf;
+    const cgH = spec.chassis.cgHeight;
+    const len = spec.style.length;
+
+    const bodyTiltGroup = new THREE.Group();
+    bodyTiltGroup.position.set(0, 0.778 - cgH, 0);
+    carRoot.add(bodyTiltGroup);
+
+    const corners = [0, 1, 2, 3].map(() => ({
+      hubGroup: new THREE.Group(),
+      knuckleYaw: new THREE.Group(),
+      knuckleCamber: new THREE.Group(),
+      spinGroup: new THREE.Group(),
+      rotorMat: new THREE.MeshStandardMaterial({ color: 0x3b3f46 }),
+    }));
+    const tf = spec.chassis.trackFront * 0.5;
+    const tr = spec.chassis.trackRear * 0.5;
+    const cornerPos = [
+      { x: -tf, y: spec.tires.front.radiusM - cgH, z: -b },
+      { x:  tf, y: spec.tires.front.radiusM - cgH, z: -b },
+      { x: -tr, y: spec.tires.rear.radiusM - cgH,  z:  a },
+      { x:  tr, y: spec.tires.rear.radiusM - cgH,  z:  a },
+    ];
+    for (let i = 0; i < 4; i++) {
+      corners[i].hubGroup.position.set(cornerPos[i].x, cornerPos[i].y, cornerPos[i].z);
+      corners[i].hubGroup.add(corners[i].knuckleYaw);
+      corners[i].knuckleYaw.add(corners[i].knuckleCamber);
+      corners[i].knuckleCamber.add(corners[i].spinGroup);
+      carRoot.add(corners[i].hubGroup);
+    }
+
+    const attachments = createAttachmentGroup(cgH);
+    carRoot.add(attachments.group);
+
+    const shadowProxyGrp = new THREE.Group();
+    const shadowProxyMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+    const proxyHull = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.85, len * 0.82), shadowProxyMat);
+    proxyHull.position.set(0, 0.92 - cgH, 0.15);
+    proxyHull.castShadow = true;
+    shadowProxyGrp.add(proxyHull);
+    carRoot.add(shadowProxyGrp);
+
+    const aoShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.30, len + 0.55),
+      new THREE.MeshBasicMaterial({ map: assets && assets.aoBlobTex ? assets.aoBlobTex : null, transparent: true, opacity: 0.80, depthWrite: false })
+    );
+    aoShadow.rotation.x = -Math.PI / 2;
+    aoShadow.position.set(0, 0.025 - cgH, 0.15);
+    aoShadow.visible = false;
+    carRoot.add(aoShadow);
+
+    const mechFrameGroup = new THREE.Group();
+    mechFrameGroup.visible = false;
+    carRoot.add(mechFrameGroup);
+
+    const wireOverlay = new THREE.Group();
+    wireOverlay.visible = false;
+    carRoot.add(wireOverlay);
+
+    const shellMeshes = [], glassMeshes = [], interiorMeshes = [];
+    const headMats = [], drlMats = [], brakeMats = [], tailMats = [], revMats = [], indLeftMats = [], indRightMats = [];
+
+    let _readyPromise = null;
+    const parts = {
+      bodyTiltGroup,
+      corners,
+      baseWheelRadius: spec.tires.rear.radiusM,
+      specWidthMm: Math.round((spec.tires.rear.widthM || 0.46) * 1000),
+      shellMeshes,
+      glassMeshes,
+      interiorMeshes,
+      shadowProxyGrp,
+      aoShadow,
+      mechFrameGroup,
+      wireOverlay,
+      attachments,
+      headLightMat: headMats,
+      drlMat: drlMats,
+      brakeLightMat: brakeMats,
+      tailLightMat: tailMats,
+      reverseLightMat: revMats,
+      indLeftMat: indLeftMats,
+      indRightMat: indRightMats,
+      steeringWheel: null,
+      steeringAxis: "z",
+      steeringDir: -1,
+      gearStickGroup: new THREE.Group(),
+      bodyPaintMat: null,
+      readyPromise: () => _readyPromise,
+      custom: {},
+    };
+
+    const loader = new THREE.GLTFLoader();
+    carRoot.visible = false;
+    setModelLoadStatus("Loading SWARAJ 855 3D model: 0%", 2);
+    _readyPromise = new Promise((resolve, reject) => {
+      loadGlbResilient(
+        loader,
+        "assets/vehicles/swaraj_855.glb",
+        "SWARAJ 855",
+        21494892,
+        (gltf) => {
+          setModelLoadStatus("Preparing SWARAJ 855...", 94);
+          if (buildGen !== _buildGeneration) { resolve(parts); return; }
+          const rawScene = gltf.scene;
+          const glbScale = 0.9212;
+          rawScene.scale.set(glbScale, glbScale, glbScale);
+          rawScene.position.set(0.1115 * glbScale, 0, 0.345);
+          bodyTiltGroup.add(rawScene);
+          carRoot.updateMatrixWorld(true);
+
+          const findExact = (name) => {
+            let found = null;
+            rawScene.traverse((o) => {
+              if (!found && (o.name || "").toLowerCase() === name.toLowerCase()) found = o;
+            });
+            return found;
+          };
+
+          const wLF = findExact("wheel_lf");
+          const wRF = findExact("wheel_rf");
+          const wLR = findExact("wheel_lr");
+          const wRR = findExact("wheel_rr");
+          const steerNode = findExact("steeringwheel");
+
+          const wheelSet = new Set();
+          for (const wn of [wLF, wRF, wLR, wRR]) {
+            if (wn) wn.traverse((o) => wheelSet.add(o));
+          }
+
+          const envTex = assets && assets.envTex ? assets.envTex : null;
+          const bodyPaintMat = new THREE.MeshPhysicalMaterial({
+            color: new THREE.Color(spec.color || "#b91c1c"),
+            metalness: 0.12,
+            roughness: 0.36,
+            clearcoat: 0.32,
+            clearcoatRoughness: 0.24,
+            envMap: envTex,
+            envMapIntensity: 0.85,
+            side: THREE.DoubleSide,
+          });
+          const creamMat = new THREE.MeshPhysicalMaterial({
+            color: 0xefe9d8,
+            metalness: 0.08,
+            roughness: 0.40,
+            clearcoat: 0.22,
+            clearcoatRoughness: 0.28,
+            envMap: envTex,
+            envMapIntensity: 0.75,
+            side: THREE.DoubleSide,
+          });
+          const rimCreamMat = new THREE.MeshPhysicalMaterial({
+            color: 0xefe9d8,
+            metalness: 0.14,
+            roughness: 0.38,
+            clearcoat: 0.20,
+            envMap: envTex,
+            envMapIntensity: 0.75,
+            side: THREE.DoubleSide,
+          });
+          const tyreMat = new THREE.MeshStandardMaterial({
+            color: 0x181a1d,
+            metalness: 0.02,
+            roughness: 0.88,
+            side: THREE.DoubleSide,
+          });
+          const darkSteelMat = new THREE.MeshStandardMaterial({
+            color: 0x1c1f24,
+            metalness: 0.38,
+            roughness: 0.62,
+            side: THREE.DoubleSide,
+          });
+
+          const makeLightClone = (origMat, hex, baseHex) => {
+            const cm = origMat.clone();
+            cm.vertexColors = false;
+            if (cm.map) cm.emissiveMap = cm.map;
+            if (baseHex !== undefined) cm.color.setHex(baseHex);
+            cm.emissive = new THREE.Color(hex);
+            cm.emissiveIntensity = 0;
+            cm.roughness = 0.20;
+            cm.metalness = 0.15;
+            cm.side = THREE.DoubleSide;
+            return cm;
+          };
+
+          const handleMat = (obj, m, pName) => {
+            if (!m) return m;
+            const mName = (m.name || "").toLowerCase();
+            if (pName === "chass4" || pName === "extra_4") return darkSteelMat;
+            if (pName === "as" || pName === "pk") {
+              const hl = makeLightClone(m, 0xfff1c9, 0xfff6dc);
+              headMats.push(hl);
+              drlMats.push(hl);
+              return hl;
+            }
+            if (pName === "indicator_lf" || pName === "indicator_lr") {
+              const il = makeLightClone(m, 0xff9800, 0x7c4400);
+              indLeftMats.push(il);
+              return il;
+            }
+            if (pName === "indicator_rf" || pName === "indicator_rr") {
+              const ir = makeLightClone(m, 0xff9800, 0x7c4400);
+              indRightMats.push(ir);
+              return ir;
+            }
+            if (pName === "brakelight_l" || pName === "brakelight_r") {
+              const bm = makeLightClone(m, 0xff1e1e, 0x550606);
+              brakeMats.push(bm);
+              tailMats.push(bm);
+              return bm;
+            }
+            if (pName === "reversinglight_l" || pName === "reversinglight_r") {
+              const rm = makeLightClone(m, 0xffffff, 0x9ca3af);
+              revMats.push(rm);
+              return rm;
+            }
+            if (mName === "vehicle_paint1") {
+              if (pName === "sw body" && obj.geometry) {
+                if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+                const bb = obj.geometry.boundingBox;
+                if (bb && bb.max.z < -1.45) return creamMat;
+              }
+              return bodyPaintMat;
+            }
+            const nm = m.clone();
+            nm.vertexColors = false;
+            nm.side = THREE.DoubleSide;
+            if (nm.roughness > 0.7) nm.roughness = 0.65;
+            if (envTex) { nm.envMap = envTex; nm.envMapIntensity = 0.55; }
+            return nm;
+          };
+
+          parts.bodyPaintMat = bodyPaintMat;
+
+          rawScene.traverse((obj) => {
+            if ((obj.name || "").toLowerCase() === "ak 47") {
+              obj.visible = false;
+              return;
+            }
+            if (!obj.isMesh) return;
+            obj.castShadow = false;
+            obj.receiveShadow = true;
+            if (wheelSet.has(obj)) return;
+            let pName = (obj.name || "").toLowerCase();
+            let cur = obj;
+            while (cur && cur !== rawScene) {
+              const cn = (cur.name || "").toLowerCase();
+              if (
+                cn === "as" || cn === "pk" || cn.startsWith("indicator_") ||
+                cn.startsWith("brakelight_") || cn.startsWith("reversinglight_") ||
+                cn === "chass4" || cn === "extra_4" || cn === "sw body" ||
+                cn === "steeringwheel" || cn === "ak 47"
+              ) { pName = cn; break; }
+              cur = cur.parent;
+            }
+            if (pName === "ak 47") { obj.visible = false; return; }
+            if (Array.isArray(obj.material)) obj.material = obj.material.map((m) => handleMat(obj, m, pName));
+            else obj.material = handleMat(obj, obj.material, pName);
+            parts.shellMeshes.push(obj);
+          });
+
+          // Style wheel rims (Swaraj cream) & tyres (agricultural matte black) and mirror rear rim to wheel_lr
+          const styleWheel = (wNode, isRear) => {
+            if (!wNode) return;
+            const meshes = [];
+            wNode.traverse((o) => { if (o.isMesh && o.geometry) meshes.push(o); });
+            for (const o of meshes) {
+              o.castShadow = false;
+              o.receiveShadow = true;
+              if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+              const bb = o.geometry.boundingBox;
+              const rEst = bb ? Math.max(bb.max.y - bb.min.y, bb.max.z - bb.min.z) * 0.5 : 1;
+              const isRim = isRear ? (rEst < 0.65) : (rEst < 0.48);
+              o.material = isRim ? rimCreamMat : tyreMat;
+            }
+          };
+          if (wRR && wLR) {
+            const lrMeshes = [];
+            wLR.traverse((o) => { if (o.isMesh) lrMeshes.push(o); });
+            if (lrMeshes.length === 1) {
+              // Clone rear rim from wRR so both rear wheels have identical Swaraj cream rims
+              const rrMeshes = [];
+              wRR.traverse((o) => { if (o.isMesh && o.geometry) rrMeshes.push(o); });
+              for (const rm of rrMeshes) {
+                if (!rm.geometry.boundingBox) rm.geometry.computeBoundingBox();
+                const bb = rm.geometry.boundingBox;
+                const rEst = bb ? Math.max(bb.max.y - bb.min.y, bb.max.z - bb.min.z) * 0.5 : 1;
+                if (rEst < 0.65) {
+                  const rimClone = rm.clone();
+                  rimClone.material = rimCreamMat;
+                  rimClone.scale.x = -1;
+                  rimClone.position.x = -0.224;
+                  wLR.add(rimClone);
+                }
+              }
+            }
+          }
+          styleWheel(wLF, false);
+          styleWheel(wRF, false);
+          styleWheel(wLR, true);
+          styleWheel(wRR, true);
+
+          const mountWheel = (wNode, idx, targetRadius) => {
+            if (!wNode) return;
+            if (wNode.parent) wNode.parent.remove(wNode);
+            wNode.position.set(0, 0, 0);
+            wNode.rotation.set(0, 0, 0);
+            wNode.scale.set(1, 1, 1);
+            let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, minZ = 1e9, maxZ = -1e9;
+            wNode.traverse((o) => {
+              if (o.isMesh && o.geometry) {
+                if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+                const bb = o.geometry.boundingBox;
+                if (bb) {
+                  minX = Math.min(minX, bb.min.x); maxX = Math.max(maxX, bb.max.x);
+                  minY = Math.min(minY, bb.min.y); maxY = Math.max(maxY, bb.max.y);
+                  minZ = Math.min(minZ, bb.min.z); maxZ = Math.max(maxZ, bb.max.z);
+                }
+              }
+            });
+            const cx = isFinite(minX) ? (minX + maxX) * 0.5 : 0;
+            const cy = isFinite(minY) ? (minY + maxY) * 0.5 : 0;
+            const cz = isFinite(minZ) ? (minZ + maxZ) * 0.5 : 0;
+            const rawR = isFinite(minY) ? Math.max(maxY - minY, maxZ - minZ) * 0.5 : targetRadius;
+            const s = rawR > 0.05 ? (targetRadius / rawR) : 1.0;
+            wNode.scale.set(s, s, s);
+            wNode.position.set(-cx * s, -cy * s, -cz * s);
+            const c = parts.corners[idx];
+            if (c && c.spinGroup) c.spinGroup.add(wNode);
+          };
+          mountWheel(wLF, 0, spec.tires.front.radiusM);
+          mountWheel(wRF, 1, spec.tires.front.radiusM);
+          mountWheel(wLR, 2, spec.tires.rear.radiusM);
+          mountWheel(wRR, 3, spec.tires.rear.radiusM);
+
+          if (steerNode && steerNode.parent) {
+            const swTilt = new THREE.Group();
+            swTilt.position.set(-0.093, 0.830, 0.317);
+            swTilt.rotation.x = -0.78;
+            const swSpin = new THREE.Group();
+            swTilt.add(swSpin);
+            steerNode.parent.add(swTilt);
+            swSpin.attach(steerNode);
+            parts.steeringWheel = swSpin;
+            parts.steeringAxis = "z";
+            parts.steeringDir = 1;
+          }
+
+          setModelLoadStatus(null);
+          carRoot.visible = true;
+          if (typeof onReady === "function") onReady(parts);
+          resolve(parts);
+        },
+        (err) => {
+          setModelLoadStatus("Failed to load SWARAJ 855 — please refresh", 100);
+          console.error("Failed to load swaraj_855:", err);
+          reject(err);
+        }
+      );
+    });
+    return parts;
+  }
+
   const REGISTRY = {
     scorpio_n: buildScorpioNModel,
     defender_110: buildDefenderModel,
@@ -12610,6 +12979,7 @@
     fortuner_legender: buildFortunerLegenderModel,
     bmw_m4: buildBmwM4Model,
     maruti_brezza: buildMarutiBrezzaModel,
+    swaraj_855: buildSwaraj855Model,
   };
 
   function buildVehicleModel(carRoot, spec, assets, onReady) {

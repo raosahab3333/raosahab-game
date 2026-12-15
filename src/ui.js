@@ -331,6 +331,16 @@
       </svg>`;
     }
 
+    function tractorThumbSvg(accent) {
+      const c = accent || "#ef4444";
+      return `<svg class="veh-thumb-svg" viewBox="0 0 64 28" fill="none" aria-hidden="true">
+        <path d="M12 16 L15 9 L29 9 L31 15 L47 15 L49 18 L12 18 Z" fill="rgba(255,255,255,0.12)" stroke="${c}" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M36 9 L36 15" stroke="${c}" stroke-width="1.6" stroke-linecap="round"/>
+        <circle cx="19" cy="19" r="6.5" fill="#0b0e14" stroke="${c}" stroke-width="1.8"/>
+        <circle cx="47" cy="21" r="4.2" fill="#0b0e14" stroke="${c}" stroke-width="1.6"/>
+      </svg>`;
+    }
+
     function renderVehicleCatalog(activeVehicleId) {
       if (activeVehicleId) currentCatalogVehicleId = activeVehicleId;
       const activeSpec = ApexSim.VEHICLES[currentCatalogVehicleId] || ApexSim.VEHICLES.scorpio_n_z8l_4wd;
@@ -362,6 +372,7 @@
           ...(ApexSim.VEHICLES.mahindra_thar_2door ? [{ id: "mahindra_thar_2door", label: "THAR 2 DOOR", tag: "4x4 · 132 PS" }] : []),
           ...(ApexSim.VEHICLES.bmw_m4 ? [{ id: "bmw_m4", label: "BMW M4", tag: "I6 · 550 PS" }] : []),
           ...(ApexSim.VEHICLES.maruti_brezza ? [{ id: "maruti_brezza", label: "MARUTI BREZZA", tag: "1.5L · 105 PS" }] : []),
+          ...(ApexSim.VEHICLES.swaraj_855 ? [{ id: "swaraj_855", label: "SWARAJ 855", tag: "3.5L · 48 HP" }] : []),
         ];
         for (const ch of choices) {
           const vSpec = ApexSim.VEHICLES[ch.id];
@@ -370,7 +381,8 @@
           btn.type = "button";
           const isCur = currentCatalogVehicleId === ch.id || (ch.label === "DEFENDER OCTA" && currentCatalogVehicleId.startsWith("defender_110_"));
           btn.className = `lux-veh-pill ${isCur ? "active" : ""}`;
-          btn.innerHTML = `${suvThumbSvg(isCur ? (vSpec.accentColor || "#ffffff") : "rgba(255,255,255,0.65)")}<span class="lux-pill-text"><span class="lux-pill-name">${ch.label}</span><span class="lux-pill-tag">${ch.tag}</span></span>`;
+          const thumbFn = ch.id === "swaraj_855" ? tractorThumbSvg : suvThumbSvg;
+          btn.innerHTML = `${thumbFn(isCur ? (vSpec.accentColor || "#ffffff") : "rgba(255,255,255,0.65)")}<span class="lux-pill-text"><span class="lux-pill-name">${ch.label}</span><span class="lux-pill-tag">${ch.tag}</span></span>`;
           btn.addEventListener("click", () => {
             if (luxVehPills.dataset.justDragged) return;
             if (callbacks.onSelectVehicle) callbacks.onSelectVehicle(ch.id);
@@ -537,6 +549,27 @@
         card.querySelector("button").addEventListener("click", () => {
           if (els.vehicleCatalog.dataset.justDragged) return;
           if (callbacks.onSelectVehicle) callbacks.onSelectVehicle(thar2Door.id);
+        });
+        els.vehicleCatalog.appendChild(card);
+      }
+
+      // SWARAJ 855 Tractor Card
+      const swaraj = ApexSim.VEHICLES.swaraj_855;
+      if (swaraj) {
+        const isActive = currentCatalogVehicleId === swaraj.id;
+        const card = document.createElement("div");
+        card.className = `veh-card ${isActive ? "active" : ""}`;
+        card.innerHTML = `
+          <div class="veh-card-head">
+            <span class="veh-card-title-wrap">${tractorThumbSvg(swaraj.accentColor)}<strong>${swaraj.name}</strong></span>
+            <button class="veh-eng-btn ${isActive ? "active" : ""}" data-vid="${swaraj.id}">${isActive ? "ACTIVE" : "SELECT & DRIVE"}</button>
+          </div>
+          <div class="veh-card-sub">${swaraj.subtitle}</div>
+          <div class="veh-card-meta">Length ${swaraj.dimensions.lengthMm} mm · Wheelbase ${swaraj.dimensions.wheelbaseMm} mm · Mass ${swaraj.chassis.massKg} kg · 8F+2R · RWD</div>
+        `;
+        card.querySelector("button").addEventListener("click", () => {
+          if (els.vehicleCatalog.dataset.justDragged) return;
+          if (callbacks.onSelectVehicle) callbacks.onSelectVehicle(swaraj.id);
         });
         els.vehicleCatalog.appendChild(card);
       }
