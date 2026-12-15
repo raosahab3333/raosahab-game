@@ -3221,7 +3221,9 @@
       setText(els.speedVal, String(Math.round(sim.speedKmh)));
       const isMan = sim.controls.gearboxMode === "manual";
       const gPrefix = isMan ? "M" : "D";
-      setText(els.gearVal, drv.shiftTimer > 0 ? "-" : drv.gear === -1 ? "R" : drv.gear === 0 ? "N" : `${gPrefix}${drv.gear}`);
+      const hasTwoRev = !!(sim.spec && sim.spec.drivetrain && sim.spec.drivetrain.reverseRatios && sim.spec.drivetrain.reverseRatios.length > 1);
+      const revLabel = drv.gear === -2 ? "R2" : (hasTwoRev ? "R1" : "R");
+      setText(els.gearVal, drv.shiftTimer > 0 ? "-" : drv.gear < 0 ? revLabel : drv.gear === 0 ? "N" : `${gPrefix}${drv.gear}`);
       setToggle(els.gearVal, "flash", drv.shiftFlashTimer > 0);
       setText(els.txModePill, isMan ? "MAN" : "AUTO");
       setToggle(els.txModePill, "orange", isMan);
@@ -3297,6 +3299,11 @@
         }
       }
       setToggle(els.btnTxAuto, "active", !isMan);
+      if (els.btnTxAuto) {
+        const isTractor = !!(sim.spec && sim.spec.id === "swaraj_855");
+        els.btnTxAuto.disabled = isTractor;
+        els.btnTxAuto.style.opacity = isTractor ? "0.35" : "";
+      }
       setToggle(els.btnTxManual, "active", isMan);
 
       setDisabled(els.btnDiffFront, !caps.frontDiffSupported);
@@ -3351,9 +3358,12 @@
         setText(els.lblCruise, sim.cruiseControl.enabled ? `${sim.cruiseControl.targetKmh}` : "CRUISE");
 
         const maxF = sim.spec.drivetrain.gearRatios.length - 1;
+        const revCount = (sim.spec.drivetrain.reverseRatios && sim.spec.drivetrain.reverseRatios.length) || 1;
         for (let i = 0; i < hpatBtns.length; i++) {
           const gNum = Number(hpatBtns[i].dataset.g);
-          hpatBtns[i].classList.toggle("hidden", gNum > maxF);
+          const hideG = gNum < 0 ? (-gNum > revCount) : (gNum > maxF);
+          hpatBtns[i].classList.toggle("hidden", hideG);
+          if (gNum === -1) hpatBtns[i].textContent = revCount > 1 ? "R1" : "R";
           hpatBtns[i].classList.toggle("active", drv.gear === gNum);
         }
 
@@ -3521,7 +3531,9 @@
         }
         if (!hideMobCluster) {
           const gPrefMob = isManMob ? "M" : "D";
-          const gearText = drv.shiftTimer > 0 ? "-" : drv.gear === -1 ? "R" : drv.gear === 0 ? "N" : `${gPrefMob}${drv.gear}`;
+          const hasTwoRevMob = !!(sim.spec && sim.spec.drivetrain && sim.spec.drivetrain.reverseRatios && sim.spec.drivetrain.reverseRatios.length > 1);
+          const revLabelMob = drv.gear === -2 ? "R2" : (hasTwoRevMob ? "R1" : "R");
+          const gearText = drv.shiftTimer > 0 ? "-" : drv.gear < 0 ? revLabelMob : drv.gear === 0 ? "N" : `${gPrefMob}${drv.gear}`;
           setText(mobEls.speed, String(Math.round(sim.speedKmh)));
           setText(mobEls.gear, gearText);
           setText(mobEls.rpmVal, `${Math.round(drv.rpm)} RPM`);

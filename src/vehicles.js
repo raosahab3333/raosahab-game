@@ -3683,9 +3683,10 @@
     drivetrain: {
       driveType: "RWD",
       transmissionType: "manual",
-      gearRatios: [-4.20, 4.90, 3.65, 2.75, 2.10, 1.58, 1.18, 0.88, 0.66],
-      finalDrive: 7.80,
-      lowRangeRatio: 2.60,
+      reverseRatios: [-5.60, -2.55],
+      gearRatios: [-5.60, 5.80, 4.30, 3.20, 2.40, 1.80, 1.35, 1.00, 0.74],
+      finalDrive: 7.40,
+      lowRangeRatio: 2.50,
       defaultTransferMode: "2H",
       defaultTerrainMode: "normal",
       efficiency: 0.89,
@@ -3764,8 +3765,8 @@
     },
     tires: {
       compound: "all_terrain",
-      front: { radiusM: 0.48, widthM: 0.34, verticalStiffnessNPerM: 280000, verticalDamping: 700, coldPsi: 28, inertiaKgM2: 3.0 },
-      rear:  { radiusM: 0.80, widthM: 0.48, verticalStiffnessNPerM: 340000, verticalDamping: 850, coldPsi: 18, inertiaKgM2: 9.5 },
+      front: { radiusM: 0.45, widthM: 0.30, verticalStiffnessNPerM: 280000, verticalDamping: 700, coldPsi: 28, inertiaKgM2: 3.0 },
+      rear:  { radiusM: 0.78, widthM: 0.48, verticalStiffnessNPerM: 340000, verticalDamping: 850, coldPsi: 18, inertiaKgM2: 9.5 },
     },
     electronics: { absSupported: false, tcsSupported: false, absMode: "off", tcsLevel: 0, escMode: "off" },
     cameraConfig: {

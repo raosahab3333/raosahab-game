@@ -12602,7 +12602,7 @@
     const len = spec.style.length;
 
     const bodyTiltGroup = new THREE.Group();
-    bodyTiltGroup.position.set(0, 0.778 - cgH, 0);
+    bodyTiltGroup.position.set(0, 0.838 - cgH, 0);
     carRoot.add(bodyTiltGroup);
 
     const corners = [0, 1, 2, 3].map(() => ({
@@ -12704,7 +12704,7 @@
           const rawScene = gltf.scene;
           const glbScale = 0.9212;
           rawScene.scale.set(glbScale, glbScale, glbScale);
-          rawScene.position.set(0.1115 * glbScale, 0, 0.345);
+          rawScene.position.set(0.1115 * glbScale, 0, 0.3448);
           bodyTiltGroup.add(rawScene);
           carRoot.updateMatrixWorld(true);
 

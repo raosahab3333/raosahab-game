@@ -214,6 +214,7 @@
 
   function setGearboxMode(sim, mode) {
     if (mode !== "auto" && mode !== "manual") return;
+    if (sim.spec && sim.spec.id === "swaraj_855") mode = "manual";
     sim.controls.gearboxMode = mode;
     sim.setup.gearboxMode = mode;
     if (mode === "manual" && sim.drivetrain.gear === 0) {
@@ -410,12 +411,19 @@
     const rimIn = st.wheelDiameterIn || 18;
     const widthMm = st.tireWidthMm || 255;
     const wallPct = st.sidewallPct || 60;
-    const radiusM = M.clamp((rimIn * 0.0254 * 0.5) + (widthMm * 0.001 * (wallPct / 100)), 0.30, 0.52);
-    const widthM = M.clamp(widthMm * 0.001, 0.20, 0.36);
-    s.tires.front.radiusM = radiusM;
-    s.tires.rear.radiusM = radiusM;
-    s.tires.front.widthM = widthM;
-    s.tires.rear.widthM = widthM;
+    if (base.id === "swaraj_855") {
+      s.tires.front.radiusM = base.tires.front.radiusM;
+      s.tires.rear.radiusM = base.tires.rear.radiusM;
+      s.tires.front.widthM = base.tires.front.widthM;
+      s.tires.rear.widthM = base.tires.rear.widthM;
+    } else {
+      const radiusM = M.clamp((rimIn * 0.0254 * 0.5) + (widthMm * 0.001 * (wallPct / 100)), 0.30, 0.52);
+      const widthM = M.clamp(widthMm * 0.001, 0.20, 0.36);
+      s.tires.front.radiusM = radiusM;
+      s.tires.rear.radiusM = radiusM;
+      s.tires.front.widthM = widthM;
+      s.tires.rear.widthM = widthM;
+    }
     const psiStiffF = M.clamp(st.coldPsiFront / 33, 0.62, 1.32);
     const psiStiffR = M.clamp(st.coldPsiRear / 33, 0.62, 1.32);
     s.tires.front.verticalStiffnessNPerM = base.tires.front.verticalStiffnessNPerM * psiStiffF;
@@ -507,7 +515,9 @@
     s.drivetrain.clutchMaxTorqueNm = M.clamp(st.clutchMaxTorqueNm || base.drivetrain.clutchMaxTorqueNm, 450, 2200);
     s.drivetrain.rearDiff.type = st.rearDiffType;
     s.drivetrain.frontDiff.type = st.frontDiffType || "open";
-    if (st.gearboxMode === "auto" || st.gearboxMode === "manual") {
+    if (base.id === "swaraj_855") {
+      sim.controls.gearboxMode = "manual";
+    } else if (st.gearboxMode === "auto" || st.gearboxMode === "manual") {
       sim.controls.gearboxMode = st.gearboxMode;
     }
 
@@ -772,7 +782,7 @@
       drv.gearWarningTimer = 1.0;
       return false;
     }
-    if (cur === -1 && Math.abs(sim.speedMps) > 2.2) {
+    if (cur < 0 && next >= 0 && Math.abs(sim.speedMps) > 2.2) {
       drv.gearWarning = "SLOW TO LEAVE R";
       drv.gearWarningTimer = 1.3;
       return false;
@@ -788,14 +798,17 @@
     const drv = sim.drivetrain;
     if (drv.shiftTimer > 0) return false;
     const cur = drv.gear;
-    const next = Math.max(-1, cur - 1);
+    const minGear = (sim.spec.drivetrain.reverseRatios && sim.spec.drivetrain.reverseRatios.length > 1)
+      ? -sim.spec.drivetrain.reverseRatios.length
+      : -1;
+    const next = Math.max(minGear, cur - 1);
     if (next === cur) {
       drv.gearWarning = "REVERSE MAX";
       drv.gearWarningTimer = 1.0;
       return false;
     }
     // Reverse engagement safeguard: must be stationary or crawling
-    if (next === -1 && Math.abs(sim.speedMps) > 1.35) {
+    if (cur >= 0 && next < 0 && Math.abs(sim.speedMps) > 1.35) {
       drv.gearWarning = "STOP TO ENGAGE R";
       drv.gearWarningTimer = 1.8;
       return false;
@@ -828,9 +841,12 @@
   function selectGear(sim, target) {
     const drv = sim.drivetrain;
     const forwardGears = sim.spec.drivetrain.gearRatios.length - 1;
-    const clamped = M.clamp(Math.round(target), -1, forwardGears);
+    const minGear = (sim.spec.drivetrain.reverseRatios && sim.spec.drivetrain.reverseRatios.length > 1)
+      ? -sim.spec.drivetrain.reverseRatios.length
+      : -1;
+    const clamped = M.clamp(Math.round(target), minGear, forwardGears);
     if (clamped === drv.gear) return true;
-    if (clamped === -1 && Math.abs(sim.speedMps) > 1.35) {
+    if (clamped < 0 && drv.gear >= 0 && Math.abs(sim.speedMps) > 1.35) {
       drv.gearWarning = "STOP TO ENGAGE R";
       drv.gearWarningTimer = 1.8;
       return false;

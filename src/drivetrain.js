@@ -58,11 +58,18 @@
 
   function getTotalGearRatio(spec, gear, transferMode = "4H") {
     if (gear === 0) return 0;
-    const ratios = spec.drivetrain.gearRatios;
-    const idx = gear === -1 ? 0 : gear;
-    if (idx < 0 || idx >= ratios.length) return 0;
     const lowMult = transferMode === "4L" ? (spec.drivetrain.lowRangeRatio || 2.48) : 1.0;
-    return ratios[idx] * spec.drivetrain.finalDrive * lowMult;
+    if (gear < 0) {
+      const revRatios = spec.drivetrain.reverseRatios;
+      if (revRatios && revRatios.length > 0) {
+        const rIdx = Math.min(revRatios.length - 1, Math.abs(gear) - 1);
+        return revRatios[rIdx] * spec.drivetrain.finalDrive * lowMult;
+      }
+      return spec.drivetrain.gearRatios[0] * spec.drivetrain.finalDrive * lowMult;
+    }
+    const ratios = spec.drivetrain.gearRatios;
+    if (gear < 0 || gear >= ratios.length) return 0;
+    return ratios[gear] * spec.drivetrain.finalDrive * lowMult;
   }
 
   function computeDiffLockTorque(diffSpec, axleTorque, wL, wR, iL, iR, tauExtL, tauExtR, isDriveSign, dt, extraLockNm = 0) {
