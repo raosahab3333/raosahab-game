@@ -277,9 +277,9 @@
       addBox(root, 0.45, 0.35, 0.45, warmGlowMat, u, 3.12, 28);
     }
 
-    // ==================== 3. CENTRAL TIERED FOUNTAIN (u=0, v=68) ====================
+    // ==================== 3. CENTRAL TIERED FOUNTAIN (u=+8.0, v=68 — shifted right from entrance) ====================
     const fGroup = new THREE.Group();
-    fGroup.position.set(0, 0, -68);
+    fGroup.position.set(8.0, 0, -68);
     const fBase = new THREE.Mesh(new THREE.CylinderGeometry(6.5, 6.7, 0.8, 32), sandstoneMat);
     fBase.position.y = 0.4;
     const fRim = new THREE.Mesh(new THREE.TorusGeometry(6.3, 0.25, 10, 36), marbleMat);
@@ -435,11 +435,6 @@
         addBox(root, 0.20, 0.22, 0.20, warmGlowMat, side * 10.2, 0.98, v);
       }
     }
-    const flowerMat1 = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.85 });
-    const flowerMat2 = new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.85 });
-    for (let i = 0; i < 6; i++) {
-      addBox(root, 3.2, 0.42, 1.6, i % 2 === 0 ? flowerMat1 : flowerMat2, -16 + i * 6.4, 0.22, 106);
-    }
 
     new THREE.GLTFLoader().load("assets/env/residence_palm.glb", (gltf) => {
       const palmBase = gltf.scene;
@@ -492,12 +487,14 @@
       addBox(root, 0.08, 0.1, 36, whiteFenceMat, -28, ry, 60);
     }
 
-    // 3 Calm Stationary Horses (no running animation, no walking/roaming movement)
+    // Exactly 5 Calm Stationary Horses along the front paddock fence (no running animation, no walking/roaming)
     new THREE.GLTFLoader().load("assets/env/farmhouse_horse.glb", (gltf) => {
       const configs = [
-        { u: -48, v: 64, ry: 0.55, color: 0x4a2c1a },  // Dark Bay near stable entrance
-        { u: -39, v: 53, ry: -0.95, color: 0x7c3f1d }, // Chestnut in paddock
-        { u: -56, v: 51, ry: 1.85, color: 0xdcd6cc },  // Dapple Grey in paddock
+        { u: -61.0, v: 47.0, ry: Math.PI + 0.35, color: 0x4a2c1a }, // Dark Bay
+        { u: -54.0, v: 45.5, ry: Math.PI - 0.20, color: 0x7c3f1d }, // Chestnut
+        { u: -47.0, v: 48.0, ry: Math.PI + 0.15, color: 0xdcd6cc }, // Dapple Grey
+        { u: -40.0, v: 45.5, ry: Math.PI - 0.45, color: 0x2c1b12 }, // Dark Brown
+        { u: -33.0, v: 47.5, ry: Math.PI + 0.50, color: 0x8b5a2b }, // Bay
       ];
       for (let i = 0; i < configs.length; i++) {
         const cfg = configs[i];
@@ -528,19 +525,19 @@
       if (displayCarsStarted) return;
       displayCarsStarted = true;
       const VM = ApexSim.VehicleModels;
-      const V = ApexSim.Vehicles;
-      if (!VM || !VM.REGISTRY || !V || !V.getVehicleSpec) return;
+      if (!VM || !VM.REGISTRY || typeof ApexSim.cloneVehicleSpec !== "function") return;
 
+      // Side-by-side in front of the mansion facade (leaving central Porte-Cochere entrance u=[-7..+7] open)
       const slots = [
-        { id: "mahindra_scorpio_s11", u: -10.5, v: 94.5, ry: -0.28 },
-        { id: "fortuner_2021_4x4", u: 10.5, v: 94.5, ry: 0.28 },
-        { id: "maruti_baleno", u: -19.5, v: 80.5, ry: -0.62 },
-        { id: "maruti_swift", u: 19.5, v: 80.5, ry: 0.62 },
+        { id: "maruti_baleno", u: -21.5, v: 96.5, ry: Math.PI - 0.20 },
+        { id: "mahindra_scorpio_s11", u: -13.0, v: 96.5, ry: Math.PI - 0.10 },
+        { id: "fortuner_2021_4x4", u: 13.0, v: 96.5, ry: Math.PI + 0.10 },
+        { id: "maruti_swift", u: 21.5, v: 96.5, ry: Math.PI + 0.20 },
       ];
       const tmpBox = new THREE.Box3();
       for (let i = 0; i < slots.length; i++) {
         const sl = slots[i];
-        const spec = V.getVehicleSpec(sl.id);
+        const spec = ApexSim.cloneVehicleSpec(sl.id);
         const builder = spec && VM.REGISTRY[spec.modelId];
         if (!builder) continue;
         try {

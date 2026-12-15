@@ -595,11 +595,11 @@
       // Porte-Cochere pillars
       { u0: -8.0, u1: -6.2, v0: 100.0, v1: 102.0 },
       { u0: 6.2, u1: 8.0, v0: 100.0, v1: 102.0 },
-      // Four permanent static display cars (Scorpio Classic, Fortuner, Baleno, Swift)
-      { u0: -12.0, u1: -9.0, v0: 92.0, v1: 97.0 },
-      { u0: 9.0, u1: 12.0, v0: 92.0, v1: 97.0 },
-      { u0: -21.2, u1: -17.8, v0: 78.2, v1: 82.8 },
-      { u0: 17.8, u1: 21.2, v0: 78.2, v1: 82.8 },
+      // Four permanent static display cars side-by-side in front of mansion facade (Scorpio Classic, Fortuner, Baleno, Swift)
+      { u0: -23.0, u1: -20.0, v0: 94.0, v1: 99.0 },
+      { u0: -14.5, u1: -11.5, v0: 94.0, v1: 99.0 },
+      { u0: 11.5, u1: 14.5, v0: 94.0, v1: 99.0 },
+      { u0: 20.0, u1: 23.0, v0: 94.0, v1: 99.0 },
       // Swimming Pool basin
       { u0: 31, u1: 55, v0: 112, v1: 124 },
       // Poolside Cabana Lounge
@@ -614,7 +614,7 @@
     ];
     return {
       sCenter, pt, cx, cy, toLocal, toWorld, boxes,
-      fountain: { u: 0, v: 68, r: 6.7 },
+      fountain: { u: 8.0, v: 68, r: 6.7 },
       gatePillars: [{ u: -8.8, v: 28.0, rx: 1.8, rv: 1.8 }, { u: 8.8, v: 28.0, rx: 1.8, rv: 1.8 }],
     };
   })();
