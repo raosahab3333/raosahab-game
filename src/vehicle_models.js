@@ -9810,59 +9810,50 @@
               "assets/vehicles/endeavour_chrome_alloy.glb",
               (alloyGltf) => {
                 if (buildGen !== _buildGeneration) { resAlloy(); return; }
-                // Neutral studio chrome equirectangular envMap (eliminates blue-sky / green-grass tint on polished chrome)
+                // High-contrast neutral studio chrome equirectangular envMap (silver-grey & white bands, zero colour cast)
                 const cEnvCan = document.createElement("canvas");
                 cEnvCan.width = 256;
                 cEnvCan.height = 128;
                 const ce = cEnvCan.getContext("2d");
-                const skyG = ce.createLinearGradient(0, 0, 0, 68);
-                skyG.addColorStop(0, "#68707a");
-                skyG.addColorStop(0.35, "#b8c0c8");
-                skyG.addColorStop(0.75, "#eef2f6");
+                const skyG = ce.createLinearGradient(0, 0, 0, 66);
+                skyG.addColorStop(0, "#5c6470");
+                skyG.addColorStop(0.35, "#8c96a2");
+                skyG.addColorStop(0.72, "#dde3ea");
                 skyG.addColorStop(1, "#ffffff");
                 ce.fillStyle = skyG;
-                ce.fillRect(0, 0, 256, 68);
-                // Crisp studio overhead softbox bands for realistic spoke highlights
-                ce.fillStyle = "rgba(255,255,255,0.92)";
-                ce.fillRect(24, 14, 72, 16);
-                ce.fillRect(148, 12, 84, 18);
-                ce.fillStyle = "rgba(215,222,230,0.65)";
-                ce.fillRect(0, 56, 256, 12);
-                const gndG = ce.createLinearGradient(0, 68, 0, 128);
-                gndG.addColorStop(0, "#4b525c");
-                gndG.addColorStop(0.35, "#232830");
-                gndG.addColorStop(1, "#101318");
+                ce.fillRect(0, 0, 256, 66);
+                // Crisp studio overhead softbox bands for mirror-chrome spoke highlights
+                ce.fillStyle = "#ffffff";
+                ce.fillRect(18, 12, 64, 16);
+                ce.fillRect(142, 10, 78, 18);
+                ce.fillStyle = "#363c46";
+                ce.fillRect(96, 18, 34, 14);
+                const gndG = ce.createLinearGradient(0, 66, 0, 128);
+                gndG.addColorStop(0, "#464d57");
+                gndG.addColorStop(0.35, "#343a42");
+                gndG.addColorStop(1, "#2a2f36");
                 ce.fillStyle = gndG;
-                ce.fillRect(0, 68, 256, 60);
+                ce.fillRect(0, 66, 256, 62);
                 const chromeEnvTex = new THREE.CanvasTexture(cEnvCan);
                 chromeEnvTex.mapping = THREE.EquirectangularReflectionMapping;
                 chromeEnvTex.colorSpace = THREE.SRGBColorSpace;
 
                 const chromeAlloyMat = new THREE.MeshPhysicalMaterial({
-                  color: 0xe6ebf0,
-                  metalness: 0.92,
-                  roughness: 0.13,
-                  clearcoat: 0.65,
-                  clearcoatRoughness: 0.08,
+                  color: 0xd4dbe3,
+                  metalness: 0.96,
+                  roughness: 0.09,
+                  clearcoat: 0.85,
+                  clearcoatRoughness: 0.05,
                   envMap: chromeEnvTex,
-                  envMapIntensity: 1.55,
+                  envMapIntensity: 1.5,
                   side: THREE.DoubleSide,
                 });
-                const barrelMat = new THREE.MeshStandardMaterial({
-                  color: 0x23272e,
-                  metalness: 0.78,
-                  roughness: 0.34,
+                const innerBarrelMat = new THREE.MeshStandardMaterial({
+                  color: 0x323842,
+                  metalness: 0.85,
+                  roughness: 0.25,
                   envMap: chromeEnvTex,
                   envMapIntensity: 1.0,
-                  side: THREE.DoubleSide,
-                });
-                const capMat = new THREE.MeshPhysicalMaterial({
-                  color: 0x262b33,
-                  metalness: 0.84,
-                  roughness: 0.18,
-                  clearcoat: 0.7,
-                  envMap: chromeEnvTex,
-                  envMapIntensity: 1.25,
                   side: THREE.DoubleSide,
                 });
 
@@ -9905,10 +9896,10 @@
                       cloneM.material = bm;
                     }
                   } else if (mi === 2) {
-                    cloneM.material = barrelMat;
-                  } else if (mi === 4) {
-                    cloneM.material = capMat;
+                    // Inner wheel barrel behind spokes (preserves wheel depth & spoke openings)
+                    cloneM.material = innerBarrelMat;
                   } else {
+                    // Uniform polished silver chrome across ALL visible spokes, curved edges, rim lip & centre cap
                     cloneM.material = chromeAlloyMat;
                   }
                   alloyTemplate.add(cloneM);
