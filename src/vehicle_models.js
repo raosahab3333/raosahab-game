@@ -12415,25 +12415,55 @@
             parts.custom.policeStrobe = { redMat: redLedMat, blueMat: blueLedMat, redGlow: redGlowMat, blueGlow: blueGlowMat, pointLight: strobeLight };
           }
 
-          // Strip old Brezza alloy/cap meshes synchronously (preserving original Brezza tyres) and install Vossen alloys
-          const tmpBSize = new THREE.Vector3();
+          // Replace Brezza wheels with bright polished silver Vossen alloys + matched low-profile tyre
           for (const wn of [wLF, wRF, wLR, wRR]) {
             if (!wn) continue;
-            const oldAlloys = [];
-            wn.traverse((o) => {
-              if (!o.isMesh || !o.geometry) return;
-              if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
-              o.geometry.boundingBox.getSize(tmpBSize);
-              if (Math.max(tmpBSize.y, tmpBSize.z) < 0.60) oldAlloys.push(o);
-            });
-            for (const oa of oldAlloys) {
-              if (oa.parent) oa.parent.remove(oa);
-            }
+            const oldMeshes = [];
+            wn.traverse((o) => { if (o.isMesh) oldMeshes.push(o); });
+            for (const om of oldMeshes) { if (om.parent) om.parent.remove(om); }
           }
 
           const installBrezzaVossen = () => new Promise((resAlloy) => {
             const applyVossen = (vGltf) => {
               if (buildGen !== _buildGeneration) { resAlloy(); return; }
+              // Neutral studio chrome equirectangular envMap for bright polished silver Vossen spokes
+              const cEnvCan = document.createElement("canvas");
+              cEnvCan.width = 256;
+              cEnvCan.height = 128;
+              const ce = cEnvCan.getContext("2d");
+              const skyG = ce.createLinearGradient(0, 0, 0, 66);
+              skyG.addColorStop(0, "#747e8a");
+              skyG.addColorStop(0.4, "#aeb8c4");
+              skyG.addColorStop(0.78, "#e6ecf2");
+              skyG.addColorStop(1, "#ffffff");
+              ce.fillStyle = skyG;
+              ce.fillRect(0, 0, 256, 66);
+              ce.fillStyle = "#ffffff";
+              ce.fillRect(18, 12, 68, 16);
+              ce.fillRect(142, 10, 80, 18);
+              ce.fillStyle = "#48505c";
+              ce.fillRect(96, 18, 34, 14);
+              const gndG = ce.createLinearGradient(0, 66, 0, 128);
+              gndG.addColorStop(0, "#5c6470");
+              gndG.addColorStop(0.45, "#424954");
+              gndG.addColorStop(1, "#323842");
+              ce.fillStyle = gndG;
+              ce.fillRect(0, 66, 256, 62);
+              const vossenEnvTex = new THREE.CanvasTexture(cEnvCan);
+              vossenEnvTex.mapping = THREE.EquirectangularReflectionMapping;
+              vossenEnvTex.colorSpace = THREE.SRGBColorSpace;
+
+              const vossenSilverMat = new THREE.MeshPhysicalMaterial({
+                color: 0xe6ebf2,
+                metalness: 0.92,
+                roughness: 0.14,
+                clearcoat: 0.75,
+                clearcoatRoughness: 0.06,
+                envMap: vossenEnvTex,
+                envMapIntensity: 1.5,
+                side: THREE.DoubleSide,
+              });
+
               const alloyTemplate = new THREE.Group();
               const vBox = new THREE.Box3();
               const vSize = new THREE.Vector3();
@@ -12446,41 +12476,57 @@
                 m.geometry.computeBoundingBox();
                 vBox.copy(m.geometry.boundingBox);
                 vBox.getSize(vSize);
-                if (Math.max(vSize.y, vSize.z) > 0.90) continue;
+                const maxDim = Math.max(vSize.y, vSize.z);
                 const cloneM = m.clone();
                 cloneM.castShadow = false;
                 cloneM.receiveShadow = false;
-                if (cloneM.material && cloneM.material.clone) {
-                  const vm = cloneM.material.clone();
-                  vm.vertexColors = false;
-                  if (mi === 4) {
-                    vm.metalness = 0.88;
-                    vm.roughness = 0.16;
-                    if (envTex) { vm.envMap = envTex; vm.envMapIntensity = 1.35; }
-                  } else if (mi === 3) {
-                    vm.metalness = 0.85;
-                    vm.roughness = 0.20;
-                    if (envTex) { vm.envMap = envTex; vm.envMapIntensity = 1.1; }
-                  } else if (mi === 2) {
-                    vm.metalness = 0.65;
-                    vm.roughness = 0.28;
-                    if (envTex) { vm.envMap = envTex; vm.envMapIntensity = 0.9; }
-                  } else if (mi === 1) {
-                    vm.metalness = 0.55;
-                    vm.roughness = 0.25;
-                  } else {
-                    vm.metalness = 0.72;
-                    vm.roughness = 0.30;
-                    if (envTex) { vm.envMap = envTex; vm.envMapIntensity = 1.0; }
+                if (maxDim > 0.90) {
+                  // Matched low-profile tyre from wheel_spor_vossen2.glb (thinner sporty sidewall)
+                  if (cloneM.material && cloneM.material.clone) {
+                    const tm = cloneM.material.clone();
+                    tm.vertexColors = false;
+                    tm.color.setHex(0xe0e4ea);
+                    tm.metalness = 0.03;
+                    tm.roughness = 0.78;
+                    if (envTex) { tm.envMap = envTex; tm.envMapIntensity = 0.32; }
+                    tm.side = THREE.DoubleSide;
+                    tm.needsUpdate = true;
+                    cloneM.material = tm;
                   }
-                  vm.side = THREE.DoubleSide;
-                  vm.needsUpdate = true;
-                  cloneM.material = vm;
+                } else if (mi === 0) {
+                  // Drilled brake disc
+                  if (cloneM.material && cloneM.material.clone) {
+                    const bm = cloneM.material.clone();
+                    bm.vertexColors = false;
+                    bm.metalness = 0.75;
+                    bm.roughness = 0.28;
+                    bm.envMap = vossenEnvTex;
+                    bm.envMapIntensity = 1.15;
+                    bm.side = THREE.DoubleSide;
+                    bm.needsUpdate = true;
+                    cloneM.material = bm;
+                  }
+                } else if (mi === 1) {
+                  // Vossen center cap emblem
+                  if (cloneM.material && cloneM.material.clone) {
+                    const cm = cloneM.material.clone();
+                    cm.vertexColors = false;
+                    cm.color.setHex(0xffffff);
+                    cm.metalness = 0.45;
+                    cm.roughness = 0.25;
+                    cm.side = THREE.DoubleSide;
+                    cm.needsUpdate = true;
+                    cloneM.material = cm;
+                  }
+                } else {
+                  // Bright polished silver across ALL Vossen spokes, barrel, lip & lug bolts (overrides zc_black)
+                  cloneM.material = vossenSilverMat;
                 }
                 alloyTemplate.add(cloneM);
               }
-              alloyTemplate.scale.setScalar(0.668);
-              alloyTemplate.position.set(-0.011, 0, 0);
+              // Match exact original Brezza outer diameter (1.0194 * 0.7985 = 0.814m) & width (0.500 * 0.715 = 0.3575m)
+              alloyTemplate.scale.set(0.715, 0.7985, 0.7985);
+              alloyTemplate.position.set(-0.010, 0, 0);
 
               for (const wn of [wLF, wRF, wLR, wRR]) {
                 if (!wn) continue;
