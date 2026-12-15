@@ -519,45 +519,121 @@
       }
     });
 
-    // ==================== 9. FOUR PERMANENT STATIC DISPLAY VEHICLES (REEL SHOOTING ONLY) ====================
+    // ==================== 9. FOUR PERMANENT STATIC DISPLAY VEHICLES (ISOLATED EXTERIOR-ONLY) ====================
     let displayCarsStarted = false;
+    const displayCarWraps = [];
+    const STRIP_RE = /interior|seat|steering|steer_|dial|dash|engine|lowlod|phys_wheel|wheelmesh_|chassis_dummy|slipstream|neon_|overheat|toyota_fortuner_in_|toyota_in_dash/i;
+
+    async function fetchGlbParsed(relUrl) {
+      const useGz = typeof DecompressionStream !== "undefined";
+      const resolveUrl = (ApexSim.AssetConfig && typeof ApexSim.AssetConfig.getAssetUrl === "function")
+        ? ApexSim.AssetConfig.getAssetUrl(relUrl + (useGz ? ".gz" : ""))
+        : (relUrl + (useGz ? ".gz" : ""));
+      const resp = await fetch(resolveUrl);
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      let buf;
+      if (useGz && resp.body && typeof DecompressionStream !== "undefined") {
+        const ds = new DecompressionStream("gzip");
+        buf = await new Response(resp.body.pipeThrough(ds)).arrayBuffer();
+      } else {
+        buf = await resp.arrayBuffer();
+      }
+      return new Promise((res, rej) => {
+        new THREE.GLTFLoader().parse(buf, "", res, rej);
+      });
+    }
+
     async function loadDisplayVehicles() {
       if (displayCarsStarted) return;
       displayCarsStarted = true;
-      const VM = ApexSim.VehicleModels;
-      if (!VM || !VM.REGISTRY || typeof ApexSim.cloneVehicleSpec !== "function") return;
-
-      // Side-by-side in front of the mansion facade (leaving central Porte-Cochere entrance u=[-7..+7] open)
+      const V = ApexSim.VEHICLES || {};
       const slots = [
-        { id: "maruti_baleno", u: -21.5, v: 96.5, ry: Math.PI - 0.20 },
-        { id: "mahindra_scorpio_s11", u: -13.0, v: 96.5, ry: Math.PI - 0.10 },
-        { id: "fortuner_2021_4x4", u: 13.0, v: 96.5, ry: Math.PI + 0.10 },
-        { id: "maruti_swift", u: 21.5, v: 96.5, ry: Math.PI + 0.20 },
+        { url: "assets/vehicles/maruti_baleno.glb", color: (V.maruti_baleno && V.maruti_baleno.color) || "#1d4ed8", u: -21.5, v: 96.5, ry: Math.PI - 0.20, isFortuner: false },
+        { url: "assets/vehicles/scorpio_s11.glb", color: (V.mahindra_scorpio_s11 && V.mahindra_scorpio_s11.color) || "#14161a", u: -13.0, v: 96.5, ry: Math.PI - 0.10, isFortuner: false },
+        { url: "assets/vehicles/toyota_fortuner_2021.glb", color: (V.fortuner_2021_4x4 && V.fortuner_2021_4x4.color) || "#f1f5f9", u: 13.0, v: 96.5, ry: Math.PI + 0.10, isFortuner: true },
+        { url: "assets/vehicles/maruti_swift.glb", color: (V.maruti_swift && V.maruti_swift.color) || "#dc2626", u: 21.5, v: 96.5, ry: Math.PI + 0.20, isFortuner: false },
       ];
+
+      const sharedGlassMat = new THREE.MeshStandardMaterial({
+        color: 0x0f1722, roughness: 0.12, metalness: 0.25, transparent: true, opacity: 0.72, side: THREE.DoubleSide,
+      });
       const tmpBox = new THREE.Box3();
+      const tmpSize = new THREE.Vector3();
+
       for (let i = 0; i < slots.length; i++) {
         const sl = slots[i];
-        const spec = ApexSim.cloneVehicleSpec(sl.id);
-        const builder = spec && VM.REGISTRY[spec.modelId];
-        if (!builder) continue;
         try {
-          const carWrap = new THREE.Group();
-          const parts = builder(carWrap, spec, { envTex: scene.environment || null });
-          if (parts && typeof parts.readyPromise === "function") {
-            await parts.readyPromise();
-          }
-          // Seat tyres flush onto courtyard surface (y = 0.04)
-          carWrap.updateMatrixWorld(true);
-          let minWheelY = Infinity;
-          if (parts && Array.isArray(parts.corners)) {
-            for (let ci = 0; ci < parts.corners.length; ci++) {
-              const sg = parts.corners[ci] && parts.corners[ci].spinGroup;
-              if (!sg) continue;
-              tmpBox.setFromObject(sg);
-              if (isFinite(tmpBox.min.y)) minWheelY = Math.min(minWheelY, tmpBox.min.y);
+          const gltf = await fetchGlbParsed(sl.url);
+          const rawScene = gltf.scene;
+          const paintMat = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(sl.color), roughness: 0.24, metalness: 0.45,
+            envMap: scene.environment || null, envMapIntensity: 1.1, side: THREE.DoubleSide,
+          });
+
+          // Strip non-exterior nodes (interiors, seats, dashboards, engines, lowlod, phys_wheel)
+          const toStrip = [];
+          rawScene.traverse((o) => {
+            const nm = o.name || "";
+            if (STRIP_RE.test(nm) && !/wheel_(lf|rf|lr|rr)_wheel/i.test(nm)) {
+              toStrip.push(o);
             }
+          });
+          for (let si = 0; si < toStrip.length; si++) {
+            const o = toStrip[si];
+            if (o.parent) o.parent.remove(o);
+            o.traverse((ch) => {
+              if (ch.geometry) ch.geometry.dispose();
+            });
           }
-          const yOff = isFinite(minWheelY) ? (0.04 - minWheelY) : (0.04 + (spec.chassis ? spec.chassis.cgHeight : 0.7));
+
+          // Lightweight static exterior materials (preserving native wheel/body hierarchy)
+          rawScene.traverse((o) => {
+            if (!o.isMesh || !o.material) return;
+            o.castShadow = false;
+            o.receiveShadow = false;
+            const nm = (o.name || "").toLowerCase();
+            const mapMat = (m) => {
+              const mn = (m.name || "").toLowerCase();
+              if (mn === "vehicle_licenseplate") { o.visible = false; return m; }
+              if (mn === "vehicle_paint1" || (sl.isFortuner && mn.includes("paint"))) return paintMat;
+              if (mn.includes("vehglass") || mn.includes("glass") || nm.includes("windscreen") || nm.includes("window_")) return sharedGlassMat;
+              if (m.roughness !== undefined) {
+                m.vertexColors = false;
+                if (scene.environment) { m.envMap = scene.environment; m.envMapIntensity = 0.85; }
+                m.side = THREE.DoubleSide;
+              }
+              return m;
+            };
+            o.material = Array.isArray(o.material) ? o.material.map(mapMat) : mapMat(o.material);
+          });
+
+          const carWrap = new THREE.Group();
+          if (sl.isFortuner) {
+            rawScene.updateMatrixWorld(true);
+            const wLF = rawScene.getObjectByName("WHEEL_LF");
+            const wLR = rawScene.getObjectByName("WHEEL_LR");
+            let rotY = 0;
+            if (wLF && wLR) {
+              const pLF = new THREE.Vector3(), pLR = new THREE.Vector3();
+              wLF.getWorldPosition(pLF);
+              wLR.getWorldPosition(pLR);
+              rotY = Math.PI - Math.atan2(pLF.x - pLR.x, pLF.z - pLR.z);
+            }
+            const rotWrap = new THREE.Group();
+            rotWrap.rotation.y = rotY;
+            rotWrap.add(rawScene);
+            rotWrap.updateMatrixWorld(true);
+            tmpBox.setFromObject(rotWrap);
+            tmpBox.getSize(tmpSize);
+            rotWrap.scale.setScalar(1.8422 / Math.max(0.1, tmpSize.y));
+            carWrap.add(rotWrap);
+          } else {
+            carWrap.add(rawScene);
+          }
+
+          carWrap.updateMatrixWorld(true);
+          tmpBox.setFromObject(carWrap);
+          const yOff = isFinite(tmpBox.min.y) ? (0.04 - tmpBox.min.y) : 0.04;
           carWrap.position.set(sl.u, yOff, -sl.v);
           carWrap.rotation.y = sl.ry;
           carWrap.traverse((o) => {
@@ -567,8 +643,11 @@
             }
           });
           root.add(carWrap);
+          displayCarWraps.push(carWrap);
+          // Yield briefly between vehicles so loading never hitches frame times
+          await new Promise((r) => setTimeout(r, 120));
         } catch (err) {
-          console.warn("Farmhouse static display car skipped:", sl.id, err);
+          console.warn("Farmhouse static display car skipped:", sl.url, err);
         }
       }
     }
@@ -590,8 +669,12 @@
       root.visible = dist <= maxD;
       if (!root.visible) return;
 
-      if (!displayCarsStarted && dist < 550) {
+      if (!displayCarsStarted && dist < 450) {
         loadDisplayVehicles();
+      }
+      const showCars = dist < 340;
+      for (let ci = 0; ci < displayCarWraps.length; ci++) {
+        if (displayCarWraps[ci].visible !== showCars) displayCarWraps[ci].visible = showCars;
       }
 
       const now = performance.now();
