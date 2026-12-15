@@ -595,11 +595,9 @@
       // Porte-Cochere pillars
       { u0: -8.0, u1: -6.2, v0: 100.0, v1: 102.0 },
       { u0: 6.2, u1: 8.0, v0: 100.0, v1: 102.0 },
-      // Four permanent static display cars side-by-side in front of mansion facade (Scorpio Classic, Fortuner, Baleno, Swift)
-      { u0: -23.0, u1: -20.0, v0: 94.0, v1: 99.0 },
+      // Two permanent static display cars side-by-side in front of mansion facade (Scorpio Classic & Fortuner)
       { u0: -14.5, u1: -11.5, v0: 94.0, v1: 99.0 },
       { u0: 11.5, u1: 14.5, v0: 94.0, v1: 99.0 },
-      { u0: 20.0, u1: 23.0, v0: 94.0, v1: 99.0 },
       // Swimming Pool basin
       { u0: 31, u1: 55, v0: 112, v1: 124 },
       // Poolside Cabana Lounge
