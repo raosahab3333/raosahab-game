@@ -372,6 +372,7 @@
     if (s < 28) return true; // Connects house driveway apron cleanly into Km 0
     if (sideSign > 0 && isLeftCommercialOpen(s, 32)) return true; // Open entry/exit to left-side shops & fuel stations
     if (sideSign > 0 && s >= 1975 && s <= 2030) return true; // Km 2 Milak Madhwa Left Exit
+    if (sideSign > 0 && s >= 3904 && s <= 3960) return true; // Km 4 Bharat Farmhouse Welcome Gate
     if (sideSign < 0 && ((s >= 24690 && s <= 24770) || (s >= 25230 && s <= 25310))) return true; // Km 25 Flyover ramps
     if (sideSign < 0 && ((s >= 49810 && s <= 49870) || (s >= 50130 && s <= 50190))) return true; // Km 50 Exit/Entry ramps
     return false;
@@ -571,6 +572,76 @@
     };
   })();
 
+  // ==================== BHARAT FARMHOUSE LUXURY ESTATE (~4 KM FROM HOME, TEMPLE SIDE / LEFT) ====================
+  const FARMHOUSE_DATA = (() => {
+    const sCenter = 3932; // + 68m home driveway = ~4.00 km road-following distance from Home
+    const pt = getPointAtS(sCenter);
+    const toLocal = (x, y) => {
+      const dx = x - pt.x, dy = y - pt.y;
+      return { u: dx * pt.tx + dy * pt.ty, v: dx * pt.nx + dy * pt.ny };
+    };
+    const toWorld = (u, v) => ({
+      x: pt.x + pt.tx * u + pt.nx * v,
+      y: pt.y + pt.ty * u + pt.ny * v,
+      z: pt.z,
+    });
+    // Estate bounds in local (u, v): u in [-75..75] (150m), v in [28..158] (130m)
+    const cx = pt.x + pt.nx * 93, cy = pt.y + pt.ny * 93;
+    const boxes = [
+      // Security cabin
+      { u0: -15.5, u1: -9.5, v0: 30, v1: 35.5 },
+      // Mansion main structure (leaving Porte-Cochere v=101..107 open for drop-off photos!)
+      { u0: -23, u1: 23, v0: 108, v1: 132 },
+      // Porte-Cochere pillars
+      { u0: -7.5, u1: -5.9, v0: 100.5, v1: 102.2 },
+      { u0: 5.9, u1: 7.5, v0: 100.5, v1: 102.2 },
+      // Swimming Pool basin
+      { u0: 31, u1: 55, v0: 112, v1: 124 },
+      // Poolside Cabana Lounge
+      { u0: 38, u1: 50, v0: 130, v1: 136 },
+      // Horse Paddock & Stable enclosure (keeps cars out and horses safely inside)
+      { u0: -67, u1: -28, v0: 42, v1: 78 },
+      // Covered Carport outer pillars
+      { u0: -45.5, u1: -44.2, v0: 87.5, v1: 89.0 },
+      { u0: -45.5, u1: -44.2, v0: 100.5, v1: 102.0 },
+      { u0: -21.8, u1: -20.5, v0: 87.5, v1: 89.0 },
+      { u0: -21.8, u1: -20.5, v0: 100.5, v1: 102.0 },
+    ];
+    return {
+      sCenter, pt, cx, cy, toLocal, toWorld, boxes,
+      fountain: { u: 0, v: 68, r: 6.7 },
+      gatePillars: [{ u: -8.8, v: 28.0, rx: 1.8, rv: 1.8 }, { u: 8.8, v: 28.0, rx: 1.8, rv: 1.8 }],
+    };
+  })();
+
+  function sampleFarmhouse(x, y) {
+    const F = FARMHOUSE_DATA;
+    if (Math.abs(x - F.cx) > 135 || Math.abs(y - F.cy) > 135) return null;
+    const { u, v } = F.toLocal(x, y);
+    if (Math.abs(u) > 77 || v < 16.0 || v > 160) return null;
+
+    // Smooth asphalt/stone entrance apron connecting expressway shoulder (v=16.5) to Welcome Gate (v=28)
+    if (v < 28.0) {
+      if (Math.abs(u) > 26) return null;
+      const t = M.smoothstep(16.2, 28.0, v);
+      const expZ = getPointAtS(F.sCenter + u).z;
+      const z = M.lerp(expZ, F.pt.z, t);
+      const surf = Math.abs(u) <= 9.5 ? "asphalt" : "concrete";
+      return { z, surfaceType: surf, ...SURFACES[surf], roadType: "farmhouse_entry", zoneName: "Bharat Farmhouse Gate" };
+    }
+
+    // Inside Estate (flat, smooth, physically drivable)
+    if (Math.abs(u) <= 75 && v <= 158) {
+      const inMainDrive = Math.abs(u) <= 9.5 && v <= 52;
+      const distFountain = Math.hypot(u, v - 68);
+      const inCircleCourt = distFountain <= 26.5 || (Math.abs(u) <= 46 && v >= 54 && v <= 107);
+      const inPoolDeck = u >= 26 && u <= 62 && v >= 104 && v <= 138;
+      const surf = (inMainDrive || inCircleCourt || inPoolDeck) ? "concrete" : "grass";
+      return { z: F.pt.z, surfaceType: surf, ...SURFACES[surf], roadType: "farmhouse", zoneName: "Bharat Farmhouse Estate" };
+    }
+    return null;
+  }
+
   function sampleMadhwaTrack(x, y) {
     const M_D = MADHWA_DATA;
     if (x < M_D.minX || x > M_D.maxX || y < M_D.minY || y > M_D.maxY) return null;
@@ -676,6 +747,17 @@
         y: p.y,
         yawDeg: p.yaw * M.RAD2DEG,
         description: "Entrance gateway of Milak Madhwa village (500m pakka road)",
+      };
+    })(),
+    bharat_farmhouse: (() => {
+      const p = getPointAtS(3918);
+      return {
+        id: "bharat_farmhouse",
+        name: "Km 4 · Bharat Farmhouse",
+        x: p.x + p.nx * 11.5,
+        y: p.y + p.ny * 11.5,
+        yawDeg: p.yaw * M.RAD2DEG,
+        description: "Approaching the grand Bharat Farmhouse luxury estate (~4 km from Home, temple side)",
       };
     })(),
     km10: (() => {
@@ -1006,7 +1088,7 @@
     const underFlyover = zHint !== undefined && zHint < 3.4 && Math.hypot(x - pt25.x, y - pt25.y) < 34;
     if (!underFlyover) {
       const exp = sampleExpressway(x, y);
-      if (exp && (exp.roadType !== "field" || x < 1940 || x > 2060)) {
+      if (exp && (exp.roadType !== "field" || ((x < 1940 || x > 2060) && !sampleFarmhouse(x, y)))) {
         return { ...exp, ...SURFACES[exp.surfaceType] };
       }
     }
@@ -1014,6 +1096,10 @@
     // 3b. Madhwa Mafi 2 km Off-Road Route, Temple Courtyard & Village Road Network
     const madhwa = sampleMadhwaTrack(x, y);
     if (madhwa) return madhwa;
+
+    // 3c. Bharat Farmhouse Estate (~4 km from Home, Temple side / Left)
+    const fh = sampleFarmhouse(x, y);
+    if (fh) return fh;
 
     // 4. House Access Road, Km 25 Flyover Underpass & Km 50 Service Loop segments
     let bestRoad = null;
@@ -1309,6 +1395,46 @@
         }
       }
     }
+    // 6. Bharat Farmhouse Estate Colliders (boundary walls with wide 14m open gate + mansion, fountain, pool, paddock)
+    const F = FARMHOUSE_DATA;
+    if (Math.abs(sim.pos.x - F.cx) < 105 && Math.abs(sim.pos.y - F.cy) < 105) {
+      const { x: ox, y: oy, tx, ty, nx, ny } = F.pt;
+      const loc = F.toLocal(sim.pos.x, sim.pos.y);
+      // Front boundary wall (v=28), leaving wide [-7.0, +7.0] Welcome Gate completely open
+      if (Math.abs(loc.u) > 7.0) {
+        pushOutLocalBox(sim, ox, oy, tx, ty, nx, ny, -75, -7.2, 27.3, 28.7, 0.25);
+        pushOutLocalBox(sim, ox, oy, tx, ty, nx, ny, 7.2, 75, 27.3, 28.7, 0.25);
+      }
+      // Side & back boundary walls
+      pushOutLocalBox(sim, ox, oy, tx, ty, nx, ny, -75.8, -74.2, 28, 158, 0.25);
+      pushOutLocalBox(sim, ox, oy, tx, ty, nx, ny, 74.2, 75.8, 28, 158, 0.25);
+      pushOutLocalBox(sim, ox, oy, tx, ty, nx, ny, -75, 75, 157.2, 158.8, 0.25);
+      // Gate pillars
+      for (let gi = 0; gi < F.gatePillars.length; gi++) {
+        const gp = F.gatePillars[gi];
+        pushOutLocalBox(sim, ox, oy, tx, ty, nx, ny, gp.u - gp.rx, gp.u + gp.rx, gp.v - gp.rv, gp.v + gp.rv, 0.25);
+      }
+      // Structure & enclosure boxes
+      for (let bi = 0; bi < F.boxes.length; bi++) {
+        const b = F.boxes[bi];
+        pushOutLocalBox(sim, ox, oy, tx, ty, nx, ny, b.u0, b.u1, b.v0, b.v1, 0.25);
+      }
+      // Central circular fountain collider
+      const fc = F.toWorld(F.fountain.u, F.fountain.v);
+      const df = Math.hypot(sim.pos.x - fc.x, sim.pos.y - fc.y);
+      const minF = F.fountain.r + 1.05;
+      if (df < minF && df > 1e-4) {
+        const fnx = (sim.pos.x - fc.x) / df, fny = (sim.pos.y - fc.y) / df;
+        sim.pos.x = fc.x + fnx * minF;
+        sim.pos.y = fc.y + fny * minF;
+        const vn = sim.vel.x * fnx + sim.vel.y * fny;
+        if (vn < 0) {
+          sim.vel.x -= vn * 1.18 * fnx;
+          sim.vel.y -= vn * 1.18 * fny;
+          sim.vel.x *= 0.95; sim.vel.y *= 0.95;
+        }
+      }
+    }
   }
 
   ApexSim.Track = {
@@ -1326,6 +1452,7 @@
     ROAD_SEGMENTS,
     COLLIDERS,
     MADHWA_DATA,
+    FARMHOUSE_DATA,
     getPointAtS,
     getExpresswayProfileAtS,
     isMedianOpenAtS,

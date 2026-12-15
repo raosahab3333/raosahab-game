@@ -462,6 +462,7 @@
       foliageTex,
     });
     const madhwaCtrl = ApexSim.MadhwaMafi ? ApexSim.MadhwaMafi.buildMadhwaMafiWorld(scene) : null;
+    const farmhouseCtrl = ApexSim.Farmhouse ? ApexSim.Farmhouse.buildFarmhouseWorld(scene) : null;
 
     let lastCullTick = 999;
     let currentVegMult = 1.0;
@@ -516,6 +517,9 @@
 
       if (expStreamer) {
         expStreamer.update(camPos3, gs, currentDetailLevel, sim, camFrustum);
+      }
+      if (farmhouseCtrl) {
+        farmhouseCtrl.update(camPos3, gs ? gs.drawDistance : 1200);
       }
 
       lastCullTick++;
@@ -2225,7 +2229,7 @@
           if (i % 2 === 0) {
             for (const side of [-1, 1]) {
               if (T.isExpresswayRailOpen(sSegMid, side)) continue;
-              if (side > 0 && isLeftCommercialOpen(s, 36)) continue;
+              if (side > 0 && (isLeftCommercialOpen(s, 36) || (s >= 3845 && s <= 4025))) continue;
               const latD = side * ((side > 0 ? prof.leftShoulder : prof.rightShoulder) + 0.35);
               const dp = M.isoVecToThree({ x: pt.x + pt.nx * latD, y: pt.y + pt.ny * latD, z: pt.z });
               dummy.position.set(dp.x, dp.y, dp.z);
@@ -2238,7 +2242,7 @@
           // 1) Roadside embankment bushes & wide grass tufts (varied natural clusters)
           if (i % 2 === 0 || ((chunkIdx * 7 + i) % 5 === 0)) {
             for (const side of [-1, 1]) {
-              if (side > 0 && isLeftCommercialOpen(s, 36)) continue;
+              if (side > 0 && (isLeftCommercialOpen(s, 36) || (s >= 3845 && s <= 4025))) continue;
               const h = (chunkIdx * 31 + i * 17 + (side > 0 ? 13 : 5)) & 255;
               if ((h % 7) === 0) continue; // organic gaps
               const latB = side * (20.4 + (h % 11));
@@ -2257,7 +2261,7 @@
           const clusterSeed = (chunkIdx * 19 + i * 11) % 7;
           if (clusterSeed === 1 || clusterSeed === 2 || clusterSeed === 4) {
             for (const side of [-1, 1]) {
-              if (side > 0 && isLeftCommercialOpen(s, 38)) continue;
+              if (side > 0 && (isLeftCommercialOpen(s, 38) || (s >= 3845 && s <= 4025))) continue;
               const th = (chunkIdx * 43 + i * 29 + (side > 0 ? 19 : 3)) & 255;
               const isAcacia = (th % 3) === 0;
               const isNear = clusterSeed === 2;
