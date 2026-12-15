@@ -11796,7 +11796,7 @@
     const len = spec.style.length;
 
     const bodyTiltGroup = new THREE.Group();
-    bodyTiltGroup.position.set(0, 0.5755 - cgH, 0);
+    bodyTiltGroup.position.set(0, 0.064, -0.055);
     carRoot.add(bodyTiltGroup);
 
     const corners = [0, 1, 2, 3].map(() => ({
@@ -11816,6 +11816,8 @@
     ];
     for (let i = 0; i < 4; i++) {
       corners[i].hubGroup.position.set(cornerPos[i].x, cornerPos[i].y, cornerPos[i].z);
+      corners[i].spinGroup.position.y = 0.052;
+      corners[i].spinGroup.scale.set(1.140, 1.140, 1.140);
       corners[i].hubGroup.add(corners[i].knuckleYaw);
       corners[i].knuckleYaw.add(corners[i].knuckleCamber);
       corners[i].knuckleCamber.add(corners[i].spinGroup);
