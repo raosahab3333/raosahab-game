@@ -9804,37 +9804,65 @@
             parts.steeringDir = 1;
           }
 
-          // Replace existing Endeavour alloy meshes with supplied chrome alloy (preserving original Endeavour tyres)
+          // Replace existing Endeavour wheels with supplied chrome alloy + matched low-profile tyre
           const installChromeAlloys = () => new Promise((resAlloy) => {
             loader.load(
               "assets/vehicles/endeavour_chrome_alloy.glb",
               (alloyGltf) => {
                 if (buildGen !== _buildGeneration) { resAlloy(); return; }
+                // Neutral studio chrome equirectangular envMap (eliminates blue-sky / green-grass tint on polished chrome)
+                const cEnvCan = document.createElement("canvas");
+                cEnvCan.width = 256;
+                cEnvCan.height = 128;
+                const ce = cEnvCan.getContext("2d");
+                const skyG = ce.createLinearGradient(0, 0, 0, 68);
+                skyG.addColorStop(0, "#68707a");
+                skyG.addColorStop(0.35, "#b8c0c8");
+                skyG.addColorStop(0.75, "#eef2f6");
+                skyG.addColorStop(1, "#ffffff");
+                ce.fillStyle = skyG;
+                ce.fillRect(0, 0, 256, 68);
+                // Crisp studio overhead softbox bands for realistic spoke highlights
+                ce.fillStyle = "rgba(255,255,255,0.92)";
+                ce.fillRect(24, 14, 72, 16);
+                ce.fillRect(148, 12, 84, 18);
+                ce.fillStyle = "rgba(215,222,230,0.65)";
+                ce.fillRect(0, 56, 256, 12);
+                const gndG = ce.createLinearGradient(0, 68, 0, 128);
+                gndG.addColorStop(0, "#4b525c");
+                gndG.addColorStop(0.35, "#232830");
+                gndG.addColorStop(1, "#101318");
+                ce.fillStyle = gndG;
+                ce.fillRect(0, 68, 256, 60);
+                const chromeEnvTex = new THREE.CanvasTexture(cEnvCan);
+                chromeEnvTex.mapping = THREE.EquirectangularReflectionMapping;
+                chromeEnvTex.colorSpace = THREE.SRGBColorSpace;
+
                 const chromeAlloyMat = new THREE.MeshPhysicalMaterial({
-                  color: 0xeaf0f6,
-                  metalness: 0.96,
-                  roughness: 0.07,
-                  clearcoat: 1.0,
-                  clearcoatRoughness: 0.04,
-                  envMap: envTex,
-                  envMapIntensity: 1.9,
+                  color: 0xe6ebf0,
+                  metalness: 0.92,
+                  roughness: 0.13,
+                  clearcoat: 0.65,
+                  clearcoatRoughness: 0.08,
+                  envMap: chromeEnvTex,
+                  envMapIntensity: 1.55,
                   side: THREE.DoubleSide,
                 });
                 const barrelMat = new THREE.MeshStandardMaterial({
-                  color: 0x262b33,
-                  metalness: 0.82,
-                  roughness: 0.30,
-                  envMap: envTex,
-                  envMapIntensity: 1.2,
+                  color: 0x23272e,
+                  metalness: 0.78,
+                  roughness: 0.34,
+                  envMap: chromeEnvTex,
+                  envMapIntensity: 1.0,
                   side: THREE.DoubleSide,
                 });
                 const capMat = new THREE.MeshPhysicalMaterial({
-                  color: 0x2a303a,
-                  metalness: 0.88,
-                  roughness: 0.16,
-                  clearcoat: 0.8,
-                  envMap: envTex,
-                  envMapIntensity: 1.4,
+                  color: 0x262b33,
+                  metalness: 0.84,
+                  roughness: 0.18,
+                  clearcoat: 0.7,
+                  envMap: chromeEnvTex,
+                  envMapIntensity: 1.25,
                   side: THREE.DoubleSide,
                 });
 
@@ -9851,18 +9879,28 @@
                   tmpBox.copy(m.geometry.boundingBox);
                   tmpBox.getSize(tmpSize);
                   const maxDim = Math.max(tmpSize.y, tmpSize.z);
-                  // Skip supplied Michelin tyre (diameter ~1.017m) — preserve original Endeavour tyres
-                  if (maxDim > 0.90) continue;
                   const cloneM = m.clone();
                   cloneM.castShadow = false;
                   cloneM.receiveShadow = false;
-                  if (mi === 0) {
+                  if (maxDim > 0.90) {
+                    // Matched low-profile Michelin tyre from endeavor.glb (thinner, sportier sidewall)
+                    if (cloneM.material && cloneM.material.clone) {
+                      const tm = cloneM.material.clone();
+                      tm.color.setHex(0xe2e6ec);
+                      tm.metalness = 0.03;
+                      tm.roughness = 0.78;
+                      if (envTex) { tm.envMap = envTex; tm.envMapIntensity = 0.35; }
+                      tm.side = THREE.DoubleSide;
+                      cloneM.material = tm;
+                    }
+                  } else if (mi === 0) {
                     // Drilled brake disc
                     if (cloneM.material && cloneM.material.clone) {
                       const bm = cloneM.material.clone();
-                      bm.metalness = 0.72;
-                      bm.roughness = 0.32;
-                      if (envTex) { bm.envMap = envTex; bm.envMapIntensity = 1.2; }
+                      bm.metalness = 0.75;
+                      bm.roughness = 0.28;
+                      bm.envMap = chromeEnvTex;
+                      bm.envMapIntensity = 1.15;
                       bm.side = THREE.DoubleSide;
                       cloneM.material = bm;
                     }
@@ -9875,18 +9913,15 @@
                   }
                   alloyTemplate.add(cloneM);
                 }
-                alloyTemplate.scale.setScalar(0.6885);
-                alloyTemplate.position.set(0.011, 0, 0);
+                // Match exact original Endeavour outer tyre diameter (1.0168 * 0.7777 = 0.7908m) and width (0.4383 * 0.66 = 0.289m)
+                alloyTemplate.scale.set(0.66, 0.7777, 0.7777);
+                alloyTemplate.position.set(0, 0, 0);
 
                 for (const wn of [wLF, wRF, wLR, wRR]) {
                   if (!wn) continue;
                   const toRemove = [];
                   wn.traverse((o) => {
-                    if (!o.isMesh || !o.geometry) return;
-                    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
-                    o.geometry.boundingBox.getSize(tmpSize);
-                    // Remove old alloy & center cap (dia <= 0.65m), keep original Endeavour tyre (dia ~0.79m)
-                    if (Math.max(tmpSize.y, tmpSize.z) < 0.70) toRemove.push(o);
+                    if (o.isMesh) toRemove.push(o);
                   });
                   for (const r of toRemove) {
                     if (r.parent) r.parent.remove(r);
