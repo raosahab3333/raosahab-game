@@ -82,6 +82,8 @@
       btnIndL: document.getElementById("btn-ind-l"),
       btnIndR: document.getElementById("btn-ind-r"),
       btnHazard: document.getElementById("btn-hazard"),
+      btnGrilleFlasher: document.getElementById("btn-grille-flasher"),
+      lblGrilleFlasher: document.getElementById("lbl-grille-flasher"),
       psiWarn: document.getElementById("psi-warn"),
       btnAllLockers: document.getElementById("btn-all-lockers"),
       btnWinch: document.getElementById("btn-winch"),
@@ -1252,6 +1254,7 @@
     els.btnIndL.addEventListener("click", () => callbacks.onToggleInd("left"));
     els.btnIndR.addEventListener("click", () => callbacks.onToggleInd("right"));
     els.btnHazard.addEventListener("click", () => callbacks.onToggleHazard());
+    if (els.btnGrilleFlasher) els.btnGrilleFlasher.addEventListener("click", () => callbacks.onToggleGrilleFlasher && callbacks.onToggleGrilleFlasher());
     document.querySelectorAll(".rh-btn").forEach((btn) => {
       btn.addEventListener("click", () => callbacks.onSetRideHeight(Number(btn.dataset.rh)));
     });
@@ -3319,6 +3322,16 @@
           const gNum = Number(hpatBtns[i].dataset.g);
           hpatBtns[i].classList.toggle("hidden", gNum > maxF);
           hpatBtns[i].classList.toggle("active", drv.gear === gNum);
+        }
+
+        if (els.btnGrilleFlasher) {
+          const isBrezza = !!(sim.spec && sim.spec.id === "maruti_brezza");
+          els.btnGrilleFlasher.classList.toggle("hidden", !isBrezza);
+          if (isBrezza) {
+            const flOn = !!sim.lighting.policeStrobe;
+            setText(els.lblGrilleFlasher, flOn ? "ON" : "OFF");
+            els.btnGrilleFlasher.classList.toggle("active", flOn);
+          }
         }
 
         if (!els.dashSettingsPanel.classList.contains("hidden")) {

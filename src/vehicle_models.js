@@ -12377,41 +12377,60 @@
             };
           }
 
-          // Scorpio Classic-style red/blue emergency flasher pods behind front grille
+          // Brezza central black front grille red/blue LED flasher modules (4-pod symmetrical)
           {
             const strobeGroup = new THREE.Group();
-            const podGeo = new THREE.BoxGeometry(0.11, 0.042, 0.04);
-            const ledGeo = new THREE.BoxGeometry(0.088, 0.024, 0.012);
-            const housingMat = new THREE.MeshStandardMaterial({ color: 0x090b10, roughness: 0.5, metalness: 0.4 });
-            const redLedMat = new THREE.MeshStandardMaterial({ color: 0x3a0505, emissive: new THREE.Color(0xff1414), emissiveIntensity: 0, roughness: 0.15 });
-            const blueLedMat = new THREE.MeshStandardMaterial({ color: 0x05153a, emissive: new THREE.Color(0x1e7bff), emissiveIntensity: 0, roughness: 0.15 });
+            const podGeo = new THREE.BoxGeometry(0.105, 0.028, 0.020);
+            const ledCellGeo = new THREE.BoxGeometry(0.018, 0.014, 0.008);
+            const lensGeo = new THREE.BoxGeometry(0.096, 0.020, 0.004);
+            const housingMat = new THREE.MeshStandardMaterial({ color: 0x090b10, roughness: 0.45, metalness: 0.45 });
+            const lensMat = new THREE.MeshStandardMaterial({
+              color: 0xdbeafe,
+              roughness: 0.12,
+              metalness: 0.10,
+              transparent: true,
+              opacity: 0.28,
+              depthWrite: false,
+            });
+            const redLedMat = new THREE.MeshStandardMaterial({ color: 0x3a0505, emissive: new THREE.Color(0xff1414), emissiveIntensity: 0, roughness: 0.15, toneMapped: false });
+            const blueLedMat = new THREE.MeshStandardMaterial({ color: 0x05153a, emissive: new THREE.Color(0x1e7bff), emissiveIntensity: 0, roughness: 0.15, toneMapped: false });
             const glowCanvas = document.createElement("canvas");
             glowCanvas.width = 64; glowCanvas.height = 64;
             const gCtx = glowCanvas.getContext("2d");
             const grad = gCtx.createRadialGradient(32, 32, 2, 32, 32, 30);
             grad.addColorStop(0, "rgba(255,255,255,0.95)");
-            grad.addColorStop(0.45, "rgba(255,255,255,0.42)");
+            grad.addColorStop(0.45, "rgba(255,255,255,0.38)");
             grad.addColorStop(1, "rgba(255,255,255,0)");
             gCtx.fillStyle = grad; gCtx.fillRect(0, 0, 64, 64);
             const glowTex = new THREE.CanvasTexture(glowCanvas);
             const redGlowMat = new THREE.MeshBasicMaterial({ map: glowTex, color: 0xff2222, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
             const blueGlowMat = new THREE.MeshBasicMaterial({ map: glowTex, color: 0x2288ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-            const glowGeo = new THREE.PlaneGeometry(0.38, 0.22);
-            const makeStrobePod = (xPos, ledMat, glowMat) => {
+            const glowGeo = new THREE.PlaneGeometry(0.22, 0.12);
+            const ledOffsets = [-0.032, -0.011, 0.011, 0.032];
+            const makeStrobePod = (xPos, zPos, ledMat, glowMat) => {
               const pod = new THREE.Group();
-              pod.position.set(xPos, 0.16, -1.92);
+              pod.position.set(xPos, 0.295, zPos);
               const housing = new THREE.Mesh(podGeo, housingMat);
-              const led = new THREE.Mesh(ledGeo, ledMat);
-              led.position.z = -0.015;
+              pod.add(housing);
+              for (let li = 0; li < ledOffsets.length; li++) {
+                const cell = new THREE.Mesh(ledCellGeo, ledMat);
+                cell.position.set(ledOffsets[li], 0, -0.009);
+                pod.add(cell);
+              }
+              const lens = new THREE.Mesh(lensGeo, lensMat);
+              lens.position.z = -0.013;
+              pod.add(lens);
               const glow = new THREE.Mesh(glowGeo, glowMat);
-              glow.position.z = -0.026; glow.rotation.y = Math.PI;
-              pod.add(housing, led, glow);
+              glow.position.z = -0.017; glow.rotation.y = Math.PI;
+              pod.add(glow);
               strobeGroup.add(pod);
             };
-            makeStrobePod(-0.18, redLedMat, redGlowMat);
-            makeStrobePod(0.18, blueLedMat, blueGlowMat);
-            const strobeLight = new THREE.PointLight(0xff1a1a, 0, 8.5, 1.8);
-            strobeLight.position.set(0, 0.16, -2.08);
+            makeStrobePod(-0.29, -1.988, redLedMat, redGlowMat);
+            makeStrobePod(-0.12, -2.002, redLedMat, redGlowMat);
+            makeStrobePod(0.12, -2.002, blueLedMat, blueGlowMat);
+            makeStrobePod(0.29, -1.988, blueLedMat, blueGlowMat);
+            const strobeLight = new THREE.PointLight(0xff1a1a, 0, 5.5, 1.8);
+            strobeLight.position.set(0, 0.295, -2.08);
             strobeGroup.add(strobeLight);
             rawScene.add(strobeGroup);
             parts.custom.policeStrobe = { redMat: redLedMat, blueMat: blueLedMat, redGlow: redGlowMat, blueGlow: blueGlowMat, pointLight: strobeLight };

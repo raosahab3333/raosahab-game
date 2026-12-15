@@ -772,6 +772,10 @@
         sim.lighting.fog = !sim.lighting.fog;
         refreshHUD();
       },
+      onToggleGrilleFlasher() {
+        sim.lighting.policeStrobe = !sim.lighting.policeStrobe;
+        refreshHUD();
+      },
       onToggleInd(side) {
         if (side === "left") {
           sim.lighting.leftIndicator = !sim.lighting.leftIndicator;
