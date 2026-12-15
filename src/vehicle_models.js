@@ -9363,6 +9363,7 @@
     };
 
     const loader = new THREE.GLTFLoader();
+    carRoot.visible = false;
     setModelLoadStatus("Loading Ford Endeavour 3D model: 0%", 2);
     _readyPromise = new Promise((resolve, reject) => {
       loadGlbResilient(
@@ -9371,7 +9372,7 @@
         "Ford Endeavour",
         10877120,
         (gltf) => {
-          setModelLoadStatus(null);
+          setModelLoadStatus("Installing Endeavour chrome alloys...", 94);
           if (buildGen !== _buildGeneration) { resolve(parts); return; }
           const rawScene = gltf.scene;
           bodyTiltGroup.add(rawScene);
@@ -9804,12 +9805,17 @@
             parts.steeringDir = 1;
           }
 
-          // Replace existing Endeavour wheels with supplied chrome alloy + matched low-profile tyre
+          // Strip old factory alloy meshes immediately so they can never render, then install chrome alloys before revealing carRoot
+          for (const wn of [wLF, wRF, wLR, wRR]) {
+            if (!wn) continue;
+            const oldMeshes = [];
+            wn.traverse((o) => { if (o.isMesh) oldMeshes.push(o); });
+            for (const om of oldMeshes) { if (om.parent) om.parent.remove(om); }
+          }
+
           const installChromeAlloys = () => new Promise((resAlloy) => {
-            loader.load(
-              "assets/vehicles/endeavour_chrome_alloy.glb",
-              (alloyGltf) => {
-                if (buildGen !== _buildGeneration) { resAlloy(); return; }
+            const applyAlloyGltf = (alloyGltf) => {
+              if (buildGen !== _buildGeneration) { resAlloy(); return; }
                 // High-contrast neutral studio chrome equirectangular envMap (silver-grey & white bands, zero colour cast)
                 const cEnvCan = document.createElement("canvas");
                 cEnvCan.width = 256;
@@ -9910,16 +9916,19 @@
 
                 for (const wn of [wLF, wRF, wLR, wRR]) {
                   if (!wn) continue;
-                  const toRemove = [];
-                  wn.traverse((o) => {
-                    if (o.isMesh) toRemove.push(o);
-                  });
-                  for (const r of toRemove) {
-                    if (r.parent) r.parent.remove(r);
-                  }
                   wn.add(alloyTemplate.clone(true));
                 }
                 resAlloy();
+            };
+            if (ApexSim._cachedEndeavourAlloyGltf) {
+              applyAlloyGltf(ApexSim._cachedEndeavourAlloyGltf);
+              return;
+            }
+            loader.load(
+              "assets/vehicles/endeavour_chrome_alloy.glb",
+              (alloyGltf) => {
+                ApexSim._cachedEndeavourAlloyGltf = alloyGltf;
+                applyAlloyGltf(alloyGltf);
               },
               undefined,
               (err) => {
@@ -9930,7 +9939,9 @@
           });
 
           installChromeAlloys().then(() => {
+            setModelLoadStatus(null);
             if (buildGen !== _buildGeneration) { resolve(parts); return; }
+            carRoot.visible = true;
             if (typeof onReady === "function") onReady(parts);
             resolve(parts);
           });
