@@ -63,7 +63,6 @@
     root.quaternion.setFromRotationMatrix(basisMat);
     scene.add(root);
 
-    // Coordinate helper: local estate (u along road, v inward left, y height) -> Three.js local (u, y, -v)
     const addBox = (parent, w, h, d, mat, u, y, v, ry = 0) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
       m.position.set(u, y, -v);
@@ -74,21 +73,44 @@
       return m;
     };
 
-    // ==================== PROCEDURAL TEXTURES & MATERIALS ====================
-    const stoneTex = makeTileTex(256, 256, (ctx, w, h) => {
-      ctx.fillStyle = "#d9cfc1";
+    // ==================== ARCHITECTURAL TEXTURES & MATERIALS ====================
+    const ashlarTex = makeTileTex(256, 256, (ctx, w, h) => {
+      ctx.fillStyle = "#cbbba3";
       ctx.fillRect(0, 0, w, h);
-      for (let y = 0; y < h; y += 64) {
-        for (let x = 0; x < w; x += 64) {
-          const v = 205 + (((x * 13 + y * 29) & 31) - 15);
-          ctx.fillStyle = `rgb(${v},${v - 9},${v - 20})`;
-          ctx.fillRect(x + 2, y + 2, 60, 60);
+      for (let r = 0; r < 8; r++) {
+        const off = (r % 2) * 32;
+        for (let c = -1; c < 4; c++) {
+          const v = 198 + (((r * 17 + c * 31) & 15) - 7);
+          ctx.fillStyle = `rgb(${v + 12},${v + 2},${v - 14})`;
+          ctx.fillRect(c * 64 + off + 2, r * 32 + 2, 60, 28);
         }
       }
-    }, 18, 18);
+    }, 6, 4);
+
+    const marbleTex = makeTileTex(256, 256, (ctx, w, h) => {
+      ctx.fillStyle = "#efe9df";
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = "rgba(180, 165, 145, 0.28)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 14; i++) {
+        ctx.beginPath();
+        ctx.moveTo((i * 37) % w, 0);
+        ctx.bezierCurveTo((i * 53) % w, 85, (i * 89) % w, 170, (i * 19) % w, h);
+        ctx.stroke();
+      }
+    }, 4, 3);
+
+    const teakTex = makeTileTex(128, 128, (ctx, w, h) => {
+      ctx.fillStyle = "#6b4226";
+      ctx.fillRect(0, 0, w, h);
+      for (let x = 0; x < w; x += 8) {
+        ctx.fillStyle = (x % 16 === 0) ? "#59341c" : "#784b2c";
+        ctx.fillRect(x, 0, 6, h);
+      }
+    }, 3, 2);
 
     const cobbleTex = makeTileTex(256, 256, (ctx, w, h) => {
-      ctx.fillStyle = "#7b746a";
+      ctx.fillStyle = "#6f685f";
       ctx.fillRect(0, 0, w, h);
       for (let r = 0; r < 8; r++) {
         const off = (r % 2) * 16;
@@ -98,7 +120,7 @@
           ctx.fillRect(c * 32 + off + 2, r * 32 + 2, 28, 28);
         }
       }
-    }, 16, 16);
+    }, 18, 18);
 
     const lawnTex = makeTileTex(256, 256, (ctx, w, h) => {
       ctx.fillStyle = "#2f6b29";
@@ -126,15 +148,21 @@
       }
     }, 4, 2);
 
-    const travertineMat = new THREE.MeshStandardMaterial({ map: stoneTex, roughness: 0.72, metalness: 0.05 });
-    const sandstoneMat = new THREE.MeshStandardMaterial({ color: 0xc8a97e, roughness: 0.78, metalness: 0.04 });
-    const creamStuccoMat = new THREE.MeshStandardMaterial({ color: 0xf0e9de, roughness: 0.68, metalness: 0.03 });
-    const darkStoneMat = new THREE.MeshStandardMaterial({ color: 0x383c44, roughness: 0.62, metalness: 0.14 });
-    const teakWoodMat = new THREE.MeshStandardMaterial({ color: 0x6b4226, roughness: 0.58, metalness: 0.06 });
+    const sandstoneMat = new THREE.MeshStandardMaterial({ map: ashlarTex, roughness: 0.76, metalness: 0.05 });
+    const marbleMat = new THREE.MeshStandardMaterial({ map: marbleTex, roughness: 0.54, metalness: 0.08 });
+    const ivoryMat = new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.66, metalness: 0.04 });
+    const darkSlateMat = new THREE.MeshStandardMaterial({ color: 0x2a2e36, roughness: 0.56, metalness: 0.22 });
+    const teakWoodMat = new THREE.MeshStandardMaterial({ map: teakTex, roughness: 0.58, metalness: 0.06 });
     const whiteFenceMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.52, metalness: 0.06 });
-    const wroughtIronMat = new THREE.MeshStandardMaterial({ color: 0x1e2229, roughness: 0.36, metalness: 0.82 });
-    const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.28, metalness: 0.88 });
-    const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x1a2c3d, roughness: 0.08, metalness: 0.15, clearcoat: 1.0, transparent: true, opacity: 0.72 });
+    const wroughtIronMat = new THREE.MeshStandardMaterial({ color: 0x1b1f26, roughness: 0.34, metalness: 0.85 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.26, metalness: 0.9 });
+    const windowGlassMat = new THREE.MeshPhysicalMaterial({
+      color: 0x1e3246, roughness: 0.08, metalness: 0.18, clearcoat: 1.0,
+      emissive: new THREE.Color(0x3a2a14), emissiveIntensity: 0.35,
+    });
+    const balustradeGlassMat = new THREE.MeshPhysicalMaterial({
+      color: 0x1a2c3d, roughness: 0.08, metalness: 0.15, clearcoat: 1.0, transparent: true, opacity: 0.62,
+    });
     const cobbleMat = new THREE.MeshStandardMaterial({ map: cobbleTex, roughness: 0.82, metalness: 0.04 });
     const asphaltMat = new THREE.MeshStandardMaterial({ color: 0x262930, roughness: 0.86, metalness: 0.05 });
     const lawnMat = new THREE.MeshStandardMaterial({ map: lawnTex, roughness: 0.92, metalness: 0.0 });
@@ -144,21 +172,34 @@
     const terracottaMat = new THREE.MeshStandardMaterial({ color: 0x9a462c, roughness: 0.78, metalness: 0.05 });
     const hayMat = new THREE.MeshStandardMaterial({ color: 0xd4a64a, roughness: 0.92, metalness: 0.0 });
 
-    // ==================== 1. ESTATE GROUND, LAWNS, DRIVEWAY & PARKING COURTYARD ====================
-    // Full estate lawn base (150m x 130m)
+    // Helper for detailed framed architectural window
+    const addFramedWindow = (u, y, v, w, h, ry = 0) => {
+      const wg = new THREE.Group();
+      wg.position.set(u, y, -v);
+      wg.rotation.y = ry;
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(w + 0.35, h + 0.35, 0.24), darkSlateMat);
+      const pane = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.28), windowGlassMat);
+      const mullionV = new THREE.Mesh(new THREE.BoxGeometry(0.10, h, 0.32), darkSlateMat);
+      const mullionH = new THREE.Mesh(new THREE.BoxGeometry(w, 0.10, 0.32), darkSlateMat);
+      mullionH.position.y = h * 0.18;
+      const sill = new THREE.Mesh(new THREE.BoxGeometry(w + 0.55, 0.16, 0.42), sandstoneMat);
+      sill.position.y = -h * 0.5 - 0.14;
+      wg.add(frame, pane, mullionV, mullionH, sill);
+      root.add(wg);
+    };
+
+    // ==================== 1. ESTATE GROUND, LAWNS, DRIVEWAY & COURTYARD ====================
     const lawnBase = new THREE.Mesh(new THREE.PlaneGeometry(152, 132), lawnMat);
     lawnBase.rotation.x = -Math.PI * 0.5;
     lawnBase.position.set(0, 0.02, -93);
     lawnBase.receiveShadow = true;
     root.add(lawnBase);
 
-    // Smooth entrance asphalt apron connecting expressway shoulder (v=16.5) to Welcome Gate (v=28)
     const entryApron = new THREE.Mesh(new THREE.PlaneGeometry(22, 12.2), asphaltMat);
     entryApron.rotation.x = -Math.PI * 0.5;
     entryApron.position.set(0, 0.03, -22.2);
     root.add(entryApron);
 
-    // Main Royal Boulevard (v=28..52) + Huge Paved Courtyard (u=-46..46, v=52..107)
     const mainDrive = new THREE.Mesh(new THREE.PlaneGeometry(18, 25), cobbleMat);
     mainDrive.rotation.x = -Math.PI * 0.5;
     mainDrive.position.set(0, 0.04, -40);
@@ -169,171 +210,218 @@
     courtyard.position.set(0, 0.04, -79.5);
     root.add(courtyard);
 
-    // Parking bay stone borders (5 Carport bays West + 5 VIP bays East + 4 Mansion front bays)
-    const bayLineMat = new THREE.MeshStandardMaterial({ color: 0xe2d9c8, roughness: 0.7 });
-    for (let i = 0; i <= 5; i++) {
-      addBox(root, 0.18, 0.03, 7.5, bayLineMat, -44 + i * 4.5, 0.055, 95);
-      addBox(root, 0.18, 0.03, 7.5, bayLineMat, 21.5 + i * 4.5, 0.055, 95);
-    }
-
-    // ==================== 2. GRAND WELCOME GATE ("BHARAT FARMHOUSE") ====================
-    // Twin monumental pillars (u = ±8.8, v = 28)
+    // ==================== 2. UPGRADED GRAND WELCOME GATE ("BHARAT FARMHOUSE") ====================
     for (const side of [-1, 1]) {
       const pu = side * 8.8;
-      addBox(root, 3.4, 1.2, 3.4, sandstoneMat, pu, 0.6, 28);
-      addBox(root, 2.8, 5.8, 2.8, travertineMat, pu, 4.1, 28);
-      addBox(root, 3.3, 0.65, 3.3, sandstoneMat, pu, 7.3, 28);
-      addBox(root, 1.4, 0.9, 1.4, goldMat, pu, 8.05, 28);
-      // Warm vertical architectural light strips
-      addBox(root, 0.16, 4.8, 0.16, warmGlowMat, pu - side * 1.42, 4.0, 26.6);
-      addBox(root, 0.16, 4.8, 0.16, warmGlowMat, pu - side * 1.42, 4.0, 29.4);
+      addBox(root, 3.8, 1.1, 3.8, darkSlateMat, pu, 0.55, 28);
+      addBox(root, 3.3, 6.0, 3.3, sandstoneMat, pu, 4.1, 28);
+      addBox(root, 2.5, 5.2, 3.45, marbleMat, pu, 4.1, 28);
+      addBox(root, 3.7, 0.65, 3.7, darkSlateMat, pu, 7.35, 28);
+      addBox(root, 1.5, 0.95, 1.5, goldMat, pu, 8.15, 28);
+      addBox(root, 0.18, 4.8, 0.18, warmGlowMat, pu - side * 1.65, 4.1, 26.35);
+      addBox(root, 0.18, 4.8, 0.18, warmGlowMat, pu - side * 1.65, 4.1, 29.65);
     }
-    // Grand overhead architrave & illuminated "BHARAT FARMHOUSE" sign
-    addBox(root, 21.4, 1.85, 2.5, sandstoneMat, 0, 8.4, 28);
-    addBox(root, 19.6, 0.35, 2.8, darkStoneMat, 0, 9.45, 28);
-    addBox(root, 16.0, 0.18, 0.18, warmGlowMat, 0, 7.42, 26.8);
+    addBox(root, 22.0, 2.0, 2.8, sandstoneMat, 0, 8.5, 28);
+    addBox(root, 20.6, 0.42, 3.2, darkSlateMat, 0, 9.7, 28);
+    addBox(root, 16.4, 0.20, 0.20, warmGlowMat, 0, 7.45, 26.6);
 
     const gateSignTex = makeSignTex("BHARAT FARMHOUSE", "PRIVATE LUXURY ESTATE · EST. 2026", "#161922", "#d4af37", "#f8e29b");
     const gateSignMat = new THREE.MeshStandardMaterial({
-      map: gateSignTex, emissiveMap: gateSignTex, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.72, roughness: 0.35,
+      map: gateSignTex, emissiveMap: gateSignTex, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.78, roughness: 0.35,
     });
-    const signFront = new THREE.Mesh(new THREE.PlaneGeometry(11.6, 1.65), gateSignMat);
-    signFront.position.set(0, 8.4, -26.72);
+    const signFront = new THREE.Mesh(new THREE.PlaneGeometry(12.2, 1.75), gateSignMat);
+    signFront.position.set(0, 8.5, -26.56);
     root.add(signFront);
-    const signBack = new THREE.Mesh(new THREE.PlaneGeometry(11.6, 1.65), gateSignMat);
-    signBack.position.set(0, 8.4, -29.28);
+    const signBack = new THREE.Mesh(new THREE.PlaneGeometry(12.2, 1.75), gateSignMat);
+    signBack.position.set(0, 8.5, -29.44);
     signBack.rotation.y = Math.PI;
     root.add(signBack);
 
-    // Ornate double iron gates swung wide open (+84 deg inward)
     for (const side of [-1, 1]) {
       const gateLeaf = new THREE.Group();
       gateLeaf.position.set(side * 7.2, 0, -28.0);
       gateLeaf.rotation.y = side * 1.42;
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.14, 0.14), wroughtIronMat);
-      frame.position.set(-side * 3.2, 2.9, 0);
-      const botFrame = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.18, 0.14), wroughtIronMat);
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.16, 0.16), wroughtIronMat);
+      frame.position.set(-side * 3.2, 3.0, 0);
+      const botFrame = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.20, 0.16), wroughtIronMat);
       botFrame.position.set(-side * 3.2, 0.35, 0);
       gateLeaf.add(frame, botFrame);
       for (let b = 0; b < 9; b++) {
-        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.7, 0.08), wroughtIronMat);
-        bar.position.set(-side * (0.4 + b * 0.7), 1.65, 0);
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.8, 0.08), wroughtIronMat);
+        bar.position.set(-side * (0.4 + b * 0.7), 1.68, 0);
         gateLeaf.add(bar);
       }
-      const crest = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.1, 12), goldMat);
+      const crest = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.12, 12), goldMat);
       crest.rotation.x = Math.PI * 0.5;
-      crest.position.set(-side * 3.2, 1.75, 0);
+      crest.position.set(-side * 3.2, 1.8, 0);
       gateLeaf.add(crest);
       root.add(gateLeaf);
     }
 
-    // Security Guard Cabin (u=-12.5, v=32.5)
-    addBox(root, 4.6, 3.0, 4.2, creamStuccoMat, -12.5, 1.5, 32.5);
-    addBox(root, 5.4, 0.35, 5.0, darkStoneMat, -12.5, 3.15, 32.5);
-    addBox(root, 2.4, 1.3, 0.14, glassMat, -10.22, 1.85, 32.5, Math.PI * 0.5);
-    addBox(root, 2.4, 1.3, 0.14, glassMat, -12.5, 1.85, 30.38);
-    addBox(root, 0.9, 0.14, 0.14, warmGlowMat, -12.5, 2.95, 30.1);
+    // Security Guard Cabin
+    addBox(root, 4.8, 3.1, 4.4, ivoryMat, -12.5, 1.55, 32.5);
+    addBox(root, 5.6, 0.38, 5.2, darkSlateMat, -12.5, 3.25, 32.5);
+    addBox(root, 2.4, 1.3, 0.14, windowGlassMat, -10.12, 1.9, 32.5, Math.PI * 0.5);
+    addBox(root, 2.4, 1.3, 0.14, windowGlassMat, -12.5, 1.9, 30.28);
+    addBox(root, 0.9, 0.14, 0.14, warmGlowMat, -12.5, 3.05, 30.0);
 
     // Estate Boundary Walls + Pillar Lamps
-    addBox(root, 64.5, 2.4, 0.7, creamStuccoMat, -42.75, 1.2, 28);
-    addBox(root, 64.5, 2.4, 0.7, creamStuccoMat, 42.75, 1.2, 28);
-    addBox(root, 0.7, 2.4, 130, creamStuccoMat, -75, 1.2, 93);
-    addBox(root, 0.7, 2.4, 130, creamStuccoMat, 75, 1.2, 93);
-    addBox(root, 150, 2.4, 0.7, creamStuccoMat, 0, 1.2, 158);
+    addBox(root, 64.5, 2.4, 0.7, ivoryMat, -42.75, 1.2, 28);
+    addBox(root, 64.5, 2.4, 0.7, ivoryMat, 42.75, 1.2, 28);
+    addBox(root, 0.7, 2.4, 130, ivoryMat, -75, 1.2, 93);
+    addBox(root, 0.7, 2.4, 130, ivoryMat, 75, 1.2, 93);
+    addBox(root, 150, 2.4, 0.7, ivoryMat, 0, 1.2, 158);
     for (let u = -75; u <= 75; u += 15) {
       if (Math.abs(u) < 12) continue;
-      addBox(root, 1.1, 2.9, 1.1, sandstoneMat, u, 1.45, 28);
-      addBox(root, 0.45, 0.35, 0.45, warmGlowMat, u, 3.08, 28);
+      addBox(root, 1.15, 2.95, 1.15, sandstoneMat, u, 1.48, 28);
+      addBox(root, 0.45, 0.35, 0.45, warmGlowMat, u, 3.12, 28);
     }
 
-    // ==================== 3. CENTRAL CIRCULAR FOUNTAIN (u=0, v=68) ====================
+    // ==================== 3. CENTRAL TIERED FOUNTAIN (u=0, v=68) ====================
     const fGroup = new THREE.Group();
     fGroup.position.set(0, 0, -68);
-    const fBase = new THREE.Mesh(new THREE.CylinderGeometry(6.5, 6.7, 0.75, 32), sandstoneMat);
-    fBase.position.y = 0.38;
-    const fWater = new THREE.Mesh(new THREE.CylinderGeometry(5.9, 5.9, 0.62, 32), waterMat);
-    fWater.position.y = 0.45;
-    const fCol = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.25, 2.4, 20), travertineMat);
-    fCol.position.y = 1.5;
-    const fBowl1 = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 1.1, 0.75, 24), travertineMat);
-    fBowl1.position.y = 2.5;
-    const fBowl2 = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 0.65, 0.55, 24), travertineMat);
-    fBowl2.position.y = 3.7;
-    const fJet = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.38, 1.6, 12), waterMat);
-    fJet.position.y = 4.6;
-    const fRingGlow = new THREE.Mesh(new THREE.TorusGeometry(6.1, 0.08, 8, 40), warmGlowMat);
+    const fBase = new THREE.Mesh(new THREE.CylinderGeometry(6.5, 6.7, 0.8, 32), sandstoneMat);
+    fBase.position.y = 0.4;
+    const fRim = new THREE.Mesh(new THREE.TorusGeometry(6.3, 0.25, 10, 36), marbleMat);
+    fRim.rotation.x = Math.PI * 0.5;
+    fRim.position.y = 0.8;
+    const fWater = new THREE.Mesh(new THREE.CylinderGeometry(5.95, 5.95, 0.65, 32), waterMat);
+    fWater.position.y = 0.48;
+    const fCol = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.35, 2.6, 20), marbleMat);
+    fCol.position.y = 1.6;
+    const fBowl1 = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 1.15, 0.75, 24), sandstoneMat);
+    fBowl1.position.y = 2.6;
+    const fBowl2 = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 0.7, 0.55, 24), marbleMat);
+    fBowl2.position.y = 3.85;
+    const fFinial = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), goldMat);
+    fFinial.position.y = 4.35;
+    const fJet = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.36, 1.8, 12), waterMat);
+    fJet.position.y = 5.1;
+    const fRingGlow = new THREE.Mesh(new THREE.TorusGeometry(6.0, 0.07, 8, 40), warmGlowMat);
     fRingGlow.rotation.x = Math.PI * 0.5;
-    fRingGlow.position.y = 0.78;
-    fGroup.add(fBase, fWater, fCol, fBowl1, fBowl2, fJet, fRingGlow);
+    fRingGlow.position.y = 0.82;
+    fGroup.add(fBase, fRim, fWater, fCol, fBowl1, fBowl2, fFinial, fJet, fRingGlow);
     root.add(fGroup);
 
     // ==================== 4. COVERED LUXURY CARPORT (u=-33, v=95) ====================
-    addBox(root, 24.5, 0.35, 14.5, darkStoneMat, -33, 3.85, 95);
+    addBox(root, 24.5, 0.35, 14.5, darkSlateMat, -33, 3.85, 95);
     addBox(root, 23.2, 0.25, 13.2, teakWoodMat, -33, 3.65, 95);
     for (const pu of [-44.8, -21.2]) {
       for (const pv of [88.2, 101.2]) {
-        addBox(root, 0.55, 3.7, 0.55, darkStoneMat, pu, 1.85, pv);
+        addBox(root, 0.6, 3.7, 0.6, sandstoneMat, pu, 1.85, pv);
       }
     }
     for (let u = -41; u <= -25; u += 4) {
       addBox(root, 0.6, 0.08, 0.6, warmGlowMat, u, 3.5, 95);
     }
 
-    // ==================== 5. MASSIVE TWO-STOREY LUXURY INDIAN MANSION (u=0, v=120) ====================
-    // Plinth & grand steps
-    addBox(root, 48, 0.7, 26, sandstoneMat, 0, 0.35, 120);
-    // Ground floor & First floor main volumes
-    addBox(root, 45, 5.0, 23, creamStuccoMat, 0, 3.2, 120);
-    addBox(root, 41, 4.4, 21, creamStuccoMat, 0, 8.2, 120);
-    // Overhanging Indian-modernist flat roof slabs & parapets
-    addBox(root, 47, 0.55, 25, darkStoneMat, 0, 5.85, 120);
-    addBox(root, 44, 0.65, 24, darkStoneMat, 0, 10.65, 120);
-    addBox(root, 42, 0.14, 22, warmGlowMat, 0, 10.28, 120);
-    // Upper wrap-around balcony railing (glass + steel)
-    addBox(root, 44, 1.05, 0.12, glassMat, 0, 6.65, 107.8);
-    addBox(root, 44, 0.10, 0.16, darkStoneMat, 0, 7.2, 107.8);
-    // Grand Porte-Cochere (covered car drop-off at v=100..108, clearance 5.2m)
-    addBox(root, 15.6, 0.55, 8.5, darkStoneMat, 0, 5.6, 104);
-    addBox(root, 14.2, 0.25, 7.5, teakWoodMat, 0, 5.25, 104);
-    addBox(root, 1.1, 5.2, 1.1, sandstoneMat, -6.7, 2.6, 101.2);
-    addBox(root, 1.1, 5.2, 1.1, sandstoneMat, 6.7, 2.6, 101.2);
-    addBox(root, 0.25, 4.2, 0.25, warmGlowMat, -6.1, 2.8, 101.2);
-    addBox(root, 0.25, 4.2, 0.25, warmGlowMat, 6.1, 2.8, 101.2);
-    // Grand carved teak double entrance doors + warm arch lights
-    addBox(root, 4.6, 4.2, 0.4, teakWoodMat, 0, 2.8, 108.4);
-    addBox(root, 0.14, 4.2, 0.45, goldMat, 0, 2.8, 108.35);
-    // Architectural teak louvers & floor-to-ceiling tinted glass windows (front & sides)
+    // ==================== 5. MASSIVE FOUR-STOREY LUXURY INDIAN MANSION (u=0, v=121) ====================
+    // Grand granite plinth + wide entrance steps
+    addBox(root, 50, 0.9, 28, darkSlateMat, 0, 0.45, 121);
+    for (let st = 0; st < 3; st++) {
+      addBox(root, 16 - st * 0.8, 0.28, 3.2 - st * 0.9, sandstoneMat, 0, 0.14 + st * 0.28, 106.5 + st * 0.45);
+    }
+
+    // --- FLOOR 1 (GROUND FLOOR): y = 0.9 .. 5.7 (4.8m tall) ---
+    addBox(root, 46, 4.8, 24, sandstoneMat, 0, 3.3, 121);
+    // Projected central lobby & recessed wings
+    addBox(root, 17, 4.8, 25.5, marbleMat, 0, 3.3, 120.5);
+    // Double-height Porte-Cochere (u=-7.2..+7.2, v=100..108, 5.4m clearance)
+    addBox(root, 16.4, 0.55, 9.0, darkSlateMat, 0, 5.65, 103.8);
+    addBox(root, 14.8, 0.25, 7.8, teakWoodMat, 0, 5.3, 103.8);
     for (const side of [-1, 1]) {
-      for (const wu of [11.5, 17.5]) {
-        addBox(root, 4.2, 3.8, 0.25, glassMat, side * wu, 3.2, 108.45);
-        addBox(root, 4.2, 3.2, 0.25, glassMat, side * wu, 8.2, 109.45);
+      addBox(root, 1.35, 0.7, 1.35, darkSlateMat, side * 7.1, 0.75, 100.8);
+      addBox(root, 1.05, 4.6, 1.05, marbleMat, side * 7.1, 3.4, 100.8);
+      addBox(root, 0.20, 4.0, 0.20, warmGlowMat, side * 6.52, 3.3, 100.8);
+    }
+    // Grand carved teak entrance doors + warm arch lighting
+    addBox(root, 4.8, 4.3, 0.45, teakWoodMat, 0, 3.05, 108.0);
+    addBox(root, 0.18, 4.3, 0.50, goldMat, 0, 3.05, 107.92);
+    for (const side of [-1, 1]) {
+      addFramedWindow(side * 12.2, 3.3, 108.9, 4.4, 3.4);
+      addFramedWindow(side * 18.6, 3.3, 108.9, 4.0, 3.4);
+      addBox(root, 0.28, 0.6, 0.22, warmGlowMat, side * 15.4, 3.8, 108.9);
+      addFramedWindow(side * 23.1, 3.3, 121, 7.5, 3.4, Math.PI * 0.5);
+    }
+
+    // --- FLOOR 2 (FIRST FLOOR): y = 5.7 .. 10.1 (4.4m tall) ---
+    // Overhanging floor slab + wrap-around balcony
+    addBox(root, 48.5, 0.48, 27.5, darkSlateMat, 0, 5.9, 119.5);
+    addBox(root, 44, 4.1, 22, marbleMat, 0, 8.15, 121);
+    addBox(root, 16, 4.1, 23.5, ivoryMat, 0, 8.15, 120.5);
+    // Full-width glass balcony balustrade
+    addBox(root, 48.2, 1.15, 0.14, balustradeGlassMat, 0, 6.72, 105.9);
+    addBox(root, 48.2, 0.10, 0.20, darkSlateMat, 0, 7.32, 105.9);
+    for (const side of [-1, 1]) {
+      addBox(root, 1.6, 4.1, 0.55, teakWoodMat, side * 20.5, 8.15, 109.9);
+      addFramedWindow(side * 12.2, 8.15, 109.9, 4.6, 3.1);
+      addFramedWindow(side * 16.8, 8.15, 109.9, 3.4, 3.1);
+      addBox(root, 0.26, 0.55, 0.22, warmGlowMat, side * 8.6, 8.5, 108.6);
+      addFramedWindow(side * 22.1, 8.15, 121, 7.0, 3.1, Math.PI * 0.5);
+    }
+    addFramedWindow(0, 8.15, 108.7, 6.6, 3.2);
+
+    // --- FLOOR 3 (SECOND FLOOR): y = 10.1 .. 14.3 (4.2m tall) ---
+    addBox(root, 45.5, 0.48, 24.5, darkSlateMat, 0, 10.35, 120.2);
+    // Stepped setback creating left & right sky terraces!
+    addBox(root, 36, 3.9, 19.5, ivoryMat, 0, 12.5, 121.5);
+    addBox(root, 14.5, 3.9, 21, sandstoneMat, 0, 12.5, 121.0);
+    // Second-floor front balcony + side sky-terrace glass railings
+    addBox(root, 45.0, 1.1, 0.14, balustradeGlassMat, 0, 11.15, 108.1);
+    addBox(root, 45.0, 0.10, 0.20, darkSlateMat, 0, 11.72, 108.1);
+    for (const side of [-1, 1]) {
+      addBox(root, 0.9, 4.0, 1.2, darkSlateMat, side * 17.5, 12.5, 111.5);
+      addBox(root, 1.4, 3.9, 0.5, teakWoodMat, side * 10.2, 12.5, 111.6);
+      addFramedWindow(side * 13.8, 12.5, 111.7, 3.8, 2.8);
+      addFramedWindow(side * 3.8, 12.5, 110.5, 4.2, 2.9);
+      addBox(root, 0.24, 0.5, 0.20, warmGlowMat, side * 7.6, 12.9, 110.4);
+      addFramedWindow(side * 18.1, 12.5, 121.5, 6.0, 2.8, Math.PI * 0.5);
+    }
+
+    // --- FLOOR 4 (THIRD FLOOR / PENTHOUSE PAVILION): y = 14.3 .. 18.2 (3.9m tall) ---
+    addBox(root, 38.5, 0.48, 21.5, darkSlateMat, 0, 14.65, 121.0);
+    addBox(root, 27, 3.6, 16.5, marbleMat, 0, 16.65, 122.0);
+    // Penthouse panoramic terrace balustrade
+    addBox(root, 38.0, 1.1, 0.14, balustradeGlassMat, 0, 15.42, 110.4);
+    addBox(root, 38.0, 0.10, 0.20, darkSlateMat, 0, 15.98, 110.4);
+    addFramedWindow(0, 16.65, 113.7, 7.6, 2.7);
+    for (const side of [-1, 1]) {
+      addBox(root, 1.2, 3.6, 0.6, teakWoodMat, side * 12.6, 16.65, 113.7);
+      addFramedWindow(side * 7.8, 16.65, 113.7, 3.8, 2.7);
+      addBox(root, 0.24, 0.5, 0.20, warmGlowMat, side * 10.4, 17.0, 113.5);
+    }
+
+    // --- ROOFTOP CROWN & SKY PERGOLA: y = 18.2 .. 21.2 ---
+    addBox(root, 30.5, 0.58, 19.0, darkSlateMat, 0, 18.65, 122.0);
+    addBox(root, 28.5, 0.14, 17.5, warmGlowMat, 0, 18.28, 122.0);
+    addBox(root, 29.8, 0.65, 0.45, sandstoneMat, 0, 19.2, 112.7);
+    // Rooftop teak-and-steel pergola crown
+    for (const pu of [-7.5, 7.5]) {
+      for (const pv of [116, 123]) {
+        addBox(root, 0.42, 2.2, 0.42, darkSlateMat, pu, 20.0, pv);
       }
-      addBox(root, 1.8, 9.6, 0.6, teakWoodMat, side * 21.5, 5.4, 108.4);
-      addBox(root, 0.2, 3.8, 8.5, glassMat, side * 22.55, 3.2, 120);
-      addBox(root, 0.2, 3.2, 8.5, glassMat, side * 20.55, 8.2, 120);
+    }
+    for (let u = -8; u <= 8; u += 2) {
+      addBox(root, 0.28, 0.24, 8.2, teakWoodMat, u, 21.15, 119.5);
     }
 
     // ==================== 6. SWIMMING POOL & OUTDOOR LOUNGE (u=31..55, v=112..124) ====================
-    // Travertine sundeck
-    addBox(root, 36, 0.16, 34, travertineMat, 44, 0.08, 121);
-    // Pool water & coping rim
+    addBox(root, 36, 0.16, 34, marbleMat, 44, 0.08, 121);
     addBox(root, 24, 0.22, 12, waterMat, 43, 0.12, 118);
     addBox(root, 25.2, 0.28, 0.6, sandstoneMat, 43, 0.15, 111.7);
     addBox(root, 25.2, 0.28, 0.6, sandstoneMat, 43, 0.15, 124.3);
     addBox(root, 0.6, 0.28, 13.2, sandstoneMat, 30.7, 0.15, 118);
     addBox(root, 0.6, 0.28, 13.2, sandstoneMat, 55.3, 0.15, 118);
-    // 4 Sun loungers + 2 umbrellas
     const cushionMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.75 });
     for (let i = 0; i < 4; i++) {
       const lu = 34 + i * 5.2;
       addBox(root, 1.1, 0.32, 2.2, teakWoodMat, lu, 0.28, 108.5);
       addBox(root, 0.95, 0.14, 2.0, cushionMat, lu, 0.48, 108.5);
     }
-    // Poolside Cabana Lounge (u=44, v=133)
     addBox(root, 12, 0.25, 6, teakWoodMat, 44, 4.1, 133);
     for (const pu of [38.5, 49.5]) {
       for (const pv of [130.5, 135.5]) {
-        addBox(root, 0.4, 4.0, 0.4, darkStoneMat, pu, 2.0, pv);
+        addBox(root, 0.4, 4.0, 0.4, darkSlateMat, pu, 2.0, pv);
       }
     }
     addBox(root, 7.5, 0.75, 1.4, cushionMat, 44, 0.55, 134);
@@ -341,21 +429,18 @@
     addBox(root, 8.0, 0.10, 0.10, warmGlowMat, 44, 3.92, 131);
 
     // ==================== 7. LANDSCAPED GARDENS & ROYAL PALMS ====================
-    // Garden bollard lights along driveway
     for (let v = 35; v <= 60; v += 8) {
       for (const side of [-1, 1]) {
-        addBox(root, 0.24, 0.9, 0.24, darkStoneMat, side * 10.2, 0.45, v);
+        addBox(root, 0.24, 0.9, 0.24, darkSlateMat, side * 10.2, 0.45, v);
         addBox(root, 0.20, 0.22, 0.20, warmGlowMat, side * 10.2, 0.98, v);
       }
     }
-    // Flower beds (marigold & bougainvillea accents)
     const flowerMat1 = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.85 });
     const flowerMat2 = new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.85 });
     for (let i = 0; i < 6; i++) {
       addBox(root, 3.2, 0.42, 1.6, i % 2 === 0 ? flowerMat1 : flowerMat2, -16 + i * 6.4, 0.22, 106);
     }
 
-    // Reuse existing residence_palm.glb cleanly for entrance & garden palms
     new THREE.GLTFLoader().load("assets/env/residence_palm.glb", (gltf) => {
       const palmBase = gltf.scene;
       palmBase.traverse((o) => {
@@ -377,24 +462,21 @@
       }
     });
 
-    // ==================== 8. HORSE STABLE, FENCED PADDOCK & 3 ANIMATED HORSES ====================
-    // Natural paddock earth/grass pad (u=-67..-28, v=42..78)
+    // ==================== 8. HORSE STABLE, FENCED PADDOCK & 3 STATIONARY HORSES ====================
     const padFloor = new THREE.Mesh(new THREE.PlaneGeometry(39, 36), paddockGroundMat);
     padFloor.rotation.x = -Math.PI * 0.5;
     padFloor.position.set(-47.5, 0.035, -60);
     root.add(padFloor);
 
-    // 3-Stall Timber & Stone Stable (u=-54, v=72)
     addBox(root, 18, 3.8, 7.5, teakWoodMat, -54, 1.9, 73);
     addBox(root, 19.6, 0.85, 9.2, terracottaMat, -54, 4.15, 72.5);
     for (let s = 0; s < 3; s++) {
       const su = -60 + s * 6;
-      addBox(root, 3.4, 2.5, 0.25, darkStoneMat, su, 1.25, 69.2);
+      addBox(root, 3.4, 2.5, 0.25, darkSlateMat, su, 1.25, 69.2);
       addBox(root, 1.1, 0.75, 0.9, hayMat, su + 1.8, 0.38, 67.5);
       addBox(root, 0.5, 0.22, 0.3, warmGlowMat, su, 3.35, 69.0);
     }
 
-    // White 3-Rail Paddock Fence around (u=-67..-28, v=42..78)
     for (let u = -67; u <= -28; u += 4.875) {
       addBox(root, 0.22, 1.5, 0.22, whiteFenceMat, u, 0.75, 42);
       addBox(root, 0.22, 1.5, 0.22, whiteFenceMat, u, 0.75, 78);
@@ -410,19 +492,17 @@
       addBox(root, 0.08, 0.1, 36, whiteFenceMat, -28, ry, 60);
     }
 
-    // Load Three.js Horse.glb (MIT) — 3 animated horses inside paddock
-    const horses = [];
+    // 3 Calm Stationary Horses (no running animation, no walking/roaming movement)
     new THREE.GLTFLoader().load("assets/env/farmhouse_horse.glb", (gltf) => {
-      const clip = gltf.animations && gltf.animations[0];
       const configs = [
-        { u: -40, v: 50, color: 0x4a2c1a, rx: 6.5, rz: 4.5, speed: 0.26, phase: 0.0 },
-        { u: -54, v: 56, color: 0x7c3f1d, rx: 5.5, rz: 4.0, speed: 0.22, phase: 2.1 },
-        { u: -44, v: 63, color: 0xdcd6cc, rx: 4.5, rz: 3.5, speed: 0.19, phase: 4.2 },
+        { u: -48, v: 64, ry: 0.55, color: 0x4a2c1a },  // Dark Bay near stable entrance
+        { u: -39, v: 53, ry: -0.95, color: 0x7c3f1d }, // Chestnut in paddock
+        { u: -56, v: 51, ry: 1.85, color: 0xdcd6cc },  // Dapple Grey in paddock
       ];
       for (let i = 0; i < configs.length; i++) {
         const cfg = configs[i];
         const hNode = i === 0 ? gltf.scene : gltf.scene.clone(true);
-        hNode.scale.setScalar(0.0092); // ~1.67m realistic horse height
+        hNode.scale.setScalar(0.0092);
         hNode.traverse((o) => {
           if (o.isMesh) {
             o.castShadow = false;
@@ -431,28 +511,76 @@
               color: cfg.color,
               roughness: 0.65,
               metalness: 0.04,
-              morphTargets: true,
             });
           }
         });
         hNode.position.set(cfg.u, 0.04, -cfg.v);
+        hNode.rotation.y = cfg.ry;
+        hNode.updateMatrix();
+        hNode.matrixAutoUpdate = false;
         root.add(hNode);
-        let mixer = null;
-        if (clip) {
-          mixer = new THREE.AnimationMixer(hNode);
-          const act = mixer.clipAction(clip);
-          act.timeScale = 0.42;
-          act.play();
-        }
-        horses.push({ node: hNode, mixer, ...cfg });
       }
     });
 
-    // ==================== 9. NIGHT ARCHITECTURAL WARM POINT LIGHTS (ACTIVATED NEARBY) ====================
+    // ==================== 9. FOUR PERMANENT STATIC DISPLAY VEHICLES (REEL SHOOTING ONLY) ====================
+    let displayCarsStarted = false;
+    async function loadDisplayVehicles() {
+      if (displayCarsStarted) return;
+      displayCarsStarted = true;
+      const VM = ApexSim.VehicleModels;
+      const V = ApexSim.Vehicles;
+      if (!VM || !VM.REGISTRY || !V || !V.getVehicleSpec) return;
+
+      const slots = [
+        { id: "mahindra_scorpio_s11", u: -10.5, v: 94.5, ry: -0.28 },
+        { id: "fortuner_2021_4x4", u: 10.5, v: 94.5, ry: 0.28 },
+        { id: "maruti_baleno", u: -19.5, v: 80.5, ry: -0.62 },
+        { id: "maruti_swift", u: 19.5, v: 80.5, ry: 0.62 },
+      ];
+      const tmpBox = new THREE.Box3();
+      for (let i = 0; i < slots.length; i++) {
+        const sl = slots[i];
+        const spec = V.getVehicleSpec(sl.id);
+        const builder = spec && VM.REGISTRY[spec.modelId];
+        if (!builder) continue;
+        try {
+          const carWrap = new THREE.Group();
+          const parts = builder(carWrap, spec, { envTex: scene.environment || null });
+          if (parts && typeof parts.readyPromise === "function") {
+            await parts.readyPromise();
+          }
+          // Seat tyres flush onto courtyard surface (y = 0.04)
+          carWrap.updateMatrixWorld(true);
+          let minWheelY = Infinity;
+          if (parts && Array.isArray(parts.corners)) {
+            for (let ci = 0; ci < parts.corners.length; ci++) {
+              const sg = parts.corners[ci] && parts.corners[ci].spinGroup;
+              if (!sg) continue;
+              tmpBox.setFromObject(sg);
+              if (isFinite(tmpBox.min.y)) minWheelY = Math.min(minWheelY, tmpBox.min.y);
+            }
+          }
+          const yOff = isFinite(minWheelY) ? (0.04 - minWheelY) : (0.04 + (spec.chassis ? spec.chassis.cgHeight : 0.7));
+          carWrap.position.set(sl.u, yOff, -sl.v);
+          carWrap.rotation.y = sl.ry;
+          carWrap.traverse((o) => {
+            if (o.isMesh || o.isGroup) {
+              o.updateMatrix();
+              o.matrixAutoUpdate = false;
+            }
+          });
+          root.add(carWrap);
+        } catch (err) {
+          console.warn("Farmhouse static display car skipped:", sl.id, err);
+        }
+      }
+    }
+
+    // ==================== 10. NIGHT ARCHITECTURAL WARM LIGHTING ====================
     const gateLight = new THREE.PointLight(0xffb84d, 2.2, 42, 1.6);
     gateLight.position.set(0, 7.0, -28);
-    const mansionLight = new THREE.PointLight(0xffc978, 2.4, 58, 1.5);
-    mansionLight.position.set(0, 6.5, -103);
+    const mansionLight = new THREE.PointLight(0xffc978, 2.6, 65, 1.4);
+    mansionLight.position.set(0, 9.5, -102);
     const poolLight = new THREE.PointLight(0x38bdf8, 1.8, 36, 1.6);
     poolLight.position.set(43, 3.2, -118);
     root.add(gateLight, mansionLight, poolLight);
@@ -465,26 +593,17 @@
       root.visible = dist <= maxD;
       if (!root.visible) return;
 
+      if (!displayCarsStarted && dist < 550) {
+        loadDisplayVehicles();
+      }
+
       const now = performance.now();
       const dt = Math.min(0.05, Math.max(0.001, (now - lastClockMs) * 0.001));
       lastClockMs = now;
 
       if (dist < 280) {
-        // Gentle fountain & pool water shimmer
-        waterTex.offset.x = (waterTex.offset.x + dt * 0.05) % 1;
-        waterTex.offset.y = (waterTex.offset.y + dt * 0.03) % 1;
-        const tSec = now * 0.001;
-        for (let i = 0; i < horses.length; i++) {
-          const h = horses[i];
-          if (h.mixer) h.mixer.update(dt);
-          const ang = tSec * h.speed + h.phase;
-          const nu = h.u + Math.cos(ang) * h.rx;
-          const nv = h.v + Math.sin(ang) * h.rz;
-          const du = -Math.sin(ang) * h.rx * h.speed;
-          const dv = Math.cos(ang) * h.rz * h.speed;
-          h.node.position.set(nu, 0.04, -nv);
-          h.node.rotation.y = Math.atan2(du, -dv);
-        }
+        waterTex.offset.x = (waterTex.offset.x + dt * 0.04) % 1;
+        waterTex.offset.y = (waterTex.offset.y + dt * 0.025) % 1;
       }
     }
 

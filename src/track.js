@@ -590,11 +590,16 @@
     const boxes = [
       // Security cabin
       { u0: -15.5, u1: -9.5, v0: 30, v1: 35.5 },
-      // Mansion main structure (leaving Porte-Cochere v=101..107 open for drop-off photos!)
-      { u0: -23, u1: 23, v0: 108, v1: 132 },
+      // Mansion main structure (leaving Porte-Cochere v=100..108 open for drop-off photos!)
+      { u0: -24.5, u1: 24.5, v0: 108, v1: 134 },
       // Porte-Cochere pillars
-      { u0: -7.5, u1: -5.9, v0: 100.5, v1: 102.2 },
-      { u0: 5.9, u1: 7.5, v0: 100.5, v1: 102.2 },
+      { u0: -8.0, u1: -6.2, v0: 100.0, v1: 102.0 },
+      { u0: 6.2, u1: 8.0, v0: 100.0, v1: 102.0 },
+      // Four permanent static display cars (Scorpio Classic, Fortuner, Baleno, Swift)
+      { u0: -12.0, u1: -9.0, v0: 92.0, v1: 97.0 },
+      { u0: 9.0, u1: 12.0, v0: 92.0, v1: 97.0 },
+      { u0: -21.2, u1: -17.8, v0: 78.2, v1: 82.8 },
+      { u0: 17.8, u1: 21.2, v0: 78.2, v1: 82.8 },
       // Swimming Pool basin
       { u0: 31, u1: 55, v0: 112, v1: 124 },
       // Poolside Cabana Lounge
