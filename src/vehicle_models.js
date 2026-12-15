@@ -11884,6 +11884,7 @@
     };
 
     const loader = new THREE.GLTFLoader();
+    carRoot.visible = false;
     setModelLoadStatus("Loading MARUTI BREZZA 3D model: 0%", 2);
     _readyPromise = new Promise((resolve, reject) => {
       loadGlbResilient(
@@ -11892,7 +11893,7 @@
         "MARUTI BREZZA",
         33758136,
         (gltf) => {
-          setModelLoadStatus(null);
+          setModelLoadStatus("Installing Brezza Vossen alloys...", 94);
           if (buildGen !== _buildGeneration) { resolve(parts); return; }
           const rawScene = gltf.scene;
           bodyTiltGroup.add(rawScene);
@@ -12414,8 +12415,105 @@
             parts.custom.policeStrobe = { redMat: redLedMat, blueMat: blueLedMat, redGlow: redGlowMat, blueGlow: blueGlowMat, pointLight: strobeLight };
           }
 
-          if (typeof onReady === "function") onReady(parts);
-          resolve(parts);
+          // Strip old Brezza alloy/cap meshes synchronously (preserving original Brezza tyres) and install Vossen alloys
+          const tmpBSize = new THREE.Vector3();
+          for (const wn of [wLF, wRF, wLR, wRR]) {
+            if (!wn) continue;
+            const oldAlloys = [];
+            wn.traverse((o) => {
+              if (!o.isMesh || !o.geometry) return;
+              if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+              o.geometry.boundingBox.getSize(tmpBSize);
+              if (Math.max(tmpBSize.y, tmpBSize.z) < 0.60) oldAlloys.push(o);
+            });
+            for (const oa of oldAlloys) {
+              if (oa.parent) oa.parent.remove(oa);
+            }
+          }
+
+          const installBrezzaVossen = () => new Promise((resAlloy) => {
+            const applyVossen = (vGltf) => {
+              if (buildGen !== _buildGeneration) { resAlloy(); return; }
+              const alloyTemplate = new THREE.Group();
+              const vBox = new THREE.Box3();
+              const vSize = new THREE.Vector3();
+              const vMeshes = [];
+              vGltf.scene.traverse((o) => {
+                if (o.isMesh && o.geometry) vMeshes.push(o);
+              });
+              for (let mi = 0; mi < vMeshes.length; mi++) {
+                const m = vMeshes[mi];
+                m.geometry.computeBoundingBox();
+                vBox.copy(m.geometry.boundingBox);
+                vBox.getSize(vSize);
+                if (Math.max(vSize.y, vSize.z) > 0.90) continue;
+                const cloneM = m.clone();
+                cloneM.castShadow = false;
+                cloneM.receiveShadow = false;
+                if (cloneM.material && cloneM.material.clone) {
+                  const vm = cloneM.material.clone();
+                  vm.vertexColors = false;
+                  if (mi === 4) {
+                    vm.metalness = 0.88;
+                    vm.roughness = 0.16;
+                    if (envTex) { vm.envMap = envTex; vm.envMapIntensity = 1.35; }
+                  } else if (mi === 3) {
+                    vm.metalness = 0.85;
+                    vm.roughness = 0.20;
+                    if (envTex) { vm.envMap = envTex; vm.envMapIntensity = 1.1; }
+                  } else if (mi === 2) {
+                    vm.metalness = 0.65;
+                    vm.roughness = 0.28;
+                    if (envTex) { vm.envMap = envTex; vm.envMapIntensity = 0.9; }
+                  } else if (mi === 1) {
+                    vm.metalness = 0.55;
+                    vm.roughness = 0.25;
+                  } else {
+                    vm.metalness = 0.72;
+                    vm.roughness = 0.30;
+                    if (envTex) { vm.envMap = envTex; vm.envMapIntensity = 1.0; }
+                  }
+                  vm.side = THREE.DoubleSide;
+                  vm.needsUpdate = true;
+                  cloneM.material = vm;
+                }
+                alloyTemplate.add(cloneM);
+              }
+              alloyTemplate.scale.setScalar(0.668);
+              alloyTemplate.position.set(-0.011, 0, 0);
+
+              for (const wn of [wLF, wRF, wLR, wRR]) {
+                if (!wn) continue;
+                wn.add(alloyTemplate.clone(true));
+              }
+              resAlloy();
+            };
+
+            if (ApexSim._cachedBrezzaAlloyGltf) {
+              applyVossen(ApexSim._cachedBrezzaAlloyGltf);
+              return;
+            }
+            loader.load(
+              "assets/vehicles/brezza_vossen_alloy.glb",
+              (vGltf) => {
+                ApexSim._cachedBrezzaAlloyGltf = vGltf;
+                applyVossen(vGltf);
+              },
+              undefined,
+              (err) => {
+                console.warn("Brezza Vossen alloy load fallback:", err);
+                resAlloy();
+              }
+            );
+          });
+
+          installBrezzaVossen().then(() => {
+            setModelLoadStatus(null);
+            if (buildGen !== _buildGeneration) { resolve(parts); return; }
+            carRoot.visible = true;
+            if (typeof onReady === "function") onReady(parts);
+            resolve(parts);
+          });
         },
         (err) => {
           setModelLoadStatus("Failed to load MARUTI BREZZA — please refresh", 100);
