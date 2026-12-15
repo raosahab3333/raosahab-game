@@ -9804,8 +9804,110 @@
             parts.steeringDir = 1;
           }
 
-          if (typeof onReady === "function") onReady(parts);
-          resolve(parts);
+          // Replace existing Endeavour alloy meshes with supplied chrome alloy (preserving original Endeavour tyres)
+          const installChromeAlloys = () => new Promise((resAlloy) => {
+            loader.load(
+              "assets/vehicles/endeavour_chrome_alloy.glb",
+              (alloyGltf) => {
+                if (buildGen !== _buildGeneration) { resAlloy(); return; }
+                const chromeAlloyMat = new THREE.MeshPhysicalMaterial({
+                  color: 0xeaf0f6,
+                  metalness: 0.96,
+                  roughness: 0.07,
+                  clearcoat: 1.0,
+                  clearcoatRoughness: 0.04,
+                  envMap: envTex,
+                  envMapIntensity: 1.9,
+                  side: THREE.DoubleSide,
+                });
+                const barrelMat = new THREE.MeshStandardMaterial({
+                  color: 0x262b33,
+                  metalness: 0.82,
+                  roughness: 0.30,
+                  envMap: envTex,
+                  envMapIntensity: 1.2,
+                  side: THREE.DoubleSide,
+                });
+                const capMat = new THREE.MeshPhysicalMaterial({
+                  color: 0x2a303a,
+                  metalness: 0.88,
+                  roughness: 0.16,
+                  clearcoat: 0.8,
+                  envMap: envTex,
+                  envMapIntensity: 1.4,
+                  side: THREE.DoubleSide,
+                });
+
+                const alloyTemplate = new THREE.Group();
+                const tmpBox = new THREE.Box3();
+                const tmpSize = new THREE.Vector3();
+                const alloyMeshes = [];
+                alloyGltf.scene.traverse((o) => {
+                  if (o.isMesh && o.geometry) alloyMeshes.push(o);
+                });
+                for (let mi = 0; mi < alloyMeshes.length; mi++) {
+                  const m = alloyMeshes[mi];
+                  m.geometry.computeBoundingBox();
+                  tmpBox.copy(m.geometry.boundingBox);
+                  tmpBox.getSize(tmpSize);
+                  const maxDim = Math.max(tmpSize.y, tmpSize.z);
+                  // Skip supplied Michelin tyre (diameter ~1.017m) — preserve original Endeavour tyres
+                  if (maxDim > 0.90) continue;
+                  const cloneM = m.clone();
+                  cloneM.castShadow = false;
+                  cloneM.receiveShadow = false;
+                  if (mi === 0) {
+                    // Drilled brake disc
+                    if (cloneM.material && cloneM.material.clone) {
+                      const bm = cloneM.material.clone();
+                      bm.metalness = 0.72;
+                      bm.roughness = 0.32;
+                      if (envTex) { bm.envMap = envTex; bm.envMapIntensity = 1.2; }
+                      bm.side = THREE.DoubleSide;
+                      cloneM.material = bm;
+                    }
+                  } else if (mi === 2) {
+                    cloneM.material = barrelMat;
+                  } else if (mi === 4) {
+                    cloneM.material = capMat;
+                  } else {
+                    cloneM.material = chromeAlloyMat;
+                  }
+                  alloyTemplate.add(cloneM);
+                }
+                alloyTemplate.scale.setScalar(0.6885);
+                alloyTemplate.position.set(0.011, 0, 0);
+
+                for (const wn of [wLF, wRF, wLR, wRR]) {
+                  if (!wn) continue;
+                  const toRemove = [];
+                  wn.traverse((o) => {
+                    if (!o.isMesh || !o.geometry) return;
+                    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+                    o.geometry.boundingBox.getSize(tmpSize);
+                    // Remove old alloy & center cap (dia <= 0.65m), keep original Endeavour tyre (dia ~0.79m)
+                    if (Math.max(tmpSize.y, tmpSize.z) < 0.70) toRemove.push(o);
+                  });
+                  for (const r of toRemove) {
+                    if (r.parent) r.parent.remove(r);
+                  }
+                  wn.add(alloyTemplate.clone(true));
+                }
+                resAlloy();
+              },
+              undefined,
+              (err) => {
+                console.warn("Endeavour chrome alloy load fallback:", err);
+                resAlloy();
+              }
+            );
+          });
+
+          installChromeAlloys().then(() => {
+            if (buildGen !== _buildGeneration) { resolve(parts); return; }
+            if (typeof onReady === "function") onReady(parts);
+            resolve(parts);
+          });
         },
         (err) => {
           setModelLoadStatus("Failed to load Ford Endeavour 3D model — please refresh", 100);
