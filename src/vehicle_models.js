@@ -12602,7 +12602,7 @@
     const len = spec.style.length;
 
     const bodyTiltGroup = new THREE.Group();
-    bodyTiltGroup.position.set(0, 0.838 - cgH, 0);
+    bodyTiltGroup.position.set(0, 0.82 - cgH, 0);
     carRoot.add(bodyTiltGroup);
 
     const corners = [0, 1, 2, 3].map(() => ({
@@ -12859,79 +12859,245 @@
             parts.shellMeshes.push(obj);
           });
 
-          // Style wheel rims (Swaraj cream) & tyres (agricultural matte black) and mirror rear rim to wheel_lr
-          const styleWheel = (wNode, isRear) => {
-            if (!wNode) return;
-            const meshes = [];
-            wNode.traverse((o) => { if (o.isMesh && o.geometry) meshes.push(o); });
-            for (const o of meshes) {
-              o.castShadow = false;
-              o.receiveShadow = true;
-              if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
-              const bb = o.geometry.boundingBox;
-              const rEst = bb ? Math.max(bb.max.y - bb.min.y, bb.max.z - bb.min.z) * 0.5 : 1;
-              const isRim = isRear ? (rEst < 0.65) : (rEst < 0.48);
-              o.material = isRim ? rimCreamMat : tyreMat;
-            }
-          };
-          if (wRR && wLR) {
-            const lrMeshes = [];
-            wLR.traverse((o) => { if (o.isMesh) lrMeshes.push(o); });
-            if (lrMeshes.length === 1) {
-              // Clone rear rim from wRR so both rear wheels have identical Swaraj cream rims
-              const rrMeshes = [];
-              wRR.traverse((o) => { if (o.isMesh && o.geometry) rrMeshes.push(o); });
-              for (const rm of rrMeshes) {
-                if (!rm.geometry.boundingBox) rm.geometry.computeBoundingBox();
-                const bb = rm.geometry.boundingBox;
-                const rEst = bb ? Math.max(bb.max.y - bb.min.y, bb.max.z - bb.min.z) * 0.5 : 1;
-                if (rEst < 0.65) {
-                  const rimClone = rm.clone();
-                  rimClone.material = rimCreamMat;
-                  rimClone.scale.x = -1;
-                  rimClone.position.x = -0.224;
-                  wLR.add(rimClone);
-                }
-              }
-            }
+          // Remove original GLB wheels completely — rebuild independent agricultural wheel assemblies
+          for (const wn of [wLF, wRF, wLR, wRR]) {
+            if (wn && wn.parent) wn.parent.remove(wn);
           }
-          styleWheel(wLF, false);
-          styleWheel(wRF, false);
-          styleWheel(wLR, true);
-          styleWheel(wRR, true);
 
-          const mountWheel = (wNode, idx, targetRadius) => {
-            if (!wNode) return;
-            if (wNode.parent) wNode.parent.remove(wNode);
-            wNode.position.set(0, 0, 0);
-            wNode.rotation.set(0, 0, 0);
-            wNode.scale.set(1, 1, 1);
-            let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, minZ = 1e9, maxZ = -1e9;
-            wNode.traverse((o) => {
-              if (o.isMesh && o.geometry) {
-                if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
-                const bb = o.geometry.boundingBox;
-                if (bb) {
-                  minX = Math.min(minX, bb.min.x); maxX = Math.max(maxX, bb.max.x);
-                  minY = Math.min(minY, bb.min.y); maxY = Math.max(maxY, bb.max.y);
-                  minZ = Math.min(minZ, bb.min.z); maxZ = Math.max(maxZ, bb.max.z);
-                }
-              }
-            });
-            const cx = isFinite(minX) ? (minX + maxX) * 0.5 : 0;
-            const cy = isFinite(minY) ? (minY + maxY) * 0.5 : 0;
-            const cz = isFinite(minZ) ? (minZ + maxZ) * 0.5 : 0;
-            const rawR = isFinite(minY) ? Math.max(maxY - minY, maxZ - minZ) * 0.5 : targetRadius;
-            const s = rawR > 0.05 ? (targetRadius / rawR) : 1.0;
-            wNode.scale.set(s, s, s);
-            wNode.position.set(-cx * s, -cy * s, -cz * s);
-            const c = parts.corners[idx];
-            if (c && c.spinGroup) c.spinGroup.add(wNode);
+          // Procedural rubber grain + sidewall ring texture (zero external texture dependency)
+          const makeRubberBumpTex = () => {
+            const c = document.createElement("canvas");
+            c.width = 256;
+            c.height = 256;
+            const ctx = c.getContext("2d");
+            ctx.fillStyle = "#808080";
+            ctx.fillRect(0, 0, 256, 256);
+            const img = ctx.getImageData(0, 0, 256, 256);
+            const d = img.data;
+            let seed = 1337;
+            for (let i = 0; i < d.length; i += 4) {
+              seed = (seed * 16807) % 2147483647;
+              const n = 116 + (seed % 25);
+              d[i] = d[i + 1] = d[i + 2] = n;
+              d[i + 3] = 255;
+            }
+            ctx.putImageData(img, 0, 0);
+            ctx.strokeStyle = "rgba(45,45,45,0.45)";
+            ctx.lineWidth = 2;
+            for (let y = 16; y < 256; y += 24) {
+              ctx.beginPath();
+              ctx.moveTo(0, y);
+              ctx.lineTo(256, y);
+              ctx.stroke();
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(4, 2);
+            return tex;
           };
-          mountWheel(wLF, 0, spec.tires.front.radiusM);
-          mountWheel(wRF, 1, spec.tires.front.radiusM);
-          mountWheel(wLR, 2, spec.tires.rear.radiusM);
-          mountWheel(wRR, 3, spec.tires.rear.radiusM);
+          const rubberBumpTex = makeRubberBumpTex();
+          const swarajTyreMat = new THREE.MeshStandardMaterial({
+            color: 0x17191c,
+            metalness: 0.02,
+            roughness: 0.90,
+            bumpMap: rubberBumpTex,
+            bumpScale: 0.006,
+            roughnessMap: rubberBumpTex,
+          });
+
+          // Lightweight self-contained BufferGeometry merger (no external BufferGeometryUtils needed)
+          const mergeGeos = (geos) => {
+            const nonIdx = geos.map((g) => (g.index ? g.toNonIndexed() : g));
+            let totalVerts = 0;
+            for (const g of nonIdx) totalVerts += g.attributes.position.count;
+            const posArr = new Float32Array(totalVerts * 3);
+            const normArr = new Float32Array(totalVerts * 3);
+            const uvArr = new Float32Array(totalVerts * 2);
+            let offset = 0;
+            for (const g of nonIdx) {
+              if (!g.attributes.normal) g.computeVertexNormals();
+              const p = g.attributes.position;
+              const n = g.attributes.normal;
+              const u = g.attributes.uv;
+              posArr.set(p.array, offset * 3);
+              if (n) normArr.set(n.array, offset * 3);
+              if (u) uvArr.set(u.array, offset * 2);
+              offset += p.count;
+            }
+            const merged = new THREE.BufferGeometry();
+            merged.setAttribute("position", new THREE.BufferAttribute(posArr, 3));
+            merged.setAttribute("normal", new THREE.BufferAttribute(normArr, 3));
+            merged.setAttribute("uv", new THREE.BufferAttribute(uvArr, 2));
+            for (const g of nonIdx) g.dispose();
+            return merged;
+          };
+
+          // Shared cached geometries (built once per vehicle load: 1 rear tyre, 1 front tyre)
+          const buildRearTyreGeo = () => {
+            const R = spec.tires.rear.radiusM;      // 0.88 m
+            const rBase = R - 0.036;               // 0.844 m tread base
+            const rRim = 0.47;                     // 28-inch rim bead
+            const hw = spec.tires.rear.widthM * 0.5; // 0.24 m
+            // Carcass profile (Lathe revolved around Y, then rotated to X-axis)
+            const prof = [
+              new THREE.Vector2(rRim - 0.01, -hw * 0.78),
+              new THREE.Vector2(rRim + 0.03, -hw * 0.88),
+              new THREE.Vector2(rRim + 0.14, -hw * 1.02),
+              new THREE.Vector2(rBase - 0.09, -hw * 1.00),
+              new THREE.Vector2(rBase - 0.015, -hw * 0.90),
+              new THREE.Vector2(rBase, -hw * 0.78),
+              new THREE.Vector2(rBase,  hw * 0.78),
+              new THREE.Vector2(rBase - 0.015, hw * 0.90),
+              new THREE.Vector2(rBase - 0.09,  hw * 1.00),
+              new THREE.Vector2(rRim + 0.14,  hw * 1.02),
+              new THREE.Vector2(rRim + 0.03,  hw * 0.88),
+              new THREE.Vector2(rRim - 0.01,  hw * 0.78),
+            ];
+            const carcass = new THREE.LatheGeometry(prof, 36);
+            carcass.rotateZ(Math.PI / 2);
+
+            const geos = [carcass];
+            const numPairs = 20;
+            const lugHeight = 0.040;
+            const lugThick = 0.056;
+            const lugSpan = hw * 0.86;
+            const skewAngle = 0.68; // ~39 deg diagonal chevron
+            const rMid = rBase + lugHeight * 0.45;
+
+            for (let i = 0; i < numPairs; i++) {
+              const baseTheta = (i / numPairs) * Math.PI * 2;
+              for (let side = -1; side <= 1; side += 2) {
+                const theta = baseTheta + (side > 0 ? (Math.PI / numPairs) : 0);
+                const lug = new THREE.BoxGeometry(lugSpan, lugHeight, lugThick);
+                // Tapered chevron angle in (X, tangent) plane + radial alignment around X
+                const mYaw = new THREE.Matrix4().makeRotationY(side * skewAngle);
+                const mTrans = new THREE.Matrix4().makeTranslation(side * (hw * 0.50), rMid, 0);
+                const mSpin = new THREE.Matrix4().makeRotationX(theta);
+                const mat = new THREE.Matrix4().multiplyMatrices(mSpin, mTrans).multiply(mYaw);
+                lug.applyMatrix4(mat);
+                geos.push(lug);
+
+                // Shoulder wrap block for realistic side-profile lug teeth
+                const sh = new THREE.BoxGeometry(0.048, 0.034, lugThick * 0.92);
+                const shTheta = theta + side * 0.095;
+                const shSpin = new THREE.Matrix4().makeRotationX(shTheta);
+                const shTilt = new THREE.Matrix4().makeRotationZ(-side * 0.36);
+                const shTrans = new THREE.Matrix4().makeTranslation(side * (hw * 0.91), rBase - 0.008, 0);
+                sh.applyMatrix4(new THREE.Matrix4().multiplyMatrices(shSpin, shTrans).multiply(shTilt));
+                geos.push(sh);
+              }
+            }
+            return mergeGeos(geos);
+          };
+
+          const buildFrontTyreGeo = () => {
+            const R = spec.tires.front.radiusM;      // 0.56 m
+            const rBase = R - 0.022;                 // 0.538 m
+            const rRim = 0.295;                      // 16-inch proportional rim bead
+            const hw = spec.tires.front.widthM * 0.5; // 0.15 m
+            // 3-rib agricultural steering tyre profile
+            const prof = [
+              new THREE.Vector2(rRim - 0.008, -hw * 0.78),
+              new THREE.Vector2(rRim + 0.025, -hw * 0.88),
+              new THREE.Vector2(rRim + 0.095, -hw * 1.02),
+              new THREE.Vector2(rBase - 0.035, -hw * 0.98),
+              new THREE.Vector2(rBase, -hw * 0.82),
+              new THREE.Vector2(R - 0.003, -hw * 0.58),
+              new THREE.Vector2(rBase - 0.002, -hw * 0.42),
+              new THREE.Vector2(rBase - 0.002, -hw * 0.22),
+              new THREE.Vector2(R, -hw * 0.12),
+              new THREE.Vector2(R,  hw * 0.12),
+              new THREE.Vector2(rBase - 0.002,  hw * 0.22),
+              new THREE.Vector2(rBase - 0.002,  hw * 0.42),
+              new THREE.Vector2(R - 0.003,  hw * 0.58),
+              new THREE.Vector2(rBase,  hw * 0.82),
+              new THREE.Vector2(rBase - 0.035,  hw * 0.98),
+              new THREE.Vector2(rRim + 0.095,  hw * 1.02),
+              new THREE.Vector2(rRim + 0.025,  hw * 0.88),
+              new THREE.Vector2(rRim - 0.008,  hw * 0.78),
+            ];
+            const carcass = new THREE.LatheGeometry(prof, 32);
+            carcass.rotateZ(Math.PI / 2);
+
+            const geos = [carcass];
+            const numLugs = 22;
+            const rMid = rBase + 0.006;
+            for (let i = 0; i < numLugs; i++) {
+              const theta = (i / numLugs) * Math.PI * 2;
+              for (let side = -1; side <= 1; side += 2) {
+                const lug = new THREE.BoxGeometry(hw * 0.30, 0.020, 0.032);
+                const mYaw = new THREE.Matrix4().makeRotationY(side * 0.42);
+                const mTrans = new THREE.Matrix4().makeTranslation(side * (hw * 0.84), rMid, 0);
+                const mSpin = new THREE.Matrix4().makeRotationX(theta);
+                lug.applyMatrix4(new THREE.Matrix4().multiplyMatrices(mSpin, mTrans).multiply(mYaw));
+                geos.push(lug);
+              }
+            }
+            return mergeGeos(geos);
+          };
+
+          const buildRimGroup = (isRear, sideSign) => {
+            const grp = new THREE.Group();
+            const rRim = isRear ? 0.48 : 0.30;
+            const hw = isRear ? 0.185 : 0.115;
+            // Deep-dish agricultural rim barrel + outer dish
+            const dishDir = sideSign; // +1 on right (+X), -1 on left (-X)
+            const rimProf = [
+              new THREE.Vector2(rRim + 0.014, -dishDir * hw),
+              new THREE.Vector2(rRim - 0.015, -dishDir * (hw * 0.88)),
+              new THREE.Vector2(rRim - 0.030, -dishDir * (hw * 0.15)),
+              new THREE.Vector2(rRim * 0.56,  -dishDir * (hw * 0.05)),
+              new THREE.Vector2(rRim * 0.32,   dishDir * (hw * 0.28)),
+              new THREE.Vector2(rRim * 0.16,   dishDir * (hw * 0.30)),
+              new THREE.Vector2(rRim * 0.16,   dishDir * (hw * 0.18)),
+              new THREE.Vector2(rRim * 0.34,   dishDir * (hw * 0.16)),
+              new THREE.Vector2(rRim * 0.58,  -dishDir * (hw * 0.16)),
+              new THREE.Vector2(rRim - 0.035,  dishDir * (hw * 0.72)),
+              new THREE.Vector2(rRim + 0.014,  dishDir * hw),
+            ];
+            const rimGeo = new THREE.LatheGeometry(rimProf, 28);
+            rimGeo.rotateZ(Math.PI / 2);
+            const rimMesh = new THREE.Mesh(rimGeo, rimCreamMat);
+            rimMesh.castShadow = false;
+            rimMesh.receiveShadow = true;
+            grp.add(rimMesh);
+
+            // Center axle hub & lug bolts
+            const hubGeo = new THREE.CylinderGeometry(rRim * 0.17, rRim * 0.19, hw * 0.55, 16);
+            hubGeo.rotateZ(Math.PI / 2);
+            const hubMesh = new THREE.Mesh(hubGeo, darkSteelMat);
+            hubMesh.position.x = dishDir * (hw * 0.28);
+            grp.add(hubMesh);
+
+            const numBolts = isRear ? 8 : 6;
+            const boltR = rRim * 0.26;
+            const boltGeo = new THREE.CylinderGeometry(isRear ? 0.016 : 0.011, isRear ? 0.016 : 0.011, 0.028, 6);
+            boltGeo.rotateZ(Math.PI / 2);
+            for (let b = 0; b < numBolts; b++) {
+              const ang = (b / numBolts) * Math.PI * 2;
+              const bolt = new THREE.Mesh(boltGeo, darkSteelMat);
+              bolt.position.set(dishDir * (hw * 0.25), Math.sin(ang) * boltR, Math.cos(ang) * boltR);
+              grp.add(bolt);
+            }
+            return grp;
+          };
+
+          const rearTyreGeo = buildRearTyreGeo();
+          const frontTyreGeo = buildFrontTyreGeo();
+
+          for (let i = 0; i < 4; i++) {
+            const isRear = i >= 2;
+            const sideSign = (i % 2 === 0) ? -1 : 1; // 0:FL(-), 1:FR(+), 2:RL(-), 3:RR(+)
+            const wheelGrp = new THREE.Group();
+            const tyreMesh = new THREE.Mesh(isRear ? rearTyreGeo : frontTyreGeo, swarajTyreMat);
+            tyreMesh.castShadow = false;
+            tyreMesh.receiveShadow = true;
+            wheelGrp.add(tyreMesh);
+            wheelGrp.add(buildRimGroup(isRear, sideSign));
+            const c = parts.corners[i];
+            if (c && c.spinGroup) c.spinGroup.add(wheelGrp);
+          }
 
           if (steerNode && steerNode.parent) {
             const swTilt = new THREE.Group();

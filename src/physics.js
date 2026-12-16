@@ -593,8 +593,10 @@
       const staticTireDefl = staticTotalFz / sp.tire.verticalStiffnessNPerM;
       const zHubStaticBody = (sp.tire.radiusM - staticTireDefl) - (s.chassis.cgHeight + sp.rideM);
 
+      const latOff = Number.isFinite(w.latOffsetM) ? w.latOffsetM : 0;
+      const sideSign = (i % 2 === 0) ? 1 : -1;
       w.mountX = sp.x;
-      w.mountY = sp.y;
+      w.mountY = sp.y + sideSign * latOff;
       w.baseMountX = sp.x;
       w.baseMountY = sp.y;
       w.isFront = sp.isFront;

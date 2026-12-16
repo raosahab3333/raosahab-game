@@ -142,6 +142,14 @@
     const btnDevStudio = document.getElementById("btn-dev-studio");
     const devPanel = document.getElementById("dev-studio-panel");
     const btnDevClose = document.getElementById("btn-dev-close");
+    const devSliderFlx = document.getElementById("dev-slider-flx");
+    const devSliderFrx = document.getElementById("dev-slider-frx");
+    const devSliderRlx = document.getElementById("dev-slider-rlx");
+    const devSliderRrx = document.getElementById("dev-slider-rrx");
+    const devValFlx = document.getElementById("dev-val-flx");
+    const devValFrx = document.getElementById("dev-val-frx");
+    const devValRlx = document.getElementById("dev-val-rlx");
+    const devValRrx = document.getElementById("dev-val-rrx");
     const devSliderY = document.getElementById("dev-slider-y");
     const devSliderZ = document.getElementById("dev-slider-z");
     const devSliderT = document.getElementById("dev-slider-t");
@@ -182,6 +190,21 @@
       const cur = Number.isFinite(currentVal) ? currentVal : center;
       slider.min = Math.min(center - halfSpan, cur - 0.05).toFixed(4);
       slider.max = Math.max(center + halfSpan, cur + 0.05).toFixed(4);
+    }
+
+    function applyWheelLateralPositions() {
+      if (!sim || !sim.wheels || !sim.spec || !sim.spec.chassis) return;
+      const tf = Number.isFinite(sim.spec.chassis.trackFront) ? sim.spec.chassis.trackFront : 1.5;
+      const tr = Number.isFinite(sim.spec.chassis.trackRear) ? sim.spec.chassis.trackRear : tf;
+      for (let i = 0; i < 4; i++) {
+        const w = sim.wheels[i];
+        if (!w) continue;
+        const half = (i < 2 ? tf : tr) * 0.5;
+        const sideSign = (i % 2 === 0) ? 1 : -1;
+        const off = Number.isFinite(w.latOffsetM) ? w.latOffsetM : 0;
+        w.baseMountY = sideSign * half;
+        w.mountY = sideSign * (half + off);
+      }
     }
 
     function studioStorageKey(vid) {
@@ -230,6 +253,10 @@
         y: btg ? btg.position.y : (devOrig ? devOrig.y : 0),
         z: btg ? btg.position.z : (devOrig ? devOrig.z : 0),
         t: sim && sim.spec && sim.spec.chassis ? sim.spec.chassis.trackFront : (devOrig ? devOrig.t : 1.5),
+        flx: sim && sim.wheels && sim.wheels[0] && Number.isFinite(sim.wheels[0].latOffsetM) ? sim.wheels[0].latOffsetM : 0,
+        frx: sim && sim.wheels && sim.wheels[1] && Number.isFinite(sim.wheels[1].latOffsetM) ? sim.wheels[1].latOffsetM : 0,
+        rlx: sim && sim.wheels && sim.wheels[2] && Number.isFinite(sim.wheels[2].latOffsetM) ? sim.wheels[2].latOffsetM : 0,
+        rrx: sim && sim.wheels && sim.wheels[3] && Number.isFinite(sim.wheels[3].latOffsetM) ? sim.wheels[3].latOffsetM : 0,
         flz: sim && sim.wheels && sim.wheels[0] ? -sim.wheels[0].mountX : (devOrig ? devOrig.flz : -0.7),
         frz: sim && sim.wheels && sim.wheels[1] ? -sim.wheels[1].mountX : (devOrig ? devOrig.frz : -0.7),
         rlz: sim && sim.wheels && sim.wheels[2] ? -sim.wheels[2].mountX : (devOrig ? devOrig.rlz : 0.7),
@@ -257,14 +284,19 @@
         if (Number.isFinite(saved.y)) parts.bodyTiltGroup.position.y = saved.y;
         if (Number.isFinite(saved.z)) parts.bodyTiltGroup.position.z = saved.z;
       }
+      const xKeys = ["flx", "frx", "rlx", "rrx"];
+      if (sim && sim.wheels) {
+        for (let i = 0; i < 4; i++) {
+          if (sim.wheels[i]) {
+            sim.wheels[i].latOffsetM = Number.isFinite(saved[xKeys[i]]) ? saved[xKeys[i]] : 0;
+          }
+        }
+      }
       if (Number.isFinite(saved.t) && sim && sim.spec && sim.spec.chassis && sim.wheels) {
         sim.spec.chassis.trackFront = saved.t;
         sim.spec.chassis.trackRear = saved.t;
-        const half = saved.t * 0.5;
-        for (let i = 0; i < sim.wheels.length; i++) {
-          sim.wheels[i].mountY = (i % 2 === 0) ? half : -half;
-        }
       }
+      applyWheelLateralPositions();
       const zKeys = ["flz", "frz", "rlz", "rrz"];
       if (sim && sim.wheels) {
         for (let i = 0; i < 4; i++) {
@@ -337,6 +369,15 @@
       setSliderBounds(devSliderRpmY, devOrig.rpmY, 0.08, rpmY);
       setSliderBounds(devSliderSpdX, devOrig.spdX, 0.08, spdX);
       setSliderBounds(devSliderSpdY, devOrig.spdY, 0.08, spdY);
+      const flx = sim && sim.wheels && sim.wheels[0] && Number.isFinite(sim.wheels[0].latOffsetM) ? sim.wheels[0].latOffsetM : 0;
+      const frx = sim && sim.wheels && sim.wheels[1] && Number.isFinite(sim.wheels[1].latOffsetM) ? sim.wheels[1].latOffsetM : 0;
+      const rlx = sim && sim.wheels && sim.wheels[2] && Number.isFinite(sim.wheels[2].latOffsetM) ? sim.wheels[2].latOffsetM : 0;
+      const rrx = sim && sim.wheels && sim.wheels[3] && Number.isFinite(sim.wheels[3].latOffsetM) ? sim.wheels[3].latOffsetM : 0;
+      const fmtLat = (v) => (v >= 0 ? "+" : "") + v.toFixed(3) + " m";
+      if (devSliderFlx && devValFlx) { devSliderFlx.value = flx.toFixed(3); devValFlx.textContent = fmtLat(flx); }
+      if (devSliderFrx && devValFrx) { devSliderFrx.value = frx.toFixed(3); devValFrx.textContent = fmtLat(frx); }
+      if (devSliderRlx && devValRlx) { devSliderRlx.value = rlx.toFixed(3); devValRlx.textContent = fmtLat(rlx); }
+      if (devSliderRrx && devValRrx) { devSliderRrx.value = rrx.toFixed(3); devValRrx.textContent = fmtLat(rrx); }
       if (devSliderY) { devSliderY.value = y; devValY.textContent = y.toFixed(3) + " m"; }
       if (devSliderZ) { devSliderZ.value = z; devValZ.textContent = z.toFixed(3) + " m"; }
       if (devSliderT) { devSliderT.value = t; devValT.textContent = t.toFixed(3) + " m"; }
@@ -414,14 +455,27 @@
         if (sim && sim.spec && sim.spec.chassis && sim.wheels) {
           sim.spec.chassis.trackFront = v;
           sim.spec.chassis.trackRear = v;
-          const half = v * 0.5;
-          for (let i = 0; i < sim.wheels.length; i++) {
-            sim.wheels[i].mountY = (i % 2 === 0) ? half : -half;
-          }
+          applyWheelLateralPositions();
         }
         saveStudioTyres();
       });
     }
+    const wireWheelLatSlider = (slider, valEl, idx) => {
+      if (!slider) return;
+      slider.addEventListener("input", () => {
+        const v = Number(slider.value);
+        if (valEl) valEl.textContent = (v >= 0 ? "+" : "") + v.toFixed(3) + " m";
+        if (sim && sim.wheels && sim.wheels[idx]) {
+          sim.wheels[idx].latOffsetM = v;
+          applyWheelLateralPositions();
+        }
+        saveStudioTyres();
+      });
+    };
+    wireWheelLatSlider(devSliderFlx, devValFlx, 0);
+    wireWheelLatSlider(devSliderFrx, devValFrx, 1);
+    wireWheelLatSlider(devSliderRlx, devValRlx, 2);
+    wireWheelLatSlider(devSliderRrx, devValRrx, 3);
     const wireAxleY = (slider, valEl, i0, i1) => {
       if (!slider) return;
       slider.addEventListener("input", () => {
@@ -519,6 +573,10 @@
       btnDevReset.addEventListener("click", () => {
         if (!devOrig) return;
         try { localStorage.removeItem(studioStorageKey(sim && sim.spec && sim.spec.id)); } catch (_) {}
+        if (devSliderFlx) { devSliderFlx.value = "0.000"; devSliderFlx.dispatchEvent(new Event("input")); }
+        if (devSliderFrx) { devSliderFrx.value = "0.000"; devSliderFrx.dispatchEvent(new Event("input")); }
+        if (devSliderRlx) { devSliderRlx.value = "0.000"; devSliderRlx.dispatchEvent(new Event("input")); }
+        if (devSliderRrx) { devSliderRrx.value = "0.000"; devSliderRrx.dispatchEvent(new Event("input")); }
         devSliderY.value = devOrig.y; devSliderY.dispatchEvent(new Event("input"));
         devSliderZ.value = devOrig.z; devSliderZ.dispatchEvent(new Event("input"));
         devSliderT.value = devOrig.t; devSliderT.dispatchEvent(new Event("input"));
