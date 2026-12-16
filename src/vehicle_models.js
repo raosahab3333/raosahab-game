@@ -570,7 +570,7 @@
       a.ledEmit.emissiveIntensity = barActive ? 3.2 : 0.25;
     }
     // Scale wheels visually when tyre width, diameter, or spacers change
-    if (parts.corners) {
+    if (parts.corners && !parts.skipSetupWheelScale) {
       const rimIn = setup.wheelDiameterIn || 18;
       const widMm = setup.tireWidthMm || 255;
       const wallPct = setup.sidewallPct || 60;
@@ -12663,6 +12663,7 @@
     const parts = {
       bodyTiltGroup,
       corners,
+      skipSetupWheelScale: true,
       baseWheelRadius: spec.tires.rear.radiusM,
       specWidthMm: Math.round((spec.tires.rear.widthM || 0.46) * 1000),
       shellMeshes,

@@ -150,6 +150,14 @@
     const devValFrx = document.getElementById("dev-val-frx");
     const devValRlx = document.getElementById("dev-val-rlx");
     const devValRrx = document.getElementById("dev-val-rrx");
+    const devSliderFlw = document.getElementById("dev-slider-flw");
+    const devSliderFrw = document.getElementById("dev-slider-frw");
+    const devSliderRlw = document.getElementById("dev-slider-rlw");
+    const devSliderRrw = document.getElementById("dev-slider-rrw");
+    const devValFlw = document.getElementById("dev-val-flw");
+    const devValFrw = document.getElementById("dev-val-frw");
+    const devValRlw = document.getElementById("dev-val-rlw");
+    const devValRrw = document.getElementById("dev-val-rrw");
     const devSliderY = document.getElementById("dev-slider-y");
     const devSliderZ = document.getElementById("dev-slider-z");
     const devSliderT = document.getElementById("dev-slider-t");
@@ -230,8 +238,8 @@
       const rrz = getBaseZ(3, 0.786);
       const fy = parts && parts.corners && parts.corners[0] ? parts.corners[0].spinGroup.position.y : 0;
       const ry = parts && parts.corners && parts.corners[2] ? parts.corners[2].spinGroup.position.y : 0;
-      const fs = parts && parts.corners && parts.corners[0] ? parts.corners[0].spinGroup.scale.x : 1;
-      const rs = parts && parts.corners && parts.corners[2] ? parts.corners[2].spinGroup.scale.x : 1;
+      const fs = parts && parts.corners && parts.corners[0] ? parts.corners[0].spinGroup.scale.y : 1;
+      const rs = parts && parts.corners && parts.corners[2] ? parts.corners[2].spinGroup.scale.y : 1;
       const bn = getActiveNeedlesObj(parts);
       const rpmNode = bn ? (bn.rpmHolder || bn.rpmPivot) : null;
       const spdNode = bn ? (bn.speedHolder || bn.speedPivot) : null;
@@ -261,10 +269,14 @@
         frz: sim && sim.wheels && sim.wheels[1] ? -sim.wheels[1].mountX : (devOrig ? devOrig.frz : -0.7),
         rlz: sim && sim.wheels && sim.wheels[2] ? -sim.wheels[2].mountX : (devOrig ? devOrig.rlz : 0.7),
         rrz: sim && sim.wheels && sim.wheels[3] ? -sim.wheels[3].mountX : (devOrig ? devOrig.rrz : 0.7),
+        flw: sim && sim.wheels && sim.wheels[0] && Number.isFinite(sim.wheels[0].widthScale) ? sim.wheels[0].widthScale : 1,
+        frw: sim && sim.wheels && sim.wheels[1] && Number.isFinite(sim.wheels[1].widthScale) ? sim.wheels[1].widthScale : 1,
+        rlw: sim && sim.wheels && sim.wheels[2] && Number.isFinite(sim.wheels[2].widthScale) ? sim.wheels[2].widthScale : 1,
+        rrw: sim && sim.wheels && sim.wheels[3] && Number.isFinite(sim.wheels[3].widthScale) ? sim.wheels[3].widthScale : 1,
         fy: parts && parts.corners && parts.corners[0] ? parts.corners[0].spinGroup.position.y : 0,
-        fs: parts && parts.corners && parts.corners[0] ? parts.corners[0].spinGroup.scale.x : 1,
+        fs: parts && parts.corners && parts.corners[0] ? parts.corners[0].spinGroup.scale.y : 1,
         ry: parts && parts.corners && parts.corners[2] ? parts.corners[2].spinGroup.position.y : 0,
-        rs: parts && parts.corners && parts.corners[2] ? parts.corners[2].spinGroup.scale.x : 1,
+        rs: parts && parts.corners && parts.corners[2] ? parts.corners[2].spinGroup.scale.y : 1,
       };
       try { localStorage.setItem(studioStorageKey(vid), JSON.stringify(data)); } catch (_) {}
     }
@@ -305,22 +317,30 @@
           }
         }
       }
+      const wKeys = ["flw", "frw", "rlw", "rrw"];
+      if (sim && sim.wheels) {
+        for (let i = 0; i < 4; i++) {
+          if (sim.wheels[i]) {
+            sim.wheels[i].widthScale = Number.isFinite(saved[wKeys[i]]) ? saved[wKeys[i]] : 1;
+          }
+        }
+      }
       if (parts && parts.corners) {
         if (Number.isFinite(saved.fy)) {
           if (parts.corners[0]) parts.corners[0].spinGroup.position.y = saved.fy;
           if (parts.corners[1]) parts.corners[1].spinGroup.position.y = saved.fy;
         }
-        if (Number.isFinite(saved.fs)) {
-          if (parts.corners[0]) parts.corners[0].spinGroup.scale.set(saved.fs, saved.fs, saved.fs);
-          if (parts.corners[1]) parts.corners[1].spinGroup.scale.set(saved.fs, saved.fs, saved.fs);
-        }
         if (Number.isFinite(saved.ry)) {
           if (parts.corners[2]) parts.corners[2].spinGroup.position.y = saved.ry;
           if (parts.corners[3]) parts.corners[3].spinGroup.position.y = saved.ry;
         }
-        if (Number.isFinite(saved.rs)) {
-          if (parts.corners[2]) parts.corners[2].spinGroup.scale.set(saved.rs, saved.rs, saved.rs);
-          if (parts.corners[3]) parts.corners[3].spinGroup.scale.set(saved.rs, saved.rs, saved.rs);
+        const fsVal = Number.isFinite(saved.fs) ? saved.fs : (parts.corners[0] ? parts.corners[0].spinGroup.scale.y : 1);
+        const rsVal = Number.isFinite(saved.rs) ? saved.rs : (parts.corners[2] ? parts.corners[2].spinGroup.scale.y : 1);
+        for (let i = 0; i < 4; i++) {
+          if (!parts.corners[i]) continue;
+          const s = i < 2 ? fsVal : rsVal;
+          const wx = (sim && sim.wheels && sim.wheels[i] && Number.isFinite(sim.wheels[i].widthScale)) ? sim.wheels[i].widthScale : 1;
+          parts.corners[i].spinGroup.scale.set(s * wx, s, s);
         }
       }
     }
@@ -338,8 +358,8 @@
       const rrz = sim && sim.wheels && sim.wheels[3] ? -sim.wheels[3].mountX : 0.786;
       const fy = parts && parts.corners && parts.corners[0] ? parts.corners[0].spinGroup.position.y : 0;
       const ry = parts && parts.corners && parts.corners[2] ? parts.corners[2].spinGroup.position.y : 0;
-      const fs = parts && parts.corners && parts.corners[0] ? parts.corners[0].spinGroup.scale.x : 1;
-      const rs = parts && parts.corners && parts.corners[2] ? parts.corners[2].spinGroup.scale.x : 1;
+      const fs = parts && parts.corners && parts.corners[0] ? parts.corners[0].spinGroup.scale.y : 1;
+      const rs = parts && parts.corners && parts.corners[2] ? parts.corners[2].spinGroup.scale.y : 1;
       let riderY = 0;
       if (parts && parts.custom && parts.custom.getRiderHeightOffset) {
         riderY = parts.custom.getRiderHeightOffset();
@@ -362,13 +382,21 @@
       const rpmY = rpmNode ? rpmNode.position.y : 0.05150;
       const spdX = spdNode ? spdNode.position.x : 0.41450;
       const spdY = spdNode ? spdNode.position.y : 0.05200;
-      setSliderBounds(devSliderY, devOrig.y, 0.25, y);
-      setSliderBounds(devSliderZ, devOrig.z, 0.35, z);
-      setSliderBounds(devSliderT, devOrig.t, 0.35, t);
-      setSliderBounds(devSliderRpmX, devOrig.rpmX, 0.08, rpmX);
-      setSliderBounds(devSliderRpmY, devOrig.rpmY, 0.08, rpmY);
-      setSliderBounds(devSliderSpdX, devOrig.spdX, 0.08, spdX);
-      setSliderBounds(devSliderSpdY, devOrig.spdY, 0.08, spdY);
+      setSliderBounds(devSliderY, devOrig.y, 0.65, y);
+      setSliderBounds(devSliderZ, devOrig.z, 0.80, z);
+      setSliderBounds(devSliderT, devOrig.t, 0.70, t);
+      setSliderBounds(devSliderRpmX, devOrig.rpmX, 0.25, rpmX);
+      setSliderBounds(devSliderRpmY, devOrig.rpmY, 0.25, rpmY);
+      setSliderBounds(devSliderSpdX, devOrig.spdX, 0.25, spdX);
+      setSliderBounds(devSliderSpdY, devOrig.spdY, 0.25, spdY);
+      const flw = sim && sim.wheels && sim.wheels[0] && Number.isFinite(sim.wheels[0].widthScale) ? sim.wheels[0].widthScale : 1;
+      const frw = sim && sim.wheels && sim.wheels[1] && Number.isFinite(sim.wheels[1].widthScale) ? sim.wheels[1].widthScale : 1;
+      const rlw = sim && sim.wheels && sim.wheels[2] && Number.isFinite(sim.wheels[2].widthScale) ? sim.wheels[2].widthScale : 1;
+      const rrw = sim && sim.wheels && sim.wheels[3] && Number.isFinite(sim.wheels[3].widthScale) ? sim.wheels[3].widthScale : 1;
+      if (devSliderFlw && devValFlw) { devSliderFlw.value = flw.toFixed(3); devValFlw.textContent = flw.toFixed(3) + "x"; }
+      if (devSliderFrw && devValFrw) { devSliderFrw.value = frw.toFixed(3); devValFrw.textContent = frw.toFixed(3) + "x"; }
+      if (devSliderRlw && devValRlw) { devSliderRlw.value = rlw.toFixed(3); devValRlw.textContent = rlw.toFixed(3) + "x"; }
+      if (devSliderRrw && devValRrw) { devSliderRrw.value = rrw.toFixed(3); devValRrw.textContent = rrw.toFixed(3) + "x"; }
       const flx = sim && sim.wheels && sim.wheels[0] && Number.isFinite(sim.wheels[0].latOffsetM) ? sim.wheels[0].latOffsetM : 0;
       const frx = sim && sim.wheels && sim.wheels[1] && Number.isFinite(sim.wheels[1].latOffsetM) ? sim.wheels[1].latOffsetM : 0;
       const rlx = sim && sim.wheels && sim.wheels[2] && Number.isFinite(sim.wheels[2].latOffsetM) ? sim.wheels[2].latOffsetM : 0;
@@ -476,6 +504,27 @@
     wireWheelLatSlider(devSliderFrx, devValFrx, 1);
     wireWheelLatSlider(devSliderRlx, devValRlx, 2);
     wireWheelLatSlider(devSliderRrx, devValRrx, 3);
+    const wireWheelWidthSlider = (slider, valEl, idx) => {
+      if (!slider) return;
+      slider.addEventListener("input", () => {
+        const v = Number(slider.value);
+        if (valEl) valEl.textContent = v.toFixed(3) + "x";
+        if (sim && sim.wheels && sim.wheels[idx]) {
+          sim.wheels[idx].widthScale = v;
+        }
+        const parts = renderer.getCarParts && renderer.getCarParts();
+        if (parts && parts.corners && parts.corners[idx]) {
+          const sg = parts.corners[idx].spinGroup;
+          const s = sg.scale.y || 1;
+          sg.scale.set(s * v, s, s);
+        }
+        saveStudioTyres();
+      });
+    };
+    wireWheelWidthSlider(devSliderFlw, devValFlw, 0);
+    wireWheelWidthSlider(devSliderFrw, devValFrw, 1);
+    wireWheelWidthSlider(devSliderRlw, devValRlw, 2);
+    wireWheelWidthSlider(devSliderRrw, devValRrw, 3);
     const wireAxleY = (slider, valEl, i0, i1) => {
       if (!slider) return;
       slider.addEventListener("input", () => {
@@ -496,8 +545,12 @@
         if (valEl) valEl.textContent = v.toFixed(3) + "x";
         const parts = renderer.getCarParts && renderer.getCarParts();
         if (parts && parts.corners) {
-          if (parts.corners[i0]) parts.corners[i0].spinGroup.scale.set(v, v, v);
-          if (parts.corners[i1]) parts.corners[i1].spinGroup.scale.set(v, v, v);
+          for (const idx of [i0, i1]) {
+            if (parts.corners[idx]) {
+              const wx = (sim && sim.wheels && sim.wheels[idx] && Number.isFinite(sim.wheels[idx].widthScale)) ? sim.wheels[idx].widthScale : 1;
+              parts.corners[idx].spinGroup.scale.set(v * wx, v, v);
+            }
+          }
         }
         saveStudioTyres();
       });
@@ -577,6 +630,10 @@
         if (devSliderFrx) { devSliderFrx.value = "0.000"; devSliderFrx.dispatchEvent(new Event("input")); }
         if (devSliderRlx) { devSliderRlx.value = "0.000"; devSliderRlx.dispatchEvent(new Event("input")); }
         if (devSliderRrx) { devSliderRrx.value = "0.000"; devSliderRrx.dispatchEvent(new Event("input")); }
+        if (devSliderFlw) { devSliderFlw.value = "1.000"; devSliderFlw.dispatchEvent(new Event("input")); }
+        if (devSliderFrw) { devSliderFrw.value = "1.000"; devSliderFrw.dispatchEvent(new Event("input")); }
+        if (devSliderRlw) { devSliderRlw.value = "1.000"; devSliderRlw.dispatchEvent(new Event("input")); }
+        if (devSliderRrw) { devSliderRrw.value = "1.000"; devSliderRrw.dispatchEvent(new Event("input")); }
         devSliderY.value = devOrig.y; devSliderY.dispatchEvent(new Event("input"));
         devSliderZ.value = devOrig.z; devSliderZ.dispatchEvent(new Event("input"));
         devSliderT.value = devOrig.t; devSliderT.dispatchEvent(new Event("input"));
