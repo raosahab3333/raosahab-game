@@ -3647,8 +3647,8 @@
       unsprungMassRearKg: 140,
       inertia: { x: 1100, y: 3400, z: 3600 },
       wheelbase: 2.250,
-      trackFront: 1.866,
-      trackRear: 2.264,
+      trackFront: 1.867,
+      trackRear: 2.265,
       frontWeightBias: 0.38,
       cgHeight: 0.72,
     },
@@ -3766,7 +3766,7 @@
     tires: {
       compound: "all_terrain",
       front: { radiusM: 0.780, widthM: 0.568, verticalStiffnessNPerM: 280000, verticalDamping: 700, coldPsi: 28, inertiaKgM2: 4.2 },
-      rear:  { radiusM: 1.204, widthM: 1.156, verticalStiffnessNPerM: 340000, verticalDamping: 850, coldPsi: 18, inertiaKgM2: 14.5 },
+      rear:  { radiusM: 0.994, widthM: 0.673, verticalStiffnessNPerM: 340000, verticalDamping: 850, coldPsi: 18, inertiaKgM2: 12.2 },
     },
     electronics: { absSupported: false, tcsSupported: false, absMode: "off", tcsLevel: 0, escMode: "off" },
     cameraConfig: {

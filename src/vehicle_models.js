@@ -12602,7 +12602,7 @@
     const len = spec.style.length;
 
     const bodyTiltGroup = new THREE.Group();
-    bodyTiltGroup.position.set(0, 0.744, -0.460);
+    bodyTiltGroup.position.set(0, 0.790, -0.460);
     carRoot.add(bodyTiltGroup);
 
     const corners = [0, 1, 2, 3].map(() => ({
@@ -12936,10 +12936,10 @@
 
           // Shared cached geometries (built once per vehicle load: 1 rear tyre, 1 front tyre)
           const buildRearTyreGeo = () => {
-            const R = spec.tires.rear.radiusM;      // 1.204 m
-            const rBase = R - 0.047;               // 1.157 m tread base
-            const rRim = 0.629;                    // 28-inch rim bead (1.115x)
-            const hw = spec.tires.rear.widthM * 0.5; // 0.578 m
+            const R = spec.tires.rear.radiusM;      // 0.994 m
+            const rBase = R - 0.039;               // 0.955 m tread base
+            const rRim = 0.519;                    // 28-inch rim bead (0.920x)
+            const hw = spec.tires.rear.widthM * 0.5; // 0.336 m
             // Carcass profile (Lathe revolved around Y, then rotated to X-axis)
             const prof = [
               new THREE.Vector2(rRim - 0.01, -hw * 0.78),
@@ -13040,8 +13040,8 @@
 
           const buildRimGroup = (isRear, sideSign) => {
             const grp = new THREE.Group();
-            const rRim = isRear ? 0.641 : 0.417;
-            const hw = isRear ? 0.445 : 0.217;
+            const rRim = isRear ? 0.529 : 0.417;
+            const hw = isRear ? 0.259 : 0.217;
             // Deep-dish agricultural rim barrel + outer dish
             const dishDir = sideSign; // +1 on right (+X), -1 on left (-X)
             const rimProf = [
@@ -13098,7 +13098,7 @@
             wheelGrp.add(buildRimGroup(isRear, sideSign));
             const c = parts.corners[i];
             if (c && c.spinGroup) {
-              c.spinGroup.position.y = isRear ? -0.014 : -0.016;
+              c.spinGroup.position.y = isRear ? -0.074 : -0.016;
               c.spinGroup.add(wheelGrp);
             }
           }
