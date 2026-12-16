@@ -12602,7 +12602,7 @@
     const len = spec.style.length;
 
     const bodyTiltGroup = new THREE.Group();
-    bodyTiltGroup.position.set(0, 0.676, -0.460);
+    bodyTiltGroup.position.set(0, 0.744, -0.460);
     carRoot.add(bodyTiltGroup);
 
     const corners = [0, 1, 2, 3].map(() => ({
@@ -12936,10 +12936,10 @@
 
           // Shared cached geometries (built once per vehicle load: 1 rear tyre, 1 front tyre)
           const buildRearTyreGeo = () => {
-            const R = spec.tires.rear.radiusM;      // 1.080 m
-            const rBase = R - 0.042;               // 1.038 m tread base
-            const rRim = 0.564;                    // 28-inch rim bead (1.095x)
-            const hw = spec.tires.rear.widthM * 0.5; // 0.288 m
+            const R = spec.tires.rear.radiusM;      // 1.204 m
+            const rBase = R - 0.047;               // 1.157 m tread base
+            const rRim = 0.629;                    // 28-inch rim bead (1.115x)
+            const hw = spec.tires.rear.widthM * 0.5; // 0.578 m
             // Carcass profile (Lathe revolved around Y, then rotated to X-axis)
             const prof = [
               new THREE.Vector2(rRim - 0.01, -hw * 0.78),
@@ -12993,10 +12993,10 @@
           };
 
           const buildFrontTyreGeo = () => {
-            const R = spec.tires.front.radiusM;      // 0.800 m
-            const rBase = R - 0.030;                 // 0.770 m
-            const rRim = 0.421;                      // 16-inch proportional rim bead (1.19x)
-            const hw = spec.tires.front.widthM * 0.5; // 0.214 m
+            const R = spec.tires.front.radiusM;      // 0.780 m
+            const rBase = R - 0.029;                 // 0.751 m
+            const rRim = 0.410;                      // 16-inch proportional rim bead (0.975x)
+            const hw = spec.tires.front.widthM * 0.5; // 0.284 m
             // 3-rib agricultural steering tyre profile
             const prof = [
               new THREE.Vector2(rRim - 0.008, -hw * 0.78),
@@ -13040,8 +13040,8 @@
 
           const buildRimGroup = (isRear, sideSign) => {
             const grp = new THREE.Group();
-            const rRim = isRear ? 0.575 : 0.428;
-            const hw = isRear ? 0.222 : 0.164;
+            const rRim = isRear ? 0.641 : 0.417;
+            const hw = isRear ? 0.445 : 0.217;
             // Deep-dish agricultural rim barrel + outer dish
             const dishDir = sideSign; // +1 on right (+X), -1 on left (-X)
             const rimProf = [
@@ -13098,7 +13098,7 @@
             wheelGrp.add(buildRimGroup(isRear, sideSign));
             const c = parts.corners[i];
             if (c && c.spinGroup) {
-              c.spinGroup.position.y = isRear ? -0.014 : 0.058;
+              c.spinGroup.position.y = isRear ? -0.014 : -0.016;
               c.spinGroup.add(wheelGrp);
             }
           }
