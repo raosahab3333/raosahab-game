@@ -1,5 +1,5 @@
 // BharatDrive / Bharat Simulator — Service Worker (Atomic versioned precache + safe auto-update)
-const APP_VERSION = "351";
+const APP_VERSION = "352";
 const CACHE = `bharatdrive-v${APP_VERSION}`;
 const PRESERVE_CACHES = new Set([CACHE, "bharatdrive-glb-v2"]);
 
@@ -19,6 +19,7 @@ const PRECACHE = [
   `./src/asset_config.js?v=${APP_VERSION}`,
   `./src/math.js?v=${APP_VERSION}`,
   `./src/vehicles.js?v=${APP_VERSION}`,
+  `./src/calibration.js?v=${APP_VERSION}`,
   `./src/track.js?v=${APP_VERSION}`,
   `./src/toll.js?v=${APP_VERSION}`,
   `./src/tire.js?v=${APP_VERSION}`,

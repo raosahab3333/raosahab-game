@@ -186,7 +186,9 @@
     const devValSpdY = document.getElementById("dev-val-spd-y");
     const btnDevCopy = document.getElementById("btn-dev-copy");
     const btnDevImport = document.getElementById("btn-dev-import");
+    const btnDevRestore = document.getElementById("btn-dev-restore");
     const btnDevReset = document.getElementById("btn-dev-reset");
+    const devCalibStatus = document.getElementById("dev-calib-status");
     let devOrig = null;
 
     function getActiveNeedlesObj(parts) {
@@ -220,6 +222,61 @@
       return "bharatdrive_studio_tyres_v1_" + (vid || "default");
     }
 
+    function getCalibConfig(vid) {
+      return (ApexSim.CALIBRATIONS && vid && ApexSim.CALIBRATIONS[vid]) ? ApexSim.CALIBRATIONS[vid] : null;
+    }
+
+    function getCalibVersion(vid) {
+      const cfg = getCalibConfig(vid);
+      return cfg && Number.isFinite(cfg.calibrationVersion) ? cfg.calibrationVersion : 1;
+    }
+
+    function updateCalibrationStatus() {
+      const vid = sim && sim.spec && sim.spec.id;
+      const ver = getCalibVersion(vid);
+      const reg = getStudioControlsRegistry();
+      const total = reg.length;
+      let saved = null;
+      try {
+        const raw = localStorage.getItem(studioStorageKey(vid));
+        if (raw) saved = JSON.parse(raw);
+      } catch (_) {}
+      const cfg = getCalibConfig(vid);
+      const ref = (saved && saved.calibrationVersion === ver && saved.settings)
+        ? saved.settings
+        : (cfg && cfg.settings ? cfg.settings : null);
+      let applied = 0;
+      const diffs = [];
+      for (const item of reg) {
+        if (Number.isFinite(item.value)) applied++;
+        if (ref && Number.isFinite(ref[item.key]) && Math.abs(item.value - ref[item.key]) > 0.0005) {
+          diffs.push(item.key);
+        }
+      }
+      const matched = diffs.length === 0;
+      const status = {
+        vehicleId: vid || "unknown",
+        calibrationVersion: ver,
+        applied,
+        total,
+        matched,
+        diffs,
+        source: (saved && saved.calibrationVersion === ver) ? "saved" : (cfg ? "authoritative" : "default"),
+      };
+      if (devCalibStatus) {
+        if (matched) {
+          devCalibStatus.style.color = "#4ade80";
+          devCalibStatus.style.borderColor = "rgba(74,222,128,0.35)";
+          devCalibStatus.textContent = `v${ver} • ${applied}/${total} applied • MATCHED (${status.source})`;
+        } else {
+          devCalibStatus.style.color = "#fbbf24";
+          devCalibStatus.style.borderColor = "rgba(251,191,36,0.45)";
+          devCalibStatus.textContent = `v${ver} • ${applied}/${total} applied • DIFF (${diffs.slice(0, 4).join(", ")}${diffs.length > 4 ? "..." : ""})`;
+        }
+      }
+      return status;
+    }
+
     function captureDevOrig() {
       const vid = sim && sim.spec && sim.spec.id;
       if (devOrig && devOrig.id === vid) return;
@@ -228,6 +285,7 @@
       const y = btg ? btg.position.y : 0.405;
       const z = btg ? btg.position.z : 0.0;
       const t = sim && sim.spec && sim.spec.chassis ? sim.spec.chassis.trackFront : 1.50;
+      const tRear = sim && sim.spec && sim.spec.chassis ? sim.spec.chassis.trackRear : t;
       const getBaseZ = (idx, fb) => {
         const w = sim && sim.wheels && sim.wheels[idx];
         if (!w) return fb;
@@ -250,7 +308,7 @@
       const spdX = spdNode ? spdNode.position.x : 0.41450;
       const spdY = spdNode ? spdNode.position.y : 0.05200;
       const spdZ = spdNode ? spdNode.position.z : -0.59752;
-      devOrig = { id: vid, y, z, t, flz, frz, rlz, rrz, fy, fs, ry, rs, rpmX, rpmY, rpmZ, spdX, spdY, spdZ };
+      devOrig = { id: vid, y, z, t, tRear, flz, frz, rlz, rrz, fy, fs, ry, rs, rpmX, rpmY, rpmZ, spdX, spdY, spdZ };
     }
 
     function saveStudioTyres() {
@@ -258,10 +316,17 @@
       if (!vid) return;
       const parts = renderer.getCarParts ? renderer.getCarParts() : null;
       const btg = parts && parts.bodyTiltGroup;
+      const reg = getStudioControlsRegistry();
+      const settings = {};
+      for (const item of reg) settings[item.key] = item.value;
       const data = {
+        vehicleId: vid,
+        calibrationVersion: getCalibVersion(vid),
+        settings,
         y: btg ? btg.position.y : (devOrig ? devOrig.y : 0),
         z: btg ? btg.position.z : (devOrig ? devOrig.z : 0),
         t: sim && sim.spec && sim.spec.chassis ? sim.spec.chassis.trackFront : (devOrig ? devOrig.t : 1.5),
+        tRear: sim && sim.spec && sim.spec.chassis ? sim.spec.chassis.trackRear : (devOrig ? devOrig.tRear : 1.5),
         flx: sim && sim.wheels && sim.wheels[0] && Number.isFinite(sim.wheels[0].latOffsetM) ? sim.wheels[0].latOffsetM : 0,
         frx: sim && sim.wheels && sim.wheels[1] && Number.isFinite(sim.wheels[1].latOffsetM) ? sim.wheels[1].latOffsetM : 0,
         rlx: sim && sim.wheels && sim.wheels[2] && Number.isFinite(sim.wheels[2].latOffsetM) ? sim.wheels[2].latOffsetM : 0,
@@ -280,41 +345,61 @@
         rs: parts && parts.corners && parts.corners[2] ? parts.corners[2].spinGroup.scale.y : 1,
       };
       try { localStorage.setItem(studioStorageKey(vid), JSON.stringify(data)); } catch (_) {}
+      updateCalibrationStatus();
     }
 
     function applySavedStudioTyres() {
       captureDevOrig();
       const vid = sim && sim.spec && sim.spec.id;
       if (!vid) return;
+      const curVer = getCalibVersion(vid);
       let saved = null;
       try {
         const raw = localStorage.getItem(studioStorageKey(vid));
         if (raw) saved = JSON.parse(raw);
       } catch (_) {}
-      if (!saved || typeof saved !== "object") return;
+      // Prevent stale pre-update localStorage overrides from double-applying on top of new defaults
+      if (saved && saved.calibrationVersion !== curVer) {
+        try { localStorage.removeItem(studioStorageKey(vid)); } catch (_) {}
+        saved = null;
+      }
+      const cfg = getCalibConfig(vid);
+      if (!saved && cfg && cfg.settings) {
+        // Apply authoritative calibration cleanly
+        importStudioValues(JSON.stringify({ vehicleId: vid, calibrationVersion: curVer, settings: cfg.settings }), { skipSave: true });
+        updateCalibrationStatus();
+        return;
+      }
+      if (!saved || typeof saved !== "object") {
+        updateCalibrationStatus();
+        return;
+      }
+      const src = saved.settings && typeof saved.settings === "object" ? { ...saved, ...saved.settings } : saved;
       const parts = renderer.getCarParts ? renderer.getCarParts() : null;
       if (parts && parts.bodyTiltGroup) {
-        if (Number.isFinite(saved.y)) parts.bodyTiltGroup.position.y = saved.y;
-        if (Number.isFinite(saved.z)) parts.bodyTiltGroup.position.z = saved.z;
+        if (Number.isFinite(src.y)) parts.bodyTiltGroup.position.y = src.y;
+        if (Number.isFinite(src.z)) parts.bodyTiltGroup.position.z = src.z;
       }
       const xKeys = ["flx", "frx", "rlx", "rrx"];
       if (sim && sim.wheels) {
         for (let i = 0; i < 4; i++) {
           if (sim.wheels[i]) {
-            sim.wheels[i].latOffsetM = Number.isFinite(saved[xKeys[i]]) ? saved[xKeys[i]] : 0;
+            sim.wheels[i].latOffsetM = Number.isFinite(src[xKeys[i]]) ? src[xKeys[i]] : 0;
           }
         }
       }
-      if (Number.isFinite(saved.t) && sim && sim.spec && sim.spec.chassis && sim.wheels) {
-        sim.spec.chassis.trackFront = saved.t;
-        sim.spec.chassis.trackRear = saved.t;
+      if (Number.isFinite(src.t) && sim && sim.spec && sim.spec.chassis && sim.wheels) {
+        sim.spec.chassis.trackFront = src.t;
+        sim.spec.chassis.trackRear = Number.isFinite(saved.tRear)
+          ? saved.tRear
+          : ((devOrig ? devOrig.tRear : src.t) + (src.t - (devOrig ? devOrig.t : src.t)));
       }
       applyWheelLateralPositions();
       const zKeys = ["flz", "frz", "rlz", "rrz"];
       if (sim && sim.wheels) {
         for (let i = 0; i < 4; i++) {
-          if (sim.wheels[i] && Number.isFinite(saved[zKeys[i]])) {
-            sim.wheels[i].mountX = -saved[zKeys[i]];
+          if (sim.wheels[i] && Number.isFinite(src[zKeys[i]])) {
+            sim.wheels[i].mountX = -src[zKeys[i]];
           }
         }
       }
@@ -322,21 +407,21 @@
       if (sim && sim.wheels) {
         for (let i = 0; i < 4; i++) {
           if (sim.wheels[i]) {
-            sim.wheels[i].widthScale = Number.isFinite(saved[wKeys[i]]) ? saved[wKeys[i]] : 1;
+            sim.wheels[i].widthScale = Number.isFinite(src[wKeys[i]]) ? src[wKeys[i]] : 1;
           }
         }
       }
       if (parts && parts.corners) {
-        if (Number.isFinite(saved.fy)) {
-          if (parts.corners[0]) parts.corners[0].spinGroup.position.y = saved.fy;
-          if (parts.corners[1]) parts.corners[1].spinGroup.position.y = saved.fy;
+        if (Number.isFinite(src.fy)) {
+          if (parts.corners[0]) parts.corners[0].spinGroup.position.y = src.fy;
+          if (parts.corners[1]) parts.corners[1].spinGroup.position.y = src.fy;
         }
-        if (Number.isFinite(saved.ry)) {
-          if (parts.corners[2]) parts.corners[2].spinGroup.position.y = saved.ry;
-          if (parts.corners[3]) parts.corners[3].spinGroup.position.y = saved.ry;
+        if (Number.isFinite(src.ry)) {
+          if (parts.corners[2]) parts.corners[2].spinGroup.position.y = src.ry;
+          if (parts.corners[3]) parts.corners[3].spinGroup.position.y = src.ry;
         }
-        const fsVal = Number.isFinite(saved.fs) ? saved.fs : (parts.corners[0] ? parts.corners[0].spinGroup.scale.y : 1);
-        const rsVal = Number.isFinite(saved.rs) ? saved.rs : (parts.corners[2] ? parts.corners[2].spinGroup.scale.y : 1);
+        const fsVal = Number.isFinite(src.fs) ? src.fs : (parts.corners[0] ? parts.corners[0].spinGroup.scale.y : 1);
+        const rsVal = Number.isFinite(src.rs) ? src.rs : (parts.corners[2] ? parts.corners[2].spinGroup.scale.y : 1);
         for (let i = 0; i < 4; i++) {
           if (!parts.corners[i]) continue;
           const s = i < 2 ? fsVal : rsVal;
@@ -344,6 +429,7 @@
           parts.corners[i].spinGroup.scale.set(s * wx, s, s);
         }
       }
+      updateCalibrationStatus();
     }
 
     function syncDevSliders() {
@@ -353,6 +439,7 @@
       const y = btg ? btg.position.y : 0.405;
       const z = btg ? btg.position.z : 0.0;
       const t = sim && sim.spec && sim.spec.chassis ? sim.spec.chassis.trackFront : 1.50;
+      const tRear = sim && sim.spec && sim.spec.chassis ? sim.spec.chassis.trackRear : t;
       const flz = sim && sim.wheels && sim.wheels[0] ? -sim.wheels[0].mountX : -0.697;
       const frz = sim && sim.wheels && sim.wheels[1] ? -sim.wheels[1].mountX : -0.697;
       const rlz = sim && sim.wheels && sim.wheels[2] ? -sim.wheels[2].mountX : 0.786;
@@ -483,7 +570,7 @@
         devValT.textContent = v.toFixed(3) + " m";
         if (sim && sim.spec && sim.spec.chassis && sim.wheels) {
           sim.spec.chassis.trackFront = v;
-          sim.spec.chassis.trackRear = v;
+          sim.spec.chassis.trackRear = (devOrig ? devOrig.tRear : v) + (v - (devOrig ? devOrig.t : v));
           applyWheelLateralPositions();
         }
         saveStudioTyres();
@@ -641,6 +728,9 @@
       const fmtSigned = (v, d = 3) => (v >= 0 ? "+" : "") + v.toFixed(d);
       const riderTxt = (sim && sim.spec && sim.spec.isMotorcycle && Number.isFinite(map["rider-y"]))
         ? ` | RiderY=${n("rider-y").toFixed(3)}` : "";
+      const vid = (sim && sim.spec && sim.spec.id) || "unknown";
+      const ver = getCalibVersion(vid);
+      const payload = { vehicleId: vid, calibrationVersion: ver, settings: map };
       const summary = [
         `Y=${n("y").toFixed(3)}, Z=${n("z").toFixed(3)}, Track=${n("t").toFixed(3)}`,
         `InOut=(FL:${fmtSigned(n("flx"))}, FR:${fmtSigned(n("frx"))}, RL:${fmtSigned(n("rlx"))}, RR:${fmtSigned(n("rrx"))})`,
@@ -649,24 +739,26 @@
         `Rear=(Y:${n("ry").toFixed(3)}, S:${n("rs", 1).toFixed(3)})${riderTxt}`,
         `RPM=(${n("rpm-x").toFixed(5)}, ${n("rpm-y").toFixed(5)}, ${rZ.toFixed(5)})`,
         `SPD=(${n("spd-x").toFixed(5)}, ${n("spd-y").toFixed(5)}, ${sZ.toFixed(5)})`,
-        `STUDIO_JSON=${JSON.stringify(map)}`,
+        `STUDIO_JSON=${JSON.stringify(payload)}`,
       ].join(" | ");
       return summary;
     }
 
-    function importStudioValues(rawText) {
+    function importStudioValues(rawText, opts) {
       if (!rawText || typeof rawText !== "string") return { applied: 0, keys: [] };
       const reg = getStudioControlsRegistry();
       const byKey = new Map(reg.map((item) => [item.key, item]));
       const values = {};
+      const skipSave = !!(opts && opts.skipSave);
 
-      // 1. Prefer exact STUDIO_JSON payload if present (automatically supports all registered & future sliders)
-      const jsonMatch = rawText.match(/STUDIO_JSON\s*=\s*(\{[\s\S]*\})/);
+      // 1. Prefer exact STUDIO_JSON (or raw JSON) payload if present
+      const jsonMatch = rawText.match(/STUDIO_JSON\s*=\s*(\{[\s\S]*\})/) || (rawText.trim().startsWith("{") ? [null, rawText.trim()] : null);
       if (jsonMatch) {
         try {
           const parsed = JSON.parse(jsonMatch[1]);
-          if (parsed && typeof parsed === "object") {
-            for (const [k, v] of Object.entries(parsed)) {
+          const srcObj = (parsed && parsed.settings && typeof parsed.settings === "object") ? parsed.settings : parsed;
+          if (srcObj && typeof srcObj === "object") {
+            for (const [k, v] of Object.entries(srcObj)) {
               if (Number.isFinite(Number(v))) values[k] = Number(v);
             }
           }
@@ -721,7 +813,22 @@
         el.dispatchEvent(new Event("input"));
         appliedKeys.push(k);
       }
+      if (skipSave) {
+        const vid = sim && sim.spec && sim.spec.id;
+        try { localStorage.removeItem(studioStorageKey(vid)); } catch (_) {}
+      }
+      updateCalibrationStatus();
       return { applied: appliedKeys.length, keys: appliedKeys };
+    }
+
+    if (btnDevRestore) {
+      btnDevRestore.addEventListener("click", () => {
+        applySavedStudioTyres();
+        syncDevSliders();
+        updateCalibrationStatus();
+        btnDevRestore.textContent = "RESTORED!";
+        setTimeout(() => { btnDevRestore.textContent = "RESTORE SAVED"; }, 1200);
+      });
     }
 
     if (btnDevCopy) {
@@ -1824,6 +1931,7 @@
       getKeybinds: () => ({ ...keybinds }),
       exportStudioValues,
       importStudioValues,
+      getCalibrationStatus: updateCalibrationStatus,
       selectVehicle,
       setZone: (zid) => {
         currentZoneId = zid;

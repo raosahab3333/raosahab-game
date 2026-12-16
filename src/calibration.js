@@ -1,0 +1,39 @@
+(function (global) {
+  "use strict";
+
+  const ApexSim = (global.ApexSim = global.ApexSim || {});
+
+  /**
+   * Authoritative per-vehicle Developer Studio calibration configurations.
+   * One central source of truth: loaded before main.js and applied deterministically.
+   * Bump calibrationVersion whenever built-in defaults change so stale browser
+   * localStorage overrides from older versions never double-apply.
+   */
+  ApexSim.CALIBRATIONS = {
+    swaraj_855: {
+      vehicleId: "swaraj_855",
+      calibrationVersion: 352,
+      settings: {
+        flx: 0.0,
+        frx: 0.0,
+        rlx: 0.0,
+        rrx: 0.0,
+        flw: 1.0,
+        frw: 1.0,
+        rlw: 1.0,
+        rrw: 1.0,
+        y: 0.790,
+        z: -0.460,
+        t: 1.867,
+        fy: -0.016,
+        fs: 1.0,
+        ry: 0.112,
+        rs: 1.0,
+        "rpm-x": 0.2395,
+        "rpm-y": 0.0515,
+        "spd-x": 0.4145,
+        "spd-y": 0.0520,
+      },
+    },
+  };
+})(window);
