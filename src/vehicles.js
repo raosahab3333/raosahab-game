@@ -3765,8 +3765,8 @@
     },
     tires: {
       compound: "all_terrain",
-      front: { radiusM: 0.672, widthM: 0.360, verticalStiffnessNPerM: 280000, verticalDamping: 700, coldPsi: 28, inertiaKgM2: 3.4 },
-      rear:  { radiusM: 0.986, widthM: 0.526, verticalStiffnessNPerM: 340000, verticalDamping: 850, coldPsi: 18, inertiaKgM2: 11.5 },
+      front: { radiusM: 0.800, widthM: 0.428, verticalStiffnessNPerM: 280000, verticalDamping: 700, coldPsi: 28, inertiaKgM2: 4.0 },
+      rear:  { radiusM: 1.080, widthM: 0.576, verticalStiffnessNPerM: 340000, verticalDamping: 850, coldPsi: 18, inertiaKgM2: 12.8 },
     },
     electronics: { absSupported: false, tcsSupported: false, absMode: "off", tcsLevel: 0, escMode: "off" },
     cameraConfig: {
