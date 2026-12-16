@@ -185,6 +185,7 @@
     const devValSpdX = document.getElementById("dev-val-spd-x");
     const devValSpdY = document.getElementById("dev-val-spd-y");
     const btnDevCopy = document.getElementById("btn-dev-copy");
+    const btnDevImport = document.getElementById("btn-dev-import");
     const btnDevReset = document.getElementById("btn-dev-reset");
     let devOrig = null;
 
@@ -607,19 +608,145 @@
     wireNeedleSlider(devSliderRpmY, devValRpmY, "rpmHolder", "rpmPivot", "y");
     wireNeedleSlider(devSliderSpdX, devValSpdX, "speedHolder", "speedPivot", "x");
     wireNeedleSlider(devSliderSpdY, devValSpdY, "speedHolder", "speedPivot", "y");
+    function getStudioControlsRegistry() {
+      if (!devPanel) return [];
+      const inputs = devPanel.querySelectorAll("input[type='range'], input[type='number'], select");
+      const list = [];
+      for (const el of inputs) {
+        if (!el.id) continue;
+        const key = el.id.replace(/^dev-slider-/, "");
+        const num = Number(el.value);
+        list.push({
+          id: el.id,
+          key,
+          el,
+          value: Number.isFinite(num) ? num : el.value,
+          raw: el.value,
+        });
+      }
+      return list;
+    }
+
+    function exportStudioValues() {
+      const reg = getStudioControlsRegistry();
+      const map = {};
+      for (const item of reg) map[item.key] = item.value;
+      const parts = renderer.getCarParts && renderer.getCarParts();
+      const bn = getActiveNeedlesObj(parts);
+      const rpmNode = bn ? (bn.rpmHolder || bn.rpmPivot) : null;
+      const spdNode = bn ? (bn.speedHolder || bn.speedPivot) : null;
+      const rZ = rpmNode ? rpmNode.position.z : -0.59857;
+      const sZ = spdNode ? spdNode.position.z : -0.59838;
+      const n = (k, fb = 0) => (Number.isFinite(map[k]) ? map[k] : fb);
+      const fmtSigned = (v, d = 3) => (v >= 0 ? "+" : "") + v.toFixed(d);
+      const riderTxt = (sim && sim.spec && sim.spec.isMotorcycle && Number.isFinite(map["rider-y"]))
+        ? ` | RiderY=${n("rider-y").toFixed(3)}` : "";
+      const summary = [
+        `Y=${n("y").toFixed(3)}, Z=${n("z").toFixed(3)}, Track=${n("t").toFixed(3)}`,
+        `InOut=(FL:${fmtSigned(n("flx"))}, FR:${fmtSigned(n("frx"))}, RL:${fmtSigned(n("rlx"))}, RR:${fmtSigned(n("rrx"))})`,
+        `Width=(FL:${n("flw", 1).toFixed(3)}, FR:${n("frw", 1).toFixed(3)}, RL:${n("rlw", 1).toFixed(3)}, RR:${n("rrw", 1).toFixed(3)})`,
+        `Front=(Y:${n("fy").toFixed(3)}, S:${n("fs", 1).toFixed(3)})`,
+        `Rear=(Y:${n("ry").toFixed(3)}, S:${n("rs", 1).toFixed(3)})${riderTxt}`,
+        `RPM=(${n("rpm-x").toFixed(5)}, ${n("rpm-y").toFixed(5)}, ${rZ.toFixed(5)})`,
+        `SPD=(${n("spd-x").toFixed(5)}, ${n("spd-y").toFixed(5)}, ${sZ.toFixed(5)})`,
+        `STUDIO_JSON=${JSON.stringify(map)}`,
+      ].join(" | ");
+      return summary;
+    }
+
+    function importStudioValues(rawText) {
+      if (!rawText || typeof rawText !== "string") return { applied: 0, keys: [] };
+      const reg = getStudioControlsRegistry();
+      const byKey = new Map(reg.map((item) => [item.key, item]));
+      const values = {};
+
+      // 1. Prefer exact STUDIO_JSON payload if present (automatically supports all registered & future sliders)
+      const jsonMatch = rawText.match(/STUDIO_JSON\s*=\s*(\{[\s\S]*\})/);
+      if (jsonMatch) {
+        try {
+          const parsed = JSON.parse(jsonMatch[1]);
+          if (parsed && typeof parsed === "object") {
+            for (const [k, v] of Object.entries(parsed)) {
+              if (Number.isFinite(Number(v))) values[k] = Number(v);
+            }
+          }
+        } catch (_) {}
+      } else {
+        // 2. Backward-compatible fallback parser for legacy text format
+        const grab = (re) => {
+          const m = rawText.match(re);
+          return m ? Number(m[1]) : NaN;
+        };
+        const mapNums = {
+          y: grab(/\bY\s*=\s*(-?\d+(?:\.\d+)?)/),
+          z: grab(/\bZ\s*=\s*(-?\d+(?:\.\d+)?)/),
+          t: grab(/\bTrack\s*=\s*(-?\d+(?:\.\d+)?)/),
+          "rider-y": grab(/\bRiderY\s*=\s*(-?\d+(?:\.\d+)?)/),
+        };
+        const ioM = rawText.match(/InOut\s*=\s*\(([^)]+)\)/);
+        if (ioM) {
+          for (const [k, lbl] of [["flx", "FL"], ["frx", "FR"], ["rlx", "RL"], ["rrx", "RR"]]) {
+            const m = ioM[1].match(new RegExp(lbl + "\\s*:\\s*([+-]?\\d+(?:\\.\\d+)?)"));
+            if (m) mapNums[k] = Number(m[1]);
+          }
+        }
+        const wM = rawText.match(/Width\s*=\s*\(([^)]+)\)/);
+        if (wM) {
+          for (const [k, lbl] of [["flw", "FL"], ["frw", "FR"], ["rlw", "RL"], ["rrw", "RR"]]) {
+            const m = wM[1].match(new RegExp(lbl + "\\s*:\\s*([+-]?\\d+(?:\\.\\d+)?)"));
+            if (m) mapNums[k] = Number(m[1]);
+          }
+        }
+        const fM = rawText.match(/Front\s*=\s*\(\s*Y\s*:\s*([+-]?\d+(?:\.\d+)?)\s*,\s*S\s*:\s*([+-]?\d+(?:\.\d+)?)/);
+        if (fM) { mapNums.fy = Number(fM[1]); mapNums.fs = Number(fM[2]); }
+        const rM = rawText.match(/Rear\s*=\s*\(\s*Y\s*:\s*([+-]?\d+(?:\.\d+)?)\s*,\s*S\s*:\s*([+-]?\d+(?:\.\d+)?)/);
+        if (rM) { mapNums.ry = Number(rM[1]); mapNums.rs = Number(rM[2]); }
+        const rpmM = rawText.match(/RPM\s*=\s*\(\s*([+-]?\d+(?:\.\d+)?)\s*,\s*([+-]?\d+(?:\.\d+)?)/);
+        if (rpmM) { mapNums["rpm-x"] = Number(rpmM[1]); mapNums["rpm-y"] = Number(rpmM[2]); }
+        const spdM = rawText.match(/SPD\s*=\s*\(\s*([+-]?\d+(?:\.\d+)?)\s*,\s*([+-]?\d+(?:\.\d+)?)/);
+        if (spdM) { mapNums["spd-x"] = Number(spdM[1]); mapNums["spd-y"] = Number(spdM[2]); }
+        for (const [k, v] of Object.entries(mapNums)) {
+          if (Number.isFinite(v)) values[k] = v;
+        }
+      }
+
+      const appliedKeys = [];
+      for (const [k, val] of Object.entries(values)) {
+        const item = byKey.get(k);
+        if (!item) continue;
+        const el = item.el;
+        if (el.min !== "" && val < Number(el.min)) el.min = String(val);
+        if (el.max !== "" && val > Number(el.max)) el.max = String(val);
+        el.value = String(val);
+        el.dispatchEvent(new Event("input"));
+        appliedKeys.push(k);
+      }
+      return { applied: appliedKeys.length, keys: appliedKeys };
+    }
+
     if (btnDevCopy) {
       btnDevCopy.addEventListener("click", () => {
-        const parts = renderer.getCarParts && renderer.getCarParts();
-        const bn = getActiveNeedlesObj(parts);
-        const rpmNode = bn ? (bn.rpmHolder || bn.rpmPivot) : null;
-        const spdNode = bn ? (bn.speedHolder || bn.speedPivot) : null;
-        const rZ = rpmNode ? rpmNode.position.z : -0.59857;
-        const sZ = spdNode ? spdNode.position.z : -0.59838;
-        const riderTxt = (sim && sim.spec && sim.spec.isMotorcycle && devSliderRiderY) ? ` | RiderY=${Number(devSliderRiderY.value).toFixed(3)}` : "";
-        const txt = `Y=${Number(devSliderY.value).toFixed(3)}, Z=${Number(devSliderZ.value).toFixed(3)}, Track=${Number(devSliderT.value).toFixed(3)} | Front=(Y:${Number(devSliderFy.value).toFixed(3)}, S:${Number(devSliderFs.value).toFixed(3)}) | Rear=(Y:${Number(devSliderRy.value).toFixed(3)}, S:${Number(devSliderRs.value).toFixed(3)})${riderTxt} | RPM=(${Number(devSliderRpmX.value).toFixed(5)}, ${Number(devSliderRpmY.value).toFixed(5)}, ${rZ.toFixed(5)}) | SPD=(${Number(devSliderSpdX.value).toFixed(5)}, ${Number(devSliderSpdY.value).toFixed(5)}, ${sZ.toFixed(5)})`;
+        const txt = exportStudioValues();
+        btnDevCopy.dataset.lastCopied = txt;
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).catch(() => {});
         btnDevCopy.textContent = "COPIED!";
         setTimeout(() => { btnDevCopy.textContent = "COPY VALUES"; }, 1200);
+      });
+    }
+    if (btnDevImport) {
+      btnDevImport.addEventListener("click", async () => {
+        let txt = "";
+        try {
+          if (navigator.clipboard && navigator.clipboard.readText) {
+            txt = await navigator.clipboard.readText();
+          }
+        } catch (_) {}
+        if (!txt) {
+          txt = window.prompt("Paste copied Developer Studio values:") || "";
+        }
+        const res = importStudioValues(txt);
+        btnDevImport.textContent = res.applied > 0 ? `RESTORED (${res.applied})` : "NO VALUES";
+        setTimeout(() => { btnDevImport.textContent = "PASTE / IMPORT"; }, 1400);
       });
     }
     if (btnDevReset) {
@@ -1695,6 +1822,8 @@
         };
       },
       getKeybinds: () => ({ ...keybinds }),
+      exportStudioValues,
+      importStudioValues,
       selectVehicle,
       setZone: (zid) => {
         currentZoneId = zid;
