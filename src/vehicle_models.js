@@ -66,7 +66,11 @@
       }, 16);
     };
 
-    const cacheKey = url.includes("scorpio_s11.glb") ? `${url}?v=95` : url;
+    const cacheKey = url.includes("scorpio_s11.glb")
+      ? `${url}?v=95`
+      : url.includes("swaraj_855.glb")
+        ? `${url}?v=354`
+        : url;
 
     try {
       // 1. Check Cache API first for instant offline/repeat load
@@ -91,7 +95,11 @@
 
       // Prefer .glb.gz when DecompressionStream('gzip') is supported (~50% smaller download!)
       const useGz = typeof DecompressionStream !== "undefined";
-      const verSuffix = url.includes("scorpio_s11.glb") ? "?v=95" : "";
+      const verSuffix = url.includes("scorpio_s11.glb")
+        ? "?v=95"
+        : url.includes("swaraj_855.glb")
+          ? "?v=354"
+          : "";
       const targetUrl = (useGz ? `${url}.gz` : url) + verSuffix;
       const dlExpected = useGz ? Math.round((expectedBytes || 0) * 0.54) : (expectedBytes || 0);
       const progressFn = makeGlbProgressHandler(label, dlExpected);
@@ -4494,6 +4502,9 @@
               return;
             }
 
+            if (pName === "extra_2" && mName === "vehicle_decal") {
+              return bodyPaintMat;
+            }
             if (mName === "vehicle_paint1") {
               obj.material = stealthMat;
               shellMeshes.push(obj);
@@ -5343,6 +5354,9 @@
               cluster.bgImg = origMat.map.image;
             }
 
+            if (pName === "extra_2" && mName === "vehicle_decal") {
+              return bodyPaintMat;
+            }
             if (mName === "vehicle_paint1") {
               return stealthMat;
             }
@@ -5944,6 +5958,9 @@
 
             if (samplerDiff === "hrdash" && origMat.map && origMat.map.image && !cluster.bgImg) {
               cluster.bgImg = origMat.map.image;
+            }
+            if (pName === "extra_2" && mName === "vehicle_decal") {
+              return bodyPaintMat;
             }
             if (mName === "vehicle_paint1") {
               return stealthMat;
@@ -12698,7 +12715,7 @@
         loader,
         "assets/vehicles/swaraj_855.glb",
         "SWARAJ 855",
-        21494892,
+        21369080,
         (gltf) => {
           setModelLoadStatus("Preparing SWARAJ 855...", 94);
           if (buildGen !== _buildGeneration) { resolve(parts); return; }
@@ -12814,6 +12831,9 @@
               const rm = makeLightClone(m, 0xffffff, 0x9ca3af);
               revMats.push(rm);
               return rm;
+            }
+            if (pName === "extra_2" && mName === "vehicle_decal") {
+              return bodyPaintMat;
             }
             if (mName === "vehicle_paint1") {
               if (pName === "sw body" && obj.geometry) {
