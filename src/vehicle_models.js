@@ -69,7 +69,7 @@
     const cacheKey = url.includes("scorpio_s11.glb")
       ? `${url}?v=95`
       : url.includes("swaraj_855.glb")
-        ? `${url}?v=354`
+        ? `${url}?v=355`
         : url;
 
     try {
@@ -98,7 +98,7 @@
       const verSuffix = url.includes("scorpio_s11.glb")
         ? "?v=95"
         : url.includes("swaraj_855.glb")
-          ? "?v=354"
+          ? "?v=355"
           : "";
       const targetUrl = (useGz ? `${url}.gz` : url) + verSuffix;
       const dlExpected = useGz ? Math.round((expectedBytes || 0) * 0.54) : (expectedBytes || 0);
@@ -12715,7 +12715,7 @@
         loader,
         "assets/vehicles/swaraj_855.glb",
         "SWARAJ 855",
-        21369080,
+        21237756,
         (gltf) => {
           setModelLoadStatus("Preparing SWARAJ 855...", 94);
           if (buildGen !== _buildGeneration) { resolve(parts); return; }
@@ -12854,7 +12854,8 @@
           parts.bodyPaintMat = bodyPaintMat;
 
           rawScene.traverse((obj) => {
-            if ((obj.name || "").toLowerCase() === "ak 47") {
+            const rawName = (obj.name || "").toLowerCase();
+            if (rawName === "ak 47" || rawName === "mirror") {
               obj.visible = false;
               return;
             }

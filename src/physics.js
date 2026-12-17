@@ -214,7 +214,6 @@
 
   function setGearboxMode(sim, mode) {
     if (mode !== "auto" && mode !== "manual") return;
-    if (sim.spec && sim.spec.id === "swaraj_855") mode = "manual";
     sim.controls.gearboxMode = mode;
     sim.setup.gearboxMode = mode;
     if (mode === "manual" && sim.drivetrain.gear === 0) {
@@ -498,7 +497,8 @@
     }
     s.engine.powerMult = (st.powerMult || 1.0) * (ecuPowerMap[st.ecuMap] || 1.0) * (exPowerMap[st.exhaustType] || 1.0);
     s.engine.limiterRpm = st.limiterRpm || base.engine.limiterRpm;
-    s.engine.redlineRpm = Math.max(3800, s.engine.limiterRpm - 250);
+    const redlineOffset = Math.max(120, (base.engine.limiterRpm || 6500) - (base.engine.redlineRpm || 6250));
+    s.engine.redlineRpm = Math.max((base.engine.idleRpm || 700) + 600, s.engine.limiterRpm - redlineOffset);
     s.engine.throttleResponse = st.throttleResponse || 1.0;
     s.engine.coolingMult = st.coolingMult || 1.0;
 
@@ -516,7 +516,7 @@
     s.drivetrain.rearDiff.type = st.rearDiffType;
     s.drivetrain.frontDiff.type = st.frontDiffType || "open";
     if (base.id === "swaraj_855") {
-      sim.controls.gearboxMode = "manual";
+      sim.controls.gearboxMode = "auto";
     } else if (st.gearboxMode === "auto" || st.gearboxMode === "manual") {
       sim.controls.gearboxMode = st.gearboxMode;
     }

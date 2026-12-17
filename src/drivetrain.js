@@ -183,13 +183,14 @@
         const rawDown = (eng.idleRpm + (maxUpRpm - eng.idleRpm) * (0.12 + 0.20 * throttleMapped)) * downshiftBias * kickdown;
         const downshiftRpm = Math.min(rawDown, upshiftRpm * stepRatio * 0.82, eng.redlineRpm * 0.58);
 
+        const minGear2Mps = eng.redlineRpm < 3000 ? 1.1 : 2.2;
         if (state.rpm > upshiftRpm && state.gear < forwardGears && throttleMapped > 0.05) {
           state.targetGear = state.gear + 1;
           state.shiftTimer = isSport ? drv.shiftTimeSec * 0.65 : (isTCAuto ? drv.shiftTimeSec * 0.80 : drv.shiftTimeSec);
           state.shiftCooldown = isSport ? 0.42 : 0.45;
           state.lastShiftDir = 1;
           state.shiftFlashTimer = 0.32;
-        } else if (state.gear > 1 && (state.rpm < downshiftRpm || Math.abs(carSpeedMps) < 2.2)) {
+        } else if (state.gear > 1 && (state.rpm < downshiftRpm || Math.abs(carSpeedMps) < minGear2Mps)) {
           state.targetGear = state.gear - 1;
           state.shiftTimer = isSport ? drv.shiftTimeSec * 0.55 : (isTCAuto ? drv.shiftTimeSec * 0.70 : drv.shiftTimeSec * 0.85);
           state.shiftCooldown = isSport ? 0.42 : 0.45;
@@ -431,9 +432,10 @@
           state.autoClutchActive = true;
         } else {
           // Hold engine inside launch powerband rather than bogging below stall floor on high-RPM shift
-          const launchFloorRpm = eng.idleRpm * 1.35 + 950 * Math.pow(rawThrottle, 0.85);
+          const rpmBand = Math.max(800, eng.redlineRpm - eng.idleRpm);
+          const launchFloorRpm = eng.idleRpm * 1.15 + rpmBand * 0.16 * Math.pow(rawThrottle, 0.85);
           const lockRatio = M.clamp((transInRpm - eng.idleRpm * 0.80) / (eng.idleRpm * 0.55), 0, 1);
-          const rpmMod = M.smoothstep(launchFloorRpm, launchFloorRpm + 1150, state.rpm);
+          const rpmMod = M.smoothstep(launchFloorRpm, launchFloorRpm + rpmBand * 0.22, state.rpm);
           const launchClamp = M.lerp(0.06 + 0.64 * rpmMod, 1.0, lockRatio);
           clutchEngage = Math.min(clutchEngage, launchClamp);
           launchActiveSlip = lockRatio < 0.99;

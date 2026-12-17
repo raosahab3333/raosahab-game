@@ -1068,7 +1068,7 @@
       const baseFov = state.cinematic.isActive()
         ? M.lerp(46, 56, M.clamp(Math.abs(sim.speedKmh) / 140, 0, 1))
         : isCockpit
-        ? M.clamp((seatState.fovDeg || 68) + (state.cockpitZoomOffset || 0), 34, 88)
+        ? M.clamp(((sim.spec && sim.spec.cameraConfig && sim.spec.cameraConfig.cockpitFovDeg) || seatState.fovDeg || 68) + (state.cockpitZoomOffset || 0), 34, 88)
         : M.lerp(54, 65, M.clamp(sim.speedKmh / 180, 0, 1));
       const portraitBoost = camera.aspect < 1 ? M.clamp((1 - camera.aspect) * 28, 0, 20) : 0;
       const ultrawideTrim = camera.aspect > 1.9 ? M.clamp((camera.aspect - 1.9) * 10, 0, 6) : 0;
@@ -1679,7 +1679,8 @@
       if (mode === "cockpit") {
         const dist = 26;
         const cosY = Math.cos(state.cockpitYaw || 0), sinY = Math.sin(state.cockpitYaw || 0);
-        const cosP = Math.cos(state.cockpitPitch || 0), sinP = Math.sin(state.cockpitPitch || 0);
+        const pitchVal = (state.cockpitPitch || 0) + (camCfg.cockpitPitchOffset || 0);
+        const cosP = Math.cos(pitchVal), sinP = Math.sin(pitchVal);
         lookLocal = { x: dist * cosP * cosY, y: dist * cosP * sinY, z: lookZ + dist * sinP };
       } else {
         lookLocal = { x: 18, y: 0, z: -0.4 };
