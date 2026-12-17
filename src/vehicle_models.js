@@ -13126,8 +13126,8 @@
 
           if (steerNode && steerNode.parent) {
             const swTilt = new THREE.Group();
-            swTilt.position.set(-0.093, 0.830, 0.317);
-            swTilt.rotation.x = -0.78;
+            swTilt.position.set(-0.0929, 0.8302, 0.3170);
+            swTilt.rotation.x = -0.9996;
             const swSpin = new THREE.Group();
             swTilt.add(swSpin);
             steerNode.parent.add(swTilt);
