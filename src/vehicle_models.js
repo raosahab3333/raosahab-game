@@ -9399,8 +9399,8 @@
           }
           const rawScene = gltf.scene;
           bodyTiltGroup.add(rawScene);
-          // Align model so rear axle (Z=+0.535, Y=-0.081) and front fork (Z=-0.733) sit cleanly on corners[0] & corners[2]
-          bodyTiltGroup.position.set(0, 0.081, 0.162);
+          // Calibrated Studio alignment: Y=0.085, Z=-0.033
+          bodyTiltGroup.position.set(0, 0.085, -0.033);
           carRoot.updateMatrixWorld(true);
 
           const findExact = (name) => {
