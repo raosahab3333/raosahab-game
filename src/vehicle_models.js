@@ -197,7 +197,10 @@
         let totalSize = 0;
         let supportsRange = false;
         try {
-          const headResp = await fetch(targetUrl, { method: "HEAD" });
+          const headCtrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+          const headTimer = headCtrl ? setTimeout(() => headCtrl.abort(), 1800) : null;
+          const headResp = await fetch(targetUrl, { method: "HEAD", signal: headCtrl ? headCtrl.signal : undefined });
+          if (headTimer) clearTimeout(headTimer);
           if (headResp.ok) {
             totalSize = Number(headResp.headers.get("content-length") || 0);
             supportsRange = (headResp.headers.get("accept-ranges") || "").toLowerCase().includes("bytes");
