@@ -8482,13 +8482,15 @@
                 b0 = 1; b1 = 2; w0 = 1 - tHd; w1 = tHd;
               } else if (vy >= 0.78 && ax > 0.165) {
                 const isL = vx >= 0;
-                const shB = isL ? 3 : 6, elB = isL ? 4 : 7, wrB = isL ? 5 : 8;
+                const shB = isL ? 3 : 6, elB = isL ? 4 : 7, wrB = isL ? 5 : 8, fgB = isL ? 15 : 16;
                 const tSh = smStep(0.165, 0.215, ax);
                 const tEl = smStep(0.305, 0.370, ax);
-                const tWr = smStep(0.435, 0.480, ax);
+                const tWr = smStep(0.435, 0.468, ax);
+                const tFg = smStep(0.486, 0.506, ax);
                 if (tSh < 0.999) { b0 = 1; b1 = shB; w0 = 1 - tSh; w1 = tSh; }
                 else if (tEl < 0.999) { b0 = shB; b1 = elB; w0 = 1 - tEl; w1 = tEl; }
-                else { b0 = elB; b1 = wrB; w0 = 1 - tWr; w1 = tWr; }
+                else if (tWr < 0.999) { b0 = elB; b1 = wrB; w0 = 1 - tWr; w1 = tWr; }
+                else { b0 = wrB; b1 = fgB; w0 = 1 - tFg; w1 = tFg; }
               } else if (vy < 0.73) {
                 const isL = vx >= 0;
                 const hipB = isL ? 9 : 12, kneeB = isL ? 10 : 13, ankB = isL ? 11 : 14;
@@ -8531,12 +8533,13 @@
       loader, envTex, buildGen, rawScene, parts,
       gripLMarker, gripRMarker, pegLMarker, pegRMarker, groundLMarker, groundRMarker,
       baseY, anchorZ, riderScale, torsoLeanX, steerLeanFactor, kneeOut, storageKey,
+      gripPitch = 0.14, fingerCurl = 1.08, palmOutBias = 0.18,
     } = cfg;
 
     loadSharedRiderAsset(loader, envTex).then((asset) => {
       if (buildGen !== _buildGeneration) return;
 
-      const bones = Array.from({ length: 15 }, () => new THREE.Bone());
+      const bones = Array.from({ length: 17 }, () => new THREE.Bone());
       bones[0].position.set(0, 0.90, 0.0);         // pelvis
       bones[1].position.set(0, 0.15, 0.0);         // spine
       bones[2].position.set(0, 0.45, 0.0);         // neck/head
@@ -8552,11 +8555,13 @@
       bones[12].position.set(-0.10, -0.04, -0.01); // hipR (-X)
       bones[13].position.set(-0.05, -0.38, -0.05); // kneeR
       bones[14].position.set(-0.05, -0.40, 0.04);  // ankleR
+      bones[15].position.set(0.025, -0.025, -0.008); // fingersL (child of wristL)
+      bones[16].position.set(-0.025, -0.025, -0.008); // fingersR (child of wristR)
 
       bones[0].add(bones[1], bones[9], bones[12]);
       bones[1].add(bones[2], bones[3], bones[6]);
-      bones[3].add(bones[4]); bones[4].add(bones[5]);
-      bones[6].add(bones[7]); bones[7].add(bones[8]);
+      bones[3].add(bones[4]); bones[4].add(bones[5]); bones[5].add(bones[15]);
+      bones[6].add(bones[7]); bones[7].add(bones[8]); bones[8].add(bones[16]);
       bones[9].add(bones[10]); bones[10].add(bones[11]);
       bones[12].add(bones[13]); bones[13].add(bones[14]);
 
@@ -8604,6 +8609,13 @@
       const _restForeL = new THREE.Vector3(0.13, -0.24, 0.05).normalize();
       const _restArmR = new THREE.Vector3(-0.15, -0.26, 0.01).normalize();
       const _restForeR = new THREE.Vector3(-0.13, -0.24, 0.05).normalize();
+      // Exact bind-pose back-of-hand normals (orthogonalized to forearm axis) & finger-curl axes
+      const _backBindL = new THREE.Vector3(0.86, 0.48, 0.0).addScaledVector(_restForeL, -new THREE.Vector3(0.86, 0.48, 0.0).dot(_restForeL)).normalize();
+      const _backBindR = new THREE.Vector3(-0.86, 0.48, 0.0).addScaledVector(_restForeR, -new THREE.Vector3(-0.86, 0.48, 0.0).dot(_restForeR)).normalize();
+      const _curlAxisL = new THREE.Vector3().crossVectors(_restForeL, _backBindL.clone().negate()).normalize();
+      const _curlAxisR = new THREE.Vector3().crossVectors(_restForeR, _backBindR.clone().negate()).normalize();
+      const _curBack = new THREE.Vector3(), _tgtBack = new THREE.Vector3(), _crossB = new THREE.Vector3();
+      const _qTwist = new THREE.Quaternion(), _qPitch = new THREE.Quaternion();
       const _restThighL = new THREE.Vector3(0.05, -0.38, -0.05).normalize();
       const _restShinL = new THREE.Vector3(0.05, -0.40, 0.04).normalize();
       const _restThighR = new THREE.Vector3(-0.05, -0.38, -0.05).normalize();
@@ -8613,12 +8625,12 @@
       const _u1 = new THREE.Vector3(), _u2 = new THREE.Vector3(), _hint = new THREE.Vector3(), _perp = new THREE.Vector3();
       let rideBlend = 0;
 
-      const solveArmIK = (shoulder, elbow, wrist, gripMarker, isLeft) => {
+      const solveArmIK = (shoulder, elbow, wrist, fingers, gripMarker, isLeft) => {
         gripMarker.getWorldPosition(_tgtW);
         bones[1].worldToLocal(_tgtW);
         _shPos.copy(shoulder.position);
         _dir.subVectors(_tgtW, _shPos);
-        const L1 = 0.3005, L2 = 0.308;
+        const L1 = 0.3005, L2 = 0.290;
         const d = Math.max(0.14, Math.min(L1 + L2 - 0.008, _dir.length()));
         _uDir.copy(_dir).normalize();
         const cosA = Math.max(-1, Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)));
@@ -8637,9 +8649,28 @@
         _qInv.copy(shoulder.quaternion).invert();
         _u2.applyQuaternion(_qInv);
         elbow.quaternion.setFromUnitVectors(rF, _u2);
-        // Angle wrist slightly down & inward so palm rests naturally on handlebar grip
-        wrist.quaternion.setFromAxisAngle(_restArmL, 0);
-        wrist.rotation.set(0.32, isLeft ? 0.22 : -0.22, isLeft ? -0.18 : 0.18);
+
+        // Twist wrist around forearm axis so back of hand faces UPWARD (palm faces DOWNWARD onto grip)
+        _qTmp.multiplyQuaternions(shoulder.quaternion, elbow.quaternion);
+        _curBack.copy(isLeft ? _backBindL : _backBindR).applyQuaternion(_qTmp);
+        // Forearm world direction in spine space
+        _u2.copy(rF).applyQuaternion(_qTmp).normalize();
+        _curBack.addScaledVector(_u2, -_curBack.dot(_u2)).normalize();
+        // Desired back-of-hand normal in spine space: UP (+Y), slightly outward, slightly back
+        _tgtBack.set(isLeft ? palmOutBias : -palmOutBias, 1.0, -0.22).normalize();
+        _tgtBack.addScaledVector(_u2, -_tgtBack.dot(_u2));
+        if (_tgtBack.lengthSq() < 1e-6) _tgtBack.set(0, 1, 0);
+        _tgtBack.normalize();
+        const cosT = Math.max(-1, Math.min(1, _curBack.dot(_tgtBack)));
+        _crossB.crossVectors(_curBack, _tgtBack);
+        const sinT = _u2.dot(_crossB);
+        const twistAng = Math.atan2(sinT, cosT);
+        _qTwist.setFromAxisAngle(rF, twistAng);
+        // Slight downward wrist pitch over the rubber grip + natural finger curl underneath
+        const cAxis = isLeft ? _curlAxisL : _curlAxisR;
+        _qPitch.setFromAxisAngle(cAxis, gripPitch);
+        wrist.quaternion.multiplyQuaternions(_qTwist, _qPitch);
+        if (fingers) fingers.quaternion.setFromAxisAngle(cAxis, fingerCurl);
       };
 
       const solveLegIK = (hip, knee, ankle, groundM, pegM, blend, isLeft) => {
@@ -8692,8 +8723,8 @@
         rawScene.updateMatrixWorld(true);
         solveLegIK(bones[9], bones[10], bones[11], groundLMarker, pegLMarker, rideBlend, true);
         solveLegIK(bones[12], bones[13], bones[14], groundRMarker, pegRMarker, rideBlend, false);
-        solveArmIK(bones[3], bones[4], bones[5], gripLMarker, true);
-        solveArmIK(bones[6], bones[7], bones[8], gripRMarker, false);
+        solveArmIK(bones[3], bones[4], bones[5], bones[15], gripLMarker, true);
+        solveArmIK(bones[6], bones[7], bones[8], bones[16], gripRMarker, false);
       };
 
       const getRiderHeightOffset = () => Number((riderAnchor.position.y - baseY).toFixed(3));
@@ -9318,6 +9349,9 @@
             torsoLeanX: 0.22,
             steerLeanFactor: 0.14,
             kneeOut: 0.22,
+            gripPitch: 0.24,
+            fingerCurl: 1.52,
+            palmOutBias: 0.22,
             storageKey: "bharatdrive_bullet_rider_y_v2",
           });
 
@@ -9839,6 +9873,9 @@
             torsoLeanX: 0.28,
             steerLeanFactor: 0.14,
             kneeOut: 0.18,
+            gripPitch: 0.28,
+            fingerCurl: 1.58,
+            palmOutBias: 0.16,
           });
 
           const spMat = new THREE.MeshBasicMaterial({ color: 0x000000, colorWrite: false, depthWrite: false });
