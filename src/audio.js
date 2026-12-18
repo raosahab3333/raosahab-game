@@ -103,6 +103,7 @@
       tractorReady: false,
       tractorMasterGain: null,
       tractorToneFilter: null,
+      tractorBank: null,
       tractorIdle: null,
       tractorDrive: null,
       tractorPulseOsc: null,
@@ -864,76 +865,63 @@
         tractorMasterGain.gain.value = 0;
         const tractorToneFilter = ctx.createBiquadFilter();
         tractorToneFilter.type = "lowpass";
-        tractorToneFilter.frequency.value = 1100;
-        tractorToneFilter.Q.value = 0.75;
+        tractorToneFilter.frequency.value = 5200;
+        tractorToneFilter.Q.value = 0.65;
         tractorToneFilter.connect(tractorMasterGain).connect(engine.worldBus);
         engine.tractorMasterGain = tractorMasterGain;
         engine.tractorToneFilter = tractorToneFilter;
 
-        // Subtle 3-cylinder firing pulse (rpm / 40 Hz) for Swaraj 3-cyl diesel thump
-        const pulseOsc = ctx.createOscillator();
-        pulseOsc.type = "sawtooth";
-        pulseOsc.frequency.value = 17;
-        const pulseFilter = ctx.createBiquadFilter();
-        pulseFilter.type = "lowpass";
-        pulseFilter.frequency.value = 115;
-        pulseFilter.Q.value = 1.4;
-        const pulseGain = ctx.createGain();
-        pulseGain.gain.value = 0;
-        pulseOsc.connect(pulseFilter).connect(pulseGain).connect(tractorMasterGain);
-        pulseOsc.start();
-        engine.tractorPulseOsc = pulseOsc;
-        engine.tractorPulseFilter = pulseFilter;
-        engine.tractorPulseGain = pulseGain;
-
+        const swarajRpms = [680, 980, 1280, 1580, 1880, 2200];
         const fetchDecode = (url) => fetch(url).then((r) => r.ok ? r.arrayBuffer() : null).then((ab) => ab ? ctx.decodeAudioData(ab).catch(() => null) : null).catch(() => null);
-        Promise.all([
-          fetchDecode("assets/audio/tractor_idle.ogg"),
-          fetchDecode("assets/audio/tractor_drive.ogg"),
-        ]).then(([idleBuf, drvBuf]) => {
-          if (idleBuf) {
+        Promise.all(swarajRpms.map((r) => fetchDecode(`assets/audio/swaraj_${r}.ogg?v=358`))).then((bufs) => {
+          const bank = [];
+          for (let i = 0; i < swarajRpms.length; i++) {
+            const buf = bufs[i];
+            if (!buf) continue;
             const s = ctx.createBufferSource();
             const g = ctx.createGain();
-            s.buffer = idleBuf; s.loop = true; g.gain.value = 0;
-            s.connect(g).connect(tractorToneFilter); s.start();
-            engine.tractorIdle = { src: s, gain: g };
+            s.buffer = buf;
+            s.loop = true;
+            g.gain.value = 0;
+            s.connect(g).connect(tractorToneFilter);
+            s.start();
+            bank.push({ rpm: swarajRpms[i], src: s, gain: g });
           }
-          if (drvBuf) {
-            const s = ctx.createBufferSource();
-            const g = ctx.createGain();
-            s.buffer = drvBuf; s.loop = true; g.gain.value = 0;
-            s.connect(g).connect(tractorToneFilter); s.start();
-            engine.tractorDrive = { src: s, gain: g };
-          }
-          engine.tractorReady = !!(idleBuf || drvBuf);
+          engine.tractorBank = bank;
+          engine.tractorReady = bank.length > 0;
         });
       }
 
-      const useTractorAudio = isTractor && engine.tractorReady && !!engine.tractorMasterGain;
+      const useTractorAudio = isTractor && engine.tractorReady && !!engine.tractorMasterGain && Array.isArray(engine.tractorBank) && engine.tractorBank.length > 0;
       if (useTractorAudio) {
-        const rpmSpan = M.clamp((rpm - 680) / 1400, 0, 1);
-        const idleRate = M.clamp(0.84 + 0.56 * Math.pow(rpmSpan, 0.85), 0.72, 1.45);
-        const drvRate = M.clamp(0.76 + 0.68 * Math.pow(rpmSpan, 0.88), 0.70, 1.50);
-        if (engine.tractorIdle) {
-          engine.tractorIdle.src.playbackRate.setTargetAtTime(idleRate, now, 0.035);
-          const xfade = M.smoothstep(950, 1450, rpm);
-          engine.tractorIdle.gain.gain.setTargetAtTime(running ? Math.sqrt(Math.max(0, 1 - xfade)) : 0, now, 0.04);
+        const bank = engine.tractorBank;
+        const effRpm = M.clamp(rpm, bank[0].rpm, 2320);
+        const rpmSpan = M.clamp((effRpm - 680) / 1520, 0, 1);
+
+        // Find enclosing anchor pair for continuous equal-power crossfade (no gear-change restarts)
+        let loIdx = 0;
+        for (let i = 0; i < bank.length - 1; i++) {
+          if (effRpm >= bank[i].rpm) loIdx = i;
         }
-        if (engine.tractorDrive) {
-          engine.tractorDrive.src.playbackRate.setTargetAtTime(drvRate, now, 0.035);
-          const xfade = M.smoothstep(950, 1450, rpm);
-          engine.tractorDrive.gain.gain.setTargetAtTime(running ? Math.sqrt(xfade) * (0.68 + 0.32 * load) : 0, now, 0.04);
+        const hiIdx = Math.min(bank.length - 1, loIdx + 1);
+        const rLo = bank[loIdx].rpm;
+        const rHi = bank[hiIdx].rpm;
+        const t = (hiIdx > loIdx && rHi > rLo) ? M.clamp((effRpm - rLo) / (rHi - rLo), 0, 1) : 0;
+        const wLo = running ? Math.cos(t * Math.PI * 0.5) : 0;
+        const wHi = (running && hiIdx > loIdx) ? Math.sin(t * Math.PI * 0.5) : 0;
+
+        for (let i = 0; i < bank.length; i++) {
+          const voice = bank[i];
+          const w = (i === loIdx) ? wLo : ((i === hiIdx) ? wHi : 0);
+          const rate = M.clamp(1.0 + 0.38 * ((effRpm - voice.rpm) / Math.max(680, voice.rpm)), 0.88, 1.15);
+          voice.src.playbackRate.setTargetAtTime(rate, now, 0.035);
+          voice.gain.gain.setTargetAtTime(w, now, 0.04);
         }
-        if (engine.tractorPulseOsc && engine.tractorPulseGain) {
-          // 3-cylinder 4-stroke firing frequency = (rpm / 60) * 1.5 = rpm / 40
-          engine.tractorPulseOsc.frequency.setTargetAtTime(Math.max(12, rpm / 40), now, 0.025);
-          engine.tractorPulseFilter.frequency.setTargetAtTime(95 + rpmSpan * 110 * (0.5 + 0.5 * load), now, 0.03);
-          engine.tractorPulseGain.gain.setTargetAtTime(running ? (0.045 + 0.055 * load) : 0, now, 0.04);
-        }
-        const tCut = (640 + rpmSpan * 1450 * (0.45 + 0.55 * load)) * (isDecel ? 0.78 : 1.0);
-        engine.tractorToneFilter.frequency.setTargetAtTime(tCut, now, 0.035);
-        const tMaster = (running && !sim.paused) ? (0.58 + 0.36 * load) * (inCabin ? 0.88 : 1.0) * limiterMod : 0;
-        engine.tractorMasterGain.gain.setTargetAtTime(tMaster, now, 0.03);
+
+        const tCut = (2600 + rpmSpan * 5200 * (0.55 + 0.45 * load)) * (inCabin ? 0.78 : 1.0) * (isDecel ? 0.82 : 1.0);
+        engine.tractorToneFilter.frequency.setTargetAtTime(tCut, now, 0.04);
+        const tMaster = (running && !sim.paused) ? (0.70 + 0.38 * load) * (inCabin ? 0.86 : 1.0) * limiterMod : 0;
+        engine.tractorMasterGain.gain.setTargetAtTime(tMaster, now, 0.035);
       } else if (engine.tractorMasterGain) {
         engine.tractorMasterGain.gain.setTargetAtTime(0, now, 0.03);
       }
