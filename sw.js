@@ -1,5 +1,5 @@
 ﻿// BharatDrive / Bharat Simulator â€” Service Worker (Atomic versioned precache + safe auto-update)
-const APP_VERSION = "369";
+const APP_VERSION = "370";
 const CACHE = `bharatdrive-v${APP_VERSION}`;
 const PRESERVE_CACHES = new Set([CACHE, "bharatdrive-glb-v2"]);
 
@@ -50,18 +50,17 @@ const PRECACHE = [
 const PRECACHE_URLS = new Set(PRECACHE.map(u => new URL(u, self.location.href).href));
 
 self.addEventListener("install", e => {
-  self.skipWaiting();
-  e.waitUntil(
-    caches.open(CACHE).then(cache =>
-      Promise.allSettled(
-        PRECACHE.map(url =>
-          fetch(new Request(url, { cache: "no-store" }))
-            .then(resp => (resp && resp.ok ? cache.put(url, resp) : null))
-            .catch(() => {})
-        )
+  e.waitUntil(self.skipWaiting());
+  // Non-blocking background precache so install/update activates immediately without competing with initial page load
+  caches.open(CACHE).then(cache =>
+    Promise.allSettled(
+      PRECACHE.map(url =>
+        fetch(new Request(url, { cache: "no-store" }))
+          .then(resp => (resp && resp.ok ? cache.put(url, resp) : null))
+          .catch(() => {})
       )
     )
-  );
+  ).catch(() => {});
 });
 
 self.addEventListener("message", e => {
