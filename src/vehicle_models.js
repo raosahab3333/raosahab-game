@@ -9433,13 +9433,62 @@
             side: THREE.DoubleSide,
           });
           const motoAlloyMat = new THREE.MeshStandardMaterial({
-            color: 0xb8afa0,
-            metalness: 0.76,
-            roughness: 0.24,
+            color: 0x181a20,
+            metalness: 0.65,
+            roughness: 0.32,
             envMap: envTex,
-            envMapIntensity: 1.50,
+            envMapIntensity: 1.15,
             side: THREE.DoubleSide,
           });
+          const makeSplendorTyreTexture = () => {
+            const c = document.createElement("canvas");
+            c.width = 256;
+            c.height = 256;
+            const ctx = c.getContext("2d");
+            ctx.fillStyle = "#262930";
+            ctx.fillRect(0, 0, 256, 256);
+            // Subtle sidewall ribs
+            ctx.fillStyle = "#1d2026";
+            ctx.fillRect(0, 22, 256, 5);
+            ctx.fillRect(0, 229, 256, 5);
+            // Directional sporty V-tread grooves matching reference screenshots
+            ctx.strokeStyle = "#101216";
+            ctx.lineWidth = 6;
+            ctx.lineCap = "round";
+            for (let x = -32; x < 288; x += 30) {
+              ctx.beginPath();
+              ctx.moveTo(x, 128);
+              ctx.lineTo(x + 18, 72);
+              ctx.moveTo(x, 128);
+              ctx.lineTo(x + 18, 184);
+              ctx.stroke();
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.ClampToEdgeWrapping;
+            tex.repeat.set(14, 1);
+            tex.anisotropy = 4;
+            return tex;
+          };
+          const makeSplendorTyreGeo = (rOuter, rRim, halfW) => {
+            const pts = [];
+            const steps = 24;
+            // Bead overlaps inside 0.2604m rim lip so ZERO gap on both sides
+            pts.push(new THREE.Vector2(rRim - 0.018, -halfW * 0.84));
+            pts.push(new THREE.Vector2(rRim, -halfW * 0.96));
+            for (let i = 0; i <= steps; i++) {
+              const t = (i / steps - 0.5) * 2;
+              const x = t * halfW;
+              const crown = Math.pow(Math.max(0, 1 - t * t), 0.42);
+              pts.push(new THREE.Vector2(rRim + (rOuter - rRim) * crown, x));
+            }
+            pts.push(new THREE.Vector2(rRim, halfW * 0.96));
+            pts.push(new THREE.Vector2(rRim - 0.018, halfW * 0.84));
+            const geo = new THREE.LatheGeometry(pts, 56);
+            geo.rotateZ(Math.PI / 2);
+            geo.computeVertexNormals();
+            return geo;
+          };
           const motoChromeMat = new THREE.MeshStandardMaterial({
             color: 0xefe3ce,
             metalness: 0.92,
@@ -9457,11 +9506,12 @@
             side: THREE.DoubleSide,
           });
           const motoTyreMat = new THREE.MeshStandardMaterial({
-            color: 0x2a2d34,
-            roughness: 0.84,
-            metalness: 0.05,
+            map: makeSplendorTyreTexture(),
+            color: 0xffffff,
+            roughness: 0.82,
+            metalness: 0.04,
             envMap: envTex,
-            envMapIntensity: 0.22,
+            envMapIntensity: 0.24,
             side: THREE.DoubleSide,
           });
 
@@ -9570,35 +9620,39 @@
               obj.castShadow = false;
               obj.receiveShadow = false;
               if (obj.geometry && !obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+              const bb = obj.geometry && obj.geometry.boundingBox;
+              const maxR = bb ? Math.max(Math.abs(bb.max.y), Math.abs(bb.min.y), Math.abs(bb.max.z), Math.abs(bb.min.z)) : 0.38;
+              // Hide gapped original tyre rings (maxR > 0.28); we mount a tight-fitting directional-tread tyre below
+              if (maxR > 0.28) {
+                obj.visible = false;
+                return;
+              }
+              // Center the inner hub (maxR < 0.12) on Y/Z so it rotates as a true circle with zero wobble
+              if (maxR < 0.12 && bb && obj.geometry) {
+                const cy = (bb.min.y + bb.max.y) * 0.5;
+                const cz = (bb.min.z + bb.max.z) * 0.5;
+                if (Math.abs(cy) > 0.0005 || Math.abs(cz) > 0.0005) {
+                  obj.geometry = obj.geometry.clone();
+                  obj.geometry.translate(0, -cy, -cz);
+                  obj.geometry.computeBoundingBox();
+                  obj.geometry.computeBoundingSphere();
+                }
+              }
               const applyWheelMat = (m) => {
                 const mn = (m && m.name ? m.name : "").toLowerCase();
                 if (mn === "vehicle_mesh") return motoAlloyMat;
                 if (m && m.map) {
-                  const imgN = (m.map.name || "").toLowerCase();
-                  if (imgN.includes("dinghy") || (obj.geometry && obj.geometry.boundingBox && Math.max(Math.abs(obj.geometry.boundingBox.max.y), Math.abs(obj.geometry.boundingBox.max.z)) < 0.28)) {
-                    // Metallic bronze/gunmetal 3-spoke swirl alloy with bright outer rim lip
-                    const am = m.clone();
-                    am.color.setHex(0xd8cfc2);
-                    am.metalness = 0.78;
-                    am.roughness = 0.24;
-                    if (envTex) { am.envMap = envTex; am.envMapIntensity = 1.55; }
-                    am.side = THREE.DoubleSide;
-                    am.needsUpdate = true;
-                    return am;
-                  }
-                  // Wide sporty tyre with clearly visible directional V-tread grooves
-                  const tm = m.clone();
-                  tm.color.setHex(0xb8bec8);
-                  tm.roughness = 0.84;
-                  tm.metalness = 0.05;
-                  if (envTex) { tm.envMap = envTex; tm.envMapIntensity = 0.22; }
-                  tm.side = THREE.DoubleSide;
-                  tm.needsUpdate = true;
-                  return tm;
+                  const am = m.clone();
+                  am.color.setHex(0xd8cfc2);
+                  am.metalness = 0.78;
+                  am.roughness = 0.24;
+                  if (envTex) { am.envMap = envTex; am.envMapIntensity = 1.55; }
+                  am.side = THREE.DoubleSide;
+                  am.needsUpdate = true;
+                  return am;
                 }
-                return motoTyreMat;
+                return motoAlloyMat;
               };
-              if (obj.geometry && !obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
               if (Array.isArray(obj.material)) {
                 obj.material = obj.material.map(applyWheelMat);
               } else {
@@ -9608,7 +9662,9 @@
               return;
             }
             const nName = (obj.name || "").toLowerCase();
-            if (nName.startsWith("phys_wheel") || nName.includes("lowlod") || nName.includes("slipstream") || nName.includes("neon_") || nName === "overheat" || nName === "overheat_2") {
+            // Hide helper meshes & the stray white plate (misc_b under forks_u) that moves with handlebars
+            const isStrayForkPlate = nName === "misc_b" && forksU && (obj === forksU || (obj.parent && obj.parent === forksU));
+            if (isStrayForkPlate || nName.startsWith("phys_wheel") || nName.includes("lowlod") || nName.includes("slipstream") || nName.includes("neon_") || nName === "overheat" || nName === "overheat_2") {
               obj.visible = false;
               return;
             }
@@ -9659,6 +9715,11 @@
               if (minX < maxX) wNode.position.x = -((minX + maxX) * 0.5);
               mount.add(wNode);
             }
+            // Mount tight-fitting wide sporty directional-tread tyre (rRim=0.246 overlaps 0.2604 alloy rim -> zero gap)
+            const rOuter = cornerIdx < 2 ? spec.tires.front.radiusM : spec.tires.rear.radiusM;
+            const halfW = (cornerIdx < 2 ? spec.tires.front.widthM : spec.tires.rear.widthM) * 0.5;
+            const tyreMesh = new THREE.Mesh(makeSplendorTyreGeo(rOuter, 0.246, halfW), motoTyreMat);
+            mount.add(tyreMesh);
             c.spinGroup.add(mount);
           };
 
