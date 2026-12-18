@@ -367,6 +367,7 @@
           ...(ApexSim.VEHICLES.maruti_baleno ? [{ id: "maruti_baleno", label: "BALENO", tag: "1.2L · 90 PS" }] : []),
           ...(ApexSim.VEHICLES.toyota_innova ? [{ id: "toyota_innova", label: "INNOVA", tag: "2.4L · 150 PS" }] : []),
           ...(ApexSim.VEHICLES.re_bullet_350 ? [{ id: "re_bullet_350", label: "BULLET 350", tag: "349cc · 20.2 PS" }] : []),
+          ...(ApexSim.VEHICLES.hero_splendor ? [{ id: "hero_splendor", label: "SPLENDOR MOD", tag: "97cc · MODIFIED" }] : []),
           ...(ApexSim.VEHICLES.ford_endeavour ? [{ id: "ford_endeavour", label: "ENDEAVOUR", tag: "4x4 · 200 PS" }] : []),
           ...(ApexSim.VEHICLES.fortuner_legender ? [{ id: "fortuner_legender", label: "LEGENDER", tag: "4x4 · 204 PS" }] : []),
           ...(ApexSim.VEHICLES.mahindra_thar_2door ? [{ id: "mahindra_thar_2door", label: "THAR 2 DOOR", tag: "4x4 · 132 PS" }] : []),
@@ -780,6 +781,27 @@
         card.querySelector("button").addEventListener("click", () => {
           if (els.vehicleCatalog.dataset.justDragged) return;
           if (callbacks.onSelectVehicle) callbacks.onSelectVehicle(bullet.id);
+        });
+        els.vehicleCatalog.appendChild(card);
+      }
+
+      // 13. Hero Splendor Modified Card
+      const splendor = ApexSim.VEHICLES.hero_splendor;
+      if (splendor) {
+        const isActive = currentCatalogVehicleId === splendor.id;
+        const card = document.createElement("div");
+        card.className = `veh-card ${isActive ? "active" : ""}`;
+        card.innerHTML = `
+          <div class="veh-card-head">
+            <span class="veh-card-title-wrap">${suvThumbSvg(splendor.accentColor)}<strong>${splendor.name}</strong></span>
+            <button class="veh-eng-btn ${isActive ? "active" : ""}" data-vid="${splendor.id}">${isActive ? "ACTIVE" : "SELECT & RIDE"}</button>
+          </div>
+          <div class="veh-card-sub">${splendor.subtitle}</div>
+          <div class="veh-card-meta">Length ${splendor.dimensions.lengthMm} mm · Wheelbase ${splendor.dimensions.wheelbaseMm} mm · Mass ${splendor.chassis.massKg} kg · Modified Motorcycle</div>
+        `;
+        card.querySelector("button").addEventListener("click", () => {
+          if (els.vehicleCatalog.dataset.justDragged) return;
+          if (callbacks.onSelectVehicle) callbacks.onSelectVehicle(splendor.id);
         });
         els.vehicleCatalog.appendChild(card);
       }

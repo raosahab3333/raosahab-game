@@ -9282,6 +9282,599 @@
     return parts;
   }
 
+  /**
+   * Build the Hero Splendor Modified motorcycle from assets/vehicles/hero_splendor.glb (.gz)
+   * Preserves original modified black/red bodywork, black sporty alloys, wide tyres,
+   * independent square white DRL + headlamp, front fork steering, and Sheru rider.
+   */
+  function buildHeroSplendorModel(carRoot, spec, assets, onReady) {
+    const buildGen = _buildGeneration;
+    const motoLeanGroup = new THREE.Group();
+    carRoot.add(motoLeanGroup);
+
+    const bodyRoot = new THREE.Group();
+    bodyRoot.position.y = spec.chassis.cgHeight;
+    motoLeanGroup.add(bodyRoot);
+
+    const chassisPivot = new THREE.Group();
+    chassisPivot.position.y = -spec.chassis.cgHeight;
+    bodyRoot.add(chassisPivot);
+
+    const mechFrameGroup = new THREE.Group();
+    mechFrameGroup.visible = false;
+    bodyRoot.add(mechFrameGroup);
+
+    const bodyTiltGroup = new THREE.Group();
+    chassisPivot.add(bodyTiltGroup);
+
+    const wb = spec.chassis.wheelbase;
+    const frontX = wb * spec.chassis.frontWeightBias;
+    const rearX = -(wb - frontX);
+
+    const cornerCoords = [
+      { name: "FL", x: frontX, y: 0, r: spec.tires.front.radiusM },
+      { name: "FR", x: frontX, y: 0, r: spec.tires.front.radiusM },
+      { name: "RL", x: rearX, y: 0, r: spec.tires.rear.radiusM },
+      { name: "RR", x: rearX, y: 0, r: spec.tires.rear.radiusM },
+    ];
+
+    const corners = cornerCoords.map((cc, idx) => {
+      const hubGroup = new THREE.Group();
+      hubGroup.position.set(0, cc.r, -cc.x);
+      hubGroup.visible = (idx === 0 || idx === 2);
+      motoLeanGroup.add(hubGroup);
+      const knuckleYaw = new THREE.Group();
+      hubGroup.add(knuckleYaw);
+      const knuckleCamber = new THREE.Group();
+      knuckleYaw.add(knuckleCamber);
+      const spinGroup = new THREE.Group();
+      knuckleCamber.add(spinGroup);
+      const rotorMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.78, roughness: 0.30 });
+      return {
+        hubGroup, knuckleYaw, knuckleCamber, spinGroup, rotorMat,
+        inboardLowerF: { x: 0, y: 0, z: 0 }, inboardLowerR: { x: 0, y: 0, z: 0 },
+        inboardUpperF: { x: 0, y: 0, z: 0 }, inboardUpperR: { x: 0, y: 0, z: 0 },
+        shockTower: { x: 0, y: 0, z: 0 },
+        lowerArmF: new THREE.Object3D(), lowerArmR: new THREE.Object3D(),
+        upperArmF: new THREE.Object3D(), upperArmR: new THREE.Object3D(),
+        coilover: new THREE.Object3D(),
+      };
+    });
+
+    const headMats = [];
+    const drlMats = [];
+    const tailMats = [];
+    const brakeMats = [];
+    const reverseMats = [];
+    const indLeftMats = [];
+    const indRightMats = [];
+    const glassMeshes = [];
+    const shellMeshes = [];
+
+    let _readyPromise = null;
+    const parts = {
+      motoLeanGroup,
+      bodyRoot,
+      chassisPivot,
+      bodyTiltGroup,
+      mechFrameGroup,
+      corners,
+      headLightMat: headMats,
+      drlMat: drlMats,
+      tailLightMat: tailMats,
+      brakeLightMat: brakeMats,
+      reverseLightMat: reverseMats,
+      indLeftMat: indLeftMats,
+      indRightMat: indRightMats,
+      glassMeshes,
+      shellMeshes,
+      interiorMeshes: [],
+      chaseInteriorGroup: null,
+      steeringWheel: null,
+      steeringAxis: "y",
+      steeringDir: 1,
+      attachments: null,
+      bodyPaintMat: null,
+      readyPromise: () => _readyPromise,
+      baseWheelRadius: spec.tires.front.radiusM,
+      specWidthMm: spec.tires.front.widthM * 1000,
+      custom: {},
+    };
+
+    const loader = new THREE.GLTFLoader();
+    setModelLoadStatus("Loading Hero Splendor Modified 3D model: 0%", 2);
+    _readyPromise = new Promise((resolve, reject) => {
+      loadGlbResilient(
+        loader,
+        "assets/vehicles/hero_splendor.glb",
+        "Hero Splendor Modified",
+        12305408,
+        (gltf) => {
+          setModelLoadStatus(null);
+          if (buildGen !== _buildGeneration) {
+            resolve(parts);
+            return;
+          }
+          const rawScene = gltf.scene;
+          bodyTiltGroup.add(rawScene);
+          // Align model so rear axle (Z=+0.535, Y=-0.081) and front fork (Z=-0.733) sit cleanly on corners[0] & corners[2]
+          bodyTiltGroup.position.set(0, 0.081, 0.162);
+          carRoot.updateMatrixWorld(true);
+
+          const findExact = (name) => {
+            let found = null;
+            rawScene.traverse((o) => {
+              if (!found && (o.name || "").toLowerCase() === name.toLowerCase()) found = o;
+            });
+            return found;
+          };
+
+          const wLF = findExact("wheel_lf_wheel");
+          const wLR = findExact("wheel_lr_wheel");
+          const forksU = findExact("forks_u");
+          const handlebars = findExact("handlebars");
+
+          const wheelSet = new Set();
+          for (const wn of [wLF, wLR]) {
+            if (wn) wn.traverse((o) => wheelSet.add(o));
+          }
+
+          const envTex = assets && assets.envTex ? assets.envTex : null;
+          const motoBlackMat = new THREE.MeshPhysicalMaterial({
+            color: new THREE.Color(spec.color || "#111318"),
+            metalness: 0.25,
+            roughness: 0.20,
+            clearcoat: 0.90,
+            clearcoatRoughness: 0.12,
+            envMap: envTex,
+            envMapIntensity: 1.25,
+            side: THREE.DoubleSide,
+          });
+          const motoAlloyMat = new THREE.MeshStandardMaterial({
+            color: 0x16181d,
+            metalness: 0.68,
+            roughness: 0.28,
+            envMap: envTex,
+            envMapIntensity: 1.20,
+            side: THREE.DoubleSide,
+          });
+          const motoChromeMat = new THREE.MeshStandardMaterial({
+            color: 0xd4dae2,
+            metalness: 0.88,
+            roughness: 0.18,
+            envMap: envTex,
+            envMapIntensity: 1.45,
+            side: THREE.DoubleSide,
+          });
+          const motoTyreMat = new THREE.MeshStandardMaterial({
+            color: 0x14161a,
+            roughness: 0.88,
+            metalness: 0.04,
+            envMap: envTex,
+            envMapIntensity: 0.14,
+            side: THREE.DoubleSide,
+          });
+
+          const makeLightClone = (origMat, hex, baseHex, initIntensity) => {
+            const cm = origMat.clone();
+            cm.vertexColors = false;
+            if (cm.map) cm.emissiveMap = cm.map;
+            if (baseHex !== undefined) cm.color.setHex(baseHex);
+            cm.emissive = new THREE.Color(hex);
+            cm.emissiveIntensity = initIntensity || 0;
+            cm.roughness = 0.16;
+            cm.metalness = 0.18;
+            cm.side = THREE.DoubleSide;
+            return cm;
+          };
+
+          const handleSingleMat = (obj, origMat, pName) => {
+            const mName = (origMat.name || "").toLowerCase();
+            if (mName === "vehicle_lightsemissive") {
+              // misc_a is the outer square DRL halo around headlamp; headlight_l is the main headlamp beam
+              if (pName === "misc_a" || pName.startsWith("misc_a")) {
+                const dm = makeLightClone(origMat, 0xffffff, 0xf8fafc, 2.2);
+                drlMats.push(dm);
+                return dm;
+              }
+              if (pName.startsWith("headlight")) {
+                const hm = makeLightClone(origMat, 0xfff6dc, 0xe2e8f0, 0);
+                headMats.push(hm);
+                return hm;
+              }
+              if (pName.startsWith("brakelight")) {
+                const tm = makeLightClone(origMat, 0xe60000, 0x990c12, 0.35);
+                tailMats.push(tm);
+                brakeMats.push(tm);
+                return tm;
+              }
+            }
+            if (mName === "vehicle_vehglass") {
+              const gm = origMat.clone();
+              gm.transparent = true;
+              gm.opacity = 0.22;
+              gm.roughness = 0.08;
+              gm.metalness = 0.12;
+              gm.depthWrite = false;
+              gm.side = THREE.DoubleSide;
+              glassMeshes.push(obj);
+              return gm;
+            }
+            if (mName === "vehicle_dash_emissive") {
+              const dm = origMat.clone();
+              dm.emissive = new THREE.Color(0xdbeafe);
+              dm.emissiveIntensity = 0.45;
+              dm.roughness = 0.30;
+              return dm;
+            }
+            if (mName === "vehicle_decal") {
+              // Preserve black+red/orange modified cowl & side-panel graphics without transparent sorting artefacts
+              const bm = origMat.clone();
+              bm.transparent = false;
+              bm.alphaTest = 0.05;
+              bm.depthWrite = true;
+              bm.roughness = 0.24;
+              bm.metalness = 0.22;
+              if (envTex) { bm.envMap = envTex; bm.envMapIntensity = 1.15; }
+              bm.side = THREE.DoubleSide;
+              bm.needsUpdate = true;
+              return bm;
+            }
+            if (origMat.roughness !== undefined) {
+              origMat.vertexColors = false;
+              if (pName.startsWith("forks_l") || pName.startsWith("exaust")) {
+                return motoChromeMat;
+              }
+              origMat.color.setHex(0x16191f);
+              origMat.roughness = 0.44;
+              origMat.metalness = 0.26;
+              if (envTex) { origMat.envMap = envTex; origMat.envMapIntensity = 1.05; }
+              origMat.side = THREE.DoubleSide;
+              origMat.needsUpdate = true;
+            }
+            return origMat;
+          };
+
+          parts.bodyPaintMat = motoBlackMat;
+          parts.custom = {
+            motoBlackMat,
+            envReflectiveMats: [motoBlackMat, motoChromeMat, motoAlloyMat],
+            interiorMats: [],
+          };
+
+          rawScene.traverse((obj) => {
+            if (wheelSet.has(obj)) {
+              if (!obj.isMesh || !obj.material) return;
+              obj.castShadow = false;
+              obj.receiveShadow = false;
+              // Preserve original sporty black alloys (prim[0]/prim[1]) and wide tyres (prim[2]/prim[3])
+              const applyWheelMat = (m) => {
+                const mn = (m && m.name ? m.name : "").toLowerCase();
+                if (mn === "vehicle_mesh") return motoAlloyMat;
+                if (m && m.map) {
+                  // Keep alloy dinghyblack10 dark metallic or tyre wheel texture matte dark rubber
+                  const imgN = (m.map.name || "").toLowerCase();
+                  if (imgN.includes("dinghy") || (obj.geometry && obj.geometry.boundingBox && Math.max(Math.abs(obj.geometry.boundingBox.max.y), Math.abs(obj.geometry.boundingBox.max.z)) < 0.28)) {
+                    return motoAlloyMat;
+                  }
+                  const tm = m.clone();
+                  tm.color.setHex(0x262930);
+                  tm.roughness = 0.88;
+                  tm.metalness = 0.04;
+                  if (envTex) { tm.envMap = envTex; tm.envMapIntensity = 0.14; }
+                  tm.side = THREE.DoubleSide;
+                  return tm;
+                }
+                return motoTyreMat;
+              };
+              if (obj.geometry && !obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+              if (Array.isArray(obj.material)) {
+                obj.material = obj.material.map(applyWheelMat);
+              } else {
+                obj.material = applyWheelMat(obj.material);
+              }
+              obj.visible = true;
+              return;
+            }
+            const nName = (obj.name || "").toLowerCase();
+            if (nName.startsWith("phys_wheel") || nName.includes("lowlod") || nName.includes("slipstream") || nName.includes("neon_") || nName === "overheat" || nName === "overheat_2") {
+              obj.visible = false;
+              return;
+            }
+            if (!obj.isMesh || !obj.material) return;
+            obj.castShadow = false;
+            obj.receiveShadow = false;
+
+            let pName = nName;
+            let cur = obj;
+            while (cur && cur !== rawScene) {
+              const cn = (cur.name || "").toLowerCase();
+              if (
+                cn.startsWith("headlight") || cn.startsWith("brakelight") || cn === "misc_a" ||
+                cn.startsWith("forks_l") || cn.startsWith("exaust")
+              ) {
+                pName = cn;
+                break;
+              }
+              cur = cur.parent;
+            }
+            if (Array.isArray(obj.material)) {
+              obj.material = obj.material.map((m) => handleSingleMat(obj, m, pName));
+            } else {
+              obj.material = handleSingleMat(obj, obj.material, pName);
+            }
+            shellMeshes.push(obj);
+          });
+
+          // Mount original front & rear wheel assemblies centered on corners[0] and corners[2]
+          const mountSplendorWheel = (wNode, cornerIdx) => {
+            const c = corners[cornerIdx];
+            const mount = new THREE.Group();
+            if (wNode) {
+              if (wNode.parent) wNode.parent.remove(wNode);
+              wNode.position.set(0, 0, 0);
+              wNode.rotation.set(0, 0, 0);
+              wNode.scale.set(1, 1, 1);
+              let minX = 1e9, maxX = -1e9;
+              wNode.traverse((o) => {
+                if (o.isMesh && o.visible && o.geometry) {
+                  if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+                  if (o.geometry.boundingBox) {
+                    minX = Math.min(minX, o.geometry.boundingBox.min.x);
+                    maxX = Math.max(maxX, o.geometry.boundingBox.max.x);
+                  }
+                }
+              });
+              if (minX < maxX) wNode.position.x = -((minX + maxX) * 0.5);
+              mount.add(wNode);
+            }
+            c.spinGroup.add(mount);
+          };
+
+          mountSplendorWheel(wLF, 0);
+          mountSplendorWheel(wLR, 2);
+
+          // Group forks_u (with DRL, headlamp, dials, forks_l) + handlebars around 25-deg steering head stem
+          if (forksU && forksU.parent) {
+            const sParent = forksU.parent;
+            const steerHead = new THREE.Group();
+            steerHead.position.set(0, 0.52, -0.39);
+            steerHead.rotation.x = 0.436;
+            sParent.add(steerHead);
+            const steerPivot = new THREE.Group();
+            steerHead.add(steerPivot);
+            steerPivot.attach(forksU);
+            if (handlebars) steerPivot.attach(handlebars);
+            const frontWheelAnchor = new THREE.Object3D();
+            steerPivot.add(frontWheelAnchor);
+            carRoot.updateMatrixWorld(true);
+            const axleWorld = carRoot.localToWorld(new THREE.Vector3(0, spec.tires.front.radiusM, -frontX));
+            frontWheelAnchor.position.copy(steerPivot.worldToLocal(axleWorld));
+            parts.frontWheelAnchor = frontWheelAnchor;
+            parts.steeringWheel = steerPivot;
+            parts.steeringAxis = "y";
+            parts.steeringDir = 1;
+          }
+
+          // Attach Sheru Bhai rider seated naturally on Hero Splendor Modified
+          const gripLMarker = new THREE.Object3D();
+          const gripRMarker = new THREE.Object3D();
+          gripLMarker.position.set(-0.24, 0.55, -0.39);
+          gripRMarker.position.set(0.24, 0.55, -0.39);
+          if (handlebars) {
+            handlebars.add(gripLMarker);
+            handlebars.add(gripRMarker);
+          } else {
+            rawScene.add(gripLMarker, gripRMarker);
+          }
+          const pegLMarker = new THREE.Object3D();
+          const pegRMarker = new THREE.Object3D();
+          const groundLMarker = new THREE.Object3D();
+          const groundRMarker = new THREE.Object3D();
+          pegLMarker.position.set(-0.19, -0.14, 0.04);
+          pegRMarker.position.set(0.19, -0.14, 0.04);
+          groundLMarker.position.set(-0.25, -0.31, 0.16);
+          groundRMarker.position.set(0.25, -0.31, 0.16);
+          rawScene.add(pegLMarker, pegRMarker, groundLMarker, groundRMarker);
+
+          loadGlbResilient(
+            loader,
+            "assets/vehicles/sheru_bhai.glb",
+            "Sheru Bhai Rider",
+            5838264,
+            (sGltf) => {
+              if (buildGen !== _buildGeneration) return;
+              const sScene = sGltf.scene;
+              let sMesh = null;
+              sScene.traverse((o) => { if (!sMesh && o.isMesh && o.geometry) sMesh = o; });
+              if (!sMesh) return;
+              if (sMesh.material) {
+                const sm = sMesh.material;
+                if (envTex) { sm.envMap = envTex; sm.envMapIntensity = 0.65; }
+                sm.side = THREE.DoubleSide;
+                sm.needsUpdate = true;
+              }
+              const geo = sMesh.geometry;
+              const posAttr = geo.attributes.position;
+              const nVerts = posAttr.count;
+              const skinIdx = new Uint16Array(nVerts * 4);
+              const skinWts = new Float32Array(nVerts * 4);
+              const smStep = (e0, e1, v) => {
+                const t = Math.max(0, Math.min(1, (v - e0) / (e1 - e0)));
+                return t * t * (3 - 2 * t);
+              };
+              for (let i = 0; i < nVerts; i++) {
+                const vy = posAttr.getY(i), vz = posAttr.getZ(i);
+                let b0 = 0, b1 = 0, w0 = 1, w1 = 0;
+                if (vy >= 0.64 && vz > 0.105) {
+                  const tArm = smStep(0.105, 0.155, vz), tElb = smStep(0.245, 0.305, vz);
+                  if (tArm < 0.999) { b0 = 1; b1 = 2; w0 = 1 - tArm; w1 = tArm; }
+                  else { b0 = 2; b1 = 3; w0 = 1 - tElb; w1 = tElb; }
+                } else if (vy >= 0.64 && vz < -0.105) {
+                  const tArm = smStep(-0.105, -0.155, vz), tElb = smStep(-0.245, -0.305, vz);
+                  if (tArm < 0.999) { b0 = 1; b1 = 4; w0 = 1 - tArm; w1 = tArm; }
+                  else { b0 = 4; b1 = 5; w0 = 1 - tElb; w1 = tElb; }
+                } else if (vy < 0.54) {
+                  const hipB = vz >= 0 ? 6 : 8, kneeB = vz >= 0 ? 7 : 9;
+                  const tHip = smStep(0.54, 0.45, vy) * smStep(0.0, 0.025, Math.abs(vz));
+                  const tKnee = smStep(0.30, 0.24, vy);
+                  if (vy > 0.34) { b0 = 0; b1 = hipB; w0 = 1 - tHip; w1 = tHip; }
+                  else { b0 = hipB; b1 = kneeB; w0 = 1 - tKnee; w1 = tKnee; }
+                } else {
+                  const tSp = smStep(0.50, 0.58, vy);
+                  b0 = 0; b1 = 1; w0 = 1 - tSp; w1 = tSp;
+                }
+                const o4 = i * 4;
+                skinIdx[o4] = b0; skinIdx[o4 + 1] = b1;
+                skinWts[o4] = w0; skinWts[o4 + 1] = w1;
+              }
+              geo.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(skinIdx, 4));
+              geo.setAttribute("skinWeight", new THREE.Float32BufferAttribute(skinWts, 4));
+
+              const bones = Array.from({ length: 10 }, () => new THREE.Bone());
+              bones[0].position.set(0.125, 0.50, 0.0);
+              bones[1].position.set(0.0, 0.08, 0.0);
+              bones[2].position.set(0.0, 0.185, 0.132);
+              bones[3].position.set(0.0, 0.0, 0.143);
+              bones[4].position.set(0.0, 0.185, -0.132);
+              bones[5].position.set(0.0, 0.0, -0.143);
+              bones[6].position.set(0.0, -0.02, 0.072);
+              bones[7].position.set(0.0, -0.21, 0.0);
+              bones[8].position.set(0.0, -0.02, -0.072);
+              bones[9].position.set(0.0, -0.21, 0.0);
+              bones[0].add(bones[1], bones[6], bones[8]);
+              bones[1].add(bones[2], bones[4]);
+              bones[2].add(bones[3]);
+              bones[4].add(bones[5]);
+              bones[6].add(bones[7]);
+              bones[8].add(bones[9]);
+
+              const skinned = new THREE.SkinnedMesh(geo, sMesh.material);
+              skinned.castShadow = false;
+              skinned.receiveShadow = false;
+              skinned.frustumCulled = false;
+              skinned.add(bones[0]);
+              skinned.bind(new THREE.Skeleton(bones));
+
+              const RIDER_BASE_Y = -0.395;
+              const sheruAnchor = new THREE.Group();
+              sheruAnchor.position.set(0, RIDER_BASE_Y, 0.30);
+              rawScene.add(sheruAnchor);
+
+              const sheruMount = new THREE.Group();
+              sheruMount.rotation.y = Math.PI * 0.5;
+              sheruMount.scale.setScalar(1.56);
+              sheruMount.add(skinned);
+              sheruAnchor.add(sheruMount);
+
+              const _tgtW = new THREE.Vector3(), _tgtPeg = new THREE.Vector3(), _shPos = new THREE.Vector3();
+              const _dir = new THREE.Vector3(), _uDir = new THREE.Vector3();
+              const _restL = new THREE.Vector3(0, 0, 1), _restR = new THREE.Vector3(0, 0, -1), _restLeg = new THREE.Vector3(0, -1, 0);
+              const _qInv = new THREE.Quaternion(), _u1 = new THREE.Vector3(), _u2 = new THREE.Vector3(), _hint = new THREE.Vector3(), _perp = new THREE.Vector3();
+              let rideBlend = 0;
+
+              const solveArmIK = (shoulder, elbow, gripMarker, isPlusZ) => {
+                gripMarker.getWorldPosition(_tgtW);
+                bones[1].worldToLocal(_tgtW);
+                _shPos.copy(shoulder.position);
+                _dir.subVectors(_tgtW, _shPos);
+                const L1 = 0.143, L2 = 0.155;
+                const d = Math.max(0.06, Math.min(L1 + L2 - 0.004, _dir.length()));
+                _uDir.copy(_dir).normalize();
+                const cosA = Math.max(-1, Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)));
+                const angSh = Math.acos(cosA);
+                _hint.set(-0.04, -0.22, isPlusZ ? 0.24 : -0.24);
+                _perp.copy(_hint).addScaledVector(_uDir, -_hint.dot(_uDir));
+                if (_perp.lengthSq() < 1e-6) _perp.set(0, -1, 0);
+                _perp.normalize();
+                _u1.copy(_uDir).multiplyScalar(Math.cos(angSh)).addScaledVector(_perp, Math.sin(angSh)).normalize();
+                const rest = isPlusZ ? _restL : _restR;
+                shoulder.quaternion.setFromUnitVectors(rest, _u1);
+                _u2.copy(_tgtW).sub(_shPos).addScaledVector(_u1, -L1);
+                if (_u2.lengthSq() < 1e-6) _u2.copy(_u1);
+                _u2.normalize();
+                _qInv.copy(shoulder.quaternion).invert();
+                _u2.applyQuaternion(_qInv);
+                elbow.quaternion.setFromUnitVectors(rest, _u2);
+              };
+
+              const solveLegIK = (hip, knee, groundM, pegM, blend, isPlusZ) => {
+                groundM.getWorldPosition(_tgtW);
+                bones[0].worldToLocal(_tgtW);
+                pegM.getWorldPosition(_tgtPeg);
+                bones[0].worldToLocal(_tgtPeg);
+                _tgtW.lerp(_tgtPeg, blend);
+                _shPos.copy(hip.position);
+                _dir.subVectors(_tgtW, _shPos);
+                const L1 = 0.21, L2 = 0.23;
+                const d = Math.max(0.10, Math.min(L1 + L2 - 0.004, _dir.length()));
+                _uDir.copy(_dir).normalize();
+                const cosA = Math.max(-1, Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)));
+                const angHip = Math.acos(cosA);
+                _hint.set(0.35, -0.06, isPlusZ ? 0.16 : -0.16);
+                _perp.copy(_hint).addScaledVector(_uDir, -_hint.dot(_uDir));
+                if (_perp.lengthSq() < 1e-6) _perp.set(1, 0, 0);
+                _perp.normalize();
+                _u1.copy(_uDir).multiplyScalar(Math.cos(angHip)).addScaledVector(_perp, Math.sin(angHip)).normalize();
+                hip.quaternion.setFromUnitVectors(_restLeg, _u1);
+                _u2.copy(_tgtW).sub(_shPos).addScaledVector(_u1, -L1);
+                if (_u2.lengthSq() < 1e-6) _u2.copy(_u1);
+                _u2.normalize();
+                _qInv.copy(hip.quaternion).invert();
+                _u2.applyQuaternion(_qInv);
+                knee.quaternion.setFromUnitVectors(_restLeg, _u2);
+              };
+
+              const updateSheruRig = (steerAngle, speedKmh, dt) => {
+                const targetRide = Math.abs(speedKmh || 0) >= 2.0 ? 1.0 : 0.0;
+                const alpha = Math.min(1, Math.max(0.016, dt || 0.016) * 5.0);
+                rideBlend = rideBlend + (targetRide - rideBlend) * alpha;
+                bones[1].rotation.set(Math.max(-0.07, Math.min(0.07, -(steerAngle || 0) * 0.12)), 0, -0.28);
+                rawScene.updateMatrixWorld(true);
+                solveLegIK(bones[6], bones[7], groundRMarker, pegRMarker, rideBlend, true);
+                solveLegIK(bones[8], bones[9], groundLMarker, pegLMarker, rideBlend, false);
+                solveArmIK(bones[2], bones[3], gripRMarker, true);
+                solveArmIK(bones[4], bones[5], gripLMarker, false);
+              };
+
+              updateSheruRig(0, 0, 0.016);
+              parts.custom.sheruRig = { update: updateSheruRig, mesh: skinned, bones };
+              parts.custom.sheruAnchor = sheruAnchor;
+              parts.custom.sheruMount = sheruMount;
+              parts.custom.sheruBaseY = RIDER_BASE_Y;
+              parts.custom.getRiderHeightOffset = () => Number((sheruAnchor.position.y - RIDER_BASE_Y).toFixed(3));
+              parts.custom.setRiderHeightOffset = (offsetM) => {
+                const clamped = Math.round(Math.max(-0.25, Math.min(0.25, Number(offsetM) || 0)) * 1000) / 1000;
+                sheruAnchor.position.y = RIDER_BASE_Y + clamped;
+                updateSheruRig(0, 0, 0.016);
+                return parts.custom.getRiderHeightOffset();
+              };
+            },
+            (sErr) => { console.warn("Sheru Bhai rider load skipped:", sErr); }
+          );
+
+          const spMat = new THREE.MeshBasicMaterial({ color: 0x000000, colorWrite: false, depthWrite: false });
+          const spMesh = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.88, 1.65), spMat);
+          spMesh.position.set(0, 0.52, -0.04);
+          spMesh.castShadow = true;
+          const spGrp = new THREE.Group();
+          spGrp.add(spMesh);
+          bodyTiltGroup.add(spGrp);
+          parts.shadowProxyGrp = spGrp;
+
+          if (typeof onReady === "function") onReady(parts);
+          resolve(parts);
+        },
+        (err) => {
+          setModelLoadStatus("Failed to load Hero Splendor Modified — please refresh", 100);
+          console.error("Failed to load hero_splendor.glb:", err);
+          reject(err);
+        }
+      );
+    });
+    return parts;
+  }
+
   function buildFordEndeavourModel(carRoot, spec, assets, onReady) {
     const buildGen = _buildGeneration;
     const L = spec.chassis.wheelbase;
@@ -13169,6 +13762,7 @@
     maruti_baleno: buildBalenoModel,
     toyota_innova: buildInnovaModel,
     re_bullet_350: buildBullet350Model,
+    hero_splendor: buildHeroSplendorModel,
     ford_endeavour: buildFordEndeavourModel,
     fortuner_legender: buildFortunerLegenderModel,
     bmw_m4: buildBmwM4Model,

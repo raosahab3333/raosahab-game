@@ -929,9 +929,11 @@
       // Dedicated Royal Enfield Bullet 350 exhaust/thump audio (Bullet 350 only; zero effect on cars)
       const useBulletAudio = isMoto && !!engine.bulletIdle && !!engine.bulletRev && !!engine.bulletMasterGain;
       if (useBulletAudio) {
-        const rpmSpan = M.clamp((rpm - 1150) / 4800, 0, 1);
-        const idleRate = M.clamp(0.92 + 0.62 * Math.pow(rpmSpan, 0.85), 0.82, 1.55);
-        const revRate = M.clamp(0.76 + 0.78 * Math.pow(rpmSpan, 0.88), 0.70, 1.55);
+        const isSplendor = spec.id === "hero_splendor";
+        const pitchScale = isSplendor ? 1.12 : 1.0;
+        const rpmSpan = M.clamp((rpm - 1150) / (isSplendor ? 6200 : 4800), 0, 1);
+        const idleRate = M.clamp((0.92 + 0.62 * Math.pow(rpmSpan, 0.85)) * pitchScale, 0.82, 1.75);
+        const revRate = M.clamp((0.76 + 0.78 * Math.pow(rpmSpan, 0.88)) * pitchScale, 0.70, 1.75);
         engine.bulletIdle.src.playbackRate.setTargetAtTime(idleRate, now, 0.035);
         engine.bulletRev.src.playbackRate.setTargetAtTime(revRate, now, 0.035);
 
