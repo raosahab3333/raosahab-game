@@ -1093,14 +1093,14 @@
           const rW = (w.isFront ? sim.spec.tires.front.radiusM : sim.spec.tires.rear.radiusM) || 0.343;
           hubIsoZ = Math.max(-sim.spec.chassis.cgHeight + rW, hubIsoZ);
         }
-        _tmpHubThree.x = (sim.spec && sim.spec.isMotorcycle) ? 0 : -w.mountY;
+        _tmpHubThree.x = (sim.spec && sim.spec.isMotorcycle) ? (w.latOffsetM || 0) : -w.mountY;
         _tmpHubThree.y = hubIsoZ;
         _tmpHubThree.z = -w.mountX;
         const steerA = state.showroomMode ? 0 : (w.renderSteerAngle !== undefined ? w.renderSteerAngle : w.steerAngle);
         if (i === 0 && sim.spec && sim.spec.isMotorcycle && parts.frontWheelAnchor && parts.motoLeanGroup) {
           parts.frontWheelAnchor.getWorldPosition(_tmpMotoAxleW);
           parts.motoLeanGroup.worldToLocal(_tmpMotoAxleW);
-          _tmpHubThree.x = _tmpMotoAxleW.x;
+          _tmpHubThree.x = _tmpMotoAxleW.x + (w.latOffsetM || 0);
           const motoFzDelta = (w.baseMountX !== undefined) ? (-w.mountX - (-w.baseMountX)) : 0;
           _tmpHubThree.z = _tmpMotoAxleW.z + motoFzDelta;
         }

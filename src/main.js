@@ -166,6 +166,19 @@
     const devSliderRy = document.getElementById("dev-slider-ry");
     const devSliderRs = document.getElementById("dev-slider-rs");
     const devRiderHeightRow = document.getElementById("dev-rider-height-row");
+    const devMotoTyreRow = document.getElementById("dev-moto-tyre-row");
+    const devSliderFlz = document.getElementById("dev-slider-flz");
+    const devValFlz = document.getElementById("dev-val-flz");
+    const devSliderRlz = document.getElementById("dev-slider-rlz");
+    const devValRlz = document.getElementById("dev-val-rlz");
+    const devSliderMotoFy = document.getElementById("dev-slider-moto-fy");
+    const devValMotoFy = document.getElementById("dev-val-moto-fy");
+    const devSliderMotoFx = document.getElementById("dev-slider-moto-fx");
+    const devValMotoFx = document.getElementById("dev-val-moto-fx");
+    const devSliderMotoRy = document.getElementById("dev-slider-moto-ry");
+    const devValMotoRy = document.getElementById("dev-val-moto-ry");
+    const devSliderMotoRx = document.getElementById("dev-slider-moto-rx");
+    const devValMotoRx = document.getElementById("dev-val-moto-rx");
     const devSliderRiderY = document.getElementById("dev-slider-rider-y");
     const devValRiderY = document.getElementById("dev-val-rider-y");
     const btnDevRiderReset = document.getElementById("btn-dev-rider-reset");
@@ -459,6 +472,7 @@
       }
       const isMoto = !!(sim && sim.spec && sim.spec.isMotorcycle);
       if (devRiderHeightRow) devRiderHeightRow.style.display = isMoto ? "" : "none";
+      if (devMotoTyreRow) devMotoTyreRow.style.display = isMoto ? "" : "none";
       if (devSliderRiderY && devValRiderY) {
         devSliderRiderY.value = riderY.toFixed(3);
         devValRiderY.textContent = (riderY >= 0 ? "+" : "") + riderY.toFixed(3) + " m";
@@ -473,6 +487,8 @@
       setSliderBounds(devSliderY, devOrig.y, 0.65, y);
       setSliderBounds(devSliderZ, devOrig.z, 0.80, z);
       setSliderBounds(devSliderT, devOrig.t, 0.70, t);
+      setSliderBounds(devSliderFlz, devOrig.flz, 0.50, flz);
+      setSliderBounds(devSliderRlz, devOrig.rlz, 0.50, rlz);
       setSliderBounds(devSliderRpmX, devOrig.rpmX, 0.25, rpmX);
       setSliderBounds(devSliderRpmY, devOrig.rpmY, 0.25, rpmY);
       setSliderBounds(devSliderSpdX, devOrig.spdX, 0.25, spdX);
@@ -501,6 +517,12 @@
       if (devSliderFs) { devSliderFs.value = fs; devValFs.textContent = fs.toFixed(3) + "x"; }
       if (devSliderRy) { devSliderRy.value = ry; devValRy.textContent = ry.toFixed(3) + " m"; }
       if (devSliderRs) { devSliderRs.value = rs; devValRs.textContent = rs.toFixed(3) + "x"; }
+      if (devSliderFlz && devValFlz) { devSliderFlz.value = flz.toFixed(3); devValFlz.textContent = flz.toFixed(3) + " m"; }
+      if (devSliderRlz && devValRlz) { devSliderRlz.value = rlz.toFixed(3); devValRlz.textContent = rlz.toFixed(3) + " m"; }
+      if (devSliderMotoFy && devValMotoFy) { devSliderMotoFy.value = fy.toFixed(3); devValMotoFy.textContent = fy.toFixed(3) + " m"; }
+      if (devSliderMotoFx && devValMotoFx) { devSliderMotoFx.value = flx.toFixed(3); devValMotoFx.textContent = fmtLat(flx); }
+      if (devSliderMotoRy && devValMotoRy) { devSliderMotoRy.value = ry.toFixed(3); devValMotoRy.textContent = ry.toFixed(3) + " m"; }
+      if (devSliderMotoRx && devValMotoRx) { devSliderMotoRx.value = rlx.toFixed(3); devValMotoRx.textContent = fmtLat(rlx); }
       if (devSliderRpmX) { devSliderRpmX.value = rpmX; devValRpmX.textContent = rpmX.toFixed(4); }
       if (devSliderRpmY) { devSliderRpmY.value = rpmY; devValRpmY.textContent = rpmY.toFixed(4); }
       if (devSliderSpdX) { devSliderSpdX.value = spdX; devValSpdX.textContent = spdX.toFixed(4); }
@@ -647,6 +669,31 @@
     wireAxleScale(devSliderFs, devValFs, 0, 1);
     wireAxleY(devSliderRy, devValRy, 2, 3);
     wireAxleScale(devSliderRs, devValRs, 2, 3);
+    const wireWheelForeAft = (slider, valEl, idx) => {
+      if (!slider) return;
+      slider.addEventListener("input", () => {
+        const v = Number(slider.value);
+        if (valEl) valEl.textContent = v.toFixed(3) + " m";
+        if (sim && sim.wheels && sim.wheels[idx]) {
+          sim.wheels[idx].mountX = -v;
+        }
+        saveStudioTyres();
+      });
+    };
+    wireWheelForeAft(devSliderFlz, devValFlz, 0);
+    wireWheelForeAft(devSliderRlz, devValRlz, 2);
+    const wireMirror = (mirrorSlider, mirrorVal, targetSlider, fmt) => {
+      if (!mirrorSlider || !targetSlider) return;
+      mirrorSlider.addEventListener("input", () => {
+        targetSlider.value = mirrorSlider.value;
+        targetSlider.dispatchEvent(new Event("input"));
+        if (mirrorVal) mirrorVal.textContent = fmt(Number(mirrorSlider.value));
+      });
+    };
+    wireMirror(devSliderMotoFy, devValMotoFy, devSliderFy, (v) => v.toFixed(3) + " m");
+    wireMirror(devSliderMotoFx, devValMotoFx, devSliderFlx, (v) => (v >= 0 ? "+" : "") + v.toFixed(3) + " m");
+    wireMirror(devSliderMotoRy, devValMotoRy, devSliderRy, (v) => v.toFixed(3) + " m");
+    wireMirror(devSliderMotoRx, devValMotoRx, devSliderRlx, (v) => (v >= 0 ? "+" : "") + v.toFixed(3) + " m");
     if (devSliderRiderY) {
       devSliderRiderY.addEventListener("input", () => {
         const requested = Math.max(-0.25, Math.min(0.25, Number(devSliderRiderY.value) || 0));
@@ -700,7 +747,7 @@
       const inputs = devPanel.querySelectorAll("input[type='range'], input[type='number'], select");
       const list = [];
       for (const el of inputs) {
-        if (!el.id) continue;
+        if (!el.id || el.dataset.studioMirror) continue;
         const key = el.id.replace(/^dev-slider-/, "");
         const num = Number(el.value);
         list.push({
@@ -875,6 +922,8 @@
         if (devSliderFs) { devSliderFs.value = devOrig.fs; devSliderFs.dispatchEvent(new Event("input")); }
         if (devSliderRy) { devSliderRy.value = devOrig.ry; devSliderRy.dispatchEvent(new Event("input")); }
         if (devSliderRs) { devSliderRs.value = devOrig.rs; devSliderRs.dispatchEvent(new Event("input")); }
+        if (devSliderFlz && devOrig.flz !== undefined) { devSliderFlz.value = devOrig.flz; devSliderFlz.dispatchEvent(new Event("input")); }
+        if (devSliderRlz && devOrig.rlz !== undefined) { devSliderRlz.value = devOrig.rlz; devSliderRlz.dispatchEvent(new Event("input")); }
         if (devSliderRiderY && sim && sim.spec && sim.spec.isMotorcycle) { devSliderRiderY.value = "0.000"; devSliderRiderY.dispatchEvent(new Event("input")); }
         if (devSliderRpmX) { devSliderRpmX.value = devOrig.rpmX; devSliderRpmX.dispatchEvent(new Event("input")); }
         if (devSliderRpmY) { devSliderRpmY.value = devOrig.rpmY; devSliderRpmY.dispatchEvent(new Event("input")); }
