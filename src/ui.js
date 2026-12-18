@@ -367,13 +367,13 @@
           ...(ApexSim.VEHICLES.maruti_baleno ? [{ id: "maruti_baleno", label: "BALENO", tag: "1.2L · 90 PS" }] : []),
           ...(ApexSim.VEHICLES.toyota_innova ? [{ id: "toyota_innova", label: "INNOVA", tag: "2.4L · 150 PS" }] : []),
           ...(ApexSim.VEHICLES.re_bullet_350 ? [{ id: "re_bullet_350", label: "BULLET 350", tag: "349cc · 20.2 PS" }] : []),
-          ...(ApexSim.VEHICLES.hero_splendor ? [{ id: "hero_splendor", label: "SPLENDOR MOD", tag: "97cc · MODIFIED" }] : []),
           ...(ApexSim.VEHICLES.ford_endeavour ? [{ id: "ford_endeavour", label: "ENDEAVOUR", tag: "4x4 · 200 PS" }] : []),
           ...(ApexSim.VEHICLES.fortuner_legender ? [{ id: "fortuner_legender", label: "LEGENDER", tag: "4x4 · 204 PS" }] : []),
           ...(ApexSim.VEHICLES.mahindra_thar_2door ? [{ id: "mahindra_thar_2door", label: "THAR 2 DOOR", tag: "4x4 · 132 PS" }] : []),
           ...(ApexSim.VEHICLES.bmw_m4 ? [{ id: "bmw_m4", label: "BMW M4", tag: "I6 · 550 PS" }] : []),
           ...(ApexSim.VEHICLES.maruti_brezza ? [{ id: "maruti_brezza", label: "MARUTI BREZZA", tag: "1.5L · 105 PS" }] : []),
           ...(ApexSim.VEHICLES.swaraj_855 ? [{ id: "swaraj_855", label: "SWARAJ 855", tag: "3.5L · 48 HP" }] : []),
+          ...(ApexSim.VEHICLES.hero_splendor ? [{ id: "hero_splendor", label: "SPLENDOR MOD", tag: "97cc · MODIFIED" }] : []),
         ];
         for (const ch of choices) {
           const vSpec = ApexSim.VEHICLES[ch.id];

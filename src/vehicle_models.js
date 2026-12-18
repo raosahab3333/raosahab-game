@@ -28,8 +28,9 @@
     if (barEl) barEl.style.width = `${Math.max(0, Math.min(100, pct || 0))}%`;
   }
 
-  function makeGlbProgressHandler(label, expectedBytes = 0) {
+  function makeGlbProgressHandler(label, expectedBytes = 0, callGen = null) {
     return (xhr) => {
+      if (callGen !== null && callGen !== _buildGeneration) return;
       if (!xhr || !xhr.loaded) return;
       const total = Math.max(xhr.total || 0, expectedBytes || 0);
       const mbLoaded = (xhr.loaded / (1024 * 1024)).toFixed(1);
@@ -53,10 +54,11 @@
    * with Cache API lookup, stall recovery, and Range resume, then parses via GLTFLoader.
    */
   async function loadGlbResilient(loader, url, label, expectedBytes, onLoad, onError) {
-    const onProgress = makeGlbProgressHandler(label, expectedBytes);
+    const callGen = _buildGeneration;
+    const onProgress = makeGlbProgressHandler(label, expectedBytes, callGen);
     const basePath = url.substring(0, url.lastIndexOf("/") + 1);
     const parseBuffer = (buf) => {
-      setModelLoadStatus(`Parsing ${label} 3D model...`, 99);
+      if (callGen === _buildGeneration) setModelLoadStatus(`Parsing ${label} 3D model...`, 99);
       setTimeout(() => {
         try {
           loader.parse(buf, basePath, onLoad, onError);
@@ -102,7 +104,7 @@
           : "";
       const targetUrl = (useGz ? `${url}.gz` : url) + verSuffix;
       const dlExpected = useGz ? Math.round((expectedBytes || 0) * 0.54) : (expectedBytes || 0);
-      const progressFn = makeGlbProgressHandler(label, dlExpected);
+      const progressFn = makeGlbProgressHandler(label, dlExpected, callGen);
       const r2Base = (ApexSim.AssetConfig && ApexSim.AssetConfig.R2_BASE) ? ApexSim.AssetConfig.R2_BASE.replace(/\/+$/, "") : "";
       const cdnBase = r2Base ? `${r2Base}/` : "https://cdn.jsdelivr.net/gh/raosahab3333/raosahab-game@main/";
 
@@ -117,7 +119,7 @@
           let stallTimer = null;
           const resetStall = () => {
             if (stallTimer) clearTimeout(stallTimer);
-            if (ctrl) stallTimer = setTimeout(() => ctrl.abort(), 12000);
+            if (ctrl) stallTimer = setTimeout(() => ctrl.abort(), 25000);
           };
           try {
             const curStart = startByte + received;
