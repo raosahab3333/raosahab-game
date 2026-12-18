@@ -98,6 +98,11 @@
       bulletToneFilter: null,
       bulletIdle: null,
       bulletRev: null,
+      splendorLoading: false,
+      splendorReady: false,
+      splendorMasterGain: null,
+      splendorToneFilter: null,
+      splendorBank: null,
       // Swaraj 855 3-cylinder diesel tractor audio (lazy-loaded only when Swaraj 855 is selected)
       tractorLoading: false,
       tractorReady: false,
@@ -825,7 +830,9 @@
       engine.wasEngineRunning = running;
 
       const spinAudible = running || rpm > 180;
+      const isSplendor = !!spec && (spec.id === "hero_splendor" || spec.modelId === "hero_splendor");
       const isMoto = !!spec.isMotorcycle;
+      const isBullet = isMoto && !isSplendor;
       const isDecel = running && drv.throttleEffective < 0.06 && rpm > 1350;
       const load = running ? (isDecel ? 0.22 : 0.26 + 0.74 * drv.throttleEffective) : 0.14;
       const rpmNorm = M.clamp(rpm / (spec.engine.redlineRpm || 4500), 0, 1);
@@ -926,14 +933,80 @@
         engine.tractorMasterGain.gain.setTargetAtTime(0, now, 0.03);
       }
 
-      // Dedicated Royal Enfield Bullet 350 exhaust/thump audio (Bullet 350 only; zero effect on cars)
-      const useBulletAudio = isMoto && !!engine.bulletIdle && !!engine.bulletRev && !!engine.bulletMasterGain;
+      // Lazy-load & play dedicated Hero Splendor 97.2cc single-cylinder audio (completely independent of Bullet)
+      if (isSplendor && !engine.splendorLoading && !engine.splendorReady && typeof fetch === "function") {
+        engine.splendorLoading = true;
+        const ctx = engine.ctx;
+        const spMaster = ctx.createGain();
+        spMaster.gain.value = 0;
+        const spFilter = ctx.createBiquadFilter();
+        spFilter.type = "lowpass";
+        spFilter.frequency.value = 3200;
+        spFilter.Q.value = 0.65;
+        spFilter.connect(spMaster).connect(engine.worldBus);
+        engine.splendorMasterGain = spMaster;
+        engine.splendorToneFilter = spFilter;
+
+        const spRpms = [1200, 2800, 5000, 7500];
+        const fetchDecode = (url) => fetch(url).then((r) => r.ok ? r.arrayBuffer() : null).then((ab) => ab ? ctx.decodeAudioData(ab).catch(() => null) : null).catch(() => null);
+        Promise.all(spRpms.map((r) => fetchDecode(`assets/audio/splendor_${r}.ogg?v=366`))).then((bufs) => {
+          const bank = [];
+          for (let i = 0; i < spRpms.length; i++) {
+            const buf = bufs[i];
+            if (!buf) continue;
+            const s = ctx.createBufferSource();
+            const g = ctx.createGain();
+            s.buffer = buf;
+            s.loop = true;
+            g.gain.value = 0;
+            s.connect(g).connect(spFilter);
+            s.start();
+            bank.push({ rpm: spRpms[i], src: s, gain: g });
+          }
+          engine.splendorBank = bank;
+          engine.splendorReady = bank.length > 0;
+        });
+      }
+
+      const useSplendorAudio = isSplendor && engine.splendorReady && !!engine.splendorMasterGain && Array.isArray(engine.splendorBank) && engine.splendorBank.length > 0;
+      if (useSplendorAudio) {
+        const bank = engine.splendorBank;
+        const effRpm = M.clamp(rpm, bank[0].rpm, 8000);
+        const rpmSpan = M.clamp((effRpm - 1200) / 6300, 0, 1);
+
+        let loIdx = 0;
+        for (let i = 0; i < bank.length - 1; i++) {
+          if (effRpm >= bank[i].rpm) loIdx = i;
+        }
+        const hiIdx = Math.min(bank.length - 1, loIdx + 1);
+        const rLo = bank[loIdx].rpm;
+        const rHi = bank[hiIdx].rpm;
+        const t = (hiIdx > loIdx && rHi > rLo) ? M.clamp((effRpm - rLo) / (rHi - rLo), 0, 1) : 0;
+        const wLo = running ? Math.cos(t * Math.PI * 0.5) : 0;
+        const wHi = (running && hiIdx > loIdx) ? Math.sin(t * Math.PI * 0.5) : 0;
+
+        for (let i = 0; i < bank.length; i++) {
+          const voice = bank[i];
+          const w = (i === loIdx) ? wLo : ((i === hiIdx) ? wHi : 0);
+          const rate = M.clamp(1.0 + 0.52 * ((effRpm - voice.rpm) / Math.max(1200, voice.rpm)), 0.80, 1.32);
+          voice.src.playbackRate.setTargetAtTime(rate, now, 0.035);
+          voice.gain.gain.setTargetAtTime(w, now, 0.04);
+        }
+
+        const spCut = (1800 + rpmSpan * 3600 * (0.50 + 0.50 * load)) * (inCabin ? 0.78 : 1.0) * (isDecel ? 0.75 : 1.0);
+        engine.splendorToneFilter.frequency.setTargetAtTime(spCut, now, 0.035);
+        const spMaster = (running && !sim.paused) ? (0.56 + 0.34 * load) * (inCabin ? 0.76 : 1.0) * limiterMod : 0;
+        engine.splendorMasterGain.gain.setTargetAtTime(spMaster, now, 0.03);
+      } else if (engine.splendorMasterGain) {
+        engine.splendorMasterGain.gain.setTargetAtTime(0, now, 0.03);
+      }
+
+      // Dedicated Royal Enfield Bullet 350 exhaust/thump audio (Bullet 350 only; zero effect on cars or Splendor)
+      const useBulletAudio = isBullet && !!engine.bulletIdle && !!engine.bulletRev && !!engine.bulletMasterGain;
       if (useBulletAudio) {
-        const isSplendor = spec.id === "hero_splendor";
-        const pitchScale = isSplendor ? 1.12 : 1.0;
-        const rpmSpan = M.clamp((rpm - 1150) / (isSplendor ? 6200 : 4800), 0, 1);
-        const idleRate = M.clamp((0.92 + 0.62 * Math.pow(rpmSpan, 0.85)) * pitchScale, 0.82, 1.75);
-        const revRate = M.clamp((0.76 + 0.78 * Math.pow(rpmSpan, 0.88)) * pitchScale, 0.70, 1.75);
+        const rpmSpan = M.clamp((rpm - 1150) / 4800, 0, 1);
+        const idleRate = M.clamp(0.92 + 0.62 * Math.pow(rpmSpan, 0.85), 0.82, 1.55);
+        const revRate = M.clamp(0.76 + 0.78 * Math.pow(rpmSpan, 0.88), 0.70, 1.55);
         engine.bulletIdle.src.playbackRate.setTargetAtTime(idleRate, now, 0.035);
         engine.bulletRev.src.playbackRate.setTargetAtTime(revRate, now, 0.035);
 
@@ -1067,12 +1140,12 @@
         engine.v8PulseOscA.frequency.setTargetAtTime(v8FundHz * 0.5, now, 0.025);
         engine.v8PulseOscB.frequency.setTargetAtTime(v8FundHz * 0.25, now, 0.025);
         engine.v8PulseFilter.frequency.setTargetAtTime(95 + rpmNorm * 280 * (0.5 + 0.5 * load), now, 0.03);
-        const v8PulseAmt = (isOcta || (isMoto && !useBulletAudio)) && spinAudible ? ((isMoto ? 0.095 : 0.042) + (isMoto ? 0.095 : 0.068) * load) * (inCabin ? 0.65 : 1.0) * cruiseFactor * limiterMod : 0;
+        const v8PulseAmt = (isOcta || (isBullet && !useBulletAudio)) && spinAudible ? ((isBullet ? 0.095 : 0.042) + (isBullet ? 0.095 : 0.068) * load) * (inCabin ? 0.65 : 1.0) * cruiseFactor * limiterMod : 0;
         engine.v8PulseGain.gain.setTargetAtTime(v8PulseAmt, now, 0.035);
       }
 
       // Legacy synth fallback (muted cleanly to 0 once sample loops finish decoding, and always 0 for Scorpio-N & Fortuner)
-      const synthGate = isMoto ? (useBulletAudio ? 0 : 1.35) : isTractor ? (useTractorAudio ? 0 : 1.10) : (engine.samplesReady || isSuv4Diesel) ? 0 : 1;
+      const synthGate = isSplendor ? (useSplendorAudio ? 0 : 0.85) : isMoto ? (useBulletAudio ? 0 : 1.35) : isTractor ? (useTractorAudio ? 0 : 1.10) : (engine.samplesReady || isSuv4Diesel) ? 0 : 1;
       const fireHz = (rpm / 60) * (cyl * 0.5);
       engine.idleOsc.frequency.setTargetAtTime(isV8 ? fireHz * 0.75 : fireHz * 2.0, now, 0.025);
       engine.oscSub.frequency.setTargetAtTime(isV8 ? fireHz * 0.5 : fireHz, now, 0.025);

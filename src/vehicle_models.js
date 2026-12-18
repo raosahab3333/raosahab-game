@@ -9433,27 +9433,35 @@
             side: THREE.DoubleSide,
           });
           const motoAlloyMat = new THREE.MeshStandardMaterial({
-            color: 0x16181d,
-            metalness: 0.68,
-            roughness: 0.28,
+            color: 0xb8afa0,
+            metalness: 0.76,
+            roughness: 0.24,
             envMap: envTex,
-            envMapIntensity: 1.20,
+            envMapIntensity: 1.50,
             side: THREE.DoubleSide,
           });
           const motoChromeMat = new THREE.MeshStandardMaterial({
-            color: 0xd4dae2,
-            metalness: 0.88,
-            roughness: 0.18,
+            color: 0xefe3ce,
+            metalness: 0.92,
+            roughness: 0.15,
             envMap: envTex,
-            envMapIntensity: 1.45,
+            envMapIntensity: 1.70,
+            side: THREE.DoubleSide,
+          });
+          const motoDarkMat = new THREE.MeshStandardMaterial({
+            color: 0x16181d,
+            roughness: 0.76,
+            metalness: 0.08,
+            envMap: envTex,
+            envMapIntensity: 0.45,
             side: THREE.DoubleSide,
           });
           const motoTyreMat = new THREE.MeshStandardMaterial({
-            color: 0x14161a,
-            roughness: 0.88,
-            metalness: 0.04,
+            color: 0x2a2d34,
+            roughness: 0.84,
+            metalness: 0.05,
             envMap: envTex,
-            envMapIntensity: 0.14,
+            envMapIntensity: 0.22,
             side: THREE.DoubleSide,
           });
 
@@ -9473,7 +9481,6 @@
           const handleSingleMat = (obj, origMat, pName) => {
             const mName = (origMat.name || "").toLowerCase();
             if (mName === "vehicle_lightsemissive") {
-              // misc_a is the outer square DRL halo around headlamp; headlight_l is the main headlamp beam
               if (pName === "misc_a" || pName.startsWith("misc_a")) {
                 const dm = makeLightClone(origMat, 0xffffff, 0xf8fafc, 2.2);
                 drlMats.push(dm);
@@ -9510,31 +9517,44 @@
               return dm;
             }
             if (mName === "vehicle_decal") {
-              // Preserve black+red/orange modified cowl & side-panel graphics without transparent sorting artefacts
-              const bm = origMat.clone();
-              bm.transparent = false;
-              bm.alphaTest = 0.05;
-              bm.depthWrite = true;
-              bm.roughness = 0.24;
-              bm.metalness = 0.22;
-              if (envTex) { bm.envMap = envTex; bm.envMapIntensity = 1.15; }
-              bm.side = THREE.DoubleSide;
-              bm.needsUpdate = true;
+              // Deep glossy black bodywork with sharp white/light-gold lightning graphics
+              const bm = new THREE.MeshPhysicalMaterial({
+                map: origMat.map || null,
+                color: 0xffffff,
+                transparent: false,
+                alphaTest: 0.05,
+                roughness: 0.16,
+                metalness: 0.18,
+                clearcoat: 0.94,
+                clearcoatRoughness: 0.10,
+                envMap: envTex,
+                envMapIntensity: 1.45,
+                side: THREE.DoubleSide,
+              });
               return bm;
             }
-            if (origMat.roughness !== undefined) {
-              origMat.vertexColors = false;
-              if (pName.startsWith("forks_l") || pName.startsWith("exaust")) {
-                return motoChromeMat;
-              }
-              origMat.color.setHex(0x16191f);
-              origMat.roughness = 0.44;
-              origMat.metalness = 0.26;
-              if (envTex) { origMat.envMap = envTex; origMat.envMapIntensity = 1.05; }
-              origMat.side = THREE.DoubleSide;
-              origMat.needsUpdate = true;
+            // Preserve textured details (horn5911, sidhu plate, splador_handil, spec)
+            if (origMat.map) {
+              const tm = origMat.clone();
+              tm.vertexColors = false;
+              tm.color.setHex(0xffffff);
+              const imgN = (origMat.map.name || "").toLowerCase();
+              const isPlate = imgN.includes("sidhu");
+              tm.metalness = isPlate ? 0.15 : (mName === "spec" ? 0.85 : 0.65);
+              tm.roughness = isPlate ? 0.45 : (mName === "spec" ? 0.18 : 0.28);
+              if (envTex) { tm.envMap = envTex; tm.envMapIntensity = isPlate ? 0.5 : 1.50; }
+              tm.side = THREE.DoubleSide;
+              tm.needsUpdate = true;
+              return tm;
             }
-            return origMat;
+            // Warm polished champagne-chrome for forks, exhaust, chain cover, engine casing & handlebars
+            if (
+              mName === "spec" || pName.startsWith("forks_l") || pName.startsWith("exaust") ||
+              pName === "msc3" || pName === "msc2" || pName === "misc" || pName === "handlebars"
+            ) {
+              return motoChromeMat;
+            }
+            return motoDarkMat;
           };
 
           parts.bodyPaintMat = motoBlackMat;
@@ -9549,22 +9569,31 @@
               if (!obj.isMesh || !obj.material) return;
               obj.castShadow = false;
               obj.receiveShadow = false;
-              // Preserve original sporty black alloys (prim[0]/prim[1]) and wide tyres (prim[2]/prim[3])
+              if (obj.geometry && !obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
               const applyWheelMat = (m) => {
                 const mn = (m && m.name ? m.name : "").toLowerCase();
                 if (mn === "vehicle_mesh") return motoAlloyMat;
                 if (m && m.map) {
-                  // Keep alloy dinghyblack10 dark metallic or tyre wheel texture matte dark rubber
                   const imgN = (m.map.name || "").toLowerCase();
                   if (imgN.includes("dinghy") || (obj.geometry && obj.geometry.boundingBox && Math.max(Math.abs(obj.geometry.boundingBox.max.y), Math.abs(obj.geometry.boundingBox.max.z)) < 0.28)) {
-                    return motoAlloyMat;
+                    // Metallic bronze/gunmetal 3-spoke swirl alloy with bright outer rim lip
+                    const am = m.clone();
+                    am.color.setHex(0xd8cfc2);
+                    am.metalness = 0.78;
+                    am.roughness = 0.24;
+                    if (envTex) { am.envMap = envTex; am.envMapIntensity = 1.55; }
+                    am.side = THREE.DoubleSide;
+                    am.needsUpdate = true;
+                    return am;
                   }
+                  // Wide sporty tyre with clearly visible directional V-tread grooves
                   const tm = m.clone();
-                  tm.color.setHex(0x262930);
-                  tm.roughness = 0.88;
-                  tm.metalness = 0.04;
-                  if (envTex) { tm.envMap = envTex; tm.envMapIntensity = 0.14; }
+                  tm.color.setHex(0xb8bec8);
+                  tm.roughness = 0.84;
+                  tm.metalness = 0.05;
+                  if (envTex) { tm.envMap = envTex; tm.envMapIntensity = 0.22; }
                   tm.side = THREE.DoubleSide;
+                  tm.needsUpdate = true;
                   return tm;
                 }
                 return motoTyreMat;
