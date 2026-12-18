@@ -8441,6 +8441,288 @@
     return parts;
   }
 
+  // Shared cached asset for optimized Businessman Rider (loaded once, shared across all motorcycles)
+  let _sharedRiderAssetPromise = null;
+  function loadSharedRiderAsset(loader, envTex) {
+    if (_sharedRiderAssetPromise) return _sharedRiderAssetPromise;
+    _sharedRiderAssetPromise = new Promise((resolve, reject) => {
+      loadGlbResilient(
+        loader,
+        "assets/characters/businessman_rider.glb",
+        "Businessman Rider",
+        1355072,
+        (gltf) => {
+          const meshes = [];
+          gltf.scene.traverse((o) => { if (o.isMesh && o.geometry) meshes.push(o); });
+          if (!meshes.length) { reject(new Error("No meshes in businessman_rider.glb")); return; }
+          const lod0Src = meshes[0];
+          const lod1Src = meshes[1] || meshes[0];
+          const mat = lod0Src.material;
+          if (mat) {
+            if (envTex) { mat.envMap = envTex; mat.envMapIntensity = 0.55; }
+            mat.side = THREE.FrontSide;
+            mat.needsUpdate = true;
+          }
+          const buildSkinnedGeo = (srcGeo) => {
+            const geo = srcGeo.clone();
+            const posAttr = geo.attributes.position;
+            const nVerts = posAttr.count;
+            const skinIdx = new Uint16Array(nVerts * 4);
+            const skinWts = new Float32Array(nVerts * 4);
+            const smStep = (e0, e1, v) => {
+              const t = Math.max(0, Math.min(1, (v - e0) / (e1 - e0)));
+              return t * t * (3 - 2 * t);
+            };
+            for (let i = 0; i < nVerts; i++) {
+              const vx = posAttr.getX(i), vy = posAttr.getY(i), vz = posAttr.getZ(i);
+              const ax = Math.abs(vx);
+              let b0 = 0, b1 = 0, w0 = 1, w1 = 0;
+              if (vy >= 1.46) {
+                const tHd = smStep(1.46, 1.54, vy);
+                b0 = 1; b1 = 2; w0 = 1 - tHd; w1 = tHd;
+              } else if (vy >= 0.78 && ax > 0.165) {
+                const isL = vx >= 0;
+                const shB = isL ? 3 : 6, elB = isL ? 4 : 7, wrB = isL ? 5 : 8;
+                const tSh = smStep(0.165, 0.215, ax);
+                const tEl = smStep(0.305, 0.370, ax);
+                const tWr = smStep(0.435, 0.480, ax);
+                if (tSh < 0.999) { b0 = 1; b1 = shB; w0 = 1 - tSh; w1 = tSh; }
+                else if (tEl < 0.999) { b0 = shB; b1 = elB; w0 = 1 - tEl; w1 = tEl; }
+                else { b0 = elB; b1 = wrB; w0 = 1 - tWr; w1 = tWr; }
+              } else if (vy < 0.73) {
+                const isL = vx >= 0;
+                const hipB = isL ? 9 : 12, kneeB = isL ? 10 : 13, ankB = isL ? 11 : 14;
+                const tHip = smStep(0.73, 0.64, vy) * smStep(0.01, 0.045, ax);
+                const tKnee = smStep(0.52, 0.43, vy);
+                const tAnk = smStep(0.12, 0.07, vy);
+                if (vy > 0.56) { b0 = 0; b1 = hipB; w0 = 1 - tHip; w1 = tHip; }
+                else if (vy > 0.14) { b0 = hipB; b1 = kneeB; w0 = 1 - tKnee; w1 = tKnee; }
+                else { b0 = kneeB; b1 = ankB; w0 = 1 - tAnk; w1 = tAnk; }
+              } else {
+                const tSp = smStep(0.90, 1.08, vy);
+                b0 = 0; b1 = 1; w0 = 1 - tSp; w1 = tSp;
+              }
+              const o4 = i * 4;
+              skinIdx[o4] = b0; skinIdx[o4 + 1] = b1;
+              skinWts[o4] = w0; skinWts[o4 + 1] = w1;
+            }
+            geo.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(skinIdx, 4));
+            geo.setAttribute("skinWeight", new THREE.Float32BufferAttribute(skinWts, 4));
+            return geo;
+          };
+          resolve({
+            geoLOD0: buildSkinnedGeo(lod0Src.geometry),
+            geoLOD1: buildSkinnedGeo(lod1Src.geometry),
+            material: mat,
+          });
+        },
+        (err) => { _sharedRiderAssetPromise = null; reject(err); }
+      );
+    });
+    return _sharedRiderAssetPromise;
+  }
+
+  /**
+   * Attach optimized Businessman Rider to any motorcycle with bike-specific ergonomics,
+   * 15-bone humanoid skeleton, analytic 2-bone arm/leg IK, level-foot ankle lock, and LODs.
+   */
+  function attachMotorcycleRider(cfg) {
+    const {
+      loader, envTex, buildGen, rawScene, parts,
+      gripLMarker, gripRMarker, pegLMarker, pegRMarker, groundLMarker, groundRMarker,
+      baseY, anchorZ, riderScale, torsoLeanX, steerLeanFactor, kneeOut, storageKey,
+    } = cfg;
+
+    loadSharedRiderAsset(loader, envTex).then((asset) => {
+      if (buildGen !== _buildGeneration) return;
+
+      const bones = Array.from({ length: 15 }, () => new THREE.Bone());
+      bones[0].position.set(0, 0.90, 0.0);         // pelvis
+      bones[1].position.set(0, 0.15, 0.0);         // spine
+      bones[2].position.set(0, 0.45, 0.0);         // neck/head
+      bones[3].position.set(0.19, 0.35, -0.02);    // shoulderL (+X)
+      bones[4].position.set(0.15, -0.26, 0.01);    // elbowL
+      bones[5].position.set(0.13, -0.24, 0.05);    // wristL
+      bones[6].position.set(-0.19, 0.35, -0.02);   // shoulderR (-X)
+      bones[7].position.set(-0.15, -0.26, 0.01);   // elbowR
+      bones[8].position.set(-0.13, -0.24, 0.05);   // wristR
+      bones[9].position.set(0.10, -0.04, -0.01);   // hipL (+X)
+      bones[10].position.set(0.05, -0.38, -0.05);  // kneeL
+      bones[11].position.set(0.05, -0.40, 0.04);   // ankleL
+      bones[12].position.set(-0.10, -0.04, -0.01); // hipR (-X)
+      bones[13].position.set(-0.05, -0.38, -0.05); // kneeR
+      bones[14].position.set(-0.05, -0.40, 0.04);  // ankleR
+
+      bones[0].add(bones[1], bones[9], bones[12]);
+      bones[1].add(bones[2], bones[3], bones[6]);
+      bones[3].add(bones[4]); bones[4].add(bones[5]);
+      bones[6].add(bones[7]); bones[7].add(bones[8]);
+      bones[9].add(bones[10]); bones[10].add(bones[11]);
+      bones[12].add(bones[13]); bones[13].add(bones[14]);
+
+      const skeleton = new THREE.Skeleton(bones);
+      const skinnedLOD0 = new THREE.SkinnedMesh(asset.geoLOD0, asset.material);
+      skinnedLOD0.castShadow = false;
+      skinnedLOD0.receiveShadow = false;
+      skinnedLOD0.frustumCulled = false;
+      skinnedLOD0.add(bones[0]);
+      skinnedLOD0.bind(skeleton);
+
+      const skinnedLOD1 = new THREE.SkinnedMesh(asset.geoLOD1, asset.material);
+      skinnedLOD1.castShadow = false;
+      skinnedLOD1.receiveShadow = false;
+      skinnedLOD1.frustumCulled = false;
+      skinnedLOD1.bind(skeleton);
+
+      const lod = new THREE.LOD();
+      lod.addLevel(skinnedLOD0, 0);
+      lod.addLevel(skinnedLOD1, 18);
+
+      let savedRiderY = 0;
+      if (storageKey) {
+        try {
+          const rawSaved = localStorage.getItem(storageKey);
+          if (rawSaved !== null && rawSaved !== "" && Number.isFinite(Number(rawSaved))) {
+            savedRiderY = Math.round(Math.max(-0.25, Math.min(0.25, Number(rawSaved))) * 1000) / 1000;
+          }
+        } catch (_) {}
+      }
+
+      const riderAnchor = new THREE.Group();
+      riderAnchor.position.set(0, baseY + savedRiderY, anchorZ);
+      rawScene.add(riderAnchor);
+
+      const riderMount = new THREE.Group();
+      riderMount.rotation.y = Math.PI;
+      riderMount.scale.setScalar(riderScale);
+      riderMount.add(lod);
+      riderAnchor.add(riderMount);
+
+      const _tgtW = new THREE.Vector3(), _tgtPeg = new THREE.Vector3(), _shPos = new THREE.Vector3();
+      const _dir = new THREE.Vector3(), _uDir = new THREE.Vector3();
+      const _restArmL = new THREE.Vector3(0.15, -0.26, 0.01).normalize();
+      const _restForeL = new THREE.Vector3(0.13, -0.24, 0.05).normalize();
+      const _restArmR = new THREE.Vector3(-0.15, -0.26, 0.01).normalize();
+      const _restForeR = new THREE.Vector3(-0.13, -0.24, 0.05).normalize();
+      const _restThighL = new THREE.Vector3(0.05, -0.38, -0.05).normalize();
+      const _restShinL = new THREE.Vector3(0.05, -0.40, 0.04).normalize();
+      const _restThighR = new THREE.Vector3(-0.05, -0.38, -0.05).normalize();
+      const _restShinR = new THREE.Vector3(-0.05, -0.40, 0.04).normalize();
+      const _downVec = new THREE.Vector3(0, -1, 0);
+      const _qInv = new THREE.Quaternion(), _qTmp = new THREE.Quaternion();
+      const _u1 = new THREE.Vector3(), _u2 = new THREE.Vector3(), _hint = new THREE.Vector3(), _perp = new THREE.Vector3();
+      let rideBlend = 0;
+
+      const solveArmIK = (shoulder, elbow, wrist, gripMarker, isLeft) => {
+        gripMarker.getWorldPosition(_tgtW);
+        bones[1].worldToLocal(_tgtW);
+        _shPos.copy(shoulder.position);
+        _dir.subVectors(_tgtW, _shPos);
+        const L1 = 0.3005, L2 = 0.308;
+        const d = Math.max(0.14, Math.min(L1 + L2 - 0.008, _dir.length()));
+        _uDir.copy(_dir).normalize();
+        const cosA = Math.max(-1, Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)));
+        const angSh = Math.acos(cosA);
+        _hint.set(isLeft ? 0.26 : -0.26, -0.34, -0.18);
+        _perp.copy(_hint).addScaledVector(_uDir, -_hint.dot(_uDir));
+        if (_perp.lengthSq() < 1e-6) _perp.set(0, -1, 0);
+        _perp.normalize();
+        _u1.copy(_uDir).multiplyScalar(Math.cos(angSh)).addScaledVector(_perp, Math.sin(angSh)).normalize();
+        const rU = isLeft ? _restArmL : _restArmR;
+        const rF = isLeft ? _restForeL : _restForeR;
+        shoulder.quaternion.setFromUnitVectors(rU, _u1);
+        _u2.copy(_tgtW).sub(_shPos).addScaledVector(_u1, -L1);
+        if (_u2.lengthSq() < 1e-6) _u2.copy(_u1);
+        _u2.normalize();
+        _qInv.copy(shoulder.quaternion).invert();
+        _u2.applyQuaternion(_qInv);
+        elbow.quaternion.setFromUnitVectors(rF, _u2);
+        // Angle wrist slightly down & inward so palm rests naturally on handlebar grip
+        wrist.quaternion.setFromAxisAngle(_restArmL, 0);
+        wrist.rotation.set(0.32, isLeft ? 0.22 : -0.22, isLeft ? -0.18 : 0.18);
+      };
+
+      const solveLegIK = (hip, knee, ankle, groundM, pegM, blend, isLeft) => {
+        groundM.getWorldPosition(_tgtW);
+        bones[0].worldToLocal(_tgtW);
+        pegM.getWorldPosition(_tgtPeg);
+        bones[0].worldToLocal(_tgtPeg);
+        _tgtW.lerp(_tgtPeg, blend);
+        _shPos.copy(hip.position);
+        _dir.subVectors(_tgtW, _shPos);
+        const L1 = 0.3865, L2 = 0.4051;
+        const d = Math.max(0.22, Math.min(L1 + L2 - 0.010, _dir.length()));
+        _uDir.copy(_dir).normalize();
+        const cosA = Math.max(-1, Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)));
+        const angHip = Math.acos(cosA);
+        _hint.set(isLeft ? kneeOut : -kneeOut, -0.05, 0.42);
+        _perp.copy(_hint).addScaledVector(_uDir, -_hint.dot(_uDir));
+        if (_perp.lengthSq() < 1e-6) _perp.set(0, 0, 1);
+        _perp.normalize();
+        _u1.copy(_uDir).multiplyScalar(Math.cos(angHip)).addScaledVector(_perp, Math.sin(angHip)).normalize();
+        const rT = isLeft ? _restThighL : _restThighR;
+        const rS = isLeft ? _restShinL : _restShinR;
+        hip.quaternion.setFromUnitVectors(rT, _u1);
+        _u2.copy(_tgtW).sub(_shPos).addScaledVector(_u1, -L1);
+        if (_u2.lengthSq() < 1e-6) _u2.copy(_u1);
+        _u2.normalize();
+        _qInv.copy(hip.quaternion).invert();
+        _u2.applyQuaternion(_qInv);
+        knee.quaternion.setFromUnitVectors(rS, _u2);
+        _qTmp.multiplyQuaternions(hip.quaternion, knee.quaternion).invert();
+        _u2.copy(_downVec).applyQuaternion(_qTmp).normalize();
+        ankle.quaternion.setFromUnitVectors(_downVec, _u2);
+      };
+
+      let lastSteerA = 0, lastSpeedK = 0;
+      const updateRiderRig = (steerAngle, speedKmh, dt) => {
+        lastSteerA = steerAngle || 0;
+        lastSpeedK = speedKmh || 0;
+        const targetRide = Math.abs(lastSpeedK) >= 2.0 ? 1.0 : 0.0;
+        const alpha = Math.min(1, Math.max(0.016, dt || 0.016) * 5.0);
+        rideBlend = rideBlend + (targetRide - rideBlend) * alpha;
+
+        const heightBias = Math.max(-0.10, Math.min(0.10, (riderAnchor.position.y - baseY) * 0.45));
+        const speedTuck = Math.min(0.08, Math.abs(lastSpeedK) * 0.0007);
+        const leanX = torsoLeanX + speedTuck + heightBias;
+        const rollZ = Math.max(-0.08, Math.min(0.08, lastSteerA * (steerLeanFactor || 0.14)));
+        bones[1].rotation.set(leanX, 0, rollZ);
+        bones[2].rotation.set(-leanX * 0.78, Math.max(-0.14, Math.min(0.14, -lastSteerA * 0.20)), -rollZ * 0.65);
+
+        rawScene.updateMatrixWorld(true);
+        solveLegIK(bones[9], bones[10], bones[11], groundLMarker, pegLMarker, rideBlend, true);
+        solveLegIK(bones[12], bones[13], bones[14], groundRMarker, pegRMarker, rideBlend, false);
+        solveArmIK(bones[3], bones[4], bones[5], gripLMarker, true);
+        solveArmIK(bones[6], bones[7], bones[8], gripRMarker, false);
+      };
+
+      const getRiderHeightOffset = () => Number((riderAnchor.position.y - baseY).toFixed(3));
+      const setRiderHeightOffset = (offsetM) => {
+        const clamped = Math.round(Math.max(-0.25, Math.min(0.25, Number(offsetM) || 0)) * 1000) / 1000;
+        riderAnchor.position.y = baseY + clamped;
+        const actual = getRiderHeightOffset();
+        if (storageKey) {
+          try { localStorage.setItem(storageKey, actual.toFixed(3)); } catch (_) {}
+        }
+        updateRiderRig(lastSteerA, lastSpeedK, 0.016);
+        return actual;
+      };
+
+      updateRiderRig(0, 0, 0.016);
+      parts.custom.sheruRig = { update: updateRiderRig, mesh: skinnedLOD0, lod, bones };
+      parts.custom.sheruAnchor = riderAnchor;
+      parts.custom.sheruMount = riderMount;
+      parts.custom.sheruBaseY = baseY;
+      parts.custom.getRiderHeightOffset = getRiderHeightOffset;
+      parts.custom.setRiderHeightOffset = setRiderHeightOffset;
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("bharatdrive:rider-ready"));
+      }
+    }).catch((err) => {
+      console.warn("Businessman rider load skipped:", err);
+    });
+  }
+
   /**
    * Build the Royal Enfield Bullet 350 motorcycle from assets/vehicles/bullet_350.glb (.gz)
    * Preserves original alloy wheels, repairs front/rear tyre geometry & alignment, adds handlebar steering & lean.
@@ -9026,240 +9308,18 @@
           groundRMarker.position.set(0.270, -0.345, 0.200);
           rawScene.add(pegLMarker, pegRMarker, groundLMarker, groundRMarker);
 
-          loadGlbResilient(
-            loader,
-            "assets/vehicles/sheru_bhai.glb",
-            "Sheru Bhai Rider",
-            5838264,
-            (sGltf) => {
-              if (buildGen !== _buildGeneration) return;
-              const sScene = sGltf.scene;
-              let sMesh = null;
-              sScene.traverse((o) => {
-                if (!sMesh && o.isMesh && o.geometry) sMesh = o;
-              });
-              if (!sMesh) return;
-
-              // Preserve Sheru's original materials/textures; ensure clean PBR & double-sided rendering
-              if (sMesh.material) {
-                const sm = sMesh.material;
-                if (envTex) { sm.envMap = envTex; sm.envMapIntensity = 0.65; }
-                sm.side = THREE.DoubleSide;
-                sm.needsUpdate = true;
-              }
-
-              // Compute smooth vertex weights for 10-bone rider skeleton on Sheru's normalized (0..1) T/A-pose
-              const geo = sMesh.geometry;
-              const posAttr = geo.attributes.position;
-              const nVerts = posAttr.count;
-              const skinIdx = new Uint16Array(nVerts * 4);
-              const skinWts = new Float32Array(nVerts * 4);
-              const smStep = (e0, e1, v) => {
-                const t = Math.max(0, Math.min(1, (v - e0) / (e1 - e0)));
-                return t * t * (3 - 2 * t);
-              };
-
-              for (let i = 0; i < nVerts; i++) {
-                const vx = posAttr.getX(i), vy = posAttr.getY(i), vz = posAttr.getZ(i);
-                let b0 = 0, b1 = 0, w0 = 1, w1 = 0;
-                if (vy >= 0.64 && vz > 0.105) {
-                  // Left arm (+Z)
-                  const tArm = smStep(0.105, 0.155, vz);
-                  const tElb = smStep(0.245, 0.305, vz);
-                  if (tArm < 0.999) { b0 = 1; b1 = 2; w0 = 1 - tArm; w1 = tArm; }
-                  else { b0 = 2; b1 = 3; w0 = 1 - tElb; w1 = tElb; }
-                } else if (vy >= 0.64 && vz < -0.105) {
-                  // Right arm (-Z)
-                  const tArm = smStep(-0.105, -0.155, vz);
-                  const tElb = smStep(-0.245, -0.305, vz);
-                  if (tArm < 0.999) { b0 = 1; b1 = 4; w0 = 1 - tArm; w1 = tArm; }
-                  else { b0 = 4; b1 = 5; w0 = 1 - tElb; w1 = tElb; }
-                } else if (vy < 0.54) {
-                  // Legs: left (+Z) uses 6/7, right (-Z) uses 8/9
-                  const isL = vz >= 0;
-                  const hipB = isL ? 6 : 8;
-                  const kneeB = isL ? 7 : 9;
-                  const tHip = smStep(0.54, 0.45, vy) * smStep(0.0, 0.025, Math.abs(vz));
-                  const tKnee = smStep(0.30, 0.24, vy);
-                  if (vy > 0.34) { b0 = 0; b1 = hipB; w0 = 1 - tHip; w1 = tHip; }
-                  else { b0 = hipB; b1 = kneeB; w0 = 1 - tKnee; w1 = tKnee; }
-                } else {
-                  // Torso / head
-                  const tSp = smStep(0.50, 0.58, vy);
-                  b0 = 0; b1 = 1; w0 = 1 - tSp; w1 = tSp;
-                }
-                const o4 = i * 4;
-                skinIdx[o4] = b0; skinIdx[o4 + 1] = b1;
-                skinWts[o4] = w0; skinWts[o4 + 1] = w1;
-              }
-              geo.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(skinIdx, 4));
-              geo.setAttribute("skinWeight", new THREE.Float32BufferAttribute(skinWts, 4));
-
-              // Build 10-bone hierarchy matching Sheru's exact T/A-pose coordinates
-              const bones = Array.from({ length: 10 }, () => new THREE.Bone());
-              bones[0].position.set(0.125, 0.50, 0.0);    // pelvis
-              bones[1].position.set(0.0, 0.08, 0.0);      // spine
-              bones[2].position.set(0.0, 0.185, 0.132);   // shoulderL
-              bones[3].position.set(0.0, 0.0, 0.143);     // elbowL
-              bones[4].position.set(0.0, 0.185, -0.132);  // shoulderR
-              bones[5].position.set(0.0, 0.0, -0.143);    // elbowR
-              bones[6].position.set(0.0, -0.02, 0.072);   // hipL
-              bones[7].position.set(0.0, -0.21, 0.0);     // kneeL
-              bones[8].position.set(0.0, -0.02, -0.072);  // hipR
-              bones[9].position.set(0.0, -0.21, 0.0);     // kneeR
-
-              bones[0].add(bones[1], bones[6], bones[8]);
-              bones[1].add(bones[2], bones[4]);
-              bones[2].add(bones[3]);
-              bones[4].add(bones[5]);
-              bones[6].add(bones[7]);
-              bones[8].add(bones[9]);
-
-              const skinned = new THREE.SkinnedMesh(geo, sMesh.material);
-              skinned.castShadow = false;
-              skinned.receiveShadow = false;
-              skinned.frustumCulled = false;
-              skinned.add(bones[0]);
-              const skeleton = new THREE.Skeleton(bones);
-              skinned.bind(skeleton);
-
-              const RIDER_BASE_Y = -0.450;
-              let savedRiderY = 0;
-              try {
-                const rawSaved = localStorage.getItem("bharatdrive_bullet_rider_y_v2");
-                if (rawSaved !== null && rawSaved !== "" && Number.isFinite(Number(rawSaved))) {
-                  savedRiderY = Math.round(Math.max(-0.25, Math.min(0.25, Number(rawSaved))) * 1000) / 1000;
-                }
-              } catch (_) {}
-
-              // Unscaled (1:1 world-space meters) root anchor for vertical offset only; never modified by animations or IK
-              const sheruAnchor = new THREE.Group();
-              sheruAnchor.position.set(0, RIDER_BASE_Y + savedRiderY, 0.40);
-              rawScene.add(sheruAnchor);
-
-              const sheruMount = new THREE.Group();
-              // +90 deg Y rotation maps Sheru +X -> -Z (forward), +Z -> +X (rider RIGHT), -Z -> -X (rider LEFT)
-              sheruMount.position.set(0, 0, 0);
-              sheruMount.rotation.y = Math.PI * 0.5;
-              sheruMount.scale.setScalar(1.66);
-              sheruMount.add(skinned);
-              sheruAnchor.add(sheruMount);
-
-              // Reusable vectors for zero-GC 2-bone analytical arm IK
-              const _tgtW = new THREE.Vector3();
-              const _tgtPeg = new THREE.Vector3();
-              const _shPos = new THREE.Vector3();
-              const _dir = new THREE.Vector3();
-              const _uDir = new THREE.Vector3();
-              const _restL = new THREE.Vector3(0, 0, 1);
-              const _restR = new THREE.Vector3(0, 0, -1);
-              const _restLeg = new THREE.Vector3(0, -1, 0);
-              const _qInv = new THREE.Quaternion();
-              const _u1 = new THREE.Vector3();
-              const _u2 = new THREE.Vector3();
-              const _hint = new THREE.Vector3();
-              const _perp = new THREE.Vector3();
-              let rideBlend = 0;
-
-              const solveArmIK = (shoulder, elbow, gripMarker, isPlusZ) => {
-                gripMarker.getWorldPosition(_tgtW);
-                bones[1].worldToLocal(_tgtW);
-                _shPos.copy(shoulder.position);
-                _dir.subVectors(_tgtW, _shPos);
-                const L1 = 0.143, L2 = 0.155;
-                const d = Math.max(0.06, Math.min(L1 + L2 - 0.004, _dir.length()));
-                _uDir.copy(_dir).normalize();
-                const cosA = Math.max(-1, Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)));
-                const angSh = Math.acos(cosA);
-                _hint.set(-0.04, -0.22, isPlusZ ? 0.24 : -0.24);
-                _perp.copy(_hint).addScaledVector(_uDir, -_hint.dot(_uDir));
-                if (_perp.lengthSq() < 1e-6) _perp.set(0, -1, 0);
-                _perp.normalize();
-                _u1.copy(_uDir).multiplyScalar(Math.cos(angSh)).addScaledVector(_perp, Math.sin(angSh)).normalize();
-                const rest = isPlusZ ? _restL : _restR;
-                shoulder.quaternion.setFromUnitVectors(rest, _u1);
-                _u2.copy(_tgtW).sub(_shPos).addScaledVector(_u1, -L1);
-                if (_u2.lengthSq() < 1e-6) _u2.copy(_u1);
-                _u2.normalize();
-                _qInv.copy(shoulder.quaternion).invert();
-                _u2.applyQuaternion(_qInv);
-                elbow.quaternion.setFromUnitVectors(rest, _u2);
-              };
-
-              const solveLegIK = (hip, knee, groundM, pegM, blend, isPlusZ) => {
-                groundM.getWorldPosition(_tgtW);
-                bones[0].worldToLocal(_tgtW);
-                pegM.getWorldPosition(_tgtPeg);
-                bones[0].worldToLocal(_tgtPeg);
-                _tgtW.lerp(_tgtPeg, blend);
-                _shPos.copy(hip.position);
-                _dir.subVectors(_tgtW, _shPos);
-                const L1 = 0.21, L2 = 0.23;
-                const d = Math.max(0.10, Math.min(L1 + L2 - 0.004, _dir.length()));
-                _uDir.copy(_dir).normalize();
-                const cosA = Math.max(-1, Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)));
-                const angHip = Math.acos(cosA);
-                // Knee pole points forward (+X) and slightly outward (+-Z) to clear tank & exhaust
-                _hint.set(0.35, -0.06, isPlusZ ? 0.16 : -0.16);
-                _perp.copy(_hint).addScaledVector(_uDir, -_hint.dot(_uDir));
-                if (_perp.lengthSq() < 1e-6) _perp.set(1, 0, 0);
-                _perp.normalize();
-                _u1.copy(_uDir).multiplyScalar(Math.cos(angHip)).addScaledVector(_perp, Math.sin(angHip)).normalize();
-                hip.quaternion.setFromUnitVectors(_restLeg, _u1);
-                _u2.copy(_tgtW).sub(_shPos).addScaledVector(_u1, -L1);
-                if (_u2.lengthSq() < 1e-6) _u2.copy(_u1);
-                _u2.normalize();
-                _qInv.copy(hip.quaternion).invert();
-                _u2.applyQuaternion(_qInv);
-                knee.quaternion.setFromUnitVectors(_restLeg, _u2);
-              };
-
-              let lastSteerA = 0, lastSpeedK = 0;
-              const updateSheruRig = (steerAngle, speedKmh, dt) => {
-                lastSteerA = steerAngle || 0;
-                lastSpeedK = speedKmh || 0;
-                const targetRide = Math.abs(lastSpeedK) >= 2.0 ? 1.0 : 0.0;
-                const alpha = Math.min(1, Math.max(0.016, dt || 0.016) * 5.0);
-                rideBlend = rideBlend + (targetRide - rideBlend) * alpha;
-
-                // Adaptive forward torso lean + subtle steering follow so hands ALWAYS reach grips comfortably
-                const heightBias = Math.max(-0.12, Math.min(0.12, (sheruAnchor.position.y - RIDER_BASE_Y) * 0.45));
-                bones[1].rotation.set(Math.max(-0.07, Math.min(0.07, -(lastSteerA) * 0.12)), 0, -0.34 - heightBias);
-
-                rawScene.updateMatrixWorld(true);
-                // Feet smoothly transition between stationary ground stance and moving footpeg lock
-                solveLegIK(bones[6], bones[7], groundRMarker, pegRMarker, rideBlend, true);
-                solveLegIK(bones[8], bones[9], groundLMarker, pegLMarker, rideBlend, false);
-                // Hands stay locked onto handlebar grips at all speeds and steering angles
-                solveArmIK(bones[2], bones[3], gripRMarker, true);
-                solveArmIK(bones[4], bones[5], gripLMarker, false);
-              };
-
-              const getRiderHeightOffset = () => {
-                return Number((sheruAnchor.position.y - RIDER_BASE_Y).toFixed(3));
-              };
-              const setRiderHeightOffset = (offsetM) => {
-                const clamped = Math.round(Math.max(-0.25, Math.min(0.25, Number(offsetM) || 0)) * 1000) / 1000;
-                sheruAnchor.position.y = RIDER_BASE_Y + clamped;
-                const actual = getRiderHeightOffset();
-                try { localStorage.setItem("bharatdrive_bullet_rider_y_v2", actual.toFixed(3)); } catch (_) {}
-                updateSheruRig(lastSteerA, lastSpeedK, 0.016);
-                return actual;
-              };
-
-              updateSheruRig(0, 0, 0.016);
-              parts.custom.sheruRig = { update: updateSheruRig, mesh: skinned, bones };
-              parts.custom.sheruAnchor = sheruAnchor;
-              parts.custom.sheruMount = sheruMount;
-              parts.custom.sheruBaseY = RIDER_BASE_Y;
-              parts.custom.getRiderHeightOffset = getRiderHeightOffset;
-              parts.custom.setRiderHeightOffset = setRiderHeightOffset;
-              if (typeof window !== "undefined") {
-                window.dispatchEvent(new CustomEvent("bharatdrive:rider-ready"));
-              }
-            },
-            (sErr) => { console.warn("Sheru Bhai rider load skipped:", sErr); }
-          );
+          // Attach optimized Businessman Rider seated naturally on Royal Enfield Bullet 350
+          attachMotorcycleRider({
+            loader, envTex, buildGen, rawScene, parts,
+            gripLMarker, gripRMarker, pegLMarker, pegRMarker, groundLMarker, groundRMarker,
+            baseY: -0.466,
+            anchorZ: 0.22,
+            riderScale: 0.94,
+            torsoLeanX: 0.22,
+            steerLeanFactor: 0.14,
+            kneeOut: 0.22,
+            storageKey: "bharatdrive_bullet_rider_y_v2",
+          });
 
           // Lightweight 1-draw-call ground shadow proxy
           const spMat = new THREE.MeshBasicMaterial({ color: 0x000000, colorWrite: false, depthWrite: false });
@@ -9769,181 +9829,17 @@
           groundRMarker.position.set(0.25, -0.31, 0.16);
           rawScene.add(pegLMarker, pegRMarker, groundLMarker, groundRMarker);
 
-          loadGlbResilient(
-            loader,
-            "assets/vehicles/sheru_bhai.glb",
-            "Sheru Bhai Rider",
-            5838264,
-            (sGltf) => {
-              if (buildGen !== _buildGeneration) return;
-              const sScene = sGltf.scene;
-              let sMesh = null;
-              sScene.traverse((o) => { if (!sMesh && o.isMesh && o.geometry) sMesh = o; });
-              if (!sMesh) return;
-              if (sMesh.material) {
-                const sm = sMesh.material;
-                if (envTex) { sm.envMap = envTex; sm.envMapIntensity = 0.65; }
-                sm.side = THREE.DoubleSide;
-                sm.needsUpdate = true;
-              }
-              const geo = sMesh.geometry;
-              const posAttr = geo.attributes.position;
-              const nVerts = posAttr.count;
-              const skinIdx = new Uint16Array(nVerts * 4);
-              const skinWts = new Float32Array(nVerts * 4);
-              const smStep = (e0, e1, v) => {
-                const t = Math.max(0, Math.min(1, (v - e0) / (e1 - e0)));
-                return t * t * (3 - 2 * t);
-              };
-              for (let i = 0; i < nVerts; i++) {
-                const vy = posAttr.getY(i), vz = posAttr.getZ(i);
-                let b0 = 0, b1 = 0, w0 = 1, w1 = 0;
-                if (vy >= 0.64 && vz > 0.105) {
-                  const tArm = smStep(0.105, 0.155, vz), tElb = smStep(0.245, 0.305, vz);
-                  if (tArm < 0.999) { b0 = 1; b1 = 2; w0 = 1 - tArm; w1 = tArm; }
-                  else { b0 = 2; b1 = 3; w0 = 1 - tElb; w1 = tElb; }
-                } else if (vy >= 0.64 && vz < -0.105) {
-                  const tArm = smStep(-0.105, -0.155, vz), tElb = smStep(-0.245, -0.305, vz);
-                  if (tArm < 0.999) { b0 = 1; b1 = 4; w0 = 1 - tArm; w1 = tArm; }
-                  else { b0 = 4; b1 = 5; w0 = 1 - tElb; w1 = tElb; }
-                } else if (vy < 0.54) {
-                  const hipB = vz >= 0 ? 6 : 8, kneeB = vz >= 0 ? 7 : 9;
-                  const tHip = smStep(0.54, 0.45, vy) * smStep(0.0, 0.025, Math.abs(vz));
-                  const tKnee = smStep(0.30, 0.24, vy);
-                  if (vy > 0.34) { b0 = 0; b1 = hipB; w0 = 1 - tHip; w1 = tHip; }
-                  else { b0 = hipB; b1 = kneeB; w0 = 1 - tKnee; w1 = tKnee; }
-                } else {
-                  const tSp = smStep(0.50, 0.58, vy);
-                  b0 = 0; b1 = 1; w0 = 1 - tSp; w1 = tSp;
-                }
-                const o4 = i * 4;
-                skinIdx[o4] = b0; skinIdx[o4 + 1] = b1;
-                skinWts[o4] = w0; skinWts[o4 + 1] = w1;
-              }
-              geo.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(skinIdx, 4));
-              geo.setAttribute("skinWeight", new THREE.Float32BufferAttribute(skinWts, 4));
-
-              const bones = Array.from({ length: 10 }, () => new THREE.Bone());
-              bones[0].position.set(0.125, 0.50, 0.0);
-              bones[1].position.set(0.0, 0.08, 0.0);
-              bones[2].position.set(0.0, 0.185, 0.132);
-              bones[3].position.set(0.0, 0.0, 0.143);
-              bones[4].position.set(0.0, 0.185, -0.132);
-              bones[5].position.set(0.0, 0.0, -0.143);
-              bones[6].position.set(0.0, -0.02, 0.072);
-              bones[7].position.set(0.0, -0.21, 0.0);
-              bones[8].position.set(0.0, -0.02, -0.072);
-              bones[9].position.set(0.0, -0.21, 0.0);
-              bones[0].add(bones[1], bones[6], bones[8]);
-              bones[1].add(bones[2], bones[4]);
-              bones[2].add(bones[3]);
-              bones[4].add(bones[5]);
-              bones[6].add(bones[7]);
-              bones[8].add(bones[9]);
-
-              const skinned = new THREE.SkinnedMesh(geo, sMesh.material);
-              skinned.castShadow = false;
-              skinned.receiveShadow = false;
-              skinned.frustumCulled = false;
-              skinned.add(bones[0]);
-              skinned.bind(new THREE.Skeleton(bones));
-
-              const RIDER_BASE_Y = -0.395;
-              const sheruAnchor = new THREE.Group();
-              sheruAnchor.position.set(0, RIDER_BASE_Y, 0.30);
-              rawScene.add(sheruAnchor);
-
-              const sheruMount = new THREE.Group();
-              sheruMount.rotation.y = Math.PI * 0.5;
-              sheruMount.scale.setScalar(1.56);
-              sheruMount.add(skinned);
-              sheruAnchor.add(sheruMount);
-
-              const _tgtW = new THREE.Vector3(), _tgtPeg = new THREE.Vector3(), _shPos = new THREE.Vector3();
-              const _dir = new THREE.Vector3(), _uDir = new THREE.Vector3();
-              const _restL = new THREE.Vector3(0, 0, 1), _restR = new THREE.Vector3(0, 0, -1), _restLeg = new THREE.Vector3(0, -1, 0);
-              const _qInv = new THREE.Quaternion(), _u1 = new THREE.Vector3(), _u2 = new THREE.Vector3(), _hint = new THREE.Vector3(), _perp = new THREE.Vector3();
-              let rideBlend = 0;
-
-              const solveArmIK = (shoulder, elbow, gripMarker, isPlusZ) => {
-                gripMarker.getWorldPosition(_tgtW);
-                bones[1].worldToLocal(_tgtW);
-                _shPos.copy(shoulder.position);
-                _dir.subVectors(_tgtW, _shPos);
-                const L1 = 0.143, L2 = 0.155;
-                const d = Math.max(0.06, Math.min(L1 + L2 - 0.004, _dir.length()));
-                _uDir.copy(_dir).normalize();
-                const cosA = Math.max(-1, Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)));
-                const angSh = Math.acos(cosA);
-                _hint.set(-0.04, -0.22, isPlusZ ? 0.24 : -0.24);
-                _perp.copy(_hint).addScaledVector(_uDir, -_hint.dot(_uDir));
-                if (_perp.lengthSq() < 1e-6) _perp.set(0, -1, 0);
-                _perp.normalize();
-                _u1.copy(_uDir).multiplyScalar(Math.cos(angSh)).addScaledVector(_perp, Math.sin(angSh)).normalize();
-                const rest = isPlusZ ? _restL : _restR;
-                shoulder.quaternion.setFromUnitVectors(rest, _u1);
-                _u2.copy(_tgtW).sub(_shPos).addScaledVector(_u1, -L1);
-                if (_u2.lengthSq() < 1e-6) _u2.copy(_u1);
-                _u2.normalize();
-                _qInv.copy(shoulder.quaternion).invert();
-                _u2.applyQuaternion(_qInv);
-                elbow.quaternion.setFromUnitVectors(rest, _u2);
-              };
-
-              const solveLegIK = (hip, knee, groundM, pegM, blend, isPlusZ) => {
-                groundM.getWorldPosition(_tgtW);
-                bones[0].worldToLocal(_tgtW);
-                pegM.getWorldPosition(_tgtPeg);
-                bones[0].worldToLocal(_tgtPeg);
-                _tgtW.lerp(_tgtPeg, blend);
-                _shPos.copy(hip.position);
-                _dir.subVectors(_tgtW, _shPos);
-                const L1 = 0.21, L2 = 0.23;
-                const d = Math.max(0.10, Math.min(L1 + L2 - 0.004, _dir.length()));
-                _uDir.copy(_dir).normalize();
-                const cosA = Math.max(-1, Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)));
-                const angHip = Math.acos(cosA);
-                _hint.set(0.35, -0.06, isPlusZ ? 0.16 : -0.16);
-                _perp.copy(_hint).addScaledVector(_uDir, -_hint.dot(_uDir));
-                if (_perp.lengthSq() < 1e-6) _perp.set(1, 0, 0);
-                _perp.normalize();
-                _u1.copy(_uDir).multiplyScalar(Math.cos(angHip)).addScaledVector(_perp, Math.sin(angHip)).normalize();
-                hip.quaternion.setFromUnitVectors(_restLeg, _u1);
-                _u2.copy(_tgtW).sub(_shPos).addScaledVector(_u1, -L1);
-                if (_u2.lengthSq() < 1e-6) _u2.copy(_u1);
-                _u2.normalize();
-                _qInv.copy(hip.quaternion).invert();
-                _u2.applyQuaternion(_qInv);
-                knee.quaternion.setFromUnitVectors(_restLeg, _u2);
-              };
-
-              const updateSheruRig = (steerAngle, speedKmh, dt) => {
-                const targetRide = Math.abs(speedKmh || 0) >= 2.0 ? 1.0 : 0.0;
-                const alpha = Math.min(1, Math.max(0.016, dt || 0.016) * 5.0);
-                rideBlend = rideBlend + (targetRide - rideBlend) * alpha;
-                bones[1].rotation.set(Math.max(-0.07, Math.min(0.07, -(steerAngle || 0) * 0.12)), 0, -0.28);
-                rawScene.updateMatrixWorld(true);
-                solveLegIK(bones[6], bones[7], groundRMarker, pegRMarker, rideBlend, true);
-                solveLegIK(bones[8], bones[9], groundLMarker, pegLMarker, rideBlend, false);
-                solveArmIK(bones[2], bones[3], gripRMarker, true);
-                solveArmIK(bones[4], bones[5], gripLMarker, false);
-              };
-
-              updateSheruRig(0, 0, 0.016);
-              parts.custom.sheruRig = { update: updateSheruRig, mesh: skinned, bones };
-              parts.custom.sheruAnchor = sheruAnchor;
-              parts.custom.sheruMount = sheruMount;
-              parts.custom.sheruBaseY = RIDER_BASE_Y;
-              parts.custom.getRiderHeightOffset = () => Number((sheruAnchor.position.y - RIDER_BASE_Y).toFixed(3));
-              parts.custom.setRiderHeightOffset = (offsetM) => {
-                const clamped = Math.round(Math.max(-0.25, Math.min(0.25, Number(offsetM) || 0)) * 1000) / 1000;
-                sheruAnchor.position.y = RIDER_BASE_Y + clamped;
-                updateSheruRig(0, 0, 0.016);
-                return parts.custom.getRiderHeightOffset();
-              };
-            },
-            (sErr) => { console.warn("Sheru Bhai rider load skipped:", sErr); }
-          );
+          // Attach optimized Businessman Rider seated naturally on Hero Splendor Modified
+          attachMotorcycleRider({
+            loader, envTex, buildGen, rawScene, parts,
+            gripLMarker, gripRMarker, pegLMarker, pegRMarker, groundLMarker, groundRMarker,
+            baseY: -0.443,
+            anchorZ: 0.13,
+            riderScale: 0.92,
+            torsoLeanX: 0.28,
+            steerLeanFactor: 0.14,
+            kneeOut: 0.18,
+          });
 
           const spMat = new THREE.MeshBasicMaterial({ color: 0x000000, colorWrite: false, depthWrite: false });
           const spMesh = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.88, 1.65), spMat);
