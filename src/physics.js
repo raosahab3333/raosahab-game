@@ -1379,6 +1379,11 @@
       if (!w.isFront && handbrakeInput > 0.01) {
         brakeCap = Math.max(brakeCap, handbrakeInput * s.brakes.handbrakeTorqueNm);
       }
+      // Hero Splendor burnout: simultaneous throttle + brake locks front wheel and frees rear wheel to spin
+      const isSplendorBurnout = s.id === "hero_splendor" && ctrl.throttle > 0.25 && rawBrakeIn > 0.25 && velBody.x < 3.5 && drv.gear > 0;
+      if (isSplendorBurnout) {
+        brakeCap = w.isFront ? Math.max(brakeCap, baseMax * 1.8) : 0;
+      }
       brakeCap += sim.escWheelBrake[i] + sim.tcsWheelBrake[i];
       w.brakeTorqueN = brakeCap;
       _wheelBrakeCaps[i] = brakeCap;
@@ -1388,7 +1393,8 @@
       _wheelRollTorques[i] = rollNm;
 
       const signW = Math.abs(w.omega) > 0.05 ? Math.sign(w.omega) : 0;
-      const tireTorque = -w.tire.fx * w.loadedRadius;
+      const burnoutTireScale = (isSplendorBurnout && !w.isFront) ? 0.15 : 1.0;
+      const tireTorque = -w.tire.fx * w.loadedRadius * burnoutTireScale;
       const approxBrakeTorque = -signW * Math.min(brakeCap, Math.abs(w.omega) * wheelSpec.inertiaKgM2 / dt * 0.5);
 
       _wheelOmegas[i] = w.omega;
@@ -1396,14 +1402,23 @@
       _wheelExtTorques[i] = tireTorque - signW * rollNm + approxBrakeTorque;
     }
 
-    ApexSim.Drivetrain.stepDrivetrain(dt, s, drv, ctrl, _wheelOmegas, _wheelInertias, _wheelExtTorques, velBody.x, reflectedMassInertia * 4);
+    // Hero Splendor burnout: simultaneous throttle + brake stays in 1st forward gear without triggering reverse
+    const isSplendorBurnoutGlobal = s.id === "hero_splendor" && ctrl.throttle > 0.25 && rawBrakeIn > 0.25 && velBody.x < 3.5;
+    let stepCtrl = ctrl;
+    if (isSplendorBurnoutGlobal) {
+      if (drv.gear <= 0 || drv.isShifting) { drv.gear = 1; drv.targetGear = 1; drv.isShifting = false; }
+      stepCtrl = { ...ctrl, brake: 0 };
+    }
+
+    ApexSim.Drivetrain.stepDrivetrain(dt, s, drv, stepCtrl, _wheelOmegas, _wheelInertias, _wheelExtTorques, velBody.x, reflectedMassInertia * 4);
 
     for (let i = 0; i < 4; i++) {
       const w = sim.wheels[i];
       const wheelSpec = w.isFront ? s.tires.front : s.tires.rear;
       const Iw = wheelSpec.inertiaKgM2;
       const driveT = drv.wheelDriveTorques[i];
-      const tireT = -w.tire.fx * w.loadedRadius;
+      const isSpBurn = s.id === "hero_splendor" && ctrl.throttle > 0.25 && rawBrakeIn > 0.25 && velBody.x < 3.5 && drv.gear > 0 && !w.isFront;
+      const tireT = -w.tire.fx * w.loadedRadius * (isSpBurn ? 0.15 : 1.0);
       const rollSign = Math.abs(w.omega) > 0.03 ? Math.sign(w.omega) : 0;
       const rollT = -rollSign * _wheelRollTorques[i];
 
@@ -1418,6 +1433,7 @@
       w.rotorTempC = M.clamp(w.rotorTempC + ((brakePowerW * 0.88 - rotorCool) / rotorCap) * dt, 20, 1150);
 
       w.omega = Math.abs(nextOmega) < 1e-4 && _wheelBrakeCaps[i] > 10 ? 0 : nextOmega;
+      if (isSpBurn) w.omega = M.clamp(w.omega, 0, 22);
       w.spinAngle += w.omega * dt;
     }
 

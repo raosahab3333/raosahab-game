@@ -1476,15 +1476,17 @@
   }
 
   function updateSkidAndSmoke(state, sim, dt) {
-    if (sim.spec && sim.spec.isMotorcycle) {
+    if (sim.spec && sim.spec.isMotorcycle && sim.spec.id !== "hero_splendor") {
       state.lastSkidPos[0] = state.lastSkidPos[1] = state.lastSkidPos[2] = state.lastSkidPos[3] = null;
     } else {
+    const isSplendorMoto = !!(sim.spec && sim.spec.id === "hero_splendor");
     const moving = Math.abs(sim.speedMps) >= 0.25;
-    if (moving || state.lastSkidPos[0] || state.lastSkidPos[1] || state.lastSkidPos[2] || state.lastSkidPos[3]) {
+    if (moving || isSplendorMoto || state.lastSkidPos[0] || state.lastSkidPos[1] || state.lastSkidPos[2] || state.lastSkidPos[3]) {
       const rightIso = M.quatRotateVec(sim.quat, { x: 0, y: -1, z: 0 });
       const right3 = M.isoVecToThree(rightIso);
 
       for (let i = 0; i < 4; i++) {
+        if (isSplendorMoto && i !== 2) continue;
         const w = sim.wheels[i];
         const wheelSpec = w.isFront ? sim.spec.tires.front : sim.spec.tires.rear;
         const wc = w.worldContactPos;

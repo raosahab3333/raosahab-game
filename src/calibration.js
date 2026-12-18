@@ -37,7 +37,7 @@
     },
     hero_splendor: {
       vehicleId: "hero_splendor",
-      calibrationVersion: 369,
+      calibrationVersion: 371,
       settings: {
         flz: -0.9594,
         rlz: 0.5706,
@@ -49,10 +49,10 @@
         frw: 1.0,
         rlw: 0.570,
         rrw: 0.850,
-        y: 0.085,
+        y: 0.072,
         z: -0.033,
         t: 0.560,
-        fy: 0.044,
+        fy: 0.012,
         fs: 1.150,
         ry: 0.088,
         rs: 1.185,
