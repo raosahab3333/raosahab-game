@@ -72,7 +72,9 @@
       ? `${url}?v=95`
       : url.includes("swaraj_855.glb")
         ? `${url}?v=357`
-        : url;
+        : url.includes("businessman_rider_v2.glb")
+          ? `${url}?v=375`
+          : url;
 
     try {
       // 1. Check Cache API first for instant offline/repeat load
@@ -101,7 +103,9 @@
         ? "?v=95"
         : url.includes("swaraj_855.glb")
           ? "?v=357"
-          : "";
+          : url.includes("businessman_rider_v2.glb")
+            ? "?v=375"
+            : "";
       const targetUrl = (useGz ? `${url}.gz` : url) + verSuffix;
       const dlExpected = useGz ? Math.round((expectedBytes || 0) * 0.54) : (expectedBytes || 0);
       const progressFn = makeGlbProgressHandler(label, dlExpected, callGen);
@@ -8448,9 +8452,9 @@
     _sharedRiderAssetPromise = new Promise((resolve, reject) => {
       loadGlbResilient(
         loader,
-        "assets/characters/businessman_rider.glb",
+        "assets/characters/businessman_rider_v2.glb",
         "Businessman Rider",
-        1743508,
+        2370236,
         (gltf) => {
           let srcSkinned = null;
           gltf.scene.traverse((o) => {
@@ -8734,18 +8738,14 @@
         solveRig2Bone(bUpLegR, bLegR, bFootR, legLenR.L1, legLenR.L2, _tgtW, _vTmp.set(-kneeOut, -0.05, 0.42));
         orientFootLevel(bFootR);
 
-        // Solve Left & Right Arms + Palm-Down Handlebar Grip (offset wrist 4.5cm short so palm center lands on grip)
+        // Solve Left & Right Arms + Palm-Down Curled Handlebar Grip (wrapped directly around grip)
         gripLMarker.getWorldPosition(_tgtW);
-        bArmL.getWorldPosition(_pA);
-        _dir.subVectors(_tgtW, _pA).normalize();
-        _tgtW.addScaledVector(_dir, -0.045);
+        _tgtW.y -= 0.022;
         solveRig2Bone(bArmL, bForeL, bHandL, armLenL.L1, armLenL.L2, _tgtW, _vTmp.set(0.26, -0.34, -0.18));
         orientHandPalmDown(bForeL, bHandL, true);
 
         gripRMarker.getWorldPosition(_tgtW);
-        bArmR.getWorldPosition(_pA);
-        _dir.subVectors(_tgtW, _pA).normalize();
-        _tgtW.addScaledVector(_dir, -0.045);
+        _tgtW.y -= 0.022;
         solveRig2Bone(bArmR, bForeR, bHandR, armLenR.L1, armLenR.L2, _tgtW, _vTmp.set(-0.26, -0.34, -0.18));
         orientHandPalmDown(bForeR, bHandR, false);
       };
