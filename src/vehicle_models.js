@@ -8665,10 +8665,10 @@
         _crossB.crossVectors(_curBack, _tgtBack);
         const twistAng = Math.atan2(_foreW.dot(_crossB), cosT);
 
-        // Apply twist around _foreW + slight downward pitch over grip
+        // Apply twist around _foreW + downward pitch over grip for BOTH hands (axis = foreW x tgtBack points RIGHT)
         _qDelta.setFromAxisAngle(_foreW, twistAng);
         _palmAxisW.crossVectors(_foreW, _tgtBack).normalize();
-        _qInv.setFromAxisAngle(_palmAxisW, isLeft ? gripPitch : -gripPitch);
+        _qInv.setFromAxisAngle(_palmAxisW, -gripPitch);
         _qDelta.premultiply(_qInv);
 
         bHand.parent.getWorldQuaternion(_qPar);
@@ -8738,15 +8738,13 @@
         solveRig2Bone(bUpLegR, bLegR, bFootR, legLenR.L1, legLenR.L2, _tgtW, _vTmp.set(-kneeOut, -0.05, 0.42));
         orientFootLevel(bFootR);
 
-        // Solve Left & Right Arms + Palm-Down Curled Handlebar Grip (wrapped directly around grip)
+        // Solve Left & Right Arms + Palm-Down Curled Handlebar Grip (exact rubber grip center!)
         gripLMarker.getWorldPosition(_tgtW);
-        _tgtW.y -= 0.022;
-        solveRig2Bone(bArmL, bForeL, bHandL, armLenL.L1, armLenL.L2, _tgtW, _vTmp.set(0.26, -0.34, -0.18));
+        solveRig2Bone(bArmL, bForeL, bHandL, armLenL.L1, armLenL.L2, _tgtW, _vTmp.set(0.28, -0.36, -0.22));
         orientHandPalmDown(bForeL, bHandL, true);
 
         gripRMarker.getWorldPosition(_tgtW);
-        _tgtW.y -= 0.022;
-        solveRig2Bone(bArmR, bForeR, bHandR, armLenR.L1, armLenR.L2, _tgtW, _vTmp.set(-0.26, -0.34, -0.18));
+        solveRig2Bone(bArmR, bForeR, bHandR, armLenR.L1, armLenR.L2, _tgtW, _vTmp.set(-0.28, -0.36, -0.22));
         orientHandPalmDown(bForeR, bHandR, false);
       };
 
@@ -8769,6 +8767,7 @@
       parts.custom.sheruBaseY = baseY;
       parts.custom.getRiderHeightOffset = getRiderHeightOffset;
       parts.custom.setRiderHeightOffset = setRiderHeightOffset;
+      setModelLoadStatus("", 100);
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("bharatdrive:rider-ready"));
       }
@@ -9342,8 +9341,8 @@
           // Attach Sheru Bhai rider (skinned in-place with 10-bone skeleton, analytic handlebar grip IK, & stationary/riding leg transitions)
           const gripLMarker = new THREE.Object3D();
           const gripRMarker = new THREE.Object3D();
-          gripLMarker.position.set(-0.395, 0.556, -0.333);
-          gripRMarker.position.set(0.395, 0.556, -0.333);
+          gripLMarker.position.set(-0.340, 0.550, -0.301);
+          gripRMarker.position.set(0.340, 0.550, -0.301);
           if (handlebars) {
             handlebars.add(gripLMarker);
             handlebars.add(gripRMarker);
@@ -9367,13 +9366,13 @@
             loader, envTex, buildGen, rawScene, parts,
             gripLMarker, gripRMarker, pegLMarker, pegRMarker, groundLMarker, groundRMarker,
             baseY: -0.466,
-            anchorZ: 0.22,
+            anchorZ: 0.08,
             riderScale: 0.94,
-            torsoLeanX: 0.22,
+            torsoLeanX: 0.30,
             steerLeanFactor: 0.14,
             kneeOut: 0.22,
-            gripPitch: 0.36,
-            palmOutBias: 0.22,
+            gripPitch: 0.42,
+            palmOutBias: 0.18,
             storageKey: "bharatdrive_bullet_rider_y_v2",
           });
 
@@ -9867,8 +9866,8 @@
           // Attach Sheru Bhai rider seated naturally on Hero Splendor Modified
           const gripLMarker = new THREE.Object3D();
           const gripRMarker = new THREE.Object3D();
-          gripLMarker.position.set(-0.24, 0.55, -0.39);
-          gripRMarker.position.set(0.24, 0.55, -0.39);
+          gripLMarker.position.set(-0.340, 0.592, -0.408);
+          gripRMarker.position.set(0.340, 0.592, -0.408);
           if (handlebars) {
             handlebars.add(gripLMarker);
             handlebars.add(gripRMarker);
@@ -9890,13 +9889,13 @@
             loader, envTex, buildGen, rawScene, parts,
             gripLMarker, gripRMarker, pegLMarker, pegRMarker, groundLMarker, groundRMarker,
             baseY: -0.443,
-            anchorZ: 0.13,
+            anchorZ: -0.02,
             riderScale: 0.92,
-            torsoLeanX: 0.28,
+            torsoLeanX: 0.36,
             steerLeanFactor: 0.14,
             kneeOut: 0.18,
-            gripPitch: 0.40,
-            palmOutBias: 0.16,
+            gripPitch: 0.46,
+            palmOutBias: 0.14,
           });
 
           const spMat = new THREE.MeshBasicMaterial({ color: 0x000000, colorWrite: false, depthWrite: false });
