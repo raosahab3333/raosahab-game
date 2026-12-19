@@ -72,8 +72,8 @@
       ? `${url}?v=95`
       : url.includes("swaraj_855.glb")
         ? `${url}?v=357`
-        : url.includes("businessman_rider_v2.glb")
-          ? `${url}?v=375`
+        : url.includes("businessman_rigged_v3.glb")
+          ? `${url}?v=377`
           : url;
 
     try {
@@ -103,8 +103,8 @@
         ? "?v=95"
         : url.includes("swaraj_855.glb")
           ? "?v=357"
-          : url.includes("businessman_rider_v2.glb")
-            ? "?v=375"
+          : url.includes("businessman_rigged_v3.glb")
+            ? "?v=377"
             : "";
       const targetUrl = (useGz ? `${url}.gz` : url) + verSuffix;
       const dlExpected = useGz ? Math.round((expectedBytes || 0) * 0.54) : (expectedBytes || 0);
@@ -8452,9 +8452,9 @@
     _sharedRiderAssetPromise = new Promise((resolve, reject) => {
       loadGlbResilient(
         loader,
-        "assets/characters/businessman_rider_v2.glb",
+        "assets/characters/businessman_rigged_v3.glb",
         "Businessman Rider",
-        2370236,
+        2358328,
         (gltf) => {
           let srcSkinned = null;
           gltf.scene.traverse((o) => {
@@ -9371,8 +9371,8 @@
             torsoLeanX: 0.30,
             steerLeanFactor: 0.14,
             kneeOut: 0.22,
-            gripPitch: 0.42,
-            palmOutBias: 0.18,
+            gripPitch: 0.28,
+            palmOutBias: 0.16,
             storageKey: "bharatdrive_bullet_rider_y_v2",
           });
 
@@ -9894,7 +9894,7 @@
             torsoLeanX: 0.36,
             steerLeanFactor: 0.14,
             kneeOut: 0.18,
-            gripPitch: 0.46,
+            gripPitch: 0.30,
             palmOutBias: 0.14,
           });
 
