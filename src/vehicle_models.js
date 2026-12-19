@@ -74,7 +74,9 @@
         ? `${url}?v=357`
         : url.includes("businessman_rigged_v4.glb")
           ? `${url}?v=378`
-          : url;
+          : url.includes("sheru_hands.glb")
+            ? `${url}?v=379`
+            : url;
 
     try {
       // 1. Check Cache API first for instant offline/repeat load
@@ -105,7 +107,9 @@
           ? "?v=357"
           : url.includes("businessman_rigged_v4.glb")
             ? "?v=378"
-            : "";
+            : url.includes("sheru_hands.glb")
+              ? "?v=379"
+              : "";
       const targetUrl = (useGz ? `${url}.gz` : url) + verSuffix;
       const dlExpected = useGz ? Math.round((expectedBytes || 0) * 0.54) : (expectedBytes || 0);
       const progressFn = makeGlbProgressHandler(label, dlExpected, callGen);
@@ -8504,108 +8508,59 @@
     return { root, skinned, bones: orderedBones, boneByName };
   }
 
-  /**
-   * Build an anatomically sculpted 3D motorcycle gripping hand wrapped around
-   * a cylindrical rubber grip (local X axis, radius ~1.75cm, bike forward = -Z, up = +Y).
-   * Returns { group, wristSocket } so the rigged forearm connects seamlessly into the wrist.
-   */
-  function buildMotorcycleGripHand(isLeft, envTex) {
+  // Shared cached asset for extracted Sheru hands ONLY (left + right meshes + original texture)
+  let _sharedSheruHandsPromise = null;
+  function loadSharedSheruHands(loader, envTex) {
+    if (_sharedSheruHandsPromise) return _sharedSheruHandsPromise;
+    _sharedSheruHandsPromise = new Promise((resolve, reject) => {
+      loadGlbResilient(
+        loader,
+        "assets/characters/sheru_hands.glb",
+        "Sheru Hands",
+        293204,
+        (gltf) => {
+          let handL = null, handR = null;
+          gltf.scene.traverse((o) => {
+            if (o.isMesh) {
+              if (o.name === "SheruHandL") handL = o;
+              if (o.name === "SheruHandR") handR = o;
+              if (o.material) {
+                if (envTex) { o.material.envMap = envTex; o.material.envMapIntensity = 0.25; }
+                o.material.roughness = 0.72;
+                o.material.metalness = 0.0;
+                o.material.side = THREE.DoubleSide;
+                o.material.needsUpdate = true;
+              }
+            }
+          });
+          if (!handL || !handR) {
+            reject(new Error("Missing SheruHandL/R in sheru_hands.glb"));
+            return;
+          }
+          resolve({ handL, handR });
+        },
+        (err) => { _sharedSheruHandsPromise = null; reject(err); }
+      );
+    });
+    return _sharedSheruHandsPromise;
+  }
+
+  function makeSheruGripHandMount(srcMesh, isLeft) {
     const group = new THREE.Group();
-    group.name = isLeft ? "SculptedGripHandL" : "SculptedGripHandR";
-    const s = isLeft ? 1 : -1; // +s = inner (thumb) side, -s = outer (pinky / bar-end) side
+    group.name = isLeft ? "SheruGripHandL" : "SheruGripHandR";
 
-    const skinMat = new THREE.MeshStandardMaterial({
-      color: 0xbf8066, // warm tone-matched to businessman_rigged_original.glb face/neck skin under scene lights
-      roughness: 0.72,
-      metalness: 0.0,
-      envMap: envTex || null,
-      envMapIntensity: 0.15,
-    });
-    const nailMat = new THREE.MeshStandardMaterial({
-      color: 0xd29c86,
-      roughness: 0.45,
-      metalness: 0.0,
-    });
-    const R_BAR = 0.0175;
-
-    // 1. Palm / metacarpal arch resting directly over top-rear of rubber grip
-    const palmGeo = new THREE.SphereGeometry(0.036, 14, 12);
-    palmGeo.scale(1.06, 0.42, 0.92);
-    const palm = new THREE.Mesh(palmGeo, skinMat);
-    palm.position.set(0, R_BAR + 0.011, 0.020);
-    palm.rotation.x = 0.32;
-    group.add(palm);
-
-    // 2. Sculpted wrist bridge connecting straight back to white shirt cuff
-    const wristGeo = new THREE.CylinderGeometry(0.024, 0.028, 0.068, 12);
-    wristGeo.rotateX(Math.PI * 0.5);
-    const wrist = new THREE.Mesh(wristGeo, skinMat);
-    wrist.position.set(0, R_BAR + 0.020, 0.056);
-    wrist.rotation.x = -0.22;
-    group.add(wrist);
+    const mesh = srcMesh.clone();
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    // Left (-Z fingers -> -Z fwd, +X thumb -> +X inner, +Y back -> +Y up)
+    // Right (+Z fingers -> -Z fwd via PI Y rot, +X thumb -> -X inner, +Y back -> +Y up)
+    mesh.position.set(0, 0.014, 0.028);
+    mesh.rotation.set(-0.34, isLeft ? 0 : Math.PI, 0);
+    group.add(mesh);
 
     const wristSocket = new THREE.Object3D();
-    wristSocket.position.set(0, R_BAR + 0.022, 0.072);
+    wristSocket.position.set(0, 0.018, 0.044);
     group.add(wristSocket);
-
-    // 3. Four distinct curled fingers wrapping tightly around front -> underside -> back of grip
-    const fingers = [
-      { x: s * 0.026, r: 0.0086, arc: 4.05, zBias: 0.000 }, // Index
-      { x: s * 0.008, r: 0.0091, arc: 4.25, zBias: -0.002 }, // Middle
-      { x: -s * 0.010, r: 0.0085, arc: 4.12, zBias: -0.001 }, // Ring
-      { x: -s * 0.027, r: 0.0074, arc: 3.85, zBias: 0.002 }, // Pinky
-    ];
-    for (const f of fingers) {
-      const rWrap = R_BAR + f.r * 0.72;
-      // MCP knuckle bump on top-front of grip
-      const kn = new THREE.Mesh(new THREE.SphereGeometry(f.r * 1.12, 10, 8), skinMat);
-      kn.position.set(f.x, R_BAR + 0.012, -0.008 + f.zBias);
-      group.add(kn);
-
-      // Curved 3-phalanx finger tube wrapping from top-rear (+Z/+Y) -> front (-Z) -> bottom (-Y) -> back-under (+Z/-Y)
-      const pts = [];
-      const steps = 10;
-      const startAng = 1.05; // top-back of grip (~60° above forward)
-      for (let i = 0; i <= steps; i++) {
-        const a = startAng + (i / steps) * f.arc;
-        pts.push(new THREE.Vector3(f.x, Math.sin(a) * rWrap, -Math.cos(a) * rWrap + f.zBias));
-      }
-      const curve = new THREE.CatmullRomCurve3(pts);
-      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, f.r, 8, false), skinMat);
-      group.add(tube);
-
-      // Rounded fingertip + subtle nail cap
-      const tipPos = pts[pts.length - 1];
-      const tip = new THREE.Mesh(new THREE.SphereGeometry(f.r * 0.96, 8, 8), skinMat);
-      tip.position.copy(tipPos);
-      group.add(tip);
-
-      const endAng = startAng + f.arc - 0.18;
-      const nail = new THREE.Mesh(new THREE.SphereGeometry(f.r * 0.56, 8, 6), nailMat);
-      nail.scale.set(0.95, 0.45, 0.95);
-      nail.position.set(f.x, Math.sin(endAng) * (rWrap + f.r * 0.62), -Math.cos(endAng) * (rWrap + f.r * 0.62) + f.zBias);
-      group.add(nail);
-    }
-
-    // 4. Opposed thumb: sculpted thenar muscle + curled thumb wrapping under inner side of grip
-    const thenarGeo = new THREE.SphereGeometry(0.018, 10, 8);
-    thenarGeo.scale(0.85, 0.72, 1.25);
-    const thenar = new THREE.Mesh(thenarGeo, skinMat);
-    thenar.position.set(s * 0.036, 0.008, 0.028);
-    group.add(thenar);
-
-    const tPts = [
-      new THREE.Vector3(s * 0.038, 0.006, 0.024),
-      new THREE.Vector3(s * 0.042, -0.012, 0.006),
-      new THREE.Vector3(s * 0.032, -0.024, -0.012),
-      new THREE.Vector3(s * 0.014, -0.026, -0.020),
-    ];
-    const tCurve = new THREE.CatmullRomCurve3(tPts);
-    const thumbTube = new THREE.Mesh(new THREE.TubeGeometry(tCurve, 10, 0.0094, 8, false), skinMat);
-    group.add(thumbTube);
-    const tTip = new THREE.Mesh(new THREE.SphereGeometry(0.0092, 8, 8), skinMat);
-    tTip.position.copy(tPts[tPts.length - 1]);
-    group.add(tTip);
 
     return { group, wristSocket };
   }
@@ -8622,7 +8577,7 @@
       gripPitch = 0.24, palmOutBias = 0.18,
     } = cfg;
 
-    loadSharedRiderAsset(loader, envTex).then((asset) => {
+    Promise.all([loadSharedRiderAsset(loader, envTex), loadSharedSheruHands(loader, envTex)]).then(([asset, sheruHands]) => {
       if (buildGen !== _buildGeneration) return;
 
       const { root, skinned, bones, boneByName } = cloneRiggedRider(asset);
@@ -8657,14 +8612,14 @@
       riderMount.add(root);
       riderAnchor.add(riderMount);
 
-      // Attach anatomically sculpted 3D motorcycle gripping hands directly to handlebar grip markers
-      // (0.00cm slip at every steering angle; wrists locked seamlessly to forearm IK!)
+      // Attach ONLY Sheru's extracted left & right hand meshes to the handlebar grip markers
+      // (0.00cm steering slip; wrists locked seamlessly to Businessman forearm IK!)
       if (gripLMarker && !gripLMarker.userData._gripHand) {
-        gripLMarker.userData._gripHand = buildMotorcycleGripHand(true, envTex);
+        gripLMarker.userData._gripHand = makeSheruGripHandMount(sheruHands.handL, true);
         gripLMarker.add(gripLMarker.userData._gripHand.group);
       }
       if (gripRMarker && !gripRMarker.userData._gripHand) {
-        gripRMarker.userData._gripHand = buildMotorcycleGripHand(false, envTex);
+        gripRMarker.userData._gripHand = makeSheruGripHandMount(sheruHands.handR, false);
         gripRMarker.add(gripRMarker.userData._gripHand.group);
       }
       const wristTargetL = (gripLMarker && gripLMarker.userData._gripHand) ? gripLMarker.userData._gripHand.wristSocket : gripLMarker;
