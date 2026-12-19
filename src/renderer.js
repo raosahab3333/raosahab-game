@@ -952,6 +952,7 @@
           );
         }
         if (parts.custom && parts.custom.sheruRig) {
+          if (carRoot && carRoot.updateMatrixWorld) carRoot.updateMatrixWorld(true);
           const stA = state.showroomMode ? 0 : (sim.wheels[0].renderSteerAngle !== undefined ? sim.wheels[0].renderSteerAngle : sim.wheels[0].steerAngle);
           parts.custom.sheruRig.update(stA, state.showroomMode ? 0 : (sim.speedKmh || 0), frameDt);
         }

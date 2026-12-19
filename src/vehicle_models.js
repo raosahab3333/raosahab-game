@@ -72,11 +72,9 @@
       ? `${url}?v=95`
       : url.includes("swaraj_855.glb")
         ? `${url}?v=357`
-        : url.includes("businessman_rigged_v4.glb")
-          ? `${url}?v=378`
-          : url.includes("sheru_hands.glb")
-            ? `${url}?v=379`
-            : url;
+        : url.includes("businessman_rigged_restored.glb")
+          ? `${url}?v=380`
+          : url;
 
     try {
       // 1. Check Cache API first for instant offline/repeat load
@@ -105,11 +103,9 @@
         ? "?v=95"
         : url.includes("swaraj_855.glb")
           ? "?v=357"
-          : url.includes("businessman_rigged_v4.glb")
-            ? "?v=378"
-            : url.includes("sheru_hands.glb")
-              ? "?v=379"
-              : "";
+          : url.includes("businessman_rigged_restored.glb")
+            ? "?v=380"
+            : "";
       const targetUrl = (useGz ? `${url}.gz` : url) + verSuffix;
       const dlExpected = useGz ? Math.round((expectedBytes || 0) * 0.54) : (expectedBytes || 0);
       const progressFn = makeGlbProgressHandler(label, dlExpected, callGen);
@@ -8456,17 +8452,26 @@
     _sharedRiderAssetPromise = new Promise((resolve, reject) => {
       loadGlbResilient(
         loader,
-        "assets/characters/businessman_rigged_v4.glb",
+        "assets/characters/businessman_rigged_restored.glb",
         "Businessman Rider",
-        2367948,
+        12498476,
         (gltf) => {
           let srcSkinned = null;
           gltf.scene.traverse((o) => {
             if (!srcSkinned && o.isSkinnedMesh) srcSkinned = o;
             if (o.isMesh && o.material) {
-              if (envTex) { o.material.envMap = envTex; o.material.envMapIntensity = 0.55; }
-              o.material.side = THREE.DoubleSide;
-              o.material.needsUpdate = true;
+              const mats = Array.isArray(o.material) ? o.material : [o.material];
+              for (const mat of mats) {
+                if (!mat) continue;
+                if (envTex) { mat.envMap = envTex; mat.envMapIntensity = 0.55; }
+                mat.transparent = false;
+                mat.opacity = 1.0;
+                mat.alphaTest = 0;
+                mat.depthWrite = true;
+                mat.depthTest = true;
+                mat.side = THREE.DoubleSide;
+                mat.needsUpdate = true;
+              }
             }
           });
           if (!srcSkinned || !srcSkinned.skeleton) {
@@ -8508,63 +8513,6 @@
     return { root, skinned, bones: orderedBones, boneByName };
   }
 
-  // Shared cached asset for extracted Sheru hands ONLY (left + right meshes + original texture)
-  let _sharedSheruHandsPromise = null;
-  function loadSharedSheruHands(loader, envTex) {
-    if (_sharedSheruHandsPromise) return _sharedSheruHandsPromise;
-    _sharedSheruHandsPromise = new Promise((resolve, reject) => {
-      loadGlbResilient(
-        loader,
-        "assets/characters/sheru_hands.glb",
-        "Sheru Hands",
-        293204,
-        (gltf) => {
-          let handL = null, handR = null;
-          gltf.scene.traverse((o) => {
-            if (o.isMesh) {
-              if (o.name === "SheruHandL") handL = o;
-              if (o.name === "SheruHandR") handR = o;
-              if (o.material) {
-                if (envTex) { o.material.envMap = envTex; o.material.envMapIntensity = 0.25; }
-                o.material.roughness = 0.72;
-                o.material.metalness = 0.0;
-                o.material.side = THREE.DoubleSide;
-                o.material.needsUpdate = true;
-              }
-            }
-          });
-          if (!handL || !handR) {
-            reject(new Error("Missing SheruHandL/R in sheru_hands.glb"));
-            return;
-          }
-          resolve({ handL, handR });
-        },
-        (err) => { _sharedSheruHandsPromise = null; reject(err); }
-      );
-    });
-    return _sharedSheruHandsPromise;
-  }
-
-  function makeSheruGripHandMount(srcMesh, isLeft) {
-    const group = new THREE.Group();
-    group.name = isLeft ? "SheruGripHandL" : "SheruGripHandR";
-
-    const mesh = srcMesh.clone();
-    mesh.castShadow = false;
-    mesh.receiveShadow = false;
-    // Left (-Z fingers -> -Z fwd, +X thumb -> +X inner, +Y back -> +Y up)
-    // Right (+Z fingers -> -Z fwd via PI Y rot, +X thumb -> -X inner, +Y back -> +Y up)
-    mesh.position.set(0, 0.014, 0.028);
-    mesh.rotation.set(-0.34, isLeft ? 0 : Math.PI, 0);
-    group.add(mesh);
-
-    const wristSocket = new THREE.Object3D();
-    wristSocket.position.set(0, 0.018, 0.044);
-    group.add(wristSocket);
-
-    return { group, wristSocket };
-  }
-
   /**
    * Attach rigged Businessman Rider to any motorcycle using its real 24-bone humanoid skeleton,
    * analytic 2-bone arm/leg IK, palm-down handlebar grip, level-foot ankle lock, and bike-specific ergonomics.
@@ -8577,7 +8525,7 @@
       gripPitch = 0.24, palmOutBias = 0.18,
     } = cfg;
 
-    Promise.all([loadSharedRiderAsset(loader, envTex), loadSharedSheruHands(loader, envTex)]).then(([asset, sheruHands]) => {
+    loadSharedRiderAsset(loader, envTex).then((asset) => {
       if (buildGen !== _buildGeneration) return;
 
       const { root, skinned, bones, boneByName } = cloneRiggedRider(asset);
@@ -8592,7 +8540,107 @@
       const bUpLegL = boneByName.LeftUpLeg, bLegL = boneByName.LeftLeg, bFootL = boneByName.LeftFoot;
       const bUpLegR = boneByName.RightUpLeg, bLegR = boneByName.RightLeg, bFootR = boneByName.RightFoot;
 
-      let savedRiderY = 0;
+      const sessionMap = (typeof window !== "undefined")
+        ? (window.__bharatRiderSession = window.__bharatRiderSession || {})
+        : {};
+      const sessionKey = storageKey || "moto_default";
+      const RIDER_CALIB_DEFAULT = { riderY: 0.014, riderZ: 0.034, handTwistDeg: 1, handHeight: 0.056, handGripPct: 0 };
+      const sessionState = (sessionMap[sessionKey] = sessionMap[sessionKey] || {
+        riderZ: RIDER_CALIB_DEFAULT.riderZ,
+        handTwistDeg: RIDER_CALIB_DEFAULT.handTwistDeg,
+        handHeight: RIDER_CALIB_DEFAULT.handHeight,
+        handGripPct: RIDER_CALIB_DEFAULT.handGripPct,
+      });
+      let handTwistDeg = Number.isFinite(sessionState.handTwistDeg) ? sessionState.handTwistDeg : RIDER_CALIB_DEFAULT.handTwistDeg;
+      let handHeightOffset = Number.isFinite(sessionState.handHeight) ? sessionState.handHeight : RIDER_CALIB_DEFAULT.handHeight;
+      let handGripPct = Number.isFinite(sessionState.handGripPct) ? sessionState.handGripPct : RIDER_CALIB_DEFAULT.handGripPct;
+
+      // Non-destructive per-instance hand curl buffer (0% = exact original open hand, 100% = closed grip)
+      skinned.geometry = skinned.geometry.clone();
+      const posAttr = skinned.geometry.attributes.position;
+      const skinIdxAttr = skinned.geometry.attributes.skinIndex;
+      const skinWtAttr = skinned.geometry.attributes.skinWeight;
+      const origHandPos = new Float32Array(posAttr.array);
+      const gripHandDelta = new Float32Array(posAttr.array.length);
+      if (posAttr && skinIdxAttr && skinWtAttr) {
+        const lhIdx = bones.indexOf(bHandL);
+        const rhIdx = bones.indexOf(bHandR);
+        const smooth = (a, b, x) => {
+          const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+          return t * t * (3 - 2 * t);
+        };
+        const buildHandCurl = (ji, isLeft) => {
+          if (ji < 0) return;
+          const invM = skinned.skeleton.boneInverses[ji];
+          const wPos = new THREE.Vector3();
+          if (invM) {
+            const m = new THREE.Matrix4().copy(invM).invert();
+            wPos.setFromMatrixPosition(m);
+          }
+          const verts = [];
+          const mean = new THREE.Vector3();
+          for (let i = 0; i < posAttr.count; i++) {
+            let w = 0;
+            for (let k = 0; k < 4; k++) {
+              if (skinIdxAttr.array[i * 4 + k] === ji) w += skinWtAttr.array[i * 4 + k];
+            }
+            if (w > 0.25) {
+              const x = origHandPos[i * 3], y = origHandPos[i * 3 + 1], z = origHandPos[i * 3 + 2];
+              if (w > 0.5) { mean.x += x; mean.y += y; mean.z += z; verts.push([i, w, x, y, z]); }
+              else verts.push([i, w, x, y, z]);
+            }
+          }
+          const meanCount = verts.filter((v) => v[1] > 0.5).length;
+          if (!meanCount) return;
+          mean.divideScalar(meanCount);
+          const uFin = mean.clone().sub(wPos).normalize();
+          const nPalm = new THREE.Vector3(0, -0.25, 1.0).normalize();
+          nPalm.addScaledVector(uFin, -nPalm.dot(uFin)).normalize();
+          const nThumb = new THREE.Vector3(isLeft ? 1 : -1, 0, 0);
+          nThumb.addScaledVector(uFin, -nThumb.dot(uFin));
+          nThumb.addScaledVector(nPalm, -nThumb.dot(nPalm)).normalize();
+          const d = new THREE.Vector3();
+          for (const [i, w, x, y, z] of verts) {
+            d.set(x - wPos.x, y - wPos.y, z - wPos.z);
+            const s = d.dot(uFin);
+            const p = d.dot(nPalm);
+            const lat = d.dot(nThumb);
+            let ds = 0, dp = 0, dlat = 0;
+            const finMask = smooth(0.088, 0.185, s) * smooth(0.036, 0.012, lat);
+            if (finMask > 0.001) {
+              const theta = finMask * 2.15;
+              const rS = s - 0.088;
+              const rP = p + 0.016;
+              const c = Math.cos(theta), sn = Math.sin(theta);
+              ds += (0.088 + rS * c - rP * sn) - s;
+              dp += (-0.016 + rS * sn + rP * c) - p;
+            }
+            const thMask = smooth(0.042, 0.130, s) * smooth(0.016, 0.038, lat);
+            if (thMask > 0.001) {
+              dp += 0.032 * thMask;
+              dlat -= 0.028 * thMask;
+              ds -= 0.010 * thMask;
+            }
+            const scaleW = Math.min(1, w);
+            gripHandDelta[i * 3]     += (ds * uFin.x + dp * nPalm.x + dlat * nThumb.x) * scaleW;
+            gripHandDelta[i * 3 + 1] += (ds * uFin.y + dp * nPalm.y + dlat * nThumb.y) * scaleW;
+            gripHandDelta[i * 3 + 2] += (ds * uFin.z + dp * nPalm.z + dlat * nThumb.z) * scaleW;
+          }
+        };
+        buildHandCurl(lhIdx, true);
+        buildHandCurl(rhIdx, false);
+      }
+      const applyHandGripPose = () => {
+        const t = Math.max(0, Math.min(1, handGripPct / 100));
+        const arr = posAttr.array;
+        for (let i = 0; i < arr.length; i++) {
+          arr[i] = origHandPos[i] + t * gripHandDelta[i];
+        }
+        posAttr.needsUpdate = true;
+      };
+      if (handGripPct > 0) applyHandGripPose();
+
+      let savedRiderY = RIDER_CALIB_DEFAULT.riderY;
       if (storageKey) {
         try {
           const rawSaved = localStorage.getItem(storageKey);
@@ -8603,7 +8651,7 @@
       }
 
       const riderAnchor = new THREE.Group();
-      riderAnchor.position.set(0, baseY + savedRiderY, anchorZ);
+      riderAnchor.position.set(0, baseY + savedRiderY, anchorZ + (Number.isFinite(sessionState.riderZ) ? sessionState.riderZ : RIDER_CALIB_DEFAULT.riderZ));
       rawScene.add(riderAnchor);
 
       const riderMount = new THREE.Group();
@@ -8612,26 +8660,16 @@
       riderMount.add(root);
       riderAnchor.add(riderMount);
 
-      // Attach ONLY Sheru's extracted left & right hand meshes to the handlebar grip markers
-      // (0.00cm steering slip; wrists locked seamlessly to Businessman forearm IK!)
-      if (gripLMarker && !gripLMarker.userData._gripHand) {
-        gripLMarker.userData._gripHand = makeSheruGripHandMount(sheruHands.handL, true);
-        gripLMarker.add(gripLMarker.userData._gripHand.group);
-      }
-      if (gripRMarker && !gripRMarker.userData._gripHand) {
-        gripRMarker.userData._gripHand = makeSheruGripHandMount(sheruHands.handR, false);
-        gripRMarker.add(gripRMarker.userData._gripHand.group);
-      }
-      const wristTargetL = (gripLMarker && gripLMarker.userData._gripHand) ? gripLMarker.userData._gripHand.wristSocket : gripLMarker;
-      const wristTargetR = (gripRMarker && gripRMarker.userData._gripHand) ? gripRMarker.userData._gripHand.wristSocket : gripRMarker;
-
       // Capture exact bind-pose quaternions and world orientations in riderMount space
       riderMount.updateMatrixWorld(true);
       const bindQ = {};
       const bindWorldQ = {};
+      const bindMountQ = {};
+      const _initMountInv = riderMount.getWorldQuaternion(new THREE.Quaternion()).invert();
       for (const b of bones) {
         bindQ[b.name] = b.quaternion.clone();
         bindWorldQ[b.name] = b.getWorldQuaternion(new THREE.Quaternion());
+        bindMountQ[b.name] = _initMountInv.clone().multiply(bindWorldQ[b.name]);
       }
       // Measure exact bind-pose bone lengths & rest directions in parent space
       const measureChain = (b1, b2, b3) => {
@@ -8720,13 +8758,10 @@
         // In Grab3D businessman A-pose, palms face forward (+Z) and backs of hands face backward (-Z)
         _vTmp.set(0, 0.25, -1.0).normalize();
         riderMount.getWorldQuaternion(_mountQuat);
-        _vTmp.applyQuaternion(_mountQuat); // bind back-of-hand in world space
 
-        // Current back-of-hand in world space = _vTmp rotated by (qHandW * bindWorldQ^-1)
+        // Transform bind-pose back-of-hand from riderMount space -> bone local space -> current world space
         bHand.getWorldQuaternion(_qHandW);
-        // Note: bindWorldQ was captured at bind pose in riderMount space; transform relative to riderMount
-        _qHandBindInv.copy(bindWorldQ[bHand.name]).invert();
-        // Relative rotation since bind pose in world space:
+        _qHandBindInv.copy(bindMountQ[bHand.name]).invert();
         _qDelta.copy(_qHandW).multiply(_qHandBindInv);
         _curBack.copy(_vTmp).applyQuaternion(_qDelta);
         _curBack.addScaledVector(_foreW, -_curBack.dot(_foreW)).normalize();
@@ -8737,7 +8772,8 @@
 
         const cosT = Math.max(-1, Math.min(1, _curBack.dot(_tgtBack)));
         _crossB.crossVectors(_curBack, _tgtBack);
-        const twistAng = Math.atan2(_foreW.dot(_crossB), cosT);
+        const handTwistRad = (handTwistDeg * Math.PI) / 180;
+        const twistAng = Math.atan2(_foreW.dot(_crossB), cosT) + (isLeft ? handTwistRad : -handTwistRad);
 
         // Apply twist around _foreW + downward pitch over grip for BOTH hands (axis = foreW x tgtBack points RIGHT)
         _qDelta.setFromAxisAngle(_foreW, twistAng);
@@ -8779,8 +8815,7 @@
         rideBlend = rideBlend + (targetRide - rideBlend) * alpha;
 
         const heightBias = Math.max(-0.10, Math.min(0.10, (riderAnchor.position.y - baseY) * 0.45));
-        const speedTuck = Math.min(0.08, Math.abs(lastSpeedK) * 0.0007);
-        const leanX = torsoLeanX + speedTuck + heightBias;
+        const leanX = torsoLeanX + heightBias;
         const rollZ = Math.max(-0.08, Math.min(0.08, lastSteerA * (steerLeanFactor || 0.14)));
 
         // Reset spine & head from bindQ, then apply natural forward torso lean & head counter-pitch
@@ -8812,12 +8847,19 @@
         solveRig2Bone(bUpLegR, bLegR, bFootR, legLenR.L1, legLenR.L2, _tgtW, _vTmp.set(-kneeOut, -0.05, 0.42));
         orientFootLevel(bFootR);
 
-        // Solve Left & Right Arms directly to the sculpted grip hands' wrist sockets (0.00cm handlebar slip!)
-        wristTargetL.getWorldPosition(_tgtW);
+        // Solve Left & Right Arms so palms rest naturally over the handlebar rubber grips + vertical Hand Height offset
+        riderMount.getWorldQuaternion(_mountQuat);
+        _vTmp2.set(0, handHeightOffset, 0).applyQuaternion(_mountQuat);
+
+        _tgtW.set(0, 0.022, 0.055);
+        gripLMarker.localToWorld(_tgtW);
+        _tgtW.add(_vTmp2);
         solveRig2Bone(bArmL, bForeL, bHandL, armLenL.L1, armLenL.L2, _tgtW, _vTmp.set(0.28, -0.36, -0.22));
         orientHandPalmDown(bForeL, bHandL, true);
 
-        wristTargetR.getWorldPosition(_tgtW);
+        _tgtW.set(0, 0.022, 0.055);
+        gripRMarker.localToWorld(_tgtW);
+        _tgtW.add(_vTmp2);
         solveRig2Bone(bArmR, bForeR, bHandR, armLenR.L1, armLenR.L2, _tgtW, _vTmp.set(-0.28, -0.36, -0.22));
         orientHandPalmDown(bForeR, bHandR, false);
       };
@@ -8834,6 +8876,40 @@
         return actual;
       };
 
+      const getRiderZOffset = () => Number((riderAnchor.position.z - anchorZ).toFixed(3));
+      const setRiderZOffset = (offsetM) => {
+        const clamped = Math.round(Math.max(-0.30, Math.min(0.30, Number(offsetM) || 0)) * 1000) / 1000;
+        riderAnchor.position.z = anchorZ + clamped;
+        const actual = getRiderZOffset();
+        sessionState.riderZ = actual;
+        updateRiderRig(lastSteerA, lastSpeedK, 0.016);
+        return actual;
+      };
+
+      const getHandTwistDeg = () => Math.round(handTwistDeg);
+      const setHandTwistDeg = (deg) => {
+        handTwistDeg = Math.round(Math.max(-180, Math.min(180, Number(deg) || 0)));
+        sessionState.handTwistDeg = handTwistDeg;
+        updateRiderRig(lastSteerA, lastSpeedK, 0.016);
+        return handTwistDeg;
+      };
+
+      const getHandHeightOffset = () => Number(handHeightOffset.toFixed(3));
+      const setHandHeightOffset = (offsetM) => {
+        handHeightOffset = Math.round(Math.max(-0.15, Math.min(0.15, Number(offsetM) || 0)) * 1000) / 1000;
+        sessionState.handHeight = handHeightOffset;
+        updateRiderRig(lastSteerA, lastSpeedK, 0.016);
+        return handHeightOffset;
+      };
+
+      const getHandGripPct = () => Math.round(handGripPct);
+      const setHandGripPct = (pct) => {
+        handGripPct = Math.round(Math.max(0, Math.min(100, Number(pct) || 0)));
+        sessionState.handGripPct = handGripPct;
+        applyHandGripPose();
+        return handGripPct;
+      };
+
       updateRiderRig(0, 0, 0.016);
       parts.custom.sheruRig = { update: updateRiderRig, mesh: skinned, bones, root, animations: asset.animations };
       parts.custom.sheruAnchor = riderAnchor;
@@ -8841,6 +8917,14 @@
       parts.custom.sheruBaseY = baseY;
       parts.custom.getRiderHeightOffset = getRiderHeightOffset;
       parts.custom.setRiderHeightOffset = setRiderHeightOffset;
+      parts.custom.getRiderZOffset = getRiderZOffset;
+      parts.custom.setRiderZOffset = setRiderZOffset;
+      parts.custom.getHandTwistDeg = getHandTwistDeg;
+      parts.custom.setHandTwistDeg = setHandTwistDeg;
+      parts.custom.getHandHeightOffset = getHandHeightOffset;
+      parts.custom.setHandHeightOffset = setHandHeightOffset;
+      parts.custom.getHandGripPct = getHandGripPct;
+      parts.custom.setHandGripPct = setHandGripPct;
       setModelLoadStatus("", 100);
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("bharatdrive:rider-ready"));
