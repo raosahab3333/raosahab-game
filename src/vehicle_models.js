@@ -8521,8 +8521,8 @@
     const {
       loader, envTex, buildGen, rawScene, parts,
       gripLMarker, gripRMarker, pegLMarker, pegRMarker, groundLMarker, groundRMarker,
-      baseY, anchorZ, riderScale, torsoLeanX, steerLeanFactor, kneeOut, storageKey,
-      gripPitch = 0.24, palmOutBias = 0.18,
+      baseY, anchorX = 0, anchorZ, riderScale, torsoLeanX, steerLeanFactor, kneeOut, storageKey,
+      gripPitch = 0.24, palmOutBias = 0.18, isTractor = false,
     } = cfg;
 
     loadSharedRiderAsset(loader, envTex).then((asset) => {
@@ -8543,8 +8543,10 @@
       const sessionMap = (typeof window !== "undefined")
         ? (window.__bharatRiderSession = window.__bharatRiderSession || {})
         : {};
-      const sessionKey = storageKey || "moto_default";
-      const RIDER_CALIB_DEFAULT = { riderY: 0.014, riderZ: 0.034, handTwistDeg: 1, handHeight: 0.056, handGripPct: 0 };
+      const sessionKey = storageKey || (isTractor ? "tractor_default" : "moto_default");
+      const RIDER_CALIB_DEFAULT = isTractor
+        ? { riderY: 0, riderZ: 0, handTwistDeg: 0, handHeight: 0, handGripPct: 0 }
+        : { riderY: 0.014, riderZ: 0.034, handTwistDeg: 1, handHeight: 0.056, handGripPct: 0 };
       const sessionState = (sessionMap[sessionKey] = sessionMap[sessionKey] || {
         riderZ: RIDER_CALIB_DEFAULT.riderZ,
         handTwistDeg: RIDER_CALIB_DEFAULT.handTwistDeg,
@@ -8651,7 +8653,7 @@
       }
 
       const riderAnchor = new THREE.Group();
-      riderAnchor.position.set(0, baseY + savedRiderY, anchorZ + (Number.isFinite(sessionState.riderZ) ? sessionState.riderZ : RIDER_CALIB_DEFAULT.riderZ));
+      riderAnchor.position.set(anchorX, baseY + savedRiderY, anchorZ + (Number.isFinite(sessionState.riderZ) ? sessionState.riderZ : RIDER_CALIB_DEFAULT.riderZ));
       rawScene.add(riderAnchor);
 
       const riderMount = new THREE.Group();
@@ -8847,20 +8849,22 @@
         solveRig2Bone(bUpLegR, bLegR, bFootR, legLenR.L1, legLenR.L2, _tgtW, _vTmp.set(-kneeOut, -0.05, 0.42));
         orientFootLevel(bFootR);
 
-        // Solve Left & Right Arms so palms rest naturally over the handlebar rubber grips + vertical Hand Height offset
+        // Solve Left & Right Arms so palms rest naturally on handlebar grips / steering wheel rim
         riderMount.getWorldQuaternion(_mountQuat);
         _vTmp2.set(0, handHeightOffset, 0).applyQuaternion(_mountQuat);
 
-        _tgtW.set(0, 0.022, 0.055);
+        const wOffY = isTractor ? 0.010 : 0.022;
+        const wOffZ = isTractor ? 0.035 : 0.055;
+        _tgtW.set(0, wOffY, wOffZ);
         gripLMarker.localToWorld(_tgtW);
         _tgtW.add(_vTmp2);
-        solveRig2Bone(bArmL, bForeL, bHandL, armLenL.L1, armLenL.L2, _tgtW, _vTmp.set(0.28, -0.36, -0.22));
+        solveRig2Bone(bArmL, bForeL, bHandL, armLenL.L1, armLenL.L2, _tgtW, _vTmp.set(isTractor ? 0.34 : 0.28, isTractor ? -0.32 : -0.36, isTractor ? -0.18 : -0.22));
         orientHandPalmDown(bForeL, bHandL, true);
 
-        _tgtW.set(0, 0.022, 0.055);
+        _tgtW.set(0, wOffY, wOffZ);
         gripRMarker.localToWorld(_tgtW);
         _tgtW.add(_vTmp2);
-        solveRig2Bone(bArmR, bForeR, bHandR, armLenR.L1, armLenR.L2, _tgtW, _vTmp.set(-0.28, -0.36, -0.22));
+        solveRig2Bone(bArmR, bForeR, bHandR, armLenR.L1, armLenR.L2, _tgtW, _vTmp.set(isTractor ? -0.34 : -0.28, isTractor ? -0.32 : -0.36, isTractor ? -0.18 : -0.22));
         orientHandPalmDown(bForeR, bHandR, false);
       };
 
@@ -8926,7 +8930,7 @@
       parts.custom.getHandGripPct = getHandGripPct;
       parts.custom.setHandGripPct = setHandGripPct;
       setModelLoadStatus("", 100);
-      if (typeof window !== "undefined") {
+      if (!isTractor && typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("bharatdrive:rider-ready"));
       }
     }).catch((err) => {
@@ -13934,6 +13938,40 @@
             parts.steeringWheel = swSpin;
             parts.steeringAxis = "z";
             parts.steeringDir = 1;
+
+            // Attach restored Businessman character on Swaraj 855 driver seat (isolated tractor calibration)
+            const swGripL = new THREE.Object3D();
+            const swGripR = new THREE.Object3D();
+            swGripL.position.set(-0.165, 0.0, 0.0);
+            swGripR.position.set(0.165, 0.0, 0.0);
+            swSpin.add(swGripL, swGripR);
+
+            const swPegL = new THREE.Object3D();
+            const swPegR = new THREE.Object3D();
+            swPegL.position.set(-0.32, 0.14, 0.42);
+            swPegR.position.set(0.14, 0.14, 0.42);
+            rawScene.add(swPegL, swPegR);
+
+            attachMotorcycleRider({
+              loader, envTex, buildGen, rawScene, parts,
+              gripLMarker: swGripL,
+              gripRMarker: swGripR,
+              pegLMarker: swPegL,
+              pegRMarker: swPegR,
+              groundLMarker: swPegL,
+              groundRMarker: swPegR,
+              baseY: -0.265,
+              anchorX: -0.0929,
+              anchorZ: 0.88,
+              riderScale: 0.96,
+              torsoLeanX: 0.18,
+              steerLeanFactor: 0.04,
+              kneeOut: 0.24,
+              gripPitch: 0.22,
+              palmOutBias: 0.12,
+              isTractor: true,
+              storageKey: "bharatdrive_swaraj_driver_v1",
+            });
           }
 
           setModelLoadStatus(null);

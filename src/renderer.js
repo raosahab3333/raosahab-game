@@ -932,8 +932,8 @@
         parts.shadowProxyGrp.visible = sun.castShadow && !state.xRayMode && !isCockpit;
       }
 
-      // Steering wheel & screens update only when interior visible
-      if (showInt || (sim.spec && sim.spec.isMotorcycle)) {
+      // Steering wheel & screens update only when interior visible (or rider rig present)
+      if (showInt || (sim.spec && sim.spec.isMotorcycle) || (parts.custom && parts.custom.sheruRig)) {
         if (parts.steeringWheel) {
           const axis = parts.steeringAxis || "z";
           if (sim.spec && sim.spec.isMotorcycle) {
