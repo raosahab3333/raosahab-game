@@ -1,5 +1,5 @@
 // BharatDrive / Bharat Simulator — Service Worker (Atomic versioned precache + safe auto-update)
-const APP_VERSION = "419";
+const APP_VERSION = "420";
 const CACHE = `bharatdrive-v${APP_VERSION}`;
 const PRESERVE_CACHES = new Set([CACHE, "bharatdrive-glb-v2"]);
 
@@ -86,6 +86,7 @@ self.addEventListener("fetch", e => {
   const url = e.request.url;
   if (
     e.request.method !== "GET" ||
+    url.includes("version.json") ||
     url.includes(".glb") ||
     url.includes(".mp3") ||
     url.includes(".wav") ||
@@ -117,7 +118,7 @@ self.addEventListener("fetch", e => {
       caches.open(CACHE).then(cache =>
         cache.match(e.request).then(cached => {
           if (cached) return cached;
-          return fetch(e.request, { cache: "no-cache" }).then(resp => {
+          return fetch(e.request, { cache: "no-store" }).then(resp => {
             if (resp && resp.status === 200) cache.put(e.request, resp.clone()).catch(() => {});
             return resp;
           });
