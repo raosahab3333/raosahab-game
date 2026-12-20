@@ -955,6 +955,9 @@
             sim.drivetrain ? sim.drivetrain.odometerKm : 0
           );
         }
+        if (parts.custom && parts.custom.hiluxCluster) {
+          parts.custom.hiluxCluster.update(sim, frameDt);
+        }
         if (parts.custom && parts.custom.splendorCluster) {
           const fuelMax = (sim.spec && sim.spec.engine && sim.spec.engine.fuelTankLiters) ? sim.spec.engine.fuelTankLiters : 11;
           const fuelFrac = sim.drivetrain ? Math.max(0, Math.min(1, (sim.drivetrain.fuelLiters || 0) / fuelMax)) : 1;

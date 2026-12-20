@@ -672,7 +672,7 @@
       c.chromeTrimMat.metalness = gm.met;
       c.chromeTrimMat.roughness = gm.rgh;
     }
-    if (c.alloyRimMat) {
+    if (c.alloyRimMat && !parts.lockWheelConfig) {
       if (setup.wheelColor) c.alloyRimMat.color.set(setup.wheelColor);
       const styleMap = {
         z8l_diamond: { met: 0.36, rgh: 0.22 },
@@ -716,7 +716,7 @@
       a.ledEmit.emissiveIntensity = barActive ? 3.2 : 0.25;
     }
     // Scale wheels visually when tyre width, diameter, or spacers change
-    if (parts.corners && !parts.skipSetupWheelScale) {
+    if (parts.corners && !parts.skipSetupWheelScale && !parts.lockWheelConfig) {
       const rimIn = setup.wheelDiameterIn || 18;
       const widMm = setup.tireWidthMm || 255;
       const wallPct = setup.sidewallPct || 60;
@@ -15165,6 +15165,700 @@
     return parts;
   }
 
+  /**
+   * Build the Toyota Hilux 2.8L GD-6 4x4 from assets/vehicles/toyota_hilux.glb (original uncompressed textures & geometry)
+   */
+  function buildToyotaHiluxModel(carRoot, spec, assets, onReady) {
+    const buildGen = _buildGeneration;
+    const L = spec.chassis.wheelbase;
+    const wf = spec.chassis.frontWeightBias;
+    const a = L * (1 - wf);
+    const b = L * wf;
+    const cgH = spec.chassis.cgHeight;
+    const len = spec.style.length;
+
+    const bodyTiltGroup = new THREE.Group();
+    // Exact Hilux GLB ground contact: wheel center y=-0.026, radius=0.4134 -> lowest point -0.4394
+    bodyTiltGroup.position.set(0, 0.4394 - cgH, 0.0165);
+    carRoot.add(bodyTiltGroup);
+
+    const corners = [0, 1, 2, 3].map(() => ({
+      hubGroup: new THREE.Group(),
+      knuckleYaw: new THREE.Group(),
+      knuckleCamber: new THREE.Group(),
+      spinGroup: new THREE.Group(),
+      rotorMat: new THREE.MeshStandardMaterial({ color: 0x565e69 }),
+    }));
+    const tf = spec.chassis.trackFront * 0.5;
+    const tr = spec.chassis.trackRear * 0.5;
+    const cornerPos = [
+      { x: -tf, y: spec.tires.front.radiusM - cgH, z: -b },
+      { x:  tf, y: spec.tires.front.radiusM - cgH, z: -b },
+      { x: -tr, y: spec.tires.rear.radiusM - cgH,  z:  a },
+      { x:  tr, y: spec.tires.rear.radiusM - cgH,  z:  a },
+    ];
+    for (let i = 0; i < 4; i++) {
+      corners[i].hubGroup.position.set(cornerPos[i].x, cornerPos[i].y, cornerPos[i].z);
+      corners[i].hubGroup.add(corners[i].knuckleYaw);
+      corners[i].knuckleYaw.add(corners[i].knuckleCamber);
+      corners[i].knuckleCamber.add(corners[i].spinGroup);
+      carRoot.add(corners[i].hubGroup);
+    }
+
+    const attachments = createAttachmentGroup(cgH);
+    carRoot.add(attachments.group);
+
+    // Lightweight 1-draw-call shadow proxy
+    const shadowProxyGrp = new THREE.Group();
+    const shadowProxyMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+    const proxyHull = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.92, len * 0.88), shadowProxyMat);
+    proxyHull.position.set(0, 0.96 - cgH, 0.0);
+    proxyHull.castShadow = true;
+    shadowProxyGrp.add(proxyHull);
+    carRoot.add(shadowProxyGrp);
+
+    const aoShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.38, len + 0.55),
+      new THREE.MeshBasicMaterial({ map: assets && assets.aoBlobTex ? assets.aoBlobTex : null, transparent: true, opacity: 0.78, depthWrite: false })
+    );
+    aoShadow.rotation.x = -Math.PI / 2;
+    aoShadow.position.set(0, 0.025 - cgH, 0.0);
+    aoShadow.visible = false;
+    carRoot.add(aoShadow);
+
+    const mechFrameGroup = new THREE.Group();
+    mechFrameGroup.visible = false;
+    carRoot.add(mechFrameGroup);
+
+    const wireOverlay = new THREE.Group();
+    wireOverlay.visible = false;
+    carRoot.add(wireOverlay);
+
+    const shellMeshes = [], glassMeshes = [], interiorMeshes = [];
+    const headMats = [], drlMats = [], brakeMats = [], tailMats = [], revMats = [], indLeftMats = [], indRightMats = [];
+
+    let _readyPromise = null;
+    const parts = {
+      bodyTiltGroup,
+      corners,
+      baseWheelRadius: spec.tires.front.radiusM,
+      specWidthMm: Math.round((spec.tires.front.widthM || 0.257) * 1000),
+      shellMeshes,
+      glassMeshes,
+      interiorMeshes,
+      shadowProxyGrp,
+      aoShadow,
+      mechFrameGroup,
+      wireOverlay,
+      attachments,
+      headLightMat: headMats,
+      drlMat: drlMats,
+      brakeLightMat: brakeMats,
+      tailLightMat: tailMats,
+      reverseLightMat: revMats,
+      indLeftMat: indLeftMats,
+      indRightMat: indRightMats,
+      steeringWheel: null,
+      steeringAxis: "z",
+      steeringDir: 1,
+      gearStickGroup: new THREE.Group(),
+      bodyPaintMat: null,
+      skipSetupWheelScale: true,
+      lockWheelConfig: true,
+      readyPromise: () => _readyPromise,
+      custom: { glassMats: [] },
+    };
+
+    const loader = new THREE.GLTFLoader();
+    carRoot.visible = false;
+    setModelLoadStatus("Loading Toyota Hilux: 0%", 2);
+    _readyPromise = new Promise((resolve, reject) => {
+      loadGlbResilient(
+        loader,
+        "assets/vehicles/toyota_hilux.glb",
+        "Toyota Hilux",
+        31790164,
+        (gltf) => {
+          setModelLoadStatus("Preparing Toyota Hilux...", 92);
+          if (buildGen !== _buildGeneration) { resolve(parts); return; }
+          const rawScene = gltf.scene;
+          const envTex = assets && assets.envTex ? assets.envTex : null;
+
+          bodyTiltGroup.add(rawScene);
+          carRoot.updateMatrixWorld(true);
+
+          const findExact = (name) => {
+            let found = null;
+            rawScene.traverse((o) => {
+              if (!found && (o.name || "").toLowerCase() === name.toLowerCase()) found = o;
+            });
+            return found;
+          };
+
+          // Hide unused GTA leftover/LOD placeholder nodes
+          for (const unusedName of [
+            "overheat", "overheat_2", "neon_l", "neon_r", "neon_f", "neon_b",
+            "phys_wheel_lf", "wheelmesh_lf", "wheelmesh_lf_l1", "wheelmesh_lf_l2", "wheelmesh_lf_ng",
+          ]) {
+            const un = findExact(unusedName);
+            if (un) un.visible = false;
+          }
+
+          // Identify original 4 wheel nodes
+          const wheelNodeNames = ["wheel_lf_wheel", "wheel_rf_wheel", "wheel_lr_wheel", "wheel_rr_wheel"];
+          const wNodes = wheelNodeNames.map((n) => findExact(n));
+          const wheelSet = new Set();
+          for (const wn of wNodes) {
+            if (wn) wn.traverse((o) => wheelSet.add(o));
+          }
+
+          // Clone light-emitter materials by node name so lights toggle independently without affecting other meshes
+          const lightBuckets = [
+            { names: ["headlight_l", "headlight_r"], target: headMats, color: 0xfff8ea },
+            { names: ["extralight_1", "extralight_2"], target: drlMats, color: 0xf8fbff },
+            { names: ["taillight_l", "taillight_r"], target: tailMats, color: 0xcc1818 },
+            { names: ["brakelight_l", "brakelight_r", "brakelight_m"], target: brakeMats, color: 0xff1e1e },
+            { names: ["reversinglight_l", "reversinglight_r"], target: revMats, color: 0xffffff },
+            { names: ["indicator_lf", "indicator_lr"], target: indLeftMats, color: 0xff9500 },
+            { names: ["indicator_rf", "indicator_rr"], target: indRightMats, color: 0xff9500 },
+          ];
+          for (const bkt of lightBuckets) {
+            for (const nm of bkt.names) {
+              const nd = findExact(nm);
+              if (!nd) continue;
+              nd.traverse((o) => {
+                if (!o.isMesh || !o.material) return;
+                const cloneLightMat = (m) => {
+                  const mn = (m.name || "").toLowerCase();
+                  if (!mn.includes("light") && !mn.includes("emissive")) return m;
+                  const cm = m.clone();
+                  cm.vertexColors = false;
+                  cm.emissive = new THREE.Color(bkt.color);
+                  cm.emissiveIntensity = 0;
+                  bkt.target.push(cm);
+                  return cm;
+                };
+                o.material = Array.isArray(o.material) ? o.material.map(cloneLightMat) : cloneLightMat(o.material);
+              });
+            }
+          }
+
+          // Preserve all original high-resolution Hilux textures & geometry while tuning PBR response
+          const seenMats = new Set();
+          rawScene.traverse((o) => {
+            if (!o.isMesh || !o.material) return;
+            o.castShadow = false;
+            o.receiveShadow = !wheelSet.has(o);
+            const mats = Array.isArray(o.material) ? o.material : [o.material];
+            let isGlass = false;
+            for (const m of mats) {
+              if (!m) continue;
+              const mn = (m.name || "").toLowerCase();
+              if (mn.includes("vehglass")) isGlass = true;
+              if (seenMats.has(m)) continue;
+              seenMats.add(m);
+              if (envTex) m.envMap = envTex;
+              if (mn.includes("paint1")) {
+                m.metalness = 0.38;
+                m.roughness = 0.24;
+                m.envMapIntensity = 1.25;
+                m.color.set(spec.color || "#e2e8f0");
+                if (!parts.bodyPaintMat) {
+                  parts.bodyPaintMat = m;
+                  parts.custom.stealthMat = m;
+                }
+              } else if (mn.includes("vehglass")) {
+                m.transparent = true;
+                m.opacity = 0.36;
+                m.roughness = 0.08;
+                m.metalness = 0.12;
+                m.envMapIntensity = 1.35;
+                m.depthWrite = false;
+                if (parts.custom.glassMats.indexOf(m) === -1) parts.custom.glassMats.push(m);
+              } else if (mn.includes("tire")) {
+                m.roughness = 0.84;
+                m.metalness = 0.04;
+              } else if (mn.includes("dash_emissive")) {
+                m.vertexColors = false;
+                m.color.setHex(0xffffff);
+                m.emissive.setHex(0xffffff);
+                if (m.map) m.emissiveMap = m.map;
+                m.emissiveIntensity = 0.85;
+                m.roughness = 0.35;
+                m.metalness = 0.05;
+                m.side = THREE.DoubleSide;
+              } else if (mn.includes("vehicle_badges")) {
+                m.side = THREE.DoubleSide;
+                m.transparent = true;
+                m.alphaTest = 0.08;
+                m.depthWrite = false;
+                m.metalness = 0.65;
+                m.roughness = 0.22;
+                m.envMapIntensity = 1.5;
+              } else if (mn.includes("vehicle_mesh")) {
+                m.side = THREE.DoubleSide;
+                m.roughness = 0.56;
+                m.metalness = 0.10;
+                m.envMapIntensity = 1.0;
+              }
+              m.needsUpdate = true;
+            }
+            if (isGlass) glassMeshes.push(o);
+            else if (!wheelSet.has(o)) shellMeshes.push(o);
+          });
+
+          // Hide original Hilux wheel nodes & measure exact hub positions/dimensions for Thar Roxx custom alloy fitment
+          const tmpBox = new THREE.Box3();
+          const tmpCtr = new THREE.Vector3();
+          const tmpSize = new THREE.Vector3();
+          const wheelMetrics = [];
+          carRoot.updateMatrixWorld(true);
+          for (let i = 0; i < 4; i++) {
+            const wn = wNodes[i];
+            if (!wn) continue;
+            wn.updateMatrixWorld(true);
+            tmpBox.setFromObject(wn);
+            tmpBox.getCenter(tmpCtr);
+            tmpBox.getSize(tmpSize);
+            const localHub = tmpCtr.clone();
+            carRoot.worldToLocal(localHub);
+            corners[i].hubGroup.position.copy(localHub);
+            corners[i].hubGroup.updateMatrixWorld(true);
+            wheelMetrics[i] = {
+              dia: Math.max(0.5, Math.max(tmpSize.y, tmpSize.z)),
+              width: Math.max(0.18, tmpSize.x),
+            };
+            wn.visible = false;
+          }
+
+          // Center the original steering wheel on its own hub pivot
+          const swNode = findExact("steeringwheel");
+          if (swNode) {
+            swNode.updateMatrixWorld(true);
+            tmpBox.setFromObject(swNode);
+            tmpBox.getCenter(tmpCtr);
+            const swPivot = new THREE.Group();
+            swNode.parent.add(swPivot);
+            const pCtr = tmpCtr.clone();
+            swNode.parent.worldToLocal(pCtr);
+            swPivot.position.copy(pCtr);
+            swPivot.updateMatrixWorld(true);
+            swPivot.attach(swNode);
+            parts.steeringWheel = swPivot;
+            parts.steeringAxis = "z";
+            parts.steeringDir = 1;
+          }
+
+          // Hide the tiny sub-widget dials mesh (node[74]) so nothing sits inside the full-size cluster
+          const dialsNode = findExact("dials");
+          if (dialsNode) dialsNode.visible = false;
+
+          // Replace the ENTIRE baked cluster screen inside misc_f prim[0] (interiordfs UV: x:325..660, y:3..120)
+          // while preserving every other interior button/trim pixel on the 1024x1024 interiordfs texture.
+          const miscFNode = findExact("misc_f");
+          if (miscFNode) {
+            let clusterMat = null;
+            miscFNode.traverse((o) => {
+              if (!o.isMesh || !o.material) return;
+              const ms = Array.isArray(o.material) ? o.material : [o.material];
+              for (let k = 0; k < ms.length; k++) {
+                const m = ms[k];
+                if (m && (m.name || "").toLowerCase().includes("dash_emissive")) {
+                  clusterMat = m;
+                  break;
+                }
+              }
+            });
+            if (clusterMat && clusterMat.map && clusterMat.map.image) {
+              const srcImg = clusterMat.map.image;
+              const W = 1024, H = 1024;
+              const dCanvas = document.createElement("canvas");
+              dCanvas.width = W;
+              dCanvas.height = H;
+              const dCtx = dCanvas.getContext("2d");
+              dCtx.drawImage(srcImg, 0, 0, W, H);
+
+              const dTex = new THREE.CanvasTexture(dCanvas);
+              dTex.flipY = false;
+              dTex.colorSpace = THREE.SRGBColorSpace;
+              dTex.minFilter = THREE.LinearFilter;
+              dTex.magFilter = THREE.LinearFilter;
+              dTex.generateMipmaps = false;
+
+              clusterMat.vertexColors = false;
+              clusterMat.color.setHex(0xffffff);
+              clusterMat.map = dTex;
+              clusterMat.emissive.setHex(0xffffff);
+              clusterMat.emissiveMap = dTex;
+              clusterMat.emissiveIntensity = 1.02;
+              clusterMat.roughness = 0.28;
+              clusterMat.metalness = 0.05;
+              clusterMat.side = THREE.DoubleSide;
+              clusterMat.needsUpdate = true;
+
+              let lastSig = "";
+              let smoothSpd = 0;
+              let smoothRpm = 0;
+
+              const drawHiluxDials = (sim, dt) => {
+                const engOn = !!(sim && sim.drivetrain && sim.drivetrain.engineRunning);
+                const rawSpd = Math.max(0, Math.min(220, Math.abs((sim && sim.speedKmh) || 0)));
+                const rawRpm = engOn ? Math.max(0, Math.min(6000, (sim && sim.drivetrain && sim.drivetrain.rpm) || 0)) : 0;
+                const alpha = 1 - Math.exp(-14 * Math.min(0.05, dt || 0.016));
+                smoothSpd += (rawSpd - smoothSpd) * alpha;
+                smoothRpm += (rawRpm - smoothRpm) * alpha;
+
+                const spdInt = Math.round(smoothSpd);
+                const rpmQ = Math.round(smoothRpm / 60);
+                const gearRaw = (sim && sim.drivetrain) ? sim.drivetrain.gear : 0;
+                const gearTxt = gearRaw === -1 ? "R" : gearRaw === 0 ? "N" : `D${gearRaw}`;
+                const fuelMax = (sim && sim.spec && sim.spec.engine && sim.spec.engine.fuelTankLiters) ? sim.spec.engine.fuelTankLiters : 80;
+                const fuelL = (sim && sim.drivetrain && typeof sim.drivetrain.fuelLiters === "number" && isFinite(sim.drivetrain.fuelLiters))
+                  ? Math.max(0, sim.drivetrain.fuelLiters)
+                  : null;
+                const fuelFrac = fuelL !== null ? Math.max(0, Math.min(1, fuelL / fuelMax)) : null;
+                const tempC = (sim && sim.drivetrain && typeof sim.drivetrain.engineTempC === "number" && isFinite(sim.drivetrain.engineTempC))
+                  ? sim.drivetrain.engineTempC
+                  : null;
+                const hlOn = !!(sim && sim.lighting && sim.lighting.headlights >= 2);
+                const blinkNow = !!(sim && sim.lighting && sim.lighting.indicatorPhase < 0.5);
+                const indL = !!(sim && sim.lighting && (sim.lighting.leftIndicator || sim.lighting.hazards) && blinkNow);
+                const indR = !!(sim && sim.lighting && (sim.lighting.rightIndicator || sim.lighting.hazards) && blinkNow);
+                const hbOn = !!(sim && sim.controls && sim.controls.handbrake > 0.2);
+                const tcsOn = !!(sim && sim.electronics && sim.electronics.tcsActive);
+                const absOn = !!(sim && sim.electronics && sim.electronics.absActive);
+                const odoKm = (sim && sim.drivetrain && typeof sim.drivetrain.odometerKm === "number" && isFinite(sim.drivetrain.odometerKm))
+                  ? Math.floor(sim.drivetrain.odometerKm)
+                  : null;
+                const rangeKm = (fuelL !== null) ? Math.round(fuelL * 9.5) : null;
+                const nowDate = new Date();
+                const clockTxt = `${nowDate.getHours()}:${String(nowDate.getMinutes()).padStart(2, "0")}`;
+
+                const fuelQ = fuelFrac === null ? "n" : Math.round(fuelFrac * 12);
+                const tempQ = tempC === null ? "n" : Math.round(tempC / 5);
+                const sig = `${engOn?1:0}|${spdInt}|${rpmQ}|${gearTxt}|${fuelQ}|${tempQ}|${hlOn?1:0}|${indL?1:0}|${indR?1:0}|${hbOn?1:0}|${tcsOn?1:0}|${absOn?1:0}|${odoKm}|${clockTxt}`;
+                if (sig === lastSig) return;
+                lastSig = sig;
+
+                // Full green-marked Toyota Hilux cluster UV region inside interiordfs (1024x1024)
+                const mx = 324, my = 2, mw = 338, mh = 120;
+                const cx = mx + mw * 0.5;
+                const cy = my + 69;
+                const rOuter = 50;
+                const rInner = 42;
+
+                // Completely cover old baked meter with dark charcoal background
+                dCtx.fillStyle = "#080b10";
+                dCtx.fillRect(mx, my, mw, mh);
+
+                // Subtle center blue radial illumination
+                const bgGlow = dCtx.createRadialGradient(cx, cy - 6, 8, cx, cy, 88);
+                bgGlow.addColorStop(0, "rgba(37, 99, 235, 0.24)");
+                bgGlow.addColorStop(0.65, "rgba(15, 23, 42, 0.14)");
+                bgGlow.addColorStop(1, "rgba(8, 11, 16, 0)");
+                dCtx.fillStyle = bgGlow;
+                dCtx.fillRect(mx, my, mw, mh);
+
+                // Subtle blue curved wave accents inside the RPM dial
+                dCtx.save();
+                dCtx.beginPath();
+                dCtx.moveTo(cx - 40, cy - 2);
+                dCtx.bezierCurveTo(cx - 16, cy - 28, cx + 14, cy + 8, cx + 40, cy - 16);
+                dCtx.strokeStyle = "rgba(96, 165, 250, 0.26)";
+                dCtx.lineWidth = 2.4;
+                dCtx.stroke();
+                dCtx.beginPath();
+                dCtx.moveTo(cx - 38, cy - 12);
+                dCtx.bezierCurveTo(cx - 8, cy + 4, cx + 18, cy - 26, cx + 40, cy - 6);
+                dCtx.strokeStyle = "rgba(56, 189, 248, 0.20)";
+                dCtx.lineWidth = 1.6;
+                dCtx.stroke();
+                dCtx.restore();
+
+                // Semi-circular RPM scale (0..6, representing x1000 r/min)
+                const aStart = (140 * Math.PI) / 180;
+                const aEnd = (400 * Math.PI) / 180;
+                const aSweep = aEnd - aStart;
+                const aRed = aStart + aSweep * (4.5 / 6);
+
+                dCtx.beginPath();
+                dCtx.arc(cx, cy, rOuter, aStart, aEnd);
+                dCtx.strokeStyle = "rgba(226, 232, 240, 0.28)";
+                dCtx.lineWidth = 2.4;
+                dCtx.stroke();
+
+                // Redline arc (4.5..6)
+                dCtx.beginPath();
+                dCtx.arc(cx, cy, rOuter, aRed, aEnd);
+                dCtx.strokeStyle = "#ef4444";
+                dCtx.lineWidth = 3.2;
+                dCtx.stroke();
+
+                // Major/minor ticks & numerals 0..6
+                dCtx.textAlign = "center";
+                dCtx.textBaseline = "middle";
+                for (let n = 0; n <= 12; n++) {
+                  const f = n / 12;
+                  const ang = aStart + aSweep * f;
+                  const isMajor = (n % 2 === 0);
+                  const r0 = isMajor ? rOuter - 5.5 : rOuter - 3.0;
+                  dCtx.beginPath();
+                  dCtx.moveTo(cx + Math.cos(ang) * r0, cy + Math.sin(ang) * r0);
+                  dCtx.lineTo(cx + Math.cos(ang) * rOuter, cy + Math.sin(ang) * rOuter);
+                  dCtx.strokeStyle = (f >= 4.5 / 6) ? "#ef4444" : "#f8fafc";
+                  dCtx.lineWidth = isMajor ? 1.8 : 1.0;
+                  dCtx.stroke();
+                  if (isMajor) {
+                    const num = n / 2;
+                    const rn = rInner - 4.5;
+                    dCtx.fillStyle = num >= 5 ? "#fca5a5" : "#f8fafc";
+                    dCtx.font = "700 8.5px sans-serif";
+                    dCtx.fillText(String(num), cx + Math.cos(ang) * rn, cy + Math.sin(ang) * rn);
+                  }
+                }
+
+                // Animated RPM needle
+                const rpmNorm = Math.max(0, Math.min(1, smoothRpm / 6000));
+                const aNeedle = aStart + aSweep * rpmNorm;
+                dCtx.beginPath();
+                dCtx.moveTo(cx + Math.cos(aNeedle) * (rInner - 2), cy + Math.sin(aNeedle) * (rInner - 2));
+                dCtx.lineTo(cx + Math.cos(aNeedle) * (rOuter + 1.5), cy + Math.sin(aNeedle) * (rOuter + 1.5));
+                dCtx.strokeStyle = rpmNorm >= 0.75 ? "#ef4444" : "#f8fafc";
+                dCtx.lineWidth = 2.6;
+                dCtx.stroke();
+
+                // Large central digital speed + km/h + gear indicator
+                dCtx.fillStyle = "#f8fafc";
+                dCtx.textAlign = "center";
+                dCtx.textBaseline = "middle";
+                dCtx.font = "800 30px sans-serif";
+                dCtx.fillText(String(spdInt), cx, cy - 11);
+                dCtx.fillStyle = "#cbd5e1";
+                dCtx.font = "600 8px sans-serif";
+                dCtx.fillText("— km/h —", cx, cy + 8);
+                dCtx.fillStyle = gearRaw === -1 ? "#f87171" : "#f8fafc";
+                dCtx.font = "700 13px sans-serif";
+                dCtx.fillText(gearTxt, cx, cy + 23);
+
+                // Small x1000 r/min label
+                dCtx.fillStyle = "#94a3b8";
+                dCtx.font = "600 5.5px sans-serif";
+                dCtx.textAlign = "left";
+                dCtx.fillText("×1000", cx + 36, my + mh - 14);
+                dCtx.fillText("r/min", cx + 36, my + mh - 8);
+
+                // Turn signal arrows flanking top of RPM dial
+                dCtx.fillStyle = indL ? "#22c55e" : "#112118";
+                dCtx.beginPath();
+                dCtx.moveTo(cx - 60, my + 16);
+                dCtx.lineTo(cx - 52, my + 11);
+                dCtx.lineTo(cx - 52, my + 21);
+                dCtx.closePath();
+                dCtx.fill();
+
+                dCtx.fillStyle = indR ? "#22c55e" : "#112118";
+                dCtx.beginPath();
+                dCtx.moveTo(cx + 60, my + 16);
+                dCtx.lineTo(cx + 52, my + 11);
+                dCtx.lineTo(cx + 52, my + 21);
+                dCtx.closePath();
+                dCtx.fill();
+
+                // Top-left: Outside temp (--°C neutral) & Top-right: Live clock
+                dCtx.fillStyle = "#e2e8f0";
+                dCtx.font = "600 9.5px sans-serif";
+                dCtx.textAlign = "left";
+                dCtx.fillText("--°C", mx + 52, my + 15);
+                dCtx.textAlign = "right";
+                dCtx.fillText(clockTxt, mx + mw - 52, my + 15);
+
+                // Warning / lighting indicators
+                if (hlOn) {
+                  dCtx.fillStyle = "#38bdf8";
+                  dCtx.font = "700 8px sans-serif";
+                  dCtx.textAlign = "left";
+                  dCtx.fillText("HI", mx + 52, my + 28);
+                }
+                if (tcsOn) {
+                  dCtx.fillStyle = "#f59e0b";
+                  dCtx.font = "700 7px sans-serif";
+                  dCtx.textAlign = "left";
+                  dCtx.fillText("TRC", mx + mw - 72, my + 48);
+                }
+                if (absOn) {
+                  dCtx.fillStyle = "#f59e0b";
+                  dCtx.font = "700 7px sans-serif";
+                  dCtx.textAlign = "left";
+                  dCtx.fillText("ABS", mx + mw - 72, my + 60);
+                }
+                if (hbOn) {
+                  dCtx.fillStyle = "#ef4444";
+                  dCtx.font = "800 8px sans-serif";
+                  dCtx.textAlign = "right";
+                  dCtx.fillText("(P)", mx + mw - 14, my + mh - 11);
+                }
+
+                // LEFT vertical engine-temperature gauge (C-H) with segmented bars & coolant symbol
+                const tx = mx + 26, ty = my + 28, th = 62;
+                dCtx.fillStyle = "#cbd5e1";
+                dCtx.font = "700 8px sans-serif";
+                dCtx.textAlign = "right";
+                dCtx.fillText("H", tx - 3, ty + 3);
+                dCtx.fillText("C", tx - 3, ty + th - 2);
+                dCtx.fillStyle = "rgba(226, 232, 240, 0.35)";
+                dCtx.fillRect(tx, ty, 1.5, th);
+                const tSegs = 6;
+                const tLit = tempC === null ? 0 : Math.max(1, Math.min(tSegs, Math.round(((tempC - 50) / 70) * tSegs)));
+                for (let s = 0; s < tSegs; s++) {
+                  const sy = ty + th - 8 - s * 10;
+                  dCtx.fillStyle = s < tLit ? (s >= 5 ? "#ef4444" : "#f8fafc") : "rgba(226, 232, 240, 0.14)";
+                  dCtx.fillRect(tx + 4, sy, 8, 6);
+                }
+                dCtx.fillStyle = "#94a3b8";
+                dCtx.fillRect(tx + 17, ty + th * 0.5 - 6, 2, 10);
+                dCtx.beginPath();
+                dCtx.arc(tx + 18, ty + th * 0.5 + 5, 3, 0, Math.PI * 2);
+                dCtx.fill();
+
+                // RIGHT vertical fuel gauge (E-F) with segmented bars & fuel-pump symbol
+                const fx = mx + mw - 28, fy = my + 28, fh = 62;
+                dCtx.fillStyle = "#cbd5e1";
+                dCtx.font = "700 8px sans-serif";
+                dCtx.textAlign = "left";
+                dCtx.fillText("F", fx + 4, fy + 3);
+                dCtx.fillText("E", fx + 4, fy + fh - 2);
+                dCtx.fillStyle = "rgba(226, 232, 240, 0.35)";
+                dCtx.fillRect(fx, fy, 1.5, fh);
+                const fSegs = 6;
+                const fLit = fuelFrac === null ? 0 : Math.max(0, Math.min(fSegs, Math.round(fuelFrac * fSegs)));
+                for (let s = 0; s < fSegs; s++) {
+                  const sy = fy + fh - 8 - s * 10;
+                  dCtx.fillStyle = s < fLit ? (fLit <= 1 ? "#ef4444" : "#f8fafc") : "rgba(226, 232, 240, 0.14)";
+                  dCtx.fillRect(fx - 12, sy, 8, 6);
+                }
+                dCtx.fillStyle = (fuelFrac !== null && fuelFrac < 0.15) ? "#ef4444" : "#e2e8f0";
+                dCtx.fillRect(fx - 22, fy + fh * 0.5 - 5, 6, 9);
+                dCtx.fillStyle = "#080b10";
+                dCtx.fillRect(fx - 21, fy + fh * 0.5 - 3, 4, 3);
+
+                // Bottom-left: Odometer & Bottom-right: Fuel range
+                dCtx.fillStyle = "#e2e8f0";
+                dCtx.font = "600 8.5px sans-serif";
+                dCtx.textAlign = "left";
+                dCtx.fillText(odoKm !== null ? `${odoKm} km` : "-- km", mx + 52, my + mh - 10);
+                dCtx.textAlign = "right";
+                dCtx.fillText(rangeKm !== null ? `${rangeKm} km` : "-- km", mx + mw - 52, my + mh - 10);
+
+                clusterMat.emissiveIntensity = hlOn ? 1.15 : 0.96;
+                dTex.needsUpdate = true;
+              };
+
+              drawHiluxDials(null, 0.016);
+              parts.custom.hiluxCluster = { update: drawHiluxDials };
+            }
+          }
+
+          // Install exact Thar Roxx custom alloy + tyre assembly (assets/vehicles/thar_roxx_alloy_wheel.glb)
+          const finishHiluxReady = () => {
+            if (buildGen !== _buildGeneration) { resolve(parts); return; }
+            carRoot.visible = true;
+            setModelLoadStatus(null);
+            if (typeof onReady === "function") onReady(parts);
+            resolve(parts);
+          };
+
+          const roxxTireMat = new THREE.MeshStandardMaterial({
+            color: 0x16181c,
+            roughness: 0.86,
+            metalness: 0.05,
+            side: THREE.FrontSide,
+          });
+          const roxxRimMat = new THREE.MeshStandardMaterial({
+            color: 0x111318,
+            roughness: 0.28,
+            metalness: 0.72,
+            envMap: envTex,
+            envMapIntensity: 1.1,
+            side: THREE.FrontSide,
+          });
+
+          setModelLoadStatus("Fitting Thar Roxx alloys on Hilux...", 96);
+          loadGlbResilient(
+            loader,
+            "assets/vehicles/thar_roxx_alloy_wheel.glb",
+            "Thar Roxx Alloy Wheel",
+            1202400,
+            (wGltf) => {
+              if (buildGen !== _buildGeneration) { resolve(parts); return; }
+              const wBase = wGltf.scene;
+              wBase.traverse((o) => {
+                if (!o.isMesh || !o.material) return;
+                o.castShadow = false;
+                o.receiveShadow = true;
+                const mn = (o.material.name || "").toLowerCase();
+                if (mn === "tir") {
+                  o.material = roxxTireMat;
+                } else if (mn === "rim") {
+                  o.material = roxxRimMat;
+                } else if (envTex) {
+                  o.material.envMap = envTex;
+                  o.material.envMapIntensity = 1.15;
+                  o.material.side = THREE.FrontSide;
+                }
+                o.material.needsUpdate = true;
+              });
+              wBase.updateMatrixWorld(true);
+              const bBox = new THREE.Box3().setFromObject(wBase);
+              const bSize = bBox.getSize(new THREE.Vector3());
+              const bCtr = bBox.getCenter(new THREE.Vector3());
+              const rawDia = Math.max(0.1, Math.max(bSize.y, bSize.z));
+              const rawWid = Math.max(0.1, bSize.x);
+
+              for (let i = 0; i < 4; i++) {
+                const wm = wheelMetrics[i];
+                if (!wm) continue;
+                const isRight = (i === 1 || i === 3);
+                const radScale = wm.dia / rawDia;
+                const widScale = wm.width / rawWid;
+                const wClone = wBase.clone(true);
+                // Re-center strictly on (0,0,0) inside spinGroup (wrap.scale applies scaling automatically)
+                wClone.position.set(-bCtr.x, -bCtr.y, -bCtr.z);
+                const wrap = new THREE.Group();
+                wrap.scale.set(widScale, radScale, radScale);
+                wrap.add(wClone);
+                // Outer alloy face of extracted wheel is -X; rotate Y by PI on right side so normals stay outward
+                const orient = new THREE.Group();
+                orient.rotation.y = isRight ? Math.PI : 0;
+                orient.add(wrap);
+                corners[i].spinGroup.add(orient);
+              }
+              finishHiluxReady();
+            },
+            (wErr) => {
+              console.warn("Thar Roxx alloy load failed, falling back to Hilux original wheels:", wErr);
+              for (let i = 0; i < 4; i++) {
+                const wn = wNodes[i];
+                if (!wn) continue;
+                wn.visible = true;
+                corners[i].spinGroup.attach(wn);
+                tmpBox.setFromObject(wn);
+                tmpBox.getCenter(tmpCtr);
+                wn.position.sub(corners[i].spinGroup.worldToLocal(tmpCtr.clone()));
+              }
+              finishHiluxReady();
+            }
+          );
+        },
+        (err) => {
+          setModelLoadStatus("Failed to load Toyota Hilux — please refresh", 100);
+          console.error("Failed to load toyota_hilux.glb:", err);
+          reject(err);
+        }
+      );
+    });
+    return parts;
+  }
+
   const REGISTRY = {
     scorpio_n: buildScorpioNModel,
     defender_110: buildDefenderModel,
@@ -15186,6 +15880,7 @@
     maruti_brezza: buildMarutiBrezzaModel,
     swaraj_855: buildSwaraj855Model,
     maruti_fronx: buildMarutiFronxModel,
+    toyota_hilux: buildToyotaHiluxModel,
   };
 
   function buildVehicleModel(carRoot, spec, assets, onReady) {
