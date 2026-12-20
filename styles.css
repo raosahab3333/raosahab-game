@@ -2824,6 +2824,7 @@ body.mobile-mode .th-pill {
   padding: 3px 6px;
   font-size: 9px;
 }
+body.mobile-mode .tl-pills,
 body.mobile-mode #veh-cam-pill,
 body.mobile-mode .zone-sel-wrap,
 body.mobile-mode #vehicle-status-card,
