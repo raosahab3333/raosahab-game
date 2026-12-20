@@ -14002,7 +14002,8 @@
     const len = spec.style.length;
 
     const bodyTiltGroup = new THREE.Group();
-    bodyTiltGroup.position.set(0, 0.064, 0.0);
+    // Exact Fronx GLB wheel-arch alignment: front arch t.y = -0.6106, radius = 0.3086 -> +0.3992 above ground
+    bodyTiltGroup.position.set(0, 0.6106 + 0.3086 - cgH, 0.010);
     carRoot.add(bodyTiltGroup);
 
     const corners = [0, 1, 2, 3].map(() => ({
@@ -14022,6 +14023,8 @@
     ];
     for (let i = 0; i < 4; i++) {
       corners[i].hubGroup.position.set(cornerPos[i].x, cornerPos[i].y, cornerPos[i].z);
+      // Match rear arch height delta in GLB (-0.5573 - -0.6106 = +0.0533 m) so all 4 wheels sit dead-center in arches
+      if (i >= 2) corners[i].spinGroup.position.y = 0.053;
       corners[i].hubGroup.add(corners[i].knuckleYaw);
       corners[i].knuckleYaw.add(corners[i].knuckleCamber);
       corners[i].knuckleCamber.add(corners[i].spinGroup);
@@ -14106,8 +14109,8 @@
           const rawScene = gltf.scene;
           const envTex = assets && assets.envTex ? assets.envTex : null;
 
-          // Offset body vertically relative to CG so wheels match physics hub heights
-          bodyTiltGroup.position.set(0, 0.584 - cgH, 0);
+          // Align GLB body so front & rear wheels sit dead-center inside original Fronx arches
+          bodyTiltGroup.position.set(0, 0.6106 + 0.3086 - cgH, 0.010);
           bodyTiltGroup.add(rawScene);
           carRoot.updateMatrixWorld(true);
 

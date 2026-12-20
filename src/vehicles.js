@@ -4135,11 +4135,11 @@
     electronics: { absSupported: true, tcsSupported: true, absMode: "road", tcsLevel: 1, escMode: "on" },
     cameraConfig: {
       chaseDist: 4.65,
-      chaseHeight: 1.62,
+      chaseHeight: 1.72,
       tightDist: 3.55,
-      tightHeight: 1.40,
-      hoodOffset: { x: 0.50, y: 0.0, z: 0.74 },
-      cockpitOffset: { x: -0.10, y: -0.34, z: 0.62 },
+      tightHeight: 1.50,
+      hoodOffset: { x: 0.50, y: 0.0, z: 0.88 },
+      cockpitOffset: { x: -0.05, y: -0.322, z: 0.69 },
       steeringWheelPos: { x: 0.322, y: 0.053, z: -0.468 },
     },
   };
