@@ -131,7 +131,20 @@
     );
     root.position.set(origin3.x, origin3.y, origin3.z);
     root.quaternion.setFromRotationMatrix(basisMat);
+    root.updateMatrix();
+    root.matrixAutoUpdate = false;
+    root.updateMatrixWorld(true);
     scene.add(root);
+
+    // Precomputed world-space bounding spheres for zero-cost frustum culling
+    const estateSphere = new THREE.Sphere(
+      new THREE.Vector3(0, 10, -93).applyMatrix4(root.matrixWorld),
+      125
+    );
+    const paddockSphere = new THREE.Sphere(
+      new THREE.Vector3(-47.5, 1.8, -58).applyMatrix4(root.matrixWorld),
+      28
+    );
 
     const staticBuild = new THREE.Group();
     const addBox = (parent, w, h, d, mat, u, y, v, ry = 0) => {
@@ -560,6 +573,9 @@
         p.scale.setScalar(sc);
         p.updateMatrix();
         p.matrixAutoUpdate = false;
+        p.traverse((o) => {
+          if (o !== p) { o.updateMatrix(); o.matrixAutoUpdate = false; }
+        });
         root.add(p);
       }
     });
@@ -667,7 +683,6 @@
               if (mn.includes("vehglass") || mn.includes("glass") || nm.includes("windscreen") || nm.includes("window_")) return sharedGlassMat;
               if (m.roughness !== undefined) {
                 if (scene.environment) { m.envMap = scene.environment; m.envMapIntensity = 0.8; }
-                m.side = THREE.DoubleSide;
               }
               return m;
             };
@@ -727,12 +742,15 @@
     root.add(gateLight, mansionLight);
 
     let lastClockMs = performance.now();
-    function update(camPos3, drawDist) {
+    let horseTickAccum = 0;
+    function update(camPos3, drawDist, camFrustum) {
       if (!camPos3) return;
       const dist = Math.hypot(camPos3.x - origin3.x, camPos3.z - origin3.z);
       const maxD = Math.max(850, drawDist || 1200);
-      root.visible = dist <= maxD;
-      if (!root.visible) return;
+      const inRange = dist <= maxD;
+      const inView = inRange && (!camFrustum || camFrustum.intersectsSphere(estateSphere));
+      if (root.visible !== inView) root.visible = inView;
+      if (!inView) return;
 
       if (!displayCarsStarted && dist < 500) {
         loadDisplayVehicles();
@@ -752,9 +770,17 @@
       const dt = Math.min(0.05, Math.max(0.001, (now - lastClockMs) * 0.001));
       lastClockMs = now;
 
-      if (dist < 220) {
+      if (dist < 160) {
         waterTex.offset.x = (waterTex.offset.x + dt * 0.04) % 1;
         waterTex.offset.y = (waterTex.offset.y + dt * 0.025) % 1;
+      }
+
+      const updateHorses = dist < 145 && (!camFrustum || camFrustum.intersectsSphere(paddockSphere));
+      if (updateHorses) {
+        horseTickAccum += dt;
+        const doMixerStep = dist < 45 || horseTickAccum >= 0.032;
+        const stepDt = doMixerStep ? horseTickAccum : 0;
+        if (doMixerStep) horseTickAccum = 0;
 
         for (let i = 0; i < horses.length; i++) {
           const h = horses[i];
@@ -785,7 +811,7 @@
               h.ry += diff * Math.min(1, dt * 3.0);
               h.node.position.set(h.u, 0.04, -h.v);
               h.node.rotation.y = h.ry;
-              if (h.mixer) h.mixer.update(dt * 0.28);
+              if (h.mixer && doMixerStep) h.mixer.update(stepDt * 0.28);
             }
           }
         }

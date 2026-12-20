@@ -914,10 +914,10 @@
                 ? parts.glassMeshes[0].userData.baseGlassOpacity
                 : 0.34);
             if (isCockpit) {
-              // Crystal-clear windscreen inside cockpit: remove muddy blue-black tint & glare washout
+              // Crystal-clear windscreen inside cockpit: remove muddy blue-black tint & disable redundant clearcoat overdraw
               gm.opacity = 0.06;
               gm.color.setHex(0xe8f3fc);
-              gm.clearcoat = 0.08;
+              gm.clearcoat = 0.0;
               gm.envMapIntensity = 0.18;
             } else {
               gm.opacity = (showInt || gm.userData.userTintActive) ? baseGlass : Math.max(baseGlass, 0.42);
@@ -937,8 +937,12 @@
         if (parts.steeringWheel) {
           const axis = parts.steeringAxis || "z";
           if (sim.spec && sim.spec.isMotorcycle) {
-            parts.steeringWheel.rotation[axis] = state.showroomMode ? 0 : (sim.wheels[0].renderSteerAngle !== undefined ? sim.wheels[0].renderSteerAngle : sim.wheels[0].steerAngle);
-            parts.steeringWheel.updateMatrixWorld(true);
+            const motoSteer = state.showroomMode ? 0 : (sim.wheels[0].renderSteerAngle !== undefined ? sim.wheels[0].renderSteerAngle : sim.wheels[0].steerAngle);
+            parts.steeringWheel.rotation[axis] = motoSteer;
+            if (state._lastMotoSteer !== motoSteer) {
+              state._lastMotoSteer = motoSteer;
+              parts.steeringWheel.updateMatrixWorld(true);
+            }
           } else {
             parts.steeringWheel.rotation[axis] = (parts.steeringDir || 1) * sim.rackAngleRad;
           }
@@ -969,9 +973,14 @@
           );
         }
         if (parts.custom && parts.custom.sheruRig) {
-          if (carRoot && carRoot.updateMatrixWorld) carRoot.updateMatrixWorld(true);
           const stA = state.showroomMode ? 0 : (sim.wheels[0].renderSteerAngle !== undefined ? sim.wheels[0].renderSteerAngle : sim.wheels[0].steerAngle);
-          parts.custom.sheruRig.update(stA, state.showroomMode ? 0 : (sim.speedKmh || 0), frameDt);
+          const spdK = state.showroomMode ? 0 : (sim.speedKmh || 0);
+          if (carRoot && carRoot.updateMatrixWorld && (Math.abs(stA - (state._lastSheruSteer || 0)) > 0.0004 || Math.abs(spdK - (state._lastSheruSpd || 0)) > 0.25)) {
+            state._lastSheruSteer = stA;
+            state._lastSheruSpd = spdK;
+            carRoot.updateMatrixWorld(true);
+          }
+          parts.custom.sheruRig.update(stA, spdK, frameDt);
         }
         if (parts.gearStickGroup) {
           parts.gearStickGroup.rotation.x = sim.drivetrain.gear === -1 ? -0.22 : sim.drivetrain.gear === 0 ? 0.0 : 0.22;
@@ -1043,8 +1052,8 @@
           if (ic.dialMat) ic.dialMat.emissiveIntensity = engOn ? (hlOn ? 1.05 : 0.85) : 0.12;
         }
         state.screenFrameCounter++;
-        const screenFreq = isCockpit ? 4 : 30;
-        const infoFreq = isCockpit ? 12 : 60;
+        const screenFreq = isCockpit ? 8 : 30;
+        const infoFreq = isCockpit ? 24 : 60;
         if (parts.custom && parts.custom.isScorpioDisplay && ApexSim.ScorpioDisplays) {
           const hlOn = sim.lighting && sim.lighting.headlights > 0;
           if (parts.custom.clusterMat) parts.custom.clusterMat.emissiveIntensity = hlOn ? 1.05 : 0.92;
@@ -1168,7 +1177,9 @@
       if (renderer.shadowMap.enabled) {
         state._shadowSkip = (state._shadowSkip || 0) + 1;
         const moving = Math.abs(sim.speedKmh) > 0.4 || state.showroomMode;
-        const shInterval = _adaptiveScale < 0.86 ? 28 : 20;
+        const shInterval = isCockpit
+          ? (_adaptiveScale < 0.86 ? 36 : 28)
+          : (_adaptiveScale < 0.86 ? 28 : 20);
         if (state.showroomMode || (moving && (state._shadowSkip % shInterval === 0)) || !state._shadowInitDone) {
           renderer.shadowMap.needsUpdate = true;
           state._shadowInitDone = true;

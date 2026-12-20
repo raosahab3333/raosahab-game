@@ -519,7 +519,7 @@
         expStreamer.update(camPos3, gs, currentDetailLevel, sim, camFrustum);
       }
       if (farmhouseCtrl) {
-        farmhouseCtrl.update(camPos3, gs ? gs.drawDistance : 1200);
+        farmhouseCtrl.update(camPos3, gs ? gs.drawDistance : 1200, camFrustum);
       }
 
       lastCullTick++;
