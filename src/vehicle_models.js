@@ -10025,6 +10025,372 @@
             parts.steeringDir = 1;
           }
 
+          // Hero Splendor+ authentic twin circular 3D instrument cluster:
+          // LEFT DIAL  = 0–140 km/h Speedometer (only speedometer; no RPM meter) + live odometer + Splendor+ badge
+          // RIGHT DIAL = Fuel gauge (E..F + pump icon + Hero branding) + green N neutral + blue high-beam lenses
+          // LOWER BRIDGE = Left & right green turn indicator arrows
+          if (forksU) {
+            const oldDials = findExact("dials");
+            if (oldDials) oldDials.visible = false;
+
+            const podR = 0.0388;
+            const podNormalTilt = -0.9240; // exact surface normal [0, 0.7991, 0.6034]
+            const spdStartAng = (135 * Math.PI) / 180; // 0 km/h at bottom-left (~7:30)
+            const spdSweepRad = (270 * Math.PI) / 180; // clockwise 270 deg to 140 km/h at bottom-right (~4:30)
+            // Fuel arc spans upper half from E (10:00, +58 deg) to F (2:00, -58 deg) -> 116 deg clockwise
+            const fuelStartAng = (58 * Math.PI) / 180;
+            const fuelSweepRad = (116 * Math.PI) / 180;
+            // Canvas-matching clockwise polar helper: f=0 is 7:30 (0.75*PI), f=0.5 is 12:00 (1.5*PI), f=1 is 4:30 (2.25*PI)
+            const polarFrac = (cx, cy, r, f) => {
+              const a = Math.PI * 0.75 + f * Math.PI * 1.5;
+              return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
+            };
+
+            const drawSpdFace = (odoText) => {
+              const can = document.createElement("canvas");
+              can.width = 512; can.height = 512;
+              const ctx = can.getContext("2d");
+              const cx = 256, cy = 256;
+              ctx.fillStyle = "#16191f";
+              ctx.beginPath(); ctx.arc(cx, cy, 256, 0, Math.PI * 2); ctx.fill();
+              const drawArc = (f0, f1, r, lw, col) => {
+                ctx.beginPath();
+                ctx.strokeStyle = col;
+                ctx.lineWidth = lw;
+                ctx.arc(cx, cy, r, Math.PI * 0.75 + f0 * Math.PI * 1.5, Math.PI * 0.75 + f1 * Math.PI * 1.5, false);
+                ctx.stroke();
+              };
+              drawArc(0, 0.78, 198, 18, "#2995c9");      // iconic Splendor+ blue band
+              drawArc(0.214, 0.357, 218, 10, "#2da84e"); // green ECONOMY band (30-50)
+              drawArc(0.85, 1.0, 198, 18, "#c9302c");    // red top-end zone (120-140)
+              // Crisp white inner circle
+              ctx.fillStyle = "#f2f8fb";
+              ctx.beginPath(); ctx.arc(cx, cy, 134, 0, Math.PI * 2); ctx.fill();
+              // Inner blue gear reference arc + 1/2/3/4 markings
+              drawArc(0.08, 0.70, 114, 5, "#2995c9");
+              ctx.textAlign = "center"; ctx.textBaseline = "middle";
+              ctx.fillStyle = "#2995c9"; ctx.font = "700 20px Arial, sans-serif";
+              for (const [gf, gl] of [[0.14, "1"], [0.30, "2"], [0.46, "3"], [0.62, "4"]]) {
+                const [gx, gy] = polarFrac(cx, cy, 98, gf);
+                ctx.fillText(gl, gx, gy);
+              }
+              // Ticks & numbers 0..140 km/h
+              for (let s = 0; s <= 140; s += 5) {
+                const f = s / 140;
+                const isMajor = (s % 20 === 0);
+                const isTen = (s % 10 === 0);
+                const [x0, y0] = polarFrac(cx, cy, isMajor ? 186 : (isTen ? 193 : 202), f);
+                const [x1, y1] = polarFrac(cx, cy, 219, f);
+                ctx.strokeStyle = (s >= 120) ? "#ff5a5f" : "#f8fafc";
+                ctx.lineWidth = isMajor ? 6 : (isTen ? 4 : 2);
+                ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+                if (isTen) {
+                  const [tx, ty] = polarFrac(cx, cy, 158, f);
+                  ctx.fillStyle = (s >= 120) ? "#ff6b6b" : "#f8fafc";
+                  ctx.font = "700 25px Arial, sans-serif";
+                  ctx.fillText(String(s), tx, ty);
+                }
+              }
+              // Odometer window (000005 style)
+              ctx.fillStyle = "#0b0e14";
+              ctx.beginPath(); ctx.roundRect(cx - 72, cy - 66, 144, 34, 5); ctx.fill();
+              const digits = String(odoText || "000000").padStart(6, "0").slice(-6);
+              for (let i = 0; i < 6; i++) {
+                ctx.fillStyle = (i === 5) ? "#e2e8f0" : "#1f2937";
+                ctx.fillRect(cx - 66 + i * 22, cy - 61, 19, 24);
+                ctx.fillStyle = (i === 5) ? "#0f172a" : "#f8fafc";
+                ctx.font = "700 20px monospace";
+                ctx.fillText(digits[i], cx - 56.5 + i * 22, cy - 49);
+              }
+              ctx.fillStyle = "#1e293b";
+              ctx.font = "700 26px Arial, sans-serif";
+              ctx.fillText("km/h", cx, cy + 72);
+              // Red-script Splendor+ badge at bottom
+              ctx.fillStyle = "#f1f5f9";
+              ctx.beginPath(); ctx.roundRect(cx - 84, cy + 128, 168, 42, 21); ctx.fill();
+              ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 3; ctx.stroke();
+              ctx.fillStyle = "#b91c1c";
+              ctx.font = "italic 800 26px Georgia, serif";
+              ctx.fillText("Splendor+", cx, cy + 150);
+              // Mounting screw dots
+              ctx.fillStyle = "#1f2937";
+              ctx.beginPath(); ctx.arc(cx - 62, cy + 6, 9, 0, Math.PI * 2); ctx.arc(cx + 62, cy + 6, 9, 0, Math.PI * 2); ctx.fill();
+              // Outer metallic bezel
+              ctx.strokeStyle = "#4b5563"; ctx.lineWidth = 14;
+              ctx.beginPath(); ctx.arc(cx, cy, 246, 0, Math.PI * 2); ctx.stroke();
+              return can;
+            };
+
+            const drawFuelFace = (neutralOn, hiBeamOn) => {
+              const can = document.createElement("canvas");
+              can.width = 512; can.height = 512;
+              const ctx = can.getContext("2d");
+              const cx = 256, cy = 256;
+              ctx.fillStyle = "#16191f";
+              ctx.beginPath(); ctx.arc(cx, cy, 256, 0, Math.PI * 2); ctx.fill();
+              // Soft sky-blue-to-white upper fuel band (matching authentic Hero Splendor+ reference)
+              const fGrad = ctx.createLinearGradient(60, 120, 452, 120);
+              fGrad.addColorStop(0, "#6fb1cf");
+              fGrad.addColorStop(0.5, "#e6f3f8");
+              fGrad.addColorStop(1, "#6fb1cf");
+              ctx.fillStyle = fGrad;
+              ctx.beginPath();
+              ctx.moveTo(cx, cy - 10);
+              ctx.arc(cx, cy - 10, 212, Math.PI * 1.02, Math.PI * 1.98, false);
+              ctx.closePath();
+              ctx.fill();
+              // Fuel arc gauge (E red block -> segmented F arc)
+              ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 22;
+              ctx.beginPath(); ctx.arc(cx, cy + 28, 178, Math.PI * 1.18, Math.PI * 1.82, false); ctx.stroke();
+              ctx.strokeStyle = "#b91c1c"; ctx.lineWidth = 16;
+              ctx.beginPath(); ctx.arc(cx, cy + 28, 178, Math.PI * 1.18, Math.PI * 1.32, false); ctx.stroke();
+              ctx.strokeStyle = "#f1f5f9"; ctx.lineWidth = 16;
+              ctx.beginPath(); ctx.arc(cx, cy + 28, 178, Math.PI * 1.34, Math.PI * 1.82, false); ctx.stroke();
+              // Segment ticks on fuel arc
+              for (const frac of [0.25, 0.5, 0.75]) {
+                const a = Math.PI * 1.18 + frac * (Math.PI * 0.64);
+                ctx.strokeStyle = "#16191f"; ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(cx + Math.cos(a) * 168, cy + 28 + Math.sin(a) * 168);
+                ctx.lineTo(cx + Math.cos(a) * 188, cy + 28 + Math.sin(a) * 188);
+                ctx.stroke();
+              }
+              // E & F letters
+              ctx.textAlign = "center"; ctx.textBaseline = "middle";
+              ctx.fillStyle = "#0f172a"; ctx.font = "800 32px Arial, sans-serif";
+              ctx.fillText("E", cx - 122, cy - 58);
+              ctx.fillText("F", cx + 122, cy - 58);
+              // Crisp fuel pump icon
+              ctx.fillStyle = "#0f172a";
+              ctx.fillRect(cx - 18, cy - 118, 30, 38);
+              ctx.fillStyle = "#e6f3f8";
+              ctx.fillRect(cx - 12, cy - 112, 18, 14);
+              ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 5;
+              ctx.beginPath();
+              ctx.moveTo(cx + 12, cy - 102); ctx.lineTo(cx + 24, cy - 92); ctx.lineTo(cx + 24, cy - 82);
+              ctx.stroke();
+              // Dark lower half holding Hero logo + N + High-Beam indicators
+              ctx.fillStyle = "#16191f";
+              ctx.fillRect(0, cy - 12, 512, 268);
+              // Simple Hero H-emblem + wordmark
+              ctx.fillStyle = "#f8fafc";
+              ctx.beginPath(); ctx.moveTo(cx - 96, cy + 16); ctx.lineTo(cx - 84, cy + 16); ctx.lineTo(cx - 84, cy + 58); ctx.lineTo(cx - 96, cy + 52); ctx.closePath(); ctx.fill();
+              ctx.beginPath(); ctx.moveTo(cx - 78, cy + 26); ctx.lineTo(cx - 66, cy + 16); ctx.lineTo(cx - 66, cy + 52); ctx.lineTo(cx - 78, cy + 60); ctx.closePath(); ctx.fill();
+              ctx.font = "800 44px Arial, sans-serif";
+              ctx.fillStyle = "#f8fafc";
+              ctx.fillText("Hero", cx + 22, cy + 39);
+              // Green N (Neutral) lens
+              ctx.fillStyle = neutralOn ? "#22c55e" : "#14432a";
+              ctx.beginPath(); ctx.roundRect(cx - 116, cy + 114, 96, 62, 12); ctx.fill();
+              ctx.strokeStyle = neutralOn ? "#86efac" : "#1f2937"; ctx.lineWidth = 4; ctx.stroke();
+              ctx.fillStyle = neutralOn ? "#ffffff" : "#4ade80";
+              ctx.font = "800 42px Arial, sans-serif";
+              ctx.fillText("N", cx - 68, cy + 146);
+              // Blue High-Beam lens
+              ctx.fillStyle = hiBeamOn ? "#3b82f6" : "#172c58";
+              ctx.beginPath(); ctx.roundRect(cx + 20, cy + 114, 96, 62, 12); ctx.fill();
+              ctx.strokeStyle = hiBeamOn ? "#93c5fd" : "#1f2937"; ctx.lineWidth = 4; ctx.stroke();
+              ctx.fillStyle = hiBeamOn ? "#ffffff" : "#60a5fa";
+              ctx.font = "700 34px Arial, sans-serif";
+              ctx.fillText("≡D", cx + 68, cy + 146);
+              // Outer metallic bezel
+              ctx.strokeStyle = "#4b5563"; ctx.lineWidth = 14;
+              ctx.beginPath(); ctx.arc(cx, cy, 246, 0, Math.PI * 2); ctx.stroke();
+              return can;
+            };
+
+            const spdCan = drawSpdFace("000000");
+            const spdTex = new THREE.CanvasTexture(spdCan);
+            spdTex.colorSpace = THREE.SRGBColorSpace;
+            spdTex.anisotropy = 4;
+            const fuelCan = drawFuelFace(true, false);
+            const fuelTex = new THREE.CanvasTexture(fuelCan);
+            fuelTex.colorSpace = THREE.SRGBColorSpace;
+            fuelTex.anisotropy = 4;
+
+            const makeFaceMat = (tex) => new THREE.MeshStandardMaterial({
+              color: 0x000000,
+              emissive: new THREE.Color(0xffffff),
+              emissiveMap: tex,
+              emissiveIntensity: 1.0,
+              roughness: 1.0,
+              metalness: 0.0,
+              envMap: null,
+              envMapIntensity: 0.0,
+              side: THREE.DoubleSide,
+            });
+            const glassMat = new THREE.MeshPhysicalMaterial({
+              color: 0xffffff,
+              transparent: true,
+              opacity: 0.14,
+              roughness: 0.08,
+              metalness: 0.05,
+              depthWrite: false,
+            });
+            const needleMat = new THREE.MeshStandardMaterial({
+              color: 0xff5a1f,
+              emissive: new THREE.Color(0xff5a1f),
+              emissiveIntensity: 0.90,
+              roughness: 0.25,
+              metalness: 0.05,
+            });
+            const hubCapMat = new THREE.MeshStandardMaterial({
+              color: 0x111827,
+              roughness: 0.35,
+              metalness: 0.40,
+            });
+            const hubRingMat = new THREE.MeshStandardMaterial({
+              color: 0x9ca3af,
+              roughness: 0.22,
+              metalness: 0.85,
+            });
+
+            const buildPod = (cx, cy, cz, faceTex, name, needleLen, zeroAng, pivotOffY) => {
+              const pod = new THREE.Group();
+              pod.name = name;
+              pod.position.set(cx, cy, cz);
+              pod.rotation.x = podNormalTilt;
+
+              const face = new THREE.Mesh(new THREE.CircleGeometry(podR, 40), makeFaceMat(faceTex));
+              face.position.z = 0.0020;
+              face.renderOrder = 2;
+              pod.add(face);
+
+              const pivot = new THREE.Group();
+              pivot.position.set(0, pivotOffY || 0, 0.0038);
+              pivot.rotation.z = zeroAng;
+              const ns = new THREE.Shape();
+              ns.moveTo(-0.0014, -0.0055);
+              ns.lineTo(0.0014, -0.0055);
+              ns.lineTo(0.00055, needleLen);
+              ns.lineTo(-0.00055, needleLen);
+              ns.closePath();
+              const blade = new THREE.Mesh(new THREE.ShapeGeometry(ns), needleMat);
+              blade.renderOrder = 3;
+              const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0042, 0.0048, 0.0020, 20), hubCapMat);
+              cap.rotation.x = Math.PI / 2;
+              cap.position.z = 0.0009;
+              cap.renderOrder = 4;
+              const ring = new THREE.Mesh(new THREE.RingGeometry(0.0042, 0.0051, 20), hubRingMat);
+              ring.position.z = 0.0018;
+              ring.renderOrder = 4;
+              pivot.add(blade, cap, ring);
+              pod.add(pivot);
+
+              const glass = new THREE.Mesh(new THREE.CircleGeometry(podR * 0.99, 32), glassMat);
+              glass.position.z = 0.0060;
+              glass.renderOrder = 5;
+              pod.add(glass);
+
+              forksU.add(pod);
+              return pivot;
+            };
+
+            const spdPivot = buildPod(-0.05665, 0.5815, -0.5105, spdTex, "splendor_spd_pod", podR * 0.80, spdStartAng, 0);
+            const fuelBase = { x: 0.03820, y: 0.5815, z: -0.5105, s: 1.04 };
+            const fuelPivot = buildPod(fuelBase.x, fuelBase.y, fuelBase.z, fuelTex, "splendor_fuel_pod", podR * 0.62, fuelStartAng, -podR * 0.08);
+            const fuelPod = fuelPivot.parent;
+            fuelPod.scale.setScalar(fuelBase.s);
+            const FUEL_CALIB_KEY = "bharatdrive_splendor_fuel_meter_v2";
+            const fuelCalib = { x: 0, y: 0, z: 0, s: fuelBase.s };
+            const applyFuelCalib = () => {
+              fuelPod.position.set(fuelBase.x + fuelCalib.x, fuelBase.y + fuelCalib.y, fuelBase.z + fuelCalib.z);
+              fuelPod.scale.setScalar(fuelCalib.s);
+            };
+            try {
+              const saved = JSON.parse(localStorage.getItem(FUEL_CALIB_KEY) || "null");
+              if (saved && typeof saved === "object") {
+                if (Number.isFinite(Number(saved.x))) fuelCalib.x = Math.max(-0.06, Math.min(0.06, Number(saved.x)));
+                if (Number.isFinite(Number(saved.y))) fuelCalib.y = Math.max(-0.06, Math.min(0.06, Number(saved.y)));
+                if (Number.isFinite(Number(saved.z))) fuelCalib.z = Math.max(-0.06, Math.min(0.06, Number(saved.z)));
+                if (Number.isFinite(Number(saved.s))) fuelCalib.s = Math.max(0.60, Math.min(1.50, Number(saved.s)));
+                applyFuelCalib();
+              }
+            } catch (_) {}
+            parts.custom.splendorFuelCalib = {
+              get: () => ({ x: fuelCalib.x, y: fuelCalib.y, z: fuelCalib.z, s: fuelCalib.s, base: { ...fuelBase } }),
+              set: (patch) => {
+                if (patch && Number.isFinite(Number(patch.x))) fuelCalib.x = Math.round(Math.max(-0.06, Math.min(0.06, Number(patch.x))) * 1000) / 1000;
+                if (patch && Number.isFinite(Number(patch.y))) fuelCalib.y = Math.round(Math.max(-0.06, Math.min(0.06, Number(patch.y))) * 1000) / 1000;
+                if (patch && Number.isFinite(Number(patch.z))) fuelCalib.z = Math.round(Math.max(-0.06, Math.min(0.06, Number(patch.z))) * 1000) / 1000;
+                if (patch && Number.isFinite(Number(patch.s))) fuelCalib.s = Math.round(Math.max(0.60, Math.min(1.50, Number(patch.s))) * 100) / 100;
+                applyFuelCalib();
+                return { x: fuelCalib.x, y: fuelCalib.y, z: fuelCalib.z, s: fuelCalib.s };
+              },
+              save: () => {
+                try { localStorage.setItem(FUEL_CALIB_KEY, JSON.stringify({ x: fuelCalib.x, y: fuelCalib.y, z: fuelCalib.z, s: fuelCalib.s })); return true; } catch (_) { return false; }
+              },
+              reset: () => {
+                fuelCalib.x = 0; fuelCalib.y = 0; fuelCalib.z = 0; fuelCalib.s = fuelBase.s;
+                applyFuelCalib();
+                try { localStorage.removeItem(FUEL_CALIB_KEY); } catch (_) {}
+                return { x: 0, y: 0, z: 0, s: fuelBase.s };
+              },
+            };
+
+            // Lower bridge left & right green turn indicator arrows (synced with actual indicators)
+            const makeTurnInd = (x, isRight) => {
+              const s = new THREE.Shape();
+              if (isRight) {
+                s.moveTo(-0.006, -0.005); s.lineTo(0.006, 0); s.lineTo(-0.006, 0.005); s.closePath();
+              } else {
+                s.moveTo(0.006, -0.005); s.lineTo(-0.006, 0); s.lineTo(0.006, 0.005); s.closePath();
+              }
+              const mat = new THREE.MeshStandardMaterial({
+                color: 0x14532d,
+                emissive: new THREE.Color(0x22c55e),
+                emissiveIntensity: 0.0,
+                roughness: 0.3,
+                side: THREE.DoubleSide,
+              });
+              const m = new THREE.Mesh(new THREE.ShapeGeometry(s), mat);
+              m.position.set(x, 0.5415, -0.4910);
+              m.rotation.x = podNormalTilt;
+              m.renderOrder = 5;
+              forksU.add(m);
+              return mat;
+            };
+            const indLMat = makeTurnInd(-0.036, false);
+            const indRMat = makeTurnInd(0.042, true);
+
+            let smSpd = 0, smFuel = 1.0, lastOdoKey = "", lastFuelKey = "";
+            parts.custom.splendorCluster = {
+              update: (speedKmh, fuelFrac, gear, highBeam, indLeftOn, indRightOn, odoKm, dt) => {
+                const d = Math.max(0.001, Math.min(0.1, dt || 0.016));
+                const k = 1 - Math.exp(-12 * d);
+                const tgtSpd = Math.max(0, Math.min(140, speedKmh || 0));
+                const tgtFuel = Math.max(0, Math.min(1, Number.isFinite(fuelFrac) ? fuelFrac : 1));
+                smSpd += (tgtSpd - smSpd) * k;
+                smFuel += (tgtFuel - smFuel) * k;
+                // Strictly [0..140 km/h] -> [spdStartAng .. spdStartAng - spdSweepRad]
+                spdPivot.rotation.z = spdStartAng - (smSpd / 140) * spdSweepRad;
+                // Fuel [0=E .. 1=F] -> [fuelStartAng .. fuelStartAng - fuelSweepRad]
+                fuelPivot.rotation.z = fuelStartAng - smFuel * fuelSweepRad;
+
+                // Sync lower bridge turn indicators
+                indLMat.emissiveIntensity = indLeftOn ? 2.4 : 0.0;
+                indLMat.color.setHex(indLeftOn ? 0x22c55e : 0x14532d);
+                indRMat.emissiveIntensity = indRightOn ? 2.4 : 0.0;
+                indRMat.color.setHex(indRightOn ? 0x22c55e : 0x14532d);
+
+                const odoStr = String(Math.floor(Math.max(0, odoKm || 0) * 10)).padStart(6, "0").slice(-6);
+                if (odoStr !== lastOdoKey) {
+                  lastOdoKey = odoStr;
+                  spdTex.image = drawSpdFace(odoStr);
+                  spdTex.needsUpdate = true;
+                }
+                const isN = (gear === 0);
+                const isHi = !!highBeam;
+                const fKey = `${isN ? 1 : 0}|${isHi ? 1 : 0}`;
+                if (fKey !== lastFuelKey) {
+                  lastFuelKey = fKey;
+                  fuelTex.image = drawFuelFace(isN, isHi);
+                  fuelTex.needsUpdate = true;
+                }
+              },
+            };
+          }
+
           // Attach Sheru Bhai rider seated naturally on Hero Splendor Modified
           const gripLMarker = new THREE.Object3D();
           const gripRMarker = new THREE.Object3D();

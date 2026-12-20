@@ -951,6 +951,23 @@
             sim.drivetrain ? sim.drivetrain.odometerKm : 0
           );
         }
+        if (parts.custom && parts.custom.splendorCluster) {
+          const fuelMax = (sim.spec && sim.spec.engine && sim.spec.engine.fuelTankLiters) ? sim.spec.engine.fuelTankLiters : 11;
+          const fuelFrac = sim.drivetrain ? Math.max(0, Math.min(1, (sim.drivetrain.fuelLiters || 0) / fuelMax)) : 1;
+          const blinkNow = sim.lighting ? (sim.lighting.indicatorPhase < 0.5) : false;
+          const indLOn = !!(sim.lighting && (sim.lighting.leftIndicator || sim.lighting.hazards) && blinkNow);
+          const indROn = !!(sim.lighting && (sim.lighting.rightIndicator || sim.lighting.hazards) && blinkNow);
+          parts.custom.splendorCluster.update(
+            state.showroomMode ? 0 : Math.max(0, sim.speedKmh || 0),
+            fuelFrac,
+            sim.drivetrain ? sim.drivetrain.gear : 0,
+            !!(sim.lighting && sim.lighting.headlights >= 2),
+            indLOn,
+            indROn,
+            sim.drivetrain ? sim.drivetrain.odometerKm : 0,
+            frameDt
+          );
+        }
         if (parts.custom && parts.custom.sheruRig) {
           if (carRoot && carRoot.updateMatrixWorld) carRoot.updateMatrixWorld(true);
           const stA = state.showroomMode ? 0 : (sim.wheels[0].renderSteerAngle !== undefined ? sim.wheels[0].renderSteerAngle : sim.wheels[0].steerAngle);
