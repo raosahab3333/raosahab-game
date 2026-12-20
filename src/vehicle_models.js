@@ -12,20 +12,149 @@
   let _defenderGlbLoadPromise = null;
   let _buildGeneration = 0;
 
+  // Rotating Hinglish facts for the compact loading overlay (lightweight, independent)
+  const LOADING_FACTS = [
+    // CAR FACT
+    { c: "CAR FACT", t: "Duniya ki pehli seatbelt 1959 mein Volvo ne banayi aur patent sabke liye free kar diya." },
+    { c: "CAR FACT", t: "Car tyres black isliye hote hain kyunki rubber mein carbon black milane se grip aur life dono badhti hain." },
+    { c: "CAR FACT", t: "Engine ka 'Horsepower' shabd James Watt ne ghodon ki taqat se compare karne ke liye banaya tha." },
+    { c: "CAR FACT", t: "ABS brakes tyre ko lock hone se bachate hain taaki emergency braking mein bhi steering kaam kare." },
+    { c: "CAR FACT", t: "Diesel engine mein spark plug nahi hota; fuel sirf high compression aur garmi se jal jaata hai." },
+    { c: "CAR FACT", t: "Turbocharger exhaust gas ki bachi hui energy use karke engine mein zyada hawa bhejta hai." },
+    { c: "CAR FACT", t: "Modern car mein lagbhag 30,000 se zyada chhote-bade parts milkar kaam karte hain." },
+    { c: "CAR FACT", t: "Disc brakes drum brakes se jaldi thande hote hain, isliye high-speed cars mein front par disc milte hain." },
+    { c: "CAR FACT", t: "Manual gear box mein Reverse gear ko chhodkar aage ke gears helical hote hain taaki awaz kam aaye." },
+    { c: "CAR FACT", t: "Airbag sirf lagbhag 30 se 50 milliseconds mein khul jaata hai — palkein jhapakne se bhi tez." },
+    { c: "CAR FACT", t: "AWD system chaaron tyres ko power bhejta hai, jo baarish aur off-road mein behtar grip deta hai." },
+    { c: "CAR FACT", t: "Har car windshield laminated glass se banti hai taaki takraane par kaanch tukdon mein na bikhre." },
+    // BIKE FACT
+    { c: "BIKE FACT", t: "Hero Splendor duniya ki sabse zyada bikne wali motorcycle lineups mein se ek hai." },
+    { c: "BIKE FACT", t: "Royal Enfield duniya ka sabse purana motorcycle brand hai jo aaj tak lagataar bikes bana raha hai." },
+    { c: "BIKE FACT", t: "Motorcycle ki aage wali brake total stopping power ka lagbhag 70% kaam karti hai." },
+    { c: "BIKE FACT", t: "Tubeless tyre puncture hone par ekdum se hawa nahi chhodta, isliye control bana rehta hai." },
+    { c: "BIKE FACT", t: "Counter-steering se bikes high speed par smoothly turn leti hain — halka push jis side mudna ho." },
+    { c: "BIKE FACT", t: "Engine oil sirf lubrication nahi, air-cooled bike engines ko thanda rakhne mein bhi madad karta hai." },
+    { c: "BIKE FACT", t: "Bike ka kill switch sirf ignition circuit kaatta hai taaki emergency mein engine turant band ho sake." },
+    { c: "BIKE FACT", t: "Slipper clutch hard downshift par rear wheel ko lock ya hop hone se bachata hai." },
+    { c: "BIKE FACT", t: "Disc brake ke holes heat nikalne aur baarish mein paani hatane ke kaam aate hain." },
+    { c: "BIKE FACT", t: "Tyre ke tread grooves road ka paani bahar nikalte hain taaki bike fisal na jaaye." },
+    { c: "BIKE FACT", t: "Bike ki chain ko har 500 se 700 km par clean aur lube karna smooth ride aur life ke liye zaroori hai." },
+    { c: "BIKE FACT", t: "Aaj ki zyadatar commuter bikes mein 4-stroke engine hota hai jo 2-stroke se kam pollution karta hai." },
+    // INDIA FACT
+    { c: "INDIA FACT", t: "India mein left-hand side driving British colonial rule ke dauran shuru hui thi aur aaj bhi chalti hai." },
+    { c: "INDIA FACT", t: "India duniya ka sabse bada two-wheeler market hai." },
+    { c: "INDIA FACT", t: "Hindustan Ambassador 1957 se 2014 tak lagbhag 57 saal Bharat mein banti rahi." },
+    { c: "INDIA FACT", t: "Maruti 800 ne 1983 mein Indian middle-class ke liye car khareedna aasan banaya tha." },
+    { c: "INDIA FACT", t: "India mein 2-letter state code number plates (jaise DL, MH, UP, HR) RTO registration batate hain." },
+    { c: "INDIA FACT", t: "Green number plate electric vehicles (EV) ke liye hoti hai; private EV par white letters hote hain." },
+    { c: "INDIA FACT", t: "Yellow number plate commercial gaadiyon jaise taxi, bus aur truck ki pehchaan hai." },
+    { c: "INDIA FACT", t: "India mein National Highways ke milestone par upar yellow aur white rang hota hai." },
+    { c: "INDIA FACT", t: "State Highways ke milestones par green aur white rang dikhta hai." },
+    { c: "INDIA FACT", t: "Leh-Manali Highway duniya ke sabse oonche motorable roads mein gina jaata hai." },
+    { c: "INDIA FACT", t: "FASTag RFID technology use karta hai jisse toll plaza par gaadi roke bina payment ho jaati hai." },
+    { c: "INDIA FACT", t: "Bharat Stage VI (BS6) emission norms se gaadiyon ka sulphur aur particulate pollution kaafi kam hua hai." },
+    // DRIVING TIP
+    { c: "DRIVING TIP", t: "Downhill chalate waqt engine braking (chhota gear) use karo taaki brakes overheat na hon." },
+    { c: "DRIVING TIP", t: "Baarish mein apni following distance dugni rakho kyunki geeli road par braking distance badh jaata hai." },
+    { c: "DRIVING TIP", t: "Tyre pressure hamesha thande tyres par check karo — chalne ke baad hawa garam hokar reading badhati hai." },
+    { c: "DRIVING TIP", t: "Lane badalne se kam se kam 3 second pehle indicator dena baaki drivers ko alert karta hai." },
+    { c: "DRIVING TIP", t: "Clutch par pair rakhkar (riding the clutch) chalane se clutch plate jaldi ghis jaati hai." },
+    { c: "DRIVING TIP", t: "Night driving mein saamne se gaadi aaye toh high beam se low beam par switch karna zaroori hai." },
+    { c: "DRIVING TIP", t: "Blind spot check karne ke liye mirror ke saath ek baar halka shoulder check bhi zaroor karo." },
+    { c: "DRIVING TIP", t: "Low fuel par baar-baar chalane se fuel pump zyada garam ho sakta hai." },
+    { c: "DRIVING TIP", t: "Turn se pehle speed kam karo; mod ke beech mein hard braking se grip kam hoti hai." },
+    { c: "DRIVING TIP", t: "Cruise ya steady speed par gaadi chalane se sabse achha mileage milta hai." },
+    { c: "DRIVING TIP", t: "Cold start ke baad 20-30 second idle chhodne se oil poore engine mein achhe se ghoom jaata hai." },
+    { c: "DRIVING TIP", t: "Long highway trips par har 2 ghante mein chhota break lena focus aur reaction time sharp rakhta hai." },
+    // ROAD SAFETY
+    { c: "ROAD SAFETY", t: "Triangle road sign warning deta hai, circle sign order (rule) aur rectangle sign information deta hai." },
+    { c: "ROAD SAFETY", t: "Road par solid yellow ya white line ka matlab hai us jagah overtake karna mana hai." },
+    { c: "ROAD SAFETY", t: "Zebra crossing par hamesha pedestrians ko pehle rasta dena chahiye." },
+    { c: "ROAD SAFETY", t: "Driving ke dauran sirf ek second ke liye phone dekhna bhi 60 km/h par 16 meter blind driving hai." },
+    { c: "ROAD SAFETY", t: "ISI mark wala helmet hi asli impact protection ke liye test kiya jaata hai." },
+    { c: "ROAD SAFETY", t: "Tyre tread ki depth kam se kam 1.6 mm honi chahiye; ghis gaye tyres geeli road par khatarnaak hote hain." },
+    // BHARAT
+    { c: "BHARAT", t: "Real-world Indian roads se inspired highway par apne favourites drive karo." },
+    { c: "BHARAT", t: "Har gaadi ke apne asli cockpit meters, lights aur handling physics tune kiye gaye hain." },
+    { c: "BHARAT", t: "First-person camera mein steering aur asli instrument cluster ka live feel lo." },
+    { c: "BHARAT", t: "Gearbox ko MANUAL mode par lagao aur asli torque aur RPM curve feel karo." },
+    { c: "BHARAT", t: "Hazard lights, indicators aur horn use karke highway etiquette follow karo." },
+    { c: "BHARAT", t: "Baarish aur raat ke waqt headlights aur wipers dono traffic mein visibility badhate hain." },
+  ];
+  let _lastFactIdx = -1;
+  let _factTimer = null;
+  let _factFadeTimer = null;
+
+  function pickNextFactIdx() {
+    if (LOADING_FACTS.length <= 1) return 0;
+    let idx = Math.floor(Math.random() * LOADING_FACTS.length);
+    if (idx === _lastFactIdx) idx = (idx + 1 + Math.floor(Math.random() * (LOADING_FACTS.length - 1))) % LOADING_FACTS.length;
+    _lastFactIdx = idx;
+    return idx;
+  }
+
+  function renderLoadingFact(animate) {
+    const wrap = document.getElementById("model-loading-fact");
+    const catEl = document.getElementById("model-loading-fact-cat");
+    const textEl = document.getElementById("model-loading-fact-text");
+    if (!wrap || !catEl || !textEl) return;
+    const fact = LOADING_FACTS[pickNextFactIdx()];
+    if (!animate) {
+      catEl.textContent = fact.c;
+      textEl.textContent = fact.t;
+      wrap.classList.remove("is-fading");
+      return;
+    }
+    wrap.classList.add("is-fading");
+    clearTimeout(_factFadeTimer);
+    _factFadeTimer = setTimeout(() => {
+      catEl.textContent = fact.c;
+      textEl.textContent = fact.t;
+      wrap.classList.remove("is-fading");
+    }, 280);
+  }
+
+  function startLoadingFacts() {
+    if (_factTimer) return;
+    renderLoadingFact(false);
+    _factTimer = setInterval(() => renderLoadingFact(true), 4200);
+  }
+
+  function stopLoadingFacts() {
+    if (_factTimer) {
+      clearInterval(_factTimer);
+      _factTimer = null;
+    }
+    if (_factFadeTimer) {
+      clearTimeout(_factFadeTimer);
+      _factFadeTimer = null;
+    }
+  }
+
   function setModelLoadStatus(text, pct) {
     if (typeof document === "undefined") return;
+    // Keep technical loading diagnostics strictly inside Developer Studio
+    const diagEl = document.getElementById("dev-load-diag");
+    if (diagEl) {
+      diagEl.textContent = text ? `Load: ${text}` : "Load: Ready";
+    }
     if (text && text.includes("Sheru")) return;
     const el = document.getElementById("model-loading-pill");
     if (!el) return;
+    const barEl = document.getElementById("model-loading-bar");
+    const statusEl = document.getElementById("model-loading-status");
     if (!text) {
+      stopLoadingFacts();
+      if (barEl) barEl.style.width = "100%";
       el.classList.add("hidden");
       return;
     }
     el.classList.remove("hidden");
-    const txtEl = document.getElementById("model-loading-text");
-    const barEl = document.getElementById("model-loading-bar");
-    if (txtEl) txtEl.textContent = text;
-    if (barEl) barEl.style.width = `${Math.max(0, Math.min(100, pct || 0))}%`;
+    if (statusEl) {
+      statusEl.textContent = /^\s*loading\b/i.test(text) ? "Loading Vehicle..." : "Preparing Your Drive...";
+    }
+    startLoadingFacts();
+    if (barEl) barEl.style.width = `${Math.max(4, Math.min(100, pct || 0))}%`;
   }
 
   function makeGlbProgressHandler(label, expectedBytes = 0, callGen = null) {
