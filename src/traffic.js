@@ -891,7 +891,7 @@
           v.detailMesh.visible = nextLod >= 2;
         }
 
-        if (nextLod !== 1 || ((i + state.frameCounter) & 3) === 0) {
+        if (nextLod !== 1 || ((i + state.frameCounter) & 7) === 0) {
           const ptAhead = ApexSim.Track.getPointAtS(v.s + v.dir * 2.0, _tmpTrafficPtAhead);
           const slopePitch = Math.atan2(ptAhead.z - pt.z, 2.0);
           const hy = v.yaw * 0.5, hp = -slopePitch * 0.5;
@@ -901,13 +901,14 @@
           v.group.quaternion.set(-cy * sp, sy * cp, sy * sp, cy * cp);
         }
 
-        // LOD 2/3 wheel spin, LOD 3 steering & brake lights
-        if (nextLod >= 2 && v.spinWheels.length) {
+        // LOD 2/3 wheel spin, LOD 3 steering & brake lights (skip redundant writes when idle)
+        if (nextLod >= 2 && v.spinWheels.length && v.speedMps > 0.05) {
           v.wheelSpin += (v.speedMps / Math.max(0.2, v.proto.wheelRadius)) * clampedDt;
           if (nextLod === 3 || (state.frameCounter & 1) === 0) {
             for (let w = 0; w < v.spinWheels.length; w++) v.spinWheels[w].rotation.x = -v.wheelSpin;
           }
-          if (nextLod === 3) {
+          if (nextLod === 3 && Math.abs(v.steerAngle - (v._lastSteerAngle || 0)) > 0.002) {
+            v._lastSteerAngle = v.steerAngle;
             for (let sIdx = 0; sIdx < v.steerPivots.length; sIdx++) v.steerPivots[sIdx].rotation.y = v.steerAngle;
           }
         }

@@ -4485,7 +4485,45 @@ body.launch-active #model-loading-pill {
   opacity: 1;
   transition: opacity 0.32s ease;
 }
+.bls-update-pill[hidden] { display: none !important; }
 .bls-update-pill.is-fading { opacity: 0; }
+
+/* ==================== GPU-FRIENDLY UI SMOOTHNESS & MICRO-ANIMATIONS ==================== */
+.mode-btn,
+.act-btn,
+.lux-veh-pill,
+.mob-act-btn,
+.th-pill,
+#btn-bharat-start {
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+.mode-btn:active,
+.act-btn:active,
+.lux-veh-pill:active,
+.mob-act-btn:active,
+#btn-bharat-start:active {
+  transform: scale(0.96);
+}
+@media (hover: hover) and (pointer: fine) {
+  .mode-btn:hover,
+  .act-btn:hover,
+  .lux-veh-pill:hover {
+    transform: translateY(-1px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mode-btn,
+  .act-btn,
+  .lux-veh-pill,
+  .mob-act-btn,
+  .th-pill,
+  #btn-bharat-start,
+  .bharat-load-spinner,
+  .model-loading-track::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 .bls-upd-row {
   display: inline-flex;
   align-items: center;
