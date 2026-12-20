@@ -1492,14 +1492,6 @@ button.danger {
   max-width: 34vw;
   overflow: hidden;
 }
-.mob-world-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #22c55e;
-  box-shadow: 0 0 6px #22c55e;
-  flex-shrink: 0;
-}
 .mob-world-lbl { color: #e2e8f0; }
 .mob-sep { opacity: 0.35; }
 
