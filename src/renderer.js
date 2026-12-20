@@ -944,7 +944,14 @@
               parts.steeringWheel.updateMatrixWorld(true);
             }
           } else {
-            parts.steeringWheel.rotation[axis] = (parts.steeringDir || 1) * sim.rackAngleRad;
+            const targetSteerVis = state.showroomMode ? 0 : (parts.steeringDir || 1) * sim.rackAngleRad;
+            if (state._lastSteerWheelObj !== parts.steeringWheel) {
+              state._lastSteerWheelObj = parts.steeringWheel;
+              state._smoothSteerWheelAngle = targetSteerVis;
+            }
+            const swAlpha = 1 - Math.exp(-8.5 * Math.min(0.05, frameDt || 0.016));
+            state._smoothSteerWheelAngle += (targetSteerVis - state._smoothSteerWheelAngle) * swAlpha;
+            parts.steeringWheel.rotation[axis] = state._smoothSteerWheelAngle;
           }
         }
         if (parts.custom && parts.custom.bulletDial) {
