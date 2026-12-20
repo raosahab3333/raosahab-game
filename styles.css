@@ -226,14 +226,6 @@ button.danger {
   color: #d1d5db;
 }
 
-.status-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #4ade80;
-  box-shadow: 0 0 6px #4ade80;
-}
-
 .zone-sel-wrap {
   padding: 0;
 }
