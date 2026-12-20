@@ -374,6 +374,7 @@
           ...(ApexSim.VEHICLES.maruti_brezza ? [{ id: "maruti_brezza", label: "MARUTI BREZZA", tag: "1.5L · 105 PS" }] : []),
           ...(ApexSim.VEHICLES.swaraj_855 ? [{ id: "swaraj_855", label: "SWARAJ 855", tag: "3.5L · 48 HP" }] : []),
           ...(ApexSim.VEHICLES.hero_splendor ? [{ id: "hero_splendor", label: "SPLENDOR MOD", tag: "97cc · MODIFIED" }] : []),
+          ...(ApexSim.VEHICLES.maruti_fronx ? [{ id: "maruti_fronx", label: "MARUTI FRONX", tag: "1.0T · 100 PS" }] : []),
         ];
         for (const ch of choices) {
           const vSpec = ApexSim.VEHICLES[ch.id];

@@ -13989,6 +13989,684 @@
     return parts;
   }
 
+  /**
+   * Build the Maruti Suzuki Fronx (1.0L Boosterjet Turbo AT) from assets/vehicles/maruti_fronx.glb (.gz)
+   */
+  function buildMarutiFronxModel(carRoot, spec, assets, onReady) {
+    const buildGen = _buildGeneration;
+    const L = spec.chassis.wheelbase;
+    const wf = spec.chassis.frontWeightBias;
+    const a = L * (1 - wf);
+    const b = L * wf;
+    const cgH = spec.chassis.cgHeight;
+    const len = spec.style.length;
+
+    const bodyTiltGroup = new THREE.Group();
+    bodyTiltGroup.position.set(0, 0.064, 0.0);
+    carRoot.add(bodyTiltGroup);
+
+    const corners = [0, 1, 2, 3].map(() => ({
+      hubGroup: new THREE.Group(),
+      knuckleYaw: new THREE.Group(),
+      knuckleCamber: new THREE.Group(),
+      spinGroup: new THREE.Group(),
+      rotorMat: new THREE.MeshStandardMaterial({ color: 0x565e69 }),
+    }));
+    const tf = spec.chassis.trackFront * 0.5;
+    const tr = spec.chassis.trackRear * 0.5;
+    const cornerPos = [
+      { x: -tf, y: spec.tires.front.radiusM - cgH, z: -b },
+      { x:  tf, y: spec.tires.front.radiusM - cgH, z: -b },
+      { x: -tr, y: spec.tires.rear.radiusM - cgH,  z:  a },
+      { x:  tr, y: spec.tires.rear.radiusM - cgH,  z:  a },
+    ];
+    for (let i = 0; i < 4; i++) {
+      corners[i].hubGroup.position.set(cornerPos[i].x, cornerPos[i].y, cornerPos[i].z);
+      corners[i].hubGroup.add(corners[i].knuckleYaw);
+      corners[i].knuckleYaw.add(corners[i].knuckleCamber);
+      corners[i].knuckleCamber.add(corners[i].spinGroup);
+      carRoot.add(corners[i].hubGroup);
+    }
+
+    const attachments = createAttachmentGroup(cgH);
+    carRoot.add(attachments.group);
+
+    // Lightweight 1-draw-call ground shadow proxy (avoids casting 572k tris into shadow map)
+    const shadowProxyGrp = new THREE.Group();
+    const shadowProxyMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+    const proxyHull = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.62, len * 0.86), shadowProxyMat);
+    proxyHull.position.set(0, 0.64 - cgH, 0.0);
+    proxyHull.castShadow = true;
+    shadowProxyGrp.add(proxyHull);
+    carRoot.add(shadowProxyGrp);
+
+    const aoShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.20, len + 0.50),
+      new THREE.MeshBasicMaterial({ map: assets && assets.aoBlobTex ? assets.aoBlobTex : null, transparent: true, opacity: 0.78, depthWrite: false })
+    );
+    aoShadow.rotation.x = -Math.PI / 2;
+    aoShadow.position.set(0, 0.025 - cgH, 0.0);
+    aoShadow.visible = false;
+    carRoot.add(aoShadow);
+
+    const mechFrameGroup = new THREE.Group();
+    mechFrameGroup.visible = false;
+    carRoot.add(mechFrameGroup);
+
+    const wireOverlay = new THREE.Group();
+    wireOverlay.visible = false;
+    carRoot.add(wireOverlay);
+
+    const shellMeshes = [], glassMeshes = [], interiorMeshes = [];
+    const headMats = [], drlMats = [], brakeMats = [], tailMats = [], revMats = [], indLeftMats = [], indRightMats = [];
+
+    let _readyPromise = null;
+    const parts = {
+      bodyTiltGroup,
+      corners,
+      baseWheelRadius: spec.tires.front.radiusM,
+      specWidthMm: Math.round((spec.tires.front.widthM || 0.195) * 1000),
+      shellMeshes,
+      glassMeshes,
+      interiorMeshes,
+      shadowProxyGrp,
+      aoShadow,
+      mechFrameGroup,
+      wireOverlay,
+      attachments,
+      headLightMat: headMats,
+      drlMat: drlMats,
+      brakeLightMat: brakeMats,
+      tailLightMat: tailMats,
+      reverseLightMat: revMats,
+      indLeftMat: indLeftMats,
+      indRightMat: indRightMats,
+      steeringWheel: null,
+      steeringAxis: "z",
+      steeringDir: 1,
+      gearStickGroup: new THREE.Group(),
+      bodyPaintMat: null,
+      skipSetupWheelScale: true,
+      readyPromise: () => _readyPromise,
+      custom: { glassMats: [] },
+    };
+
+    const loader = new THREE.GLTFLoader();
+    carRoot.visible = false;
+    setModelLoadStatus("Loading Maruti Suzuki Fronx: 0%", 2);
+    _readyPromise = new Promise((resolve, reject) => {
+      loadGlbResilient(
+        loader,
+        "assets/vehicles/maruti_fronx.glb",
+        "Maruti Suzuki Fronx",
+        29641360,
+        (gltf) => {
+          setModelLoadStatus("Preparing Maruti Suzuki Fronx...", 92);
+          if (buildGen !== _buildGeneration) { resolve(parts); return; }
+          const rawScene = gltf.scene;
+          const envTex = assets && assets.envTex ? assets.envTex : null;
+
+          // Offset body vertically relative to CG so wheels match physics hub heights
+          bodyTiltGroup.position.set(0, 0.584 - cgH, 0);
+          bodyTiltGroup.add(rawScene);
+          carRoot.updateMatrixWorld(true);
+
+          const findExact = (name) => {
+            let found = null;
+            rawScene.traverse((o) => {
+              if (!found && (o.name || "").toLowerCase() === name.toLowerCase()) found = o;
+            });
+            return found;
+          };
+
+          // Hide unused GTA leftover/LOD placeholder nodes to eliminate redundant draw calls
+          for (const unusedName of [
+            "overheat", "overheat_2", "slipstream_l", "slipstream_r",
+            "neon_l", "neon_r", "neon_f", "neon_b",
+            "phys_wheel_lf", "wheelmesh_lf_l1", "wheelmesh_lf_l2", "wheelmesh_lf_ng",
+          ]) {
+            const un = findExact(unusedName);
+            if (un) un.visible = false;
+          }
+
+          const wNodes = [
+            findExact("wheel_lf_wheel"),
+            findExact("wheel_rf_wheel"),
+            findExact("wheel_lr_wheel"),
+            findExact("wheel_rr_wheel"),
+          ];
+          const wheelSet = new Set();
+          for (const wn of wNodes) {
+            if (wn) wn.traverse((o) => wheelSet.add(o));
+          }
+
+          // Enhance PBR materials while preserving original high-resolution Fronx textures
+          const seenMats = new Set();
+          rawScene.traverse((o) => {
+            if (!o.isMesh || !o.material) return;
+            o.castShadow = false;
+            o.receiveShadow = !wheelSet.has(o);
+            const mats = Array.isArray(o.material) ? o.material : [o.material];
+            let isGlass = false;
+            for (const m of mats) {
+              if (!m) continue;
+              const mn = (m.name || "").toLowerCase();
+              if (mn.includes("vehglass")) isGlass = true;
+              if (seenMats.has(m)) continue;
+              seenMats.add(m);
+              if (envTex) m.envMap = envTex;
+              if (mn.includes("paint1")) {
+                m.metalness = 0.45;
+                m.roughness = 0.24;
+                m.envMapIntensity = 1.25;
+                if (!parts.bodyPaintMat) {
+                  parts.bodyPaintMat = m;
+                  parts.custom.stealthMat = m;
+                }
+              } else if (mn.includes("vehglass")) {
+                m.transparent = true;
+                m.opacity = 0.36;
+                m.roughness = 0.08;
+                m.metalness = 0.1;
+                m.envMapIntensity = 1.35;
+                m.depthWrite = false;
+                if (parts.custom.glassMats.indexOf(m) === -1) parts.custom.glassMats.push(m);
+              } else if (mn.includes("tire")) {
+                m.roughness = 0.82;
+                m.metalness = 0.05;
+              } else if (mn.includes("dash_emissive")) {
+                // Disable GTA V magenta COLOR_0 vertex tint [252,12,252] and illuminate original dial texture cleanly
+                m.vertexColors = false;
+                m.color.setHex(0xffffff);
+                m.emissive.setHex(0xffffff);
+                if (m.map) m.emissiveMap = m.map;
+                m.emissiveIntensity = 0.88;
+                m.roughness = 0.35;
+                m.metalness = 0.04;
+                m.side = THREE.DoubleSide;
+              } else if (mn.includes("vehicle_interior2") || mn.includes("vehicle_mesh")) {
+                m.side = THREE.DoubleSide;
+                m.roughness = 0.56;
+                m.metalness = 0.08;
+                m.envMapIntensity = 1.05;
+              } else if (mn.includes("vehicle_badges")) {
+                m.side = THREE.DoubleSide;
+                m.transparent = true;
+                m.alphaTest = 0.08;
+                m.depthWrite = false;
+                m.metalness = 0.72;
+                m.roughness = 0.20;
+                m.envMapIntensity = 1.8;
+                m.polygonOffset = true;
+                m.polygonOffsetFactor = -1;
+              }
+              m.needsUpdate = true;
+            }
+            if (isGlass) glassMeshes.push(o);
+            else if (!wheelSet.has(o)) shellMeshes.push(o);
+          });
+
+          // Hide old Fronx wheel meshes (both tyre & alloy); replaced cleanly by Brezza's Vossen alloy + matched low-profile tyre
+          for (let i = 0; i < 4; i++) {
+            const wn = wNodes[i];
+            if (wn) wn.visible = false;
+          }
+
+          // Fit exact Brezza custom Vossen alloys + matched low-profile tyres (assets/vehicles/brezza_vossen_alloy.glb)
+          const installBrezzaVossenOnFronx = (vGltf) => {
+            if (buildGen !== _buildGeneration) return;
+            const cEnvCan = document.createElement("canvas");
+            cEnvCan.width = 256;
+            cEnvCan.height = 128;
+            const ce = cEnvCan.getContext("2d");
+            const skyG = ce.createLinearGradient(0, 0, 0, 66);
+            skyG.addColorStop(0, "#747e8a");
+            skyG.addColorStop(0.4, "#aeb8c4");
+            skyG.addColorStop(0.78, "#e6ecf2");
+            skyG.addColorStop(1, "#ffffff");
+            ce.fillStyle = skyG;
+            ce.fillRect(0, 0, 256, 66);
+            ce.fillStyle = "#ffffff";
+            ce.fillRect(18, 12, 68, 16);
+            ce.fillRect(142, 10, 80, 18);
+            ce.fillStyle = "#48505c";
+            ce.fillRect(96, 18, 34, 14);
+            const gndG = ce.createLinearGradient(0, 66, 0, 128);
+            gndG.addColorStop(0, "#5c6470");
+            gndG.addColorStop(0.45, "#424954");
+            gndG.addColorStop(1, "#323842");
+            ce.fillStyle = gndG;
+            ce.fillRect(0, 66, 256, 62);
+            const vossenEnvTex = new THREE.CanvasTexture(cEnvCan);
+            vossenEnvTex.mapping = THREE.EquirectangularReflectionMapping;
+            vossenEnvTex.colorSpace = THREE.SRGBColorSpace;
+
+            const vossenSilverMat = new THREE.MeshPhysicalMaterial({
+              color: 0xe6ebf2,
+              metalness: 0.92,
+              roughness: 0.14,
+              clearcoat: 0.75,
+              clearcoatRoughness: 0.06,
+              envMap: vossenEnvTex,
+              envMapIntensity: 1.5,
+              side: THREE.DoubleSide,
+            });
+
+            const alloyInner = new THREE.Group();
+            const vBox = new THREE.Box3();
+            const vSize = new THREE.Vector3();
+            const vMeshes = [];
+            vGltf.scene.traverse((o) => {
+              if (o.isMesh && o.geometry) vMeshes.push(o);
+            });
+            for (let mi = 0; mi < vMeshes.length; mi++) {
+              const m = vMeshes[mi];
+              m.geometry.computeBoundingBox();
+              vBox.copy(m.geometry.boundingBox);
+              vBox.getSize(vSize);
+              const maxDim = Math.max(vSize.y, vSize.z);
+              const cloneM = m.clone();
+              cloneM.castShadow = false;
+              cloneM.receiveShadow = false;
+              if (maxDim > 0.90) {
+                // Exact matched low-profile tyre (zero gap between alloy rim and tyre bead)
+                if (cloneM.material && cloneM.material.clone) {
+                  const tm = cloneM.material.clone();
+                  tm.vertexColors = false;
+                  tm.color.setHex(0xe0e4ea);
+                  tm.metalness = 0.03;
+                  tm.roughness = 0.78;
+                  if (envTex) { tm.envMap = envTex; tm.envMapIntensity = 0.32; }
+                  tm.side = THREE.DoubleSide;
+                  tm.needsUpdate = true;
+                  cloneM.material = tm;
+                }
+              } else if (mi === 0) {
+                // Drilled brake disc
+                if (cloneM.material && cloneM.material.clone) {
+                  const bm = cloneM.material.clone();
+                  bm.vertexColors = false;
+                  bm.metalness = 0.75;
+                  bm.roughness = 0.28;
+                  bm.envMap = vossenEnvTex;
+                  bm.envMapIntensity = 1.15;
+                  bm.side = THREE.DoubleSide;
+                  bm.needsUpdate = true;
+                  cloneM.material = bm;
+                }
+              } else if (mi === 1) {
+                // Vossen center cap emblem
+                if (cloneM.material && cloneM.material.clone) {
+                  const cm = cloneM.material.clone();
+                  cm.vertexColors = false;
+                  cm.color.setHex(0xffffff);
+                  cm.metalness = 0.45;
+                  cm.roughness = 0.25;
+                  cm.side = THREE.DoubleSide;
+                  cm.needsUpdate = true;
+                  cloneM.material = cm;
+                }
+              } else {
+                // Bright polished silver across ALL Vossen spokes, barrel, lip & lug bolts
+                cloneM.material = vossenSilverMat;
+              }
+              alloyInner.add(cloneM);
+            }
+
+            // Center concentrically at (0, 0, 0) for zero wobble
+            const aBox = new THREE.Box3().setFromObject(alloyInner);
+            const aCtr = aBox.getCenter(new THREE.Vector3());
+            alloyInner.position.set(-aCtr.x, -aCtr.y, -aCtr.z);
+
+            const alloyUnit = new THREE.Group();
+            alloyUnit.add(alloyInner);
+            // Match exact Fronx outer diameter (1.0194 * 0.6062 = 0.618m) & width (0.500 * 0.490 = 0.245m)
+            alloyUnit.scale.set(0.490, 0.6062, 0.6062);
+
+            for (let i = 0; i < 4; i++) {
+              const c = parts.corners[i];
+              if (!c || !c.spinGroup) continue;
+              const isRight = (i === 1 || i === 3);
+              const rimClone = alloyUnit.clone(true);
+              rimClone.name = `fronx_vossen_alloy_${i}`;
+              rimClone.rotation.y = isRight ? Math.PI : 0;
+              c.spinGroup.add(rimClone);
+            }
+          };
+
+          // Subtle cabin fill light so authentic black interior details, dashboard & Suzuki logo stay readable in FPP
+          const cabinLight = new THREE.PointLight(0xfff4e6, 0.95, 3.2, 1.5);
+          cabinLight.position.set(0.0, 0.25, -0.15);
+          rawScene.add(cabinLight);
+
+          // Hide faulty Fronx purple/pink dial mesh completely (replaced by real Baleno instrument cluster)
+          const oldFronxDials = findExact("dials");
+          if (oldFronxDials) oldFronxDials.visible = false;
+
+          // Apply polished metallic chrome specifically to the 3D Suzuki S emblem triangles in steeringwheel hub
+          const swLogoNode = findExact("steeringwheel");
+          if (swLogoNode) {
+            const lcCan = document.createElement("canvas");
+            lcCan.width = 256; lcCan.height = 128;
+            const lc = lcCan.getContext("2d");
+            const lsG = lc.createLinearGradient(0, 0, 0, 64);
+            lsG.addColorStop(0, "#64748b");
+            lsG.addColorStop(0.45, "#cbd5e1");
+            lsG.addColorStop(0.85, "#f8fafc");
+            lsG.addColorStop(1, "#ffffff");
+            lc.fillStyle = lsG; lc.fillRect(0, 0, 256, 64);
+            lc.fillStyle = "#ffffff"; lc.fillRect(24, 12, 72, 18); lc.fillRect(150, 10, 82, 20);
+            lc.fillStyle = "#1e293b"; lc.fillRect(102, 18, 36, 16);
+            const lgG = lc.createLinearGradient(0, 64, 0, 128);
+            lgG.addColorStop(0, "#475569"); lgG.addColorStop(0.5, "#1e293b"); lgG.addColorStop(1, "#0f172a");
+            lc.fillStyle = lgG; lc.fillRect(0, 64, 256, 64);
+            const logoChromeEnv = new THREE.CanvasTexture(lcCan);
+            logoChromeEnv.mapping = THREE.EquirectangularReflectionMapping;
+            logoChromeEnv.colorSpace = THREE.SRGBColorSpace;
+
+            const chromeLogoMat = new THREE.MeshPhysicalMaterial({
+              color: 0xf4f7fb,
+              metalness: 0.98,
+              roughness: 0.06,
+              clearcoat: 1.0,
+              clearcoatRoughness: 0.03,
+              envMap: logoChromeEnv,
+              envMapIntensity: 2.6,
+              side: THREE.DoubleSide,
+            });
+
+            const swMeshes = [];
+            swLogoNode.traverse((o) => { if (o.isMesh && o.geometry) swMeshes.push(o); });
+            for (const o of swMeshes) {
+              const mats = Array.isArray(o.material) ? o.material : [o.material];
+              const mName = ((mats[0] && mats[0].name) || "").toLowerCase();
+              const g = o.geometry;
+              g.computeBoundingBox();
+              const bb = g.boundingBox;
+              if (mName.includes("vehicle_mesh") && bb && (bb.max.x - bb.min.x) > 0.20) {
+                // Split center Suzuki S emblem triangles (|x - 0.322| < 0.055) from side bezels
+                const pos = g.attributes.position;
+                const idx = g.index;
+                const triCount = idx ? Math.floor(idx.count / 3) : Math.floor(pos.count / 3);
+                const centerIdx = [], outerIdx = [];
+                for (let t = 0; t < triCount; t++) {
+                  const i0 = idx ? idx.getX(t * 3) : t * 3;
+                  const i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1;
+                  const i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+                  const cx = (pos.getX(i0) + pos.getX(i1) + pos.getX(i2)) / 3;
+                  const cz = (pos.getZ(i0) + pos.getZ(i1) + pos.getZ(i2)) / 3;
+                  if (Math.abs(cx - 0.322) < 0.055 && cz > -0.475) {
+                    centerIdx.push(i0, i1, i2);
+                  } else {
+                    outerIdx.push(i0, i1, i2);
+                  }
+                }
+                if (centerIdx.length > 0 && outerIdx.length > 0) {
+                  const gCenter = g.clone();
+                  gCenter.setIndex(centerIdx);
+                  gCenter.deleteAttribute("color");
+                  const logoMesh = new THREE.Mesh(gCenter, chromeLogoMat);
+                  logoMesh.name = "fronx_suzuki_chrome_logo";
+                  logoMesh.castShadow = false;
+                  logoMesh.receiveShadow = false;
+                  o.parent.add(logoMesh);
+
+                  const gOuter = g.clone();
+                  gOuter.setIndex(outerIdx);
+                  o.geometry = gOuter;
+                }
+              } else if (mName.includes("lightsemissive")) {
+                for (const m of mats) {
+                  if (m) { m.vertexColors = false; m.side = THREE.DoubleSide; m.needsUpdate = true; }
+                }
+              }
+            }
+          }
+
+          // Steering wheel pivot aligned to real gicfronx_hi.glb steeringwheel center
+          const steerNode = findExact("steeringwheel");
+          if (steerNode && steerNode.parent) {
+            const swTilt = new THREE.Group();
+            swTilt.position.set(0.3215, 0.0530, -0.4680);
+            swTilt.rotation.x = -0.58;
+            const swSpin = new THREE.Group();
+            swTilt.add(swSpin);
+            steerNode.parent.add(swTilt);
+            swSpin.attach(steerNode);
+            parts.steeringWheel = swSpin;
+            parts.steeringAxis = "z";
+            parts.steeringDir = 1;
+          }
+
+          // Wire original light meshes into Bharat lighting system (shared material per light group)
+          const pushLightMat = (nodeNames, targetArr, emissiveHex) => {
+            let sharedMat = null;
+            for (const nodeName of nodeNames) {
+              const node = findExact(nodeName);
+              if (!node) continue;
+              node.traverse((o) => {
+                if (!o.isMesh || !o.material) return;
+                if (!sharedMat) {
+                  sharedMat = o.material.clone();
+                  sharedMat.emissive = new THREE.Color(emissiveHex);
+                  sharedMat.emissiveIntensity = 0;
+                  targetArr.push(sharedMat);
+                }
+                o.material = sharedMat;
+              });
+            }
+          };
+          pushLightMat(["headlight_l", "headlight_r"], headMats, 0xf8fbff);
+          pushLightMat(["drl"], drlMats, 0xe0f2fe);
+          pushLightMat(["taillight_l", "taillight_r"], tailMats, 0xff1e1e);
+          pushLightMat(["brakelight_m"], brakeMats, 0xff1111);
+          pushLightMat(["reversinglight_l", "reversinglight_r"], revMats, 0xf8fafc);
+          pushLightMat(["indicator_lf", "indicator_lr"], indLeftMats, 0xff8c00);
+          pushLightMat(["indicator_rf", "indicator_rr"], indRightMats, 0xff8c00);
+
+          // Standard red/blue emergency grille flashers (independent GRID HORN)
+          const strobeGrp = new THREE.Group();
+          const redLedMat = new THREE.MeshStandardMaterial({ color: 0x330000, emissive: 0xff1111, emissiveIntensity: 0, roughness: 0.25, metalness: 0.1 });
+          const blueLedMat = new THREE.MeshStandardMaterial({ color: 0x001133, emissive: 0x1177ff, emissiveIntensity: 0, roughness: 0.25, metalness: 0.1 });
+          const redGlowMat = new THREE.MeshBasicMaterial({ color: 0xff2222, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+          const blueGlowMat = new THREE.MeshBasicMaterial({ color: 0x2288ff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+          const ledGeo = new THREE.BoxGeometry(0.085, 0.022, 0.018);
+          const glowGeo = new THREE.PlaneGeometry(0.16, 0.075);
+          for (const [x, isRed] of [[-0.22, true], [-0.08, false], [0.08, true], [0.22, false]]) {
+            const led = new THREE.Mesh(ledGeo, isRed ? redLedMat : blueLedMat);
+            led.position.set(x, -0.24, -1.995);
+            const glow = new THREE.Mesh(glowGeo, isRed ? redGlowMat : blueGlowMat);
+            glow.position.set(x, -0.24, -2.012);
+            glow.rotation.y = Math.PI;
+            strobeGrp.add(led, glow);
+          }
+          const strobeLight = new THREE.PointLight(0xffffff, 0, 5.5, 2);
+          strobeLight.position.set(0, -0.24, -2.25);
+          strobeGrp.add(strobeLight);
+          rawScene.add(strobeGrp);
+          parts.custom.policeStrobe = { redMat: redLedMat, blueMat: blueLedMat, redGlow: redGlowMat, blueGlow: blueGlowMat, pointLight: strobeLight };
+
+          // Replace yellow placeholder number plates (extra_2 front, extra_1 rear) with existing Bharat custom plates
+          for (const plateNodeName of ["extra_1", "extra_2"]) {
+            const pn = findExact(plateNodeName);
+            if (pn) pn.visible = false;
+          }
+          rawScene.traverse((o) => {
+            if (!o.isMesh || !o.material) return;
+            const mats = Array.isArray(o.material) ? o.material : [o.material];
+            if (mats.every((m) => m && (m.name || "").toLowerCase() === "vehicle_licenseplate")) {
+              o.visible = false;
+            }
+          });
+          const indPlateAssets = getIndPlateAssets();
+          if (indPlateAssets) {
+            const frontPlate = new THREE.Mesh(indPlateAssets.plateGeo, indPlateAssets.plateMats);
+            frontPlate.name = "fronx_plate_front";
+            frontPlate.position.set(0.0, -0.4805, -2.054);
+            frontPlate.rotation.set(0, Math.PI, 0);
+            frontPlate.scale.set(0.92, 0.92, 1.0);
+            frontPlate.castShadow = false;
+            frontPlate.receiveShadow = false;
+            rawScene.add(frontPlate);
+
+            const rearPlate = new THREE.Mesh(indPlateAssets.plateGeo, indPlateAssets.plateMats);
+            rearPlate.name = "fronx_plate_rear";
+            rearPlate.position.set(-0.0025, 0.0385, 1.726);
+            rearPlate.rotation.set(0, 0, 0);
+            rearPlate.scale.set(0.92, 0.92, 1.0);
+            rearPlate.castShadow = false;
+            rearPlate.receiveShadow = false;
+            rawScene.add(rearPlate);
+          }
+
+          const finishFronxReady = () => {
+            if (buildGen !== _buildGeneration) { resolve(parts); return; }
+            setModelLoadStatus(null);
+            carRoot.visible = true;
+            if (typeof onReady === "function") onReady(parts);
+            resolve(parts);
+          };
+
+          // Install exact original Baleno instrument cluster assembly (speedometer + RPM + digital MID + live 3D needles)
+          const installBalenoClusterOnFronx = (bGltf) => {
+            if (buildGen !== _buildGeneration) return;
+            let srcCluster = null;
+            bGltf.scene.traverse((o) => {
+              if (!srcCluster && (o.name || "").toLowerCase() === "speedometer") srcCluster = o;
+            });
+            if (!srcCluster) return;
+
+            const clusterGroup = new THREE.Group();
+            clusterGroup.name = "fronx_baleno_cluster";
+            const bCx = 0.3275, bCy = 0.0590, bCz = -0.6010;
+
+            const clusterClone = srcCluster.clone(true);
+            clusterClone.position.set(-bCx, -bCy, -bCz);
+            clusterClone.rotation.set(0, 0, 0);
+            clusterClone.scale.set(1, 1, 1);
+            clusterClone.traverse((o) => {
+              if (!o.isMesh || !o.material) return;
+              o.castShadow = false;
+              o.receiveShadow = false;
+              const srcM = Array.isArray(o.material) ? o.material[0] : o.material;
+              const cm = srcM.clone();
+              cm.vertexColors = false;
+              // Pure self-lit matte dial face: zero specular/PointLight glare on left RPM side, deep black background
+              cm.color.setHex(0x000000);
+              cm.emissive.setHex(0xffffff);
+              if (cm.map) cm.emissiveMap = cm.map;
+              cm.emissiveIntensity = 1.0;
+              cm.roughness = 1.0;
+              cm.metalness = 0.0;
+              cm.envMap = null;
+              cm.envMapIntensity = 0.0;
+              cm.side = THREE.DoubleSide;
+              cm.needsUpdate = true;
+              o.material = cm;
+            });
+            clusterGroup.add(clusterClone);
+
+            // Dark matte housing backplate to eliminate whitish/grey left-edge bleed into Fronx binnacle
+            const clusterBack = new THREE.Mesh(
+              new THREE.PlaneGeometry(0.38, 0.16),
+              new THREE.MeshStandardMaterial({ color: 0x0a0d12, roughness: 0.92, metalness: 0.04, side: THREE.DoubleSide })
+            );
+            clusterBack.position.set(0, 0, -0.022);
+            clusterBack.rotation.x = -0.320;
+            clusterGroup.add(clusterBack);
+
+            // Live 3D Baleno needles (driven by Fronx speed & RPM via parts.custom.balenoNeedles in renderer.js)
+            const bBladeMat = new THREE.MeshStandardMaterial({ color: 0xff3b1f, emissive: new THREE.Color(0xff3b1f), emissiveIntensity: 0.95, roughness: 0.25, metalness: 0.1 });
+            const bTipMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.90, roughness: 0.2, metalness: 0.1 });
+            const bCapMat = new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.35, metalness: 0.45 });
+            const bRingMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.20, metalness: 0.85 });
+            const rpmStartAng = (120 * Math.PI) / 180;
+            const rpmSweepRad = (233 * Math.PI) / 180;
+            const spdStartAng = (110.5 * Math.PI) / 180;
+            const spdSweepRad = (219 * Math.PI) / 180;
+            const makeNeedle = (cx, cy, cz, zeroAng) => {
+              const holder = new THREE.Group();
+              holder.position.set(cx - bCx, cy - bCy, cz - bCz);
+              holder.rotation.x = -0.320;
+              const pivot = new THREE.Group();
+              pivot.rotation.z = zeroAng;
+              const bs = new THREE.Shape();
+              bs.moveTo(-0.0018, -0.0080); bs.lineTo(0.0018, -0.0080);
+              bs.lineTo(0.00060, 0.0435); bs.lineTo(-0.00060, 0.0435);
+              bs.closePath();
+              const blade = new THREE.Mesh(new THREE.ShapeGeometry(bs), bBladeMat);
+              blade.position.z = 0.0005; blade.renderOrder = 1;
+              const spine = new THREE.Mesh(new THREE.PlaneGeometry(0.00075, 0.034), bTipMat);
+              spine.position.set(0, 0.0245, 0.0008); spine.renderOrder = 1;
+              const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0074, 0.0080, 0.0022, 24), bCapMat);
+              cap.rotation.x = Math.PI / 2; cap.position.z = 0.0011; cap.renderOrder = 1;
+              const ring = new THREE.Mesh(new THREE.RingGeometry(0.0074, 0.0088, 24), bRingMat);
+              ring.position.z = 0.0014; ring.renderOrder = 1;
+              pivot.add(blade, spine, cap, ring);
+              holder.add(pivot);
+              clusterGroup.add(holder);
+              return pivot;
+            };
+            const rpmPivot = makeNeedle(0.23950, 0.05150, -0.59735, rpmStartAng);
+            const speedPivot = makeNeedle(0.41450, 0.05200, -0.59752, spdStartAng);
+
+            // Scaled larger (0.900) and centered cleanly in Fronx cluster housing to eliminate left whitish edge
+            clusterGroup.scale.setScalar(0.900);
+            clusterGroup.position.set(0.318, 0.044, -0.735);
+            rawScene.add(clusterGroup);
+
+            parts.custom.balenoNeedles = {
+              rpmPivot,
+              speedPivot,
+              rpmHolder: rpmPivot.parent,
+              speedHolder: speedPivot.parent,
+              bladeMat: bBladeMat,
+              tipMat: bTipMat,
+              rpmStartAng,
+              rpmSweepRad,
+              spdStartAng,
+              spdSweepRad,
+              rpmSmooth: 0,
+              spdSmooth: 0,
+            };
+          };
+
+          const pAlloys = new Promise((resA) => {
+            if (ApexSim._cachedBrezzaAlloyGltf) {
+              installBrezzaVossenOnFronx(ApexSim._cachedBrezzaAlloyGltf);
+              resA();
+            } else {
+              loader.load(
+                "assets/vehicles/brezza_vossen_alloy.glb",
+                (vGltf) => { ApexSim._cachedBrezzaAlloyGltf = vGltf; installBrezzaVossenOnFronx(vGltf); resA(); },
+                undefined,
+                () => resA()
+              );
+            }
+          });
+          const pCluster = new Promise((resC) => {
+            loadGlbResilient(
+              loader,
+              "assets/vehicles/maruti_baleno.glb",
+              "Baleno Cluster",
+              13847287,
+              (bGltf) => { installBalenoClusterOnFronx(bGltf); resC(); },
+              () => resC()
+            );
+          });
+          setModelLoadStatus("Installing Brezza alloys & Baleno cluster...", 96);
+          Promise.all([pAlloys, pCluster]).then(() => finishFronxReady());
+        },
+        (err) => {
+          setModelLoadStatus("Failed to load Maruti Suzuki Fronx — please refresh", 100);
+          console.error("Failed to load maruti_fronx.glb:", err);
+          reject(err);
+        }
+      );
+    });
+    return parts;
+  }
+
   const REGISTRY = {
     scorpio_n: buildScorpioNModel,
     defender_110: buildDefenderModel,
@@ -14009,6 +14687,7 @@
     bmw_m4: buildBmwM4Model,
     maruti_brezza: buildMarutiBrezzaModel,
     swaraj_855: buildSwaraj855Model,
+    maruti_fronx: buildMarutiFronxModel,
   };
 
   function buildVehicleModel(carRoot, spec, assets, onReady) {
