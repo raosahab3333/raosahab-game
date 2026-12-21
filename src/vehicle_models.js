@@ -10009,9 +10009,12 @@
               tm.color.setHex(0xffffff);
               const imgN = (origMat.map.name || "").toLowerCase();
               const isPlate = imgN.includes("sidhu");
-              tm.metalness = isPlate ? 0.15 : (mName === "spec" ? 0.85 : 0.65);
-              tm.roughness = isPlate ? 0.45 : (mName === "spec" ? 0.18 : 0.28);
-              if (envTex) { tm.envMap = envTex; tm.envMapIntensity = isPlate ? 0.5 : 1.50; }
+              if (isPlate) {
+                return new THREE.MeshBasicMaterial({ visible: false, transparent: true, opacity: 0, depthWrite: false });
+              }
+              tm.metalness = mName === "spec" ? 0.85 : 0.65;
+              tm.roughness = mName === "spec" ? 0.18 : 0.28;
+              if (envTex) { tm.envMap = envTex; tm.envMapIntensity = 1.50; }
               tm.side = THREE.DoubleSide;
               tm.needsUpdate = true;
               return tm;
