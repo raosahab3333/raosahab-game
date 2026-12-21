@@ -1065,6 +1065,17 @@
         sim.quat = M.quatFromEulerZYX(tyaw, 0, 0);
         sim.prevQuat = { ...sim.quat };
         sim.renderQuat = { ...sim.quat };
+        if (sim.wheels) {
+          for (let wi = 0; wi < sim.wheels.length; wi++) {
+            const w = sim.wheels[wi];
+            w.u = 0;
+            w.renderU = 0;
+            w.uDot = 0;
+            w.steerAngle = 0;
+            w.renderSteerAngle = 0;
+          }
+        }
+        sim.motoLeanRad = 0;
       },
       onCycleCamera() {
         renderer.cycleCamera();

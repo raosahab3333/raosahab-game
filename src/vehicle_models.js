@@ -7171,6 +7171,8 @@
       steeringDir: 1,
       attachments: null,
       bodyPaintMat: null,
+      skipSetupWheelScale: true,
+      lockWheelConfig: true,
       readyPromise: () => _readyPromise,
       baseWheelRadius: 0.327,
       specWidthMm: 236,
@@ -7908,6 +7910,8 @@
       steeringDir: 1,
       attachments: null,
       bodyPaintMat: null,
+      skipSetupWheelScale: true,
+      lockWheelConfig: true,
       readyPromise: () => _readyPromise,
       baseWheelRadius: spec.tires.front.radiusM,
       specWidthMm: 256,
@@ -9164,6 +9168,8 @@
       steeringDir: 1,
       attachments: null,
       bodyPaintMat: null,
+      skipSetupWheelScale: true,
+      lockWheelConfig: true,
       readyPromise: () => _readyPromise,
       baseWheelRadius: spec.tires.front.radiusM,
       specWidthMm: 126,
@@ -9788,6 +9794,8 @@
       steeringDir: 1,
       attachments: null,
       bodyPaintMat: null,
+      skipSetupWheelScale: true,
+      lockWheelConfig: true,
       readyPromise: () => _readyPromise,
       baseWheelRadius: spec.tires.front.radiusM,
       specWidthMm: spec.tires.front.widthM * 1000,
@@ -10084,7 +10092,7 @@
             }
             if (isStrayForkPlate) {
               obj.visible = false;
-              if (obj.parent) obj.parent.remove(obj);
+              obj.scale.set(0, 0, 0);
               return;
             }
             if (nName.startsWith("phys_wheel") || nName.includes("lowlod") || nName.includes("slipstream") || nName.includes("neon_") || nName === "overheat" || nName === "overheat_2") {
@@ -10690,6 +10698,8 @@
       steeringDir: -1,
       gearStickGroup: new THREE.Group(),
       bodyPaintMat: null,
+      skipSetupWheelScale: true,
+      lockWheelConfig: true,
       readyPromise: () => _readyPromise,
       custom: {},
     };
@@ -11392,6 +11402,8 @@
       clusterPlane: null,
       infoPlane: null,
       bodyPaintMat: null,
+      skipSetupWheelScale: true,
+      lockWheelConfig: true,
       readyPromise: () => _readyPromise,
       custom: {},
     };
@@ -12074,6 +12086,8 @@
       steeringDir: -1,
       gearStickGroup: new THREE.Group(),
       bodyPaintMat: null,
+      skipSetupWheelScale: true,
+      lockWheelConfig: true,
       readyPromise: () => _readyPromise,
       custom: {},
     };
@@ -12622,6 +12636,8 @@
       steeringDir: -1,
       gearStickGroup: new THREE.Group(),
       bodyPaintMat: null,
+      skipSetupWheelScale: true,
+      lockWheelConfig: true,
       readyPromise: () => _readyPromise,
       custom: {},
     };
@@ -13213,6 +13229,8 @@
       steeringDir: -1,
       gearStickGroup: new THREE.Group(),
       bodyPaintMat: null,
+      skipSetupWheelScale: true,
+      lockWheelConfig: true,
       readyPromise: () => _readyPromise,
       custom: {},
     };
@@ -14018,6 +14036,8 @@
       steeringDir: -1,
       gearStickGroup: new THREE.Group(),
       bodyPaintMat: null,
+      skipSetupWheelScale: true,
+      lockWheelConfig: true,
       readyPromise: () => _readyPromise,
       custom: {},
     };
