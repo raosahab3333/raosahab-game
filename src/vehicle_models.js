@@ -16073,7 +16073,7 @@
           rawScene.traverse((o) => {
             if (!o.isMesh || !o.material) return;
             o.castShadow = false;
-            o.receiveShadow = !wheelSet.has(o);
+            o.receiveShadow = false;
             const mats = Array.isArray(o.material) ? o.material : [o.material];
             let isGlass = false;
             for (const m of mats) {
@@ -16082,11 +16082,15 @@
               if (mn.includes("vehglass")) isGlass = true;
               if (seenMats.has(m)) continue;
               seenMats.add(m);
+              m.vertexColors = false;
               if (envTex) m.envMap = envTex;
               if (mn.includes("paint1")) {
+                m.map = null;
+                m.aoMap = null;
                 m.metalness = 0.44;
-                m.roughness = 0.24;
-                m.envMapIntensity = 1.28;
+                m.roughness = 0.22;
+                m.envMapIntensity = 1.32;
+                m.side = THREE.FrontSide;
                 m.color.set(spec.color || "#d4a359");
                 if (!parts.bodyPaintMat) {
                   parts.bodyPaintMat = m;
@@ -16131,7 +16135,7 @@
             corners[i].spinGroup.attach(wn);
             wn.position.sub(corners[i].spinGroup.worldToLocal(tmpCtr.clone()));
             wn.traverse((o) => {
-              if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; }
+              if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; }
             });
           }
 
