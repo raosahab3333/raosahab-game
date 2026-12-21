@@ -16091,6 +16091,10 @@
                 m.roughness = 0.22;
                 m.envMapIntensity = 1.32;
                 m.side = THREE.DoubleSide;
+                // Pull paint layer cleanly in front of coplanar vehicle_detail2 (black) backing to eliminate Z-fighting
+                m.polygonOffset = true;
+                m.polygonOffsetFactor = -2;
+                m.polygonOffsetUnits = -2;
                 m.color.set(spec.color || "#d4a359");
                 if (!parts.bodyPaintMat) {
                   parts.bodyPaintMat = m;
@@ -16112,6 +16116,11 @@
                 m.roughness = 0.56;
                 m.metalness = 0.10;
                 m.envMapIntensity = 1.0;
+                if (mn.includes("vehicle_detail2")) {
+                  m.polygonOffset = true;
+                  m.polygonOffsetFactor = 1;
+                  m.polygonOffsetUnits = 1;
+                }
               }
               m.needsUpdate = true;
             }
