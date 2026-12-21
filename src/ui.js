@@ -1168,9 +1168,11 @@
               ov.id = "bharat-wheel-overlay";
               ov.className = "bharat-wheel-overlay";
               ov.innerHTML = `
-                <div class="bharat-wheel-ring" id="bharat-wheel-ring" role="slider" aria-label="Custom Body Colour Hue" aria-valuemin="0" aria-valuemax="360" aria-valuenow="0">
+                <div class="bharat-wheel-ring" id="bharat-wheel-ring" role="slider" aria-label="Custom Body Colour Hue" aria-valuemin="0" aria-valuemax="360" aria-valuenow="210">
                   <div class="bharat-wheel-thumb" id="bharat-wheel-thumb"></div>
-                  <div class="bharat-wheel-center" id="bharat-wheel-center"></div>
+                  <div class="bharat-wheel-center" id="bharat-wheel-center" role="slider" aria-label="Colour Brightness" aria-valuemin="14" aria-valuemax="88" aria-valuenow="50">
+                    <div class="bharat-bright-thumb" id="bharat-bright-thumb"></div>
+                  </div>
                 </div>
                 <button type="button" class="bharat-wheel-done" id="bharat-wheel-done">Done</button>
               `;
@@ -1178,6 +1180,7 @@
               const ring = document.getElementById("bharat-wheel-ring");
               const thumb = document.getElementById("bharat-wheel-thumb");
               const center = document.getElementById("bharat-wheel-center");
+              const bThumb = document.getElementById("bharat-bright-thumb");
               const doneBtn = document.getElementById("bharat-wheel-done");
               const hslToHex = (h, s, l) => {
                 const a = s * Math.min(l, 1 - l);
@@ -1188,46 +1191,75 @@
                 };
                 return `#${f(0)}${f(8)}${f(4)}`;
               };
-              const applyAngle = (deg, notify) => {
-                const hue = ((deg % 360) + 360) % 360;
-                const rad = ((hue - 90) * Math.PI) / 180;
-                const r = 68;
-                const cx = 84 + Math.cos(rad) * r;
-                const cy = 84 + Math.sin(rad) * r;
-                const hex = hslToHex(hue, 0.82, 0.50);
+              let curHue = 210;
+              let curLight = 0.50;
+              let draggingHue = false;
+              let draggingLight = false;
+              const renderColour = (notify) => {
+                const rad = ((curHue - 90) * Math.PI) / 180;
+                const r = 86;
+                const cx = 105 + Math.cos(rad) * r;
+                const cy = 105 + Math.sin(rad) * r;
+                const pureHex = hslToHex(curHue, 0.86, 0.50);
+                const hex = hslToHex(curHue, 0.82, curLight);
                 thumb.style.left = `${cx}px`;
                 thumb.style.top = `${cy}px`;
-                thumb.style.background = hex;
-                center.style.background = hex;
-                ring.setAttribute("aria-valuenow", String(Math.round(hue)));
+                thumb.style.background = pureHex;
+                center.style.background = `linear-gradient(180deg, #f8fafc 0%, ${pureHex} 50%, #090b10 100%)`;
+                const lyFrac = 1 - (curLight - 0.14) / (0.88 - 0.14);
+                bThumb.style.top = `${Math.max(10, Math.min(94, lyFrac * 104))}px`;
+                bThumb.style.background = hex;
+                ring.setAttribute("aria-valuenow", String(Math.round(curHue)));
+                center.setAttribute("aria-valuenow", String(Math.round(curLight * 100)));
                 if (notify && callbacks.onSetupChange) callbacks.onSetupChange({ paintColor: hex });
               };
-              const handlePointer = (ev) => {
+              const handleHuePointer = (ev) => {
                 const rect = ring.getBoundingClientRect();
                 const mx = rect.left + rect.width * 0.5;
                 const my = rect.top + rect.height * 0.5;
-                const deg = (Math.atan2(ev.clientY - my, ev.clientX - mx) * 180) / Math.PI + 90;
-                applyAngle(deg, true);
+                curHue = ((((Math.atan2(ev.clientY - my, ev.clientX - mx) * 180) / Math.PI + 90) % 360) + 360) % 360;
+                renderColour(true);
               };
-              let dragging = false;
+              const handleLightPointer = (ev) => {
+                const rect = center.getBoundingClientRect();
+                const frac = Math.max(0, Math.min(1, (ev.clientY - rect.top) / Math.max(1, rect.height)));
+                curLight = 0.88 - frac * (0.88 - 0.14);
+                renderColour(true);
+              };
               ring.addEventListener("pointerdown", (ev) => {
-                dragging = true;
-                ring.setPointerCapture(ev.pointerId);
-                handlePointer(ev);
+                if (ev.target === center || center.contains(ev.target)) return;
+                draggingHue = true;
+                try { ring.setPointerCapture(ev.pointerId); } catch (_) {}
+                handleHuePointer(ev);
               });
               ring.addEventListener("pointermove", (ev) => {
-                if (!dragging) return;
-                handlePointer(ev);
+                if (!draggingHue) return;
+                handleHuePointer(ev);
               });
-              const stopDrag = () => { dragging = false; };
+              center.addEventListener("pointerdown", (ev) => {
+                ev.stopPropagation();
+                draggingLight = true;
+                try { center.setPointerCapture(ev.pointerId); } catch (_) {}
+                handleLightPointer(ev);
+              });
+              center.addEventListener("pointermove", (ev) => {
+                if (!draggingLight) return;
+                ev.stopPropagation();
+                handleLightPointer(ev);
+              });
+              const stopDrag = () => { draggingHue = false; draggingLight = false; };
               ring.addEventListener("pointerup", stopDrag);
               ring.addEventListener("pointercancel", stopDrag);
-              doneBtn.addEventListener("click", () => {
+              center.addEventListener("pointerup", stopDrag);
+              center.addEventListener("pointercancel", stopDrag);
+              doneBtn.addEventListener("click", (ev) => {
+                ev.stopPropagation();
+                stopDrag();
                 ov.classList.remove("is-open");
                 if (bcModal) bcModal.classList.remove("hidden");
                 syncCustomiseSwatches();
               });
-              applyAngle(210, false);
+              renderColour(false);
             }
             if (bcModal) bcModal.classList.add("hidden");
             ov.classList.add("is-open");

@@ -4647,30 +4647,30 @@ body.launch-active #model-loading-pill {
 }
 .bharat-wheel-overlay {
   position: fixed;
-  inset: 0;
+  left: max(20px, env(safe-area-inset-left, 20px));
+  top: 50%;
+  transform: translateY(-50%) scale(0.95);
   z-index: 9900;
-  display: flex;
+  display: none;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-end;
-  gap: 16px;
-  padding-bottom: max(28px, env(safe-area-inset-bottom, 28px));
-  pointer-events: none;
+  gap: 14px;
+  pointer-events: auto;
   opacity: 0;
-  transform: translateY(16px);
-  transition: opacity 0.22s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .bharat-wheel-overlay.is-open {
+  display: flex;
   opacity: 1;
-  transform: translateY(0);
+  transform: translateY(-50%) scale(1);
 }
 .bharat-wheel-ring {
   position: relative;
-  width: 168px;
-  height: 168px;
+  width: 210px;
+  height: 210px;
   border-radius: 50%;
   background: conic-gradient(from 0deg, #ef4444, #f59e0b, #eab308, #22c55e, #06b6d4, #3b82f6, #8b5cf6, #ec4899, #ef4444);
-  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 14px 38px rgba(0, 0, 0, 0.68);
   pointer-events: auto;
   touch-action: none;
   cursor: pointer;
@@ -4678,27 +4678,43 @@ body.launch-active #model-loading-pill {
 .bharat-wheel-ring::after {
   content: "";
   position: absolute;
-  inset: 28px;
+  inset: 38px;
   border-radius: 50%;
-  background: rgba(8, 12, 20, 0.72);
+  background: rgba(8, 12, 20, 0.78);
   backdrop-filter: blur(8px);
+  pointer-events: none;
 }
 .bharat-wheel-center {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 58px;
-  height: 58px;
+  width: 104px;
+  height: 104px;
   transform: translate(-50%, -50%);
   border-radius: 50%;
   border: 2px solid rgba(255, 255, 255, 0.45);
   z-index: 2;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+  touch-action: none;
+  cursor: ns-resize;
+  box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.45), 0 4px 16px rgba(0, 0, 0, 0.5);
+}
+.bharat-bright-thumb {
+  position: absolute;
+  left: 50%;
+  top: 52px;
+  width: 20px;
+  height: 20px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 2.5px solid #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+  pointer-events: none;
 }
 .bharat-wheel-thumb {
   position: absolute;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   transform: translate(-50%, -50%);
   border-radius: 50%;
   border: 3px solid #fff;
