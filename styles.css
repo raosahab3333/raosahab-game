@@ -4524,6 +4524,97 @@ body.launch-active #model-loading-pill {
     animation: none !important;
   }
 }
+
+/* ==================== ONLINE-ONLY INTERNET DISCONNECTED MODAL ==================== */
+.bharat-offline-modal[hidden] { display: none !important; }
+.bharat-offline-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(5, 8, 14, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  pointer-events: auto;
+  opacity: 0;
+  transition: opacity 0.24s ease;
+}
+.bharat-offline-modal.is-open { opacity: 1; }
+.bharat-offline-card {
+  width: min(360px, 92vw);
+  padding: 28px 24px 24px;
+  border-radius: 20px;
+  background: linear-gradient(160deg, rgba(20, 26, 38, 0.94), rgba(10, 14, 22, 0.96));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(249, 115, 22, 0.12);
+  text-align: center;
+  color: #f8fafc;
+  transform: scale(0.94) translateY(8px);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.bharat-offline-modal.is-open .bharat-offline-card {
+  transform: scale(1) translateY(0);
+}
+.bharat-offline-icon {
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 16px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(249, 115, 22, 0.12);
+  border: 1px solid rgba(249, 115, 22, 0.34);
+  color: #fb923c;
+  box-shadow: 0 0 24px rgba(249, 115, 22, 0.22);
+  animation: bharatOfflinePulse 2.2s ease-in-out infinite;
+}
+.bharat-offline-icon svg { width: 28px; height: 28px; }
+.bharat-offline-title {
+  margin: 0 0 8px;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  color: #f8fafc;
+}
+.bharat-offline-sub {
+  margin: 0 0 22px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: rgba(203, 213, 225, 0.86);
+}
+.bharat-offline-btn {
+  width: 100%;
+  padding: 12px 18px;
+  border-radius: 12px;
+  border: 1px solid rgba(251, 146, 60, 0.65);
+  background: linear-gradient(135deg, #f97316, #ea580c);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(249, 115, 22, 0.32);
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+.bharat-offline-btn:active { transform: scale(0.97); }
+.bharat-offline-btn.is-shake { animation: bharatOfflineShake 0.32s ease; }
+@keyframes bharatOfflinePulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 18px rgba(249, 115, 22, 0.20); }
+  50% { transform: scale(1.06); box-shadow: 0 0 30px rgba(249, 115, 22, 0.38); }
+}
+@keyframes bharatOfflineShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bharat-offline-icon, .bharat-offline-btn.is-shake { animation: none !important; }
+  .bharat-offline-modal, .bharat-offline-card { transition: none !important; }
+}
 .bls-upd-row {
   display: inline-flex;
   align-items: center;
