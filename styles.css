@@ -4684,6 +4684,15 @@ body.launch-active #model-loading-pill {
   backdrop-filter: blur(8px);
   pointer-events: none;
 }
+body.colour-wheel-active #mobile-overlay,
+body.colour-wheel-active #left-hud,
+body.colour-wheel-active #cluster-panel,
+body.colour-wheel-active #right-hud,
+body.colour-wheel-active #top-right-toolbar,
+body.colour-wheel-active #upper-right-stack,
+body.colour-wheel-active #journey-hud {
+  display: none !important;
+}
 .bharat-wheel-center {
   position: absolute;
   left: 50%;
@@ -4692,12 +4701,12 @@ body.launch-active #model-loading-pill {
   height: 104px;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.45);
+  border: 2px solid rgba(255, 255, 255, 0.52);
   z-index: 2;
   overflow: hidden;
   touch-action: none;
-  cursor: ns-resize;
-  box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.45), 0 4px 16px rgba(0, 0, 0, 0.5);
+  cursor: crosshair;
+  box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.35), 0 4px 16px rgba(0, 0, 0, 0.5);
 }
 .bharat-bright-thumb {
   position: absolute;

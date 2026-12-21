@@ -1182,17 +1182,23 @@
               const center = document.getElementById("bharat-wheel-center");
               const bThumb = document.getElementById("bharat-bright-thumb");
               const doneBtn = document.getElementById("bharat-wheel-done");
-              const hslToHex = (h, s, l) => {
-                const a = s * Math.min(l, 1 - l);
-                const f = (n) => {
-                  const k = (n + h / 30) % 12;
-                  const col = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
-                  return Math.round(255 * col).toString(16).padStart(2, "0");
-                };
-                return `#${f(0)}${f(8)}${f(4)}`;
+              const hsvToHex = (h, s, v) => {
+                const c = v * s;
+                const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+                const m = v - c;
+                let r = 0, g = 0, b = 0;
+                if (h < 60) { r = c; g = x; }
+                else if (h < 120) { r = x; g = c; }
+                else if (h < 180) { g = c; b = x; }
+                else if (h < 240) { g = x; b = c; }
+                else if (h < 300) { r = x; b = c; }
+                else { r = c; b = x; }
+                const toHex = (n) => Math.round((n + m) * 255).toString(16).padStart(2, "0");
+                return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
               };
               let curHue = 210;
-              let curLight = 0.50;
+              let curSat = 0.80;
+              let curVal = 0.88;
               let draggingHue = false;
               let draggingLight = false;
               const renderColour = (notify) => {
@@ -1200,17 +1206,19 @@
                 const r = 86;
                 const cx = 105 + Math.cos(rad) * r;
                 const cy = 105 + Math.sin(rad) * r;
-                const pureHex = hslToHex(curHue, 0.86, 0.50);
-                const hex = hslToHex(curHue, 0.82, curLight);
+                const pureHex = hsvToHex(curHue, 1, 1);
+                const hex = hsvToHex(curHue, curSat, curVal);
                 thumb.style.left = `${cx}px`;
                 thumb.style.top = `${cy}px`;
                 thumb.style.background = pureHex;
-                center.style.background = `linear-gradient(180deg, #f8fafc 0%, ${pureHex} 50%, #090b10 100%)`;
-                const lyFrac = 1 - (curLight - 0.14) / (0.88 - 0.14);
-                bThumb.style.top = `${Math.max(10, Math.min(94, lyFrac * 104))}px`;
+                center.style.background = `linear-gradient(to top, #000000, transparent), linear-gradient(to right, #ffffff, ${pureHex})`;
+                const tx = curSat * 104;
+                const ty = (1 - curVal) * 104;
+                bThumb.style.left = `${Math.max(8, Math.min(96, tx))}px`;
+                bThumb.style.top = `${Math.max(8, Math.min(96, ty))}px`;
                 bThumb.style.background = hex;
                 ring.setAttribute("aria-valuenow", String(Math.round(curHue)));
-                center.setAttribute("aria-valuenow", String(Math.round(curLight * 100)));
+                center.setAttribute("aria-valuenow", String(Math.round(curVal * 100)));
                 if (notify && callbacks.onSetupChange) callbacks.onSetupChange({ paintColor: hex });
               };
               const handleHuePointer = (ev) => {
@@ -1222,8 +1230,16 @@
               };
               const handleLightPointer = (ev) => {
                 const rect = center.getBoundingClientRect();
-                const frac = Math.max(0, Math.min(1, (ev.clientY - rect.top) / Math.max(1, rect.height)));
-                curLight = 0.88 - frac * (0.88 - 0.14);
+                const half = Math.max(1, rect.width * 0.5);
+                let dx = ev.clientX - (rect.left + half);
+                let dy = ev.clientY - (rect.top + half);
+                const dist = Math.hypot(dx, dy);
+                if (dist > half) {
+                  dx = (dx / dist) * half;
+                  dy = (dy / dist) * half;
+                }
+                curSat = Math.max(0, Math.min(1, (dx + half) / (half * 2)));
+                curVal = Math.max(0, Math.min(1, 1 - (dy + half) / (half * 2)));
                 renderColour(true);
               };
               ring.addEventListener("pointerdown", (ev) => {
@@ -1256,12 +1272,14 @@
                 ev.stopPropagation();
                 stopDrag();
                 ov.classList.remove("is-open");
+                document.body.classList.remove("colour-wheel-active");
                 if (bcModal) bcModal.classList.remove("hidden");
                 syncCustomiseSwatches();
               });
               renderColour(false);
             }
             if (bcModal) bcModal.classList.add("hidden");
+            document.body.classList.add("colour-wheel-active");
             ov.classList.add("is-open");
           });
         }
