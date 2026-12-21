@@ -16121,6 +16121,8 @@
 
           const tmpBox = new THREE.Box3();
           const tmpCtr = new THREE.Vector3();
+          const tmpSize = new THREE.Vector3();
+          const wheelMetrics = [];
           carRoot.updateMatrixWorld(true);
           for (let i = 0; i < 4; i++) {
             const wn = wNodes[i];
@@ -16128,15 +16130,16 @@
             wn.updateMatrixWorld(true);
             tmpBox.setFromObject(wn);
             tmpBox.getCenter(tmpCtr);
+            tmpBox.getSize(tmpSize);
+            wheelMetrics[i] = {
+              dia: Math.max(0.55, Math.max(tmpSize.y, tmpSize.z)),
+              width: Math.max(0.18, tmpSize.x),
+            };
             const localHub = tmpCtr.clone();
             carRoot.worldToLocal(localHub);
             corners[i].hubGroup.position.copy(localHub);
             corners[i].hubGroup.updateMatrixWorld(true);
-            corners[i].spinGroup.attach(wn);
-            wn.position.sub(corners[i].spinGroup.worldToLocal(tmpCtr.clone()));
-            wn.traverse((o) => {
-              if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; }
-            });
+            wn.visible = false;
           }
 
           const swNode = findExact("steeringwheel");
@@ -16156,10 +16159,87 @@
             parts.steeringDir = 1;
           }
 
-          carRoot.visible = true;
-          setModelLoadStatus(null);
-          if (typeof onReady === "function") onReady(parts);
-          resolve(parts);
+          const finishSafariReady = () => {
+            if (buildGen !== _buildGeneration) { resolve(parts); return; }
+            carRoot.visible = true;
+            setModelLoadStatus(null);
+            if (typeof onReady === "function") onReady(parts);
+            resolve(parts);
+          };
+
+          const roxxTireMat = new THREE.MeshStandardMaterial({
+            color: 0x16181c,
+            roughness: 0.86,
+            metalness: 0.05,
+            side: THREE.FrontSide,
+          });
+          const roxxRimMat = new THREE.MeshStandardMaterial({
+            color: 0x111318,
+            roughness: 0.28,
+            metalness: 0.72,
+            envMap: envTex,
+            envMapIntensity: 1.1,
+            side: THREE.FrontSide,
+          });
+
+          setModelLoadStatus("Fitting Thar Roxx wheels on Safari...", 96);
+          loadGlbResilient(
+            loader,
+            "assets/vehicles/thar_roxx_alloy_wheel.glb",
+            "Thar Roxx Alloy Wheel",
+            1202400,
+            (wGltf) => {
+              if (buildGen !== _buildGeneration) { resolve(parts); return; }
+              const wBase = wGltf.scene;
+              wBase.traverse((o) => {
+                if (!o.isMesh || !o.material) return;
+                o.castShadow = false;
+                o.receiveShadow = false;
+                const mn = (o.material.name || "").toLowerCase();
+                if (mn === "tir") o.material = roxxTireMat;
+                else if (mn === "rim") o.material = roxxRimMat;
+                else if (envTex) {
+                  o.material.envMap = envTex;
+                  o.material.envMapIntensity = 1.15;
+                  o.material.side = THREE.FrontSide;
+                }
+                o.material.needsUpdate = true;
+              });
+              wBase.updateMatrixWorld(true);
+              const bBox = new THREE.Box3().setFromObject(wBase);
+              const bSize = bBox.getSize(new THREE.Vector3());
+              const bCtr = bBox.getCenter(new THREE.Vector3());
+              const rawDia = Math.max(0.1, Math.max(bSize.y, bSize.z));
+              const rawWid = Math.max(0.1, bSize.x);
+              for (let i = 0; i < 4; i++) {
+                const wm = wheelMetrics[i];
+                if (!wm) continue;
+                const isRight = (i === 1 || i === 3);
+                const radScale = wm.dia / rawDia;
+                const widScale = wm.width / rawWid;
+                const wClone = wBase.clone(true);
+                wClone.position.set(-bCtr.x, -bCtr.y, -bCtr.z);
+                const wrap = new THREE.Group();
+                wrap.scale.set(widScale, radScale, radScale);
+                wrap.add(wClone);
+                const orient = new THREE.Group();
+                orient.rotation.y = isRight ? Math.PI : 0;
+                orient.add(wrap);
+                corners[i].spinGroup.add(orient);
+              }
+              finishSafariReady();
+            },
+            () => {
+              // Fallback: restore original Safari wheels if alloy archive fails to load
+              for (let i = 0; i < 4; i++) {
+                const wn = wNodes[i];
+                if (!wn) continue;
+                wn.visible = true;
+                corners[i].spinGroup.attach(wn);
+              }
+              finishSafariReady();
+            }
+          );
         },
         (err) => {
           setModelLoadStatus("Failed to load Tata Safari — please refresh", 100);
