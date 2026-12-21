@@ -10,6 +10,34 @@
    * localStorage overrides from older versions never double-apply.
    */
   ApexSim.CALIBRATIONS = {
+    tata_safari: {
+      vehicleId: "tata_safari",
+      calibrationVersion: 451,
+      settings: {
+        flz: -1.2609,
+        rlz: 1.4801,
+        flx: 0.076,
+        frx: -0.032,
+        rlx: 0,
+        rrx: 0,
+        flw: 1.7,
+        frw: 1.7,
+        rlw: 1.7,
+        rrw: 1.7,
+        y: -0.014,
+        z: 0.2235,
+        t: 1.638,
+        fy: 0.06,
+        fs: 1.27,
+        ry: 0.042,
+        rs: 1.27,
+        "rider-y": 0,
+        "rpm-x": 0.2395,
+        "rpm-y": 0.0865,
+        "spd-x": 0.4145,
+        "spd-y": 0.052,
+      },
+    },
     swaraj_855: {
       vehicleId: "swaraj_855",
       calibrationVersion: 353,
