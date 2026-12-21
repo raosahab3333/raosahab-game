@@ -1311,7 +1311,14 @@
           if (patch.windowTint !== undefined) curMod.windowTint = patch.windowTint;
           if (patch.windowTintPreset !== undefined) curMod.windowTintPreset = patch.windowTintPreset;
         }
-        ApexSim.Physics.applySetupToSpec(sim, patch);
+        const cosmeticKeys = { paintColor: 1, windowTint: 1, windowTintPreset: 1 };
+        const patchKeys = patch ? Object.keys(patch) : [];
+        const isCosmeticOnly = patchKeys.length > 0 && patchKeys.every((k) => cosmeticKeys[k]);
+        if (isCosmeticOnly) {
+          sim.setup = Object.assign({}, sim.setup, patch);
+        } else {
+          ApexSim.Physics.applySetupToSpec(sim, patch);
+        }
         renderer.applyCustomization(sim.setup, sim);
         refreshHUD();
       },
@@ -1320,7 +1327,11 @@
         const cur = ((sim.setup && sim.setup.paintColor) || sim.spec.color || "#0b0b0d").toLowerCase();
         const idx = swatches.findIndex((c) => c.toLowerCase() === cur);
         const next = swatches[(idx + 1) % swatches.length];
-        ApexSim.Physics.applySetupToSpec(sim, { paintColor: next });
+        if (sim && sim.spec) {
+          const curMod = vehicleModifyState[sim.spec.id] || (vehicleModifyState[sim.spec.id] = {});
+          curMod.paintColor = next;
+        }
+        sim.setup = Object.assign({}, sim.setup, { paintColor: next });
         renderer.applyCustomization(sim.setup, sim);
         refreshHUD();
       },
