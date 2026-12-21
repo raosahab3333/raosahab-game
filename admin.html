@@ -219,20 +219,40 @@
 
         const tbody = document.getElementById("daily-body");
         const rows = Array.isArray(data.daily) ? data.daily : [];
+        tbody.textContent = "";
         if (!rows.length) {
-          tbody.innerHTML = '<tr><td colspan="6" style="color:var(--muted);">No completed daily rollups yet (today is shown in the KPI cards above).</td></tr>';
+          const tr = document.createElement("tr");
+          const td = document.createElement("td");
+          td.colSpan = 6;
+          td.style.color = "var(--muted)";
+          td.textContent = "No completed daily rollups yet (today is shown in the KPI cards above).";
+          tr.appendChild(td);
+          tbody.appendChild(tr);
           return;
         }
-        tbody.innerHTML = rows.map(r => `
-          <tr>
-            <td>${r.stat_date}</td>
-            <td><strong>${r.unique_players}</strong></td>
-            <td>${r.unique_guests}</td>
-            <td>${r.unique_google_users}</td>
-            <td>${r.total_sessions}</td>
-            <td>${fmtDur(r.avg_playtime_sec)}</td>
-          </tr>
-        `).join("");
+        rows.forEach(r => {
+          const tr = document.createElement("tr");
+          const vals = [
+            r.stat_date,
+            r.unique_players,
+            r.unique_guests,
+            r.unique_google_users,
+            r.total_sessions,
+            fmtDur(r.avg_playtime_sec),
+          ];
+          vals.forEach((v, idx) => {
+            const td = document.createElement("td");
+            if (idx === 1) {
+              const st = document.createElement("strong");
+              st.textContent = String(v ?? 0);
+              td.appendChild(st);
+            } else {
+              td.textContent = String(v ?? 0);
+            }
+            tr.appendChild(td);
+          });
+          tbody.appendChild(tr);
+        });
       }
 
       async function openDashboard(secret) {
