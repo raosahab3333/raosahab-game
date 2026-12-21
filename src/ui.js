@@ -2829,6 +2829,11 @@
     }
 
     function toggleMap(force) {
+      const isSplendor = activeSimRef && activeSimRef.spec && activeSimRef.spec.id === "hero_splendor";
+      if (isSplendor && force !== false) {
+        if (els.mapOverlay) els.mapOverlay.classList.add("hidden");
+        return;
+      }
       const open = force !== undefined ? force : els.mapOverlay.classList.contains("hidden");
       els.mapOverlay.classList.toggle("hidden", !open);
     }
@@ -2902,6 +2907,12 @@
 
     function buildSetupControls(sim) {
       activeSimRef = sim;
+      if (els.btnMap) {
+        const isSplendor = !!(sim && sim.spec && sim.spec.id === "hero_splendor");
+        els.btnMap.classList.toggle("hidden", isSplendor);
+        els.btnMap.disabled = isSplendor;
+        if (isSplendor && els.mapOverlay) els.mapOverlay.classList.add("hidden");
+      }
       if (els.setupDrawer.classList.contains("hidden") && els.wsTabs.childElementCount > 0) {
         return;
       }
@@ -3340,6 +3351,12 @@
     let pmTick = 0;
     function updateHUD(sim, camMode, fpsVal, perfData) {
       activeSimRef = sim;
+      if (els.btnMap) {
+        const isSplendor = !!(sim && sim.spec && sim.spec.id === "hero_splendor");
+        els.btnMap.classList.toggle("hidden", isSplendor);
+        els.btnMap.disabled = isSplendor;
+        if (isSplendor && els.mapOverlay) els.mapOverlay.classList.add("hidden");
+      }
       const drv = sim.drivetrain;
       const t = sim.timing;
       const caps = ApexSim.Physics.getElectronicsCapabilities(sim);
