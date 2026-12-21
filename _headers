@@ -22,18 +22,18 @@
   Content-Type: application/json; charset=utf-8
 
 /sw.js
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
   Content-Type: application/javascript; charset=utf-8
 
 /manifest.json
   Cache-Control: public, max-age=0, must-revalidate
 
 /styles.css
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: public, max-age=2592000, immutable
   Content-Type: text/css; charset=utf-8
 
 /src/*.js
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: public, max-age=2592000, immutable
   Content-Type: application/javascript; charset=utf-8
 
 /vendor/*.js
@@ -52,11 +52,11 @@
 
 /assets/vehicles/*.p0
   Content-Type: application/octet-stream
-  Cache-Control: public, max-age=604800
+  Cache-Control: public, max-age=2592000
 
 /assets/vehicles/*.p1
   Content-Type: application/octet-stream
-  Cache-Control: public, max-age=604800
+  Cache-Control: public, max-age=2592000
 
 /assets/audio/*.mp3
   Content-Type: audio/mpeg
