@@ -1146,6 +1146,8 @@
     const bcModal = document.getElementById("bharat-customise-modal");
     const bcCloseBtn = document.getElementById("btn-bc-close");
     const bcSwatchGrid = document.getElementById("bc-swatch-grid");
+    const bcCustomColor = document.getElementById("bc-custom-color");
+    const bcPaintResetBtn = document.getElementById("btn-bc-paint-reset");
     const syncCustomiseSwatches = () => {
       if (!bcSwatchGrid) return;
       const cur = ((latestSimRef && latestSimRef.setup && latestSimRef.setup.paintColor) || (latestSimRef && latestSimRef.spec && latestSimRef.spec.color) || "#0b0b0d").toLowerCase();
@@ -1165,7 +1167,25 @@
       bcSwatchGrid.querySelectorAll(".bc-swatch-item").forEach((btn) => {
         btn.classList.toggle("active", (btn.dataset.bcColor || "").toLowerCase() === cur);
       });
+      if (bcCustomColor && /^#[0-9a-f]{6}$/i.test(cur)) {
+        bcCustomColor.value = cur;
+      }
     };
+    if (bcCustomColor) {
+      bcCustomColor.addEventListener("input", () => {
+        const hex = bcCustomColor.value;
+        if (!hex || !callbacks.onSetupChange) return;
+        callbacks.onSetupChange({ paintColor: hex });
+        syncCustomiseSwatches();
+      });
+    }
+    if (bcPaintResetBtn) {
+      bcPaintResetBtn.addEventListener("click", () => {
+        const defCol = (latestSimRef && latestSimRef.spec && latestSimRef.spec.color) || "#121419";
+        if (callbacks.onSetupChange) callbacks.onSetupChange({ paintColor: defCol });
+        syncCustomiseSwatches();
+      });
+    }
     const BC_TINTS = { clear: 0.0, light: 0.28, medium: 0.52, dark: 0.76, limo: 0.96 };
     const syncCustomiseTints = () => {
       if (!bcModal) return;
