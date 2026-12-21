@@ -1131,6 +1131,9 @@
         _tmpHubThree.z = -w.mountX;
         const steerA = state.showroomMode ? 0 : (w.renderSteerAngle !== undefined ? w.renderSteerAngle : w.steerAngle);
         if (i === 0 && sim.spec && sim.spec.isMotorcycle && parts.frontWheelAnchor && parts.motoLeanGroup) {
+          // Always sync world matrices before converting frontWheelAnchor into motoLeanGroup local space
+          // (prevents wheel displacement right after map teleportation or spawn)
+          carRoot.updateMatrixWorld(true);
           parts.frontWheelAnchor.getWorldPosition(_tmpMotoAxleW);
           parts.motoLeanGroup.worldToLocal(_tmpMotoAxleW);
           _tmpHubThree.x = _tmpMotoAxleW.x + (w.latOffsetM || 0);
