@@ -16090,7 +16090,7 @@
                 m.metalness = 0.44;
                 m.roughness = 0.22;
                 m.envMapIntensity = 1.32;
-                m.side = THREE.FrontSide;
+                m.side = THREE.DoubleSide;
                 m.color.set(spec.color || "#d4a359");
                 if (!parts.bodyPaintMat) {
                   parts.bodyPaintMat = m;
