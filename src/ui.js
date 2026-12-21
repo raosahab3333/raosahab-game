@@ -376,6 +376,7 @@
           ...(ApexSim.VEHICLES.hero_splendor ? [{ id: "hero_splendor", label: "SPLENDOR MOD", tag: "97cc · MODIFIED" }] : []),
           ...(ApexSim.VEHICLES.maruti_fronx ? [{ id: "maruti_fronx", label: "MARUTI FRONX", tag: "1.0T · 100 PS" }] : []),
           ...(ApexSim.VEHICLES.toyota_hilux ? [{ id: "toyota_hilux", label: "TOYOTA HILUX", tag: "2.8D · 204 PS" }] : []),
+          ...(ApexSim.VEHICLES.tata_safari ? [{ id: "tata_safari", label: "TATA SAFARI", tag: "2.0D · 170 PS" }] : []),
         ];
         for (const ch of choices) {
           const vSpec = ApexSim.VEHICLES[ch.id];

@@ -15859,6 +15859,274 @@
     return parts;
   }
 
+  /**
+   * Build the Tata Safari Kryotec 2.0L from assets/vehicles/tata_safari.glb (.gz)
+   */
+  function buildTataSafariModel(carRoot, spec, assets, onReady) {
+    const buildGen = _buildGeneration;
+    const L = spec.chassis.wheelbase;
+    const wf = spec.chassis.frontWeightBias;
+    const a = L * (1 - wf);
+    const b = L * wf;
+    const cgH = spec.chassis.cgHeight;
+    const len = spec.style.length;
+
+    const bodyTiltGroup = new THREE.Group();
+    bodyTiltGroup.position.set(0, 0.512 - cgH, 0.1135);
+    carRoot.add(bodyTiltGroup);
+
+    const corners = [0, 1, 2, 3].map(() => ({
+      hubGroup: new THREE.Group(),
+      knuckleYaw: new THREE.Group(),
+      knuckleCamber: new THREE.Group(),
+      spinGroup: new THREE.Group(),
+      rotorMat: new THREE.MeshStandardMaterial({ color: 0x565e69 }),
+    }));
+    const tf = spec.chassis.trackFront * 0.5;
+    const tr = spec.chassis.trackRear * 0.5;
+    const cornerPos = [
+      { x: -tf, y: spec.tires.front.radiusM - cgH, z: -b },
+      { x:  tf, y: spec.tires.front.radiusM - cgH, z: -b },
+      { x: -tr, y: spec.tires.rear.radiusM - cgH,  z:  a },
+      { x:  tr, y: spec.tires.rear.radiusM - cgH,  z:  a },
+    ];
+    for (let i = 0; i < 4; i++) {
+      corners[i].hubGroup.position.set(cornerPos[i].x, cornerPos[i].y, cornerPos[i].z);
+      corners[i].hubGroup.add(corners[i].knuckleYaw);
+      corners[i].knuckleYaw.add(corners[i].knuckleCamber);
+      corners[i].knuckleCamber.add(corners[i].spinGroup);
+      carRoot.add(corners[i].hubGroup);
+    }
+
+    const attachments = createAttachmentGroup(cgH);
+    carRoot.add(attachments.group);
+
+    const shadowProxyGrp = new THREE.Group();
+    const shadowProxyMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+    const proxyHull = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.90, len * 0.88), shadowProxyMat);
+    proxyHull.position.set(0, 0.90 - cgH, 0.0);
+    proxyHull.castShadow = true;
+    shadowProxyGrp.add(proxyHull);
+    carRoot.add(shadowProxyGrp);
+
+    const aoShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.34, len + 0.50),
+      new THREE.MeshBasicMaterial({ map: assets && assets.aoBlobTex ? assets.aoBlobTex : null, transparent: true, opacity: 0.78, depthWrite: false })
+    );
+    aoShadow.rotation.x = -Math.PI / 2;
+    aoShadow.position.set(0, 0.025 - cgH, 0.0);
+    aoShadow.visible = false;
+    carRoot.add(aoShadow);
+
+    const mechFrameGroup = new THREE.Group();
+    mechFrameGroup.visible = false;
+    carRoot.add(mechFrameGroup);
+
+    const wireOverlay = new THREE.Group();
+    wireOverlay.visible = false;
+    carRoot.add(wireOverlay);
+
+    const shellMeshes = [], glassMeshes = [], interiorMeshes = [];
+    const headMats = [], drlMats = [], brakeMats = [], tailMats = [], revMats = [], indLeftMats = [], indRightMats = [];
+
+    let _readyPromise = null;
+    const parts = {
+      bodyTiltGroup,
+      corners,
+      baseWheelRadius: spec.tires.front.radiusM,
+      specWidthMm: Math.round((spec.tires.front.widthM || 0.257) * 1000),
+      shellMeshes,
+      glassMeshes,
+      interiorMeshes,
+      shadowProxyGrp,
+      aoShadow,
+      mechFrameGroup,
+      wireOverlay,
+      attachments,
+      headLightMat: headMats,
+      drlMat: drlMats,
+      brakeLightMat: brakeMats,
+      tailLightMat: tailMats,
+      reverseLightMat: revMats,
+      indLeftMat: indLeftMats,
+      indRightMat: indRightMats,
+      steeringWheel: null,
+      steeringAxis: "z",
+      steeringDir: 1,
+      gearStickGroup: new THREE.Group(),
+      bodyPaintMat: null,
+      skipSetupWheelScale: true,
+      readyPromise: () => _readyPromise,
+      custom: { glassMats: [] },
+    };
+
+    const loader = new THREE.GLTFLoader();
+    carRoot.visible = false;
+    setModelLoadStatus("Loading Tata Safari: 0%", 2);
+    _readyPromise = new Promise((resolve, reject) => {
+      loadGlbResilient(
+        loader,
+        "assets/vehicles/tata_safari.glb",
+        "Tata Safari",
+        31812368,
+        (gltf) => {
+          setModelLoadStatus("Preparing Tata Safari...", 92);
+          if (buildGen !== _buildGeneration) { resolve(parts); return; }
+          const rawScene = gltf.scene;
+          const envTex = assets && assets.envTex ? assets.envTex : null;
+
+          bodyTiltGroup.add(rawScene);
+          carRoot.updateMatrixWorld(true);
+
+          const findExact = (name) => {
+            let found = null;
+            rawScene.traverse((o) => {
+              if (!found && (o.name || "").toLowerCase() === name.toLowerCase()) found = o;
+            });
+            return found;
+          };
+
+          for (const unusedName of [
+            "phys_wheel_lf", "wheelmesh_lf", "wheelmesh_lf_l1", "wheelmesh_lf_l2", "wheelmesh_lf_ng",
+          ]) {
+            const un = findExact(unusedName);
+            if (un) un.visible = false;
+          }
+
+          const wheelNodeNames = ["wheel_lf_wheel", "wheel_rf_wheel", "wheel_lr_wheel", "wheel_rr_wheel"];
+          const wNodes = wheelNodeNames.map((n) => findExact(n));
+          const wheelSet = new Set();
+          for (const wn of wNodes) {
+            if (wn) wn.traverse((o) => wheelSet.add(o));
+          }
+
+          const lightBuckets = [
+            { names: ["headlight_l", "headlight_r"], target: headMats, color: 0xfff8ea },
+            { names: ["taillight_l", "taillight_r"], target: tailMats, color: 0xcc1818 },
+            { names: ["brakelight_l", "brakelight_r", "brakelight_m"], target: brakeMats, color: 0xff1e1e },
+            { names: ["reversinglight_l", "reversinglight_r"], target: revMats, color: 0xffffff },
+            { names: ["indicator_lf"], target: indLeftMats, color: 0xff9500 },
+            { names: ["indicator_rf"], target: indRightMats, color: 0xff9500 },
+          ];
+          for (const bkt of lightBuckets) {
+            for (const nm of bkt.names) {
+              const nd = findExact(nm);
+              if (!nd) continue;
+              nd.traverse((o) => {
+                if (!o.isMesh || !o.material) return;
+                const cloneLightMat = (m) => {
+                  const mn = (m.name || "").toLowerCase();
+                  if (!mn.includes("light") && !mn.includes("emissive")) return m;
+                  const cm = m.clone();
+                  cm.vertexColors = false;
+                  cm.emissive = new THREE.Color(bkt.color);
+                  cm.emissiveIntensity = 0;
+                  bkt.target.push(cm);
+                  return cm;
+                };
+                o.material = Array.isArray(o.material) ? o.material.map(cloneLightMat) : cloneLightMat(o.material);
+              });
+            }
+          }
+
+          const seenMats = new Set();
+          rawScene.traverse((o) => {
+            if (!o.isMesh || !o.material) return;
+            o.castShadow = false;
+            o.receiveShadow = !wheelSet.has(o);
+            const mats = Array.isArray(o.material) ? o.material : [o.material];
+            let isGlass = false;
+            for (const m of mats) {
+              if (!m) continue;
+              const mn = (m.name || "").toLowerCase();
+              if (mn.includes("vehglass")) isGlass = true;
+              if (seenMats.has(m)) continue;
+              seenMats.add(m);
+              if (envTex) m.envMap = envTex;
+              if (mn.includes("paint1")) {
+                m.metalness = 0.44;
+                m.roughness = 0.24;
+                m.envMapIntensity = 1.28;
+                m.color.set(spec.color || "#d4a359");
+                if (!parts.bodyPaintMat) {
+                  parts.bodyPaintMat = m;
+                  parts.custom.stealthMat = m;
+                }
+              } else if (mn.includes("vehglass")) {
+                m.transparent = true;
+                m.opacity = 0.36;
+                m.roughness = 0.08;
+                m.metalness = 0.12;
+                m.envMapIntensity = 1.35;
+                m.depthWrite = false;
+                if (parts.custom.glassMats.indexOf(m) === -1) parts.custom.glassMats.push(m);
+              } else if (mn.includes("tire")) {
+                m.roughness = 0.84;
+                m.metalness = 0.04;
+              } else if (mn.includes("vehicle_interior2") || mn.includes("vehicle_mesh") || mn.includes("vehicle_detail2")) {
+                m.side = THREE.DoubleSide;
+                m.roughness = 0.56;
+                m.metalness = 0.10;
+                m.envMapIntensity = 1.0;
+              }
+              m.needsUpdate = true;
+            }
+            if (isGlass) glassMeshes.push(o);
+            else if (!wheelSet.has(o)) shellMeshes.push(o);
+          });
+
+          const tmpBox = new THREE.Box3();
+          const tmpCtr = new THREE.Vector3();
+          carRoot.updateMatrixWorld(true);
+          for (let i = 0; i < 4; i++) {
+            const wn = wNodes[i];
+            if (!wn) continue;
+            wn.updateMatrixWorld(true);
+            tmpBox.setFromObject(wn);
+            tmpBox.getCenter(tmpCtr);
+            const localHub = tmpCtr.clone();
+            carRoot.worldToLocal(localHub);
+            corners[i].hubGroup.position.copy(localHub);
+            corners[i].hubGroup.updateMatrixWorld(true);
+            corners[i].spinGroup.attach(wn);
+            wn.position.sub(corners[i].spinGroup.worldToLocal(tmpCtr.clone()));
+            wn.traverse((o) => {
+              if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; }
+            });
+          }
+
+          const swNode = findExact("steeringwheel");
+          if (swNode) {
+            swNode.updateMatrixWorld(true);
+            tmpBox.setFromObject(swNode);
+            tmpBox.getCenter(tmpCtr);
+            const swPivot = new THREE.Group();
+            swNode.parent.add(swPivot);
+            const pCtr = tmpCtr.clone();
+            swNode.parent.worldToLocal(pCtr);
+            swPivot.position.copy(pCtr);
+            swPivot.updateMatrixWorld(true);
+            swPivot.attach(swNode);
+            parts.steeringWheel = swPivot;
+            parts.steeringAxis = "z";
+            parts.steeringDir = 1;
+          }
+
+          carRoot.visible = true;
+          setModelLoadStatus(null);
+          if (typeof onReady === "function") onReady(parts);
+          resolve(parts);
+        },
+        (err) => {
+          setModelLoadStatus("Failed to load Tata Safari — please refresh", 100);
+          console.error("Failed to load tata_safari.glb:", err);
+          reject(err);
+        }
+      );
+    });
+    return parts;
+  }
+
   const REGISTRY = {
     scorpio_n: buildScorpioNModel,
     defender_110: buildDefenderModel,
@@ -15881,6 +16149,7 @@
     swaraj_855: buildSwaraj855Model,
     maruti_fronx: buildMarutiFronxModel,
     toyota_hilux: buildToyotaHiluxModel,
+    tata_safari: buildTataSafariModel,
   };
 
   function buildVehicleModel(carRoot, spec, assets, onReady) {
