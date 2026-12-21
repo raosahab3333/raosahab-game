@@ -1,5 +1,5 @@
 // BharatDrive / Bharat Simulator — Service Worker (Atomic versioned precache + safe auto-update)
-const APP_VERSION = "431";
+const APP_VERSION = "432";
 const CACHE = `bharatdrive-v${APP_VERSION}`;
 const PRESERVE_CACHES = new Set([CACHE, "bharatdrive-glb-v2"]);
 
@@ -51,16 +51,20 @@ const PRECACHE_URLS = new Set(PRECACHE.map(u => new URL(u, self.location.href).h
 
 self.addEventListener("install", e => {
   e.waitUntil(self.skipWaiting());
-  // Non-blocking background precache so install/update activates immediately without competing with initial page load
-  caches.open(CACHE).then(cache =>
-    Promise.allSettled(
-      PRECACHE.map(url =>
-        fetch(new Request(url, { cache: "no-store" }))
-          .then(resp => (resp && resp.ok ? cache.put(url, resp) : null))
-          .catch(() => {})
-      )
-    )
-  ).catch(() => {});
+  // Batched non-blocking background precache (6 at a time) so slow mobile networks
+  // never saturate bandwidth competing with the active vehicle GLB download.
+  caches.open(CACHE).then(async cache => {
+    const BATCH = 6;
+    for (let i = 0; i < PRECACHE.length; i += BATCH) {
+      await Promise.allSettled(
+        PRECACHE.slice(i, i + BATCH).map(url =>
+          fetch(new Request(url, { cache: "no-store" }))
+            .then(resp => (resp && resp.ok ? cache.put(url, resp) : null))
+            .catch(() => {})
+        )
+      );
+    }
+  }).catch(() => {});
 });
 
 self.addEventListener("message", e => {

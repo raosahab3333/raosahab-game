@@ -1021,8 +1021,8 @@
           bharatStartScreen.classList.remove("is-leaving");
         }, 420);
 
-        // 3. Real initialization + asset progress with ~5s minimum duration
-        const MIN_LOAD_MS = 5000;
+        // 3. Real initialization + asset progress (zero artificial delay; waits only for real glbDone)
+        const MIN_LOAD_MS = 0;
         const MAX_LOAD_MS = 60000;
         const startMs = performance.now();
         let glbDone = false;

@@ -42,12 +42,12 @@
 
 /assets/vehicles/*.glb
   Content-Type: model/gltf-binary
-  Cache-Control: public, max-age=604800
+  Cache-Control: public, max-age=2592000
   Access-Control-Allow-Origin: *
 
 /assets/vehicles/*.glb.gz
   Content-Type: application/gzip
-  Cache-Control: public, max-age=604800
+  Cache-Control: public, max-age=2592000
   Access-Control-Allow-Origin: *
 
 /assets/vehicles/*.p0
@@ -60,12 +60,12 @@
 
 /assets/audio/*.mp3
   Content-Type: audio/mpeg
-  Cache-Control: public, max-age=604800
+  Cache-Control: public, max-age=2592000
 
 /assets/audio/*.wav
   Content-Type: audio/wav
-  Cache-Control: public, max-age=604800
+  Cache-Control: public, max-age=2592000
 
 /assets/audio/*.ogg
   Content-Type: audio/ogg
-  Cache-Control: public, max-age=604800
+  Cache-Control: public, max-age=2592000
