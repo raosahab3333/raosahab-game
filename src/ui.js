@@ -1146,16 +1146,12 @@
     const bcModal = document.getElementById("bharat-customise-modal");
     const bcCloseBtn = document.getElementById("btn-bc-close");
     const bcSwatchGrid = document.getElementById("bc-swatch-grid");
-    const bcCustomColor = document.getElementById("bc-custom-color");
-    const bcPaintResetBtn = document.getElementById("btn-bc-paint-reset");
     const syncCustomiseSwatches = () => {
       if (!bcSwatchGrid) return;
       const cur = ((latestSimRef && latestSimRef.setup && latestSimRef.setup.paintColor) || (latestSimRef && latestSimRef.spec && latestSimRef.spec.color) || "#0b0b0d").toLowerCase();
-      if (!bcSwatchGrid.childElementCount) {
-        bcSwatchGrid.innerHTML = BC_SWATCHES.map((s) =>
-          `<button type="button" class="bc-swatch-item" data-bc-color="${s.hex}"><span class="bc-swatch-dot" style="background:${s.hex}"></span><span class="bc-swatch-name">${s.name}</span></button>`
-        ).join("");
-        bcSwatchGrid.querySelectorAll(".bc-swatch-item").forEach((btn) => {
+      if (!bcSwatchGrid.dataset.wired) {
+        bcSwatchGrid.dataset.wired = "1";
+        bcSwatchGrid.querySelectorAll(".bc-circle-btn[data-bc-color]").forEach((btn) => {
           btn.addEventListener("click", () => {
             const hex = btn.dataset.bcColor;
             if (!hex) return;
@@ -1163,29 +1159,85 @@
             syncCustomiseSwatches();
           });
         });
+        const openWheelBtn = document.getElementById("btn-bc-open-wheel");
+        if (openWheelBtn) {
+          openWheelBtn.addEventListener("click", () => {
+            let ov = document.getElementById("bharat-wheel-overlay");
+            if (!ov) {
+              ov = document.createElement("div");
+              ov.id = "bharat-wheel-overlay";
+              ov.className = "bharat-wheel-overlay";
+              ov.innerHTML = `
+                <div class="bharat-wheel-ring" id="bharat-wheel-ring" role="slider" aria-label="Custom Body Colour Hue" aria-valuemin="0" aria-valuemax="360" aria-valuenow="0">
+                  <div class="bharat-wheel-thumb" id="bharat-wheel-thumb"></div>
+                  <div class="bharat-wheel-center" id="bharat-wheel-center"></div>
+                </div>
+                <button type="button" class="bharat-wheel-done" id="bharat-wheel-done">Done</button>
+              `;
+              document.body.appendChild(ov);
+              const ring = document.getElementById("bharat-wheel-ring");
+              const thumb = document.getElementById("bharat-wheel-thumb");
+              const center = document.getElementById("bharat-wheel-center");
+              const doneBtn = document.getElementById("bharat-wheel-done");
+              const hslToHex = (h, s, l) => {
+                const a = s * Math.min(l, 1 - l);
+                const f = (n) => {
+                  const k = (n + h / 30) % 12;
+                  const col = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
+                  return Math.round(255 * col).toString(16).padStart(2, "0");
+                };
+                return `#${f(0)}${f(8)}${f(4)}`;
+              };
+              const applyAngle = (deg, notify) => {
+                const hue = ((deg % 360) + 360) % 360;
+                const rad = ((hue - 90) * Math.PI) / 180;
+                const r = 68;
+                const cx = 84 + Math.cos(rad) * r;
+                const cy = 84 + Math.sin(rad) * r;
+                const hex = hslToHex(hue, 0.82, 0.50);
+                thumb.style.left = `${cx}px`;
+                thumb.style.top = `${cy}px`;
+                thumb.style.background = hex;
+                center.style.background = hex;
+                ring.setAttribute("aria-valuenow", String(Math.round(hue)));
+                if (notify && callbacks.onSetupChange) callbacks.onSetupChange({ paintColor: hex });
+              };
+              const handlePointer = (ev) => {
+                const rect = ring.getBoundingClientRect();
+                const mx = rect.left + rect.width * 0.5;
+                const my = rect.top + rect.height * 0.5;
+                const deg = (Math.atan2(ev.clientY - my, ev.clientX - mx) * 180) / Math.PI + 90;
+                applyAngle(deg, true);
+              };
+              let dragging = false;
+              ring.addEventListener("pointerdown", (ev) => {
+                dragging = true;
+                ring.setPointerCapture(ev.pointerId);
+                handlePointer(ev);
+              });
+              ring.addEventListener("pointermove", (ev) => {
+                if (!dragging) return;
+                handlePointer(ev);
+              });
+              const stopDrag = () => { dragging = false; };
+              ring.addEventListener("pointerup", stopDrag);
+              ring.addEventListener("pointercancel", stopDrag);
+              doneBtn.addEventListener("click", () => {
+                ov.classList.remove("is-open");
+                if (bcModal) bcModal.classList.remove("hidden");
+                syncCustomiseSwatches();
+              });
+              applyAngle(210, false);
+            }
+            if (bcModal) bcModal.classList.add("hidden");
+            ov.classList.add("is-open");
+          });
+        }
       }
-      bcSwatchGrid.querySelectorAll(".bc-swatch-item").forEach((btn) => {
+      bcSwatchGrid.querySelectorAll(".bc-circle-btn[data-bc-color]").forEach((btn) => {
         btn.classList.toggle("active", (btn.dataset.bcColor || "").toLowerCase() === cur);
       });
-      if (bcCustomColor && /^#[0-9a-f]{6}$/i.test(cur)) {
-        bcCustomColor.value = cur;
-      }
     };
-    if (bcCustomColor) {
-      bcCustomColor.addEventListener("input", () => {
-        const hex = bcCustomColor.value;
-        if (!hex || !callbacks.onSetupChange) return;
-        callbacks.onSetupChange({ paintColor: hex });
-        syncCustomiseSwatches();
-      });
-    }
-    if (bcPaintResetBtn) {
-      bcPaintResetBtn.addEventListener("click", () => {
-        const defCol = (latestSimRef && latestSimRef.spec && latestSimRef.spec.color) || "#121419";
-        if (callbacks.onSetupChange) callbacks.onSetupChange({ paintColor: defCol });
-        syncCustomiseSwatches();
-      });
-    }
     const BC_TINTS = { clear: 0.0, light: 0.28, medium: 0.52, dark: 0.76, limo: 0.96 };
     const syncCustomiseTints = () => {
       if (!bcModal) return;
