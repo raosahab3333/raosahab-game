@@ -8984,37 +8984,21 @@
 
         const wOffY = isTractor ? 0.010 : 0.022;
         const wOffZ = isTractor ? 0.035 : 0.055;
-        // Ensure handlebar grip world matrices are fresh after steering/pitch before solving 2-bone IK
+        // Solve 2-bone arm IK directly against the exact live handlebar grip world positions
+        // (zero world-space lag or snapping during acceleration/high-speed riding)
         if (gripLMarker.updateWorldMatrix) gripLMarker.updateWorldMatrix(true, false);
         if (gripRMarker.updateWorldMatrix) gripRMarker.updateWorldMatrix(true, false);
-        if (!updateRiderRig._smGripL) {
-          updateRiderRig._smGripL = new THREE.Vector3();
-          updateRiderRig._smGripR = new THREE.Vector3();
-          updateRiderRig._smInit = false;
-        }
-        const gAlpha = 1 - Math.exp(-26 * Math.min(0.05, dt || 0.016));
 
         _tgtW.set(0, wOffY, wOffZ);
         gripLMarker.localToWorld(_tgtW);
         _tgtW.add(_vTmp2);
-        if (!updateRiderRig._smInit || updateRiderRig._smGripL.distanceTo(_tgtW) > 0.25) {
-          updateRiderRig._smGripL.copy(_tgtW);
-        } else {
-          updateRiderRig._smGripL.lerp(_tgtW, gAlpha);
-        }
-        solveRig2Bone(bArmL, bForeL, bHandL, armLenL.L1, armLenL.L2, updateRiderRig._smGripL, _vTmp.set(isTractor ? 0.34 : 0.28, isTractor ? -0.32 : -0.36, isTractor ? -0.18 : -0.22));
+        solveRig2Bone(bArmL, bForeL, bHandL, armLenL.L1, armLenL.L2, _tgtW, _vTmp.set(isTractor ? 0.34 : 0.28, isTractor ? -0.32 : -0.36, isTractor ? -0.18 : -0.22));
         orientHandPalmDown(bForeL, bHandL, true);
 
         _tgtW.set(0, wOffY, wOffZ);
         gripRMarker.localToWorld(_tgtW);
         _tgtW.add(_vTmp2);
-        if (!updateRiderRig._smInit || updateRiderRig._smGripR.distanceTo(_tgtW) > 0.25) {
-          updateRiderRig._smGripR.copy(_tgtW);
-          updateRiderRig._smInit = true;
-        } else {
-          updateRiderRig._smGripR.lerp(_tgtW, gAlpha);
-        }
-        solveRig2Bone(bArmR, bForeR, bHandR, armLenR.L1, armLenR.L2, updateRiderRig._smGripR, _vTmp.set(isTractor ? -0.34 : -0.28, isTractor ? -0.32 : -0.36, isTractor ? -0.18 : -0.22));
+        solveRig2Bone(bArmR, bForeR, bHandR, armLenR.L1, armLenR.L2, _tgtW, _vTmp.set(isTractor ? -0.34 : -0.28, isTractor ? -0.32 : -0.36, isTractor ? -0.18 : -0.22));
         orientHandPalmDown(bForeR, bHandR, false);
       };
 

@@ -985,11 +985,7 @@
         if (parts.custom && parts.custom.sheruRig) {
           const stA = state.showroomMode ? 0 : (sim.wheels[0].renderSteerAngle !== undefined ? sim.wheels[0].renderSteerAngle : sim.wheels[0].steerAngle);
           const spdK = state.showroomMode ? 0 : (sim.speedKmh || 0);
-          if (carRoot && carRoot.updateMatrixWorld && (Math.abs(stA - (state._lastSheruSteer || 0)) > 0.0004 || Math.abs(spdK - (state._lastSheruSpd || 0)) > 0.25)) {
-            state._lastSheruSteer = stA;
-            state._lastSheruSpd = spdK;
-            carRoot.updateMatrixWorld(true);
-          }
+          if (carRoot && carRoot.updateMatrixWorld) carRoot.updateMatrixWorld(true);
           parts.custom.sheruRig.update(stA, spdK, frameDt);
         }
         if (parts.gearStickGroup) {
