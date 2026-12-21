@@ -6,7 +6,7 @@
 
   <meta charset="UTF-8">
 
-  <meta name="bharat-version" content="443">
+  <meta name="bharat-version" content="444">
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 
@@ -30,67 +30,67 @@
 
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 
-  <link rel="stylesheet" href="styles.css?v=443">
+  <link rel="stylesheet" href="styles.css?v=444">
 
-  <script defer src="vendor/three.min.js?v=443"></script>
+  <script defer src="vendor/three.min.js?v=444"></script>
 
-  <script defer src="vendor/GLTFLoader.js?v=443"></script>
+  <script defer src="vendor/GLTFLoader.js?v=444"></script>
 
-  <script defer src="src/asset_config.js?v=443"></script>
+  <script defer src="src/asset_config.js?v=444"></script>
 
-  <script defer src="src/math.js?v=443"></script>
+  <script defer src="src/math.js?v=444"></script>
 
-  <script defer src="src/vehicles.js?v=443"></script>
-  <script defer src="src/calibration.js?v=443"></script>
+  <script defer src="src/vehicles.js?v=444"></script>
+  <script defer src="src/calibration.js?v=444"></script>
 
-  <script defer src="src/track.js?v=443"></script>
+  <script defer src="src/track.js?v=444"></script>
 
-  <script defer src="src/toll.js?v=443"></script>
+  <script defer src="src/toll.js?v=444"></script>
 
-  <script defer src="src/tire.js?v=443"></script>
+  <script defer src="src/tire.js?v=444"></script>
 
-  <script defer src="src/drivetrain.js?v=443"></script>
+  <script defer src="src/drivetrain.js?v=444"></script>
 
-  <script defer src="src/physics.js?v=443"></script>
+  <script defer src="src/physics.js?v=444"></script>
 
-  <script defer src="src/workshop.js?v=443"></script>
+  <script defer src="src/workshop.js?v=444"></script>
 
-  <script defer src="src/audio.js?v=443"></script>
+  <script defer src="src/audio.js?v=444"></script>
 
-  <script defer src="src/radio.js?v=443"></script>
+  <script defer src="src/radio.js?v=444"></script>
 
-  <script defer src="src/bgm.js?v=443"></script>
+  <script defer src="src/bgm.js?v=444"></script>
 
-  <script defer src="src/roadside_nature.js?v=443"></script>
+  <script defer src="src/roadside_nature.js?v=444"></script>
 
-  <script defer src="src/world_builder.js?v=443"></script>
+  <script defer src="src/world_builder.js?v=444"></script>
 
-  <script defer src="src/madhwa_mafi.js?v=443"></script>
-  <script defer src="src/farmhouse.js?v=443"></script>
+  <script defer src="src/madhwa_mafi.js?v=444"></script>
+  <script defer src="src/farmhouse.js?v=444"></script>
 
-  <script defer src="src/scorpio_displays.js?v=443"></script>
+  <script defer src="src/scorpio_displays.js?v=444"></script>
 
-  <script defer src="src/defender_displays.js?v=443"></script>
+  <script defer src="src/defender_displays.js?v=444"></script>
 
-  <script defer src="src/fortuner_displays.js?v=443"></script>
+  <script defer src="src/fortuner_displays.js?v=444"></script>
 
-  <script defer src="src/vehicle_models.js?v=443"></script>
+  <script defer src="src/vehicle_models.js?v=444"></script>
 
-  <script defer src="src/traffic.js?v=443"></script>
+  <script defer src="src/traffic.js?v=444"></script>
 
-  <script defer src="src/cinematic_camera.js?v=443"></script>
+  <script defer src="src/cinematic_camera.js?v=444"></script>
 
-  <script defer src="src/renderer.js?v=443"></script>
+  <script defer src="src/renderer.js?v=444"></script>
 
-  <script defer src="src/ui.js?v=443"></script>
+  <script defer src="src/ui.js?v=444"></script>
 
-  <script defer src="src/support_modal.js?v=443"></script>
+  <script defer src="src/support_modal.js?v=444"></script>
 
-  <script defer src="src/player_profile.js?v=443"></script>
+  <script defer src="src/player_profile.js?v=444"></script>
 
-  <script defer src="src/analytics_client.js?v=443"></script>
+  <script defer src="src/analytics_client.js?v=444"></script>
 
-  <script defer src="src/main.js?v=443"></script>
+  <script defer src="src/main.js?v=444"></script>
 
   <script>
 
@@ -330,7 +330,6 @@
 
 
 
-        if (navigator.onLine !== false) setLaunchUpdateState('checking');
         // Fast authoritative version check against uncached version.json BEFORE entering gameplay
         const _metaVerEl = document.querySelector('meta[name="bharat-version"]');
         const _localVersion = _metaVerEl ? String(_metaVerEl.content || '').trim() : '';
@@ -339,7 +338,10 @@
         function forceCleanReload(targetVer) {
           if (_swReloading) return;
           try {
-            if (targetVer && sessionStorage.getItem('bharat_last_ver_reload') === targetVer) return;
+            if (targetVer && sessionStorage.getItem('bharat_last_ver_reload') === targetVer) {
+              setLaunchUpdateState('uptodate');
+              return;
+            }
             if (targetVer) sessionStorage.setItem('bharat_last_ver_reload', targetVer);
             sessionStorage.setItem('sw_last_reload', String(Date.now()));
           } catch {}
@@ -382,7 +384,10 @@
                 if (_launchUpdState === 'checking') setLaunchUpdateState('uptodate');
               }
             })
-            .catch(() => { _versionCheckDone = true; });
+            .catch(() => {
+              _versionCheckDone = true;
+              if (_launchUpdState === 'checking') setLaunchUpdateState('failed');
+            });
         }
         navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(reg => {
           let hasUpdate = !!(reg.waiting && navigator.serviceWorker.controller);
@@ -659,7 +664,7 @@
 
   <div id="bharat-start-screen" class="bharat-launch-screen" role="dialog" aria-label="Bharat by Vishal Yadav Start Screen">
 
-    <img class="bls-bg" src="assets/ui/launch_lineup.jpg?v=443" alt="Bharat by Vishal Yadav Vehicle Lineup" decoding="async" fetchpriority="high">
+    <img class="bls-bg" src="assets/ui/launch_lineup.jpg?v=444" alt="Bharat by Vishal Yadav Vehicle Lineup" decoding="async" fetchpriority="high">
 
     <div class="bls-vignette"></div>
 
@@ -680,7 +685,7 @@
     </button>
     <div id="bls-install-card" class="bls-install-card" role="region" aria-label="Install Bharat" hidden>
       <div class="bls-ic-head">
-        <img class="bls-ic-icon" src="icons/icon-192.png?v=443" alt="Bharat App Icon">
+        <img class="bls-ic-icon" src="icons/icon-192.png?v=444" alt="Bharat App Icon">
         <div class="bls-ic-copy">
           <div class="bls-ic-title">Install Bharat</div>
           <div class="bls-ic-sub">Get the full Indian driving experience directly on your home screen.</div>
