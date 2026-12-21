@@ -538,7 +538,27 @@
     // Color sync
     s.color = st.paintColor || base.color;
 
+    const prevWheelCalib = sim.wheels
+      ? sim.wheels.map((w) => ({
+          mountX: w.mountX,
+          baseMountX: w.baseMountX,
+          mountY: w.mountY,
+          zFreeBody: w.zFreeBody,
+          latOffsetM: w.latOffsetM,
+        }))
+      : null;
     recomputeCornerGeometry(sim);
+    if (prevWheelCalib && sim.wheels) {
+      for (let i = 0; i < Math.min(prevWheelCalib.length, sim.wheels.length); i++) {
+        const pc = prevWheelCalib[i];
+        const w = sim.wheels[i];
+        if (pc.mountX !== undefined) w.mountX = pc.mountX;
+        if (pc.baseMountX !== undefined) w.baseMountX = pc.baseMountX;
+        if (pc.mountY !== undefined) w.mountY = pc.mountY;
+        if (pc.zFreeBody !== undefined) w.zFreeBody = pc.zFreeBody;
+        if (pc.latOffsetM !== undefined) w.latOffsetM = pc.latOffsetM;
+      }
+    }
   }
 
   function TIRE_COMPOUNDS_SAFE(id) {
@@ -664,7 +684,27 @@
         tire: ApexSim.Tire.createTireState(compound, wheelSpec),
       });
     }
+    const prevWheelCalib = sim.wheels
+      ? sim.wheels.map((w) => ({
+          mountX: w.mountX,
+          baseMountX: w.baseMountX,
+          mountY: w.mountY,
+          zFreeBody: w.zFreeBody,
+          latOffsetM: w.latOffsetM,
+        }))
+      : null;
     recomputeCornerGeometry(sim);
+    if (prevWheelCalib && sim.wheels) {
+      for (let i = 0; i < Math.min(prevWheelCalib.length, sim.wheels.length); i++) {
+        const pc = prevWheelCalib[i];
+        const w = sim.wheels[i];
+        if (pc.mountX !== undefined) w.mountX = pc.mountX;
+        if (pc.baseMountX !== undefined) w.baseMountX = pc.baseMountX;
+        if (pc.mountY !== undefined) w.mountY = pc.mountY;
+        if (pc.zFreeBody !== undefined) w.zFreeBody = pc.zFreeBody;
+        if (pc.latOffsetM !== undefined) w.latOffsetM = pc.latOffsetM;
+      }
+    }
     for (let i = 0; i < 4; i++) {
       sim.wheels[i].u = sim.wheels[i].staticSpringDefl;
       sim.wheels[i].prevU = sim.wheels[i].u;
@@ -682,7 +722,27 @@
     const syaw = zInfo.yawDeg * M.DEG2RAD;
     const ground = ApexSim.Track.getGroundSample(sx, sy);
 
+    const prevWheelCalib = sim.wheels
+      ? sim.wheels.map((w) => ({
+          mountX: w.mountX,
+          baseMountX: w.baseMountX,
+          mountY: w.mountY,
+          zFreeBody: w.zFreeBody,
+          latOffsetM: w.latOffsetM,
+        }))
+      : null;
     recomputeCornerGeometry(sim);
+    if (prevWheelCalib && sim.wheels) {
+      for (let i = 0; i < Math.min(prevWheelCalib.length, sim.wheels.length); i++) {
+        const pc = prevWheelCalib[i];
+        const w = sim.wheels[i];
+        if (pc.mountX !== undefined) w.mountX = pc.mountX;
+        if (pc.baseMountX !== undefined) w.baseMountX = pc.baseMountX;
+        if (pc.mountY !== undefined) w.mountY = pc.mountY;
+        if (pc.zFreeBody !== undefined) w.zFreeBody = pc.zFreeBody;
+        if (pc.latOffsetM !== undefined) w.latOffsetM = pc.latOffsetM;
+      }
+    }
     sim.pos = M.vec3(sx, sy, ground.z + sim.derived.cgH);
     sim.prevPos = { ...sim.pos };
     sim.renderPos = { ...sim.pos };
@@ -1084,7 +1144,27 @@
     const ctrl = sim.controls;
     const compound = ApexSim.TIRE_COMPOUNDS[s.tires.compound];
     if (!sim.derived || sim._geomDirty || Math.abs(getTotalMassKg(sim) - (sim._geomMassSnapshot || 0)) > 1.5) {
-      recomputeCornerGeometry(sim);
+      const prevWheelCalib = sim.wheels
+      ? sim.wheels.map((w) => ({
+          mountX: w.mountX,
+          baseMountX: w.baseMountX,
+          mountY: w.mountY,
+          zFreeBody: w.zFreeBody,
+          latOffsetM: w.latOffsetM,
+        }))
+      : null;
+    recomputeCornerGeometry(sim);
+    if (prevWheelCalib && sim.wheels) {
+      for (let i = 0; i < Math.min(prevWheelCalib.length, sim.wheels.length); i++) {
+        const pc = prevWheelCalib[i];
+        const w = sim.wheels[i];
+        if (pc.mountX !== undefined) w.mountX = pc.mountX;
+        if (pc.baseMountX !== undefined) w.baseMountX = pc.baseMountX;
+        if (pc.mountY !== undefined) w.mountY = pc.mountY;
+        if (pc.zFreeBody !== undefined) w.zFreeBody = pc.zFreeBody;
+        if (pc.latOffsetM !== undefined) w.latOffsetM = pc.latOffsetM;
+      }
+    }
     }
 
     const { a, b, cgH, totalMass, sprungMass } = sim.derived;
