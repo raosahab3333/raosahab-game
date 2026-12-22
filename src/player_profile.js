@@ -73,25 +73,42 @@
     }
   }
 
+  const UNLOCKS_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
+  let _unlocksInFlight = null;
+
   function setServerUnlocks(list) {
     if (!Array.isArray(list)) return;
     profile.unlockedVehicles = list.slice();
+    profile.unlocksFetchedAt = Date.now();
     writeSave(profile);
   }
 
-  async function refreshServerUnlocks() {
+  async function refreshServerUnlocks(force) {
     if (typeof location !== "undefined" && (location.hostname === "127.0.0.1" || location.hostname === "localhost")) {
       return profile.unlockedVehicles || [];
     }
+    const lastFetch = Number(profile.unlocksFetchedAt || 0);
+    if (!force && lastFetch > 0 && (Date.now() - lastFetch) < UNLOCKS_CACHE_TTL_MS) {
+      return profile.unlockedVehicles || [];
+    }
+    if (_unlocksInFlight) return _unlocksInFlight;
+    const headers = {};
     try {
-      const res = await fetch("/api/player/unlocks", { cache: "no-store" });
-      if (!res.ok) return profile.unlockedVehicles || [];
-      const data = await res.json();
-      if (data && Array.isArray(data.unlockedVehicles)) {
-        setServerUnlocks(data.unlockedVehicles);
+      if (ApexSim.DeviceIdentity && ApexSim.DeviceIdentity.getId) {
+        headers["X-Bharat-Device-Id"] = ApexSim.DeviceIdentity.getId();
       }
     } catch (_) {}
-    return profile.unlockedVehicles || [];
+    _unlocksInFlight = fetch("/api/player/unlocks", { cache: "no-store", headers })
+      .then((res) => (res && res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && Array.isArray(data.unlockedVehicles)) {
+          setServerUnlocks(data.unlockedVehicles);
+        }
+        return profile.unlockedVehicles || [];
+      })
+      .catch(() => profile.unlockedVehicles || [])
+      .finally(() => { _unlocksInFlight = null; });
+    return _unlocksInFlight;
   }
 
   function boot() {

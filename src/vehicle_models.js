@@ -329,45 +329,11 @@
       }
 
       if (!downloadedBytes) {
-        let totalSize = 0;
-        let supportsRange = false;
-        try {
-          const headCtrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-          const headTimer = headCtrl ? setTimeout(() => headCtrl.abort(), 1800) : null;
-          const headResp = await fetch(targetUrl, { method: "HEAD", signal: headCtrl ? headCtrl.signal : undefined });
-          if (headTimer) clearTimeout(headTimer);
-          if (headResp.ok) {
-            totalSize = Number(headResp.headers.get("content-length") || 0);
-            supportsRange = (headResp.headers.get("accept-ranges") || "").toLowerCase().includes("bytes");
-          }
-        } catch (_) {}
-
-        if (supportsRange && totalSize > 4 * 1024 * 1024) {
-          const numParts = 4;
-          const partSize = Math.ceil(totalSize / numParts);
-          let totalLoaded = 0;
-          const onDelta = (delta) => {
-            totalLoaded = Math.max(0, totalLoaded + delta);
-            progressFn({ loaded: totalLoaded, total: totalSize });
-          };
-          const tasks = [];
-          for (let i = 0; i < numParts; i++) {
-            const s = i * partSize;
-            const e = Math.min(totalSize - 1, (i + 1) * partSize - 1);
-            tasks.push(downloadStream(targetUrl, s, e, onDelta));
-          }
-          const parts = await Promise.all(tasks);
-          const totalLen = parts.reduce((acc, p) => acc + p.byteLength, 0);
-          downloadedBytes = new Uint8Array(totalLen);
-          let off = 0;
-          for (const p of parts) { downloadedBytes.set(p, off); off += p.byteLength; }
-        } else {
-          let totalLoaded = 0;
-          downloadedBytes = await downloadStream(targetUrl, 0, null, (delta) => {
-            totalLoaded = Math.max(0, totalLoaded + delta);
-            progressFn({ loaded: totalLoaded, total: totalSize || dlExpected });
-          });
-        }
+        let totalLoaded = 0;
+        downloadedBytes = await downloadStream(targetUrl, 0, null, (delta) => {
+          totalLoaded = Math.max(0, totalLoaded + delta);
+          progressFn({ loaded: totalLoaded, total: dlExpected || totalLoaded });
+        });
       }
 
       let finalBuf;

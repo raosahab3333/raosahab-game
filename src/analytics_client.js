@@ -33,6 +33,14 @@
     };
   }
 
+  function getDeviceIdSafe() {
+    try {
+      return ApexSim.DeviceIdentity && ApexSim.DeviceIdentity.getId ? ApexSim.DeviceIdentity.getId() : undefined;
+    } catch (_) {
+      return undefined;
+    }
+  }
+
   async function startSession() {
     if (_started) return;
     if (typeof location !== "undefined" && (location.hostname === "127.0.0.1" || location.hostname === "localhost") && !global.__ENABLE_LOCAL_ANALYTICS__) {
@@ -42,13 +50,18 @@
     _ended = false;
     try {
       const snap = getActivitySnapshot();
+      const deviceId = getDeviceIdSafe();
       const res = await fetch(`${ENDPOINT_BASE}/start`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(deviceId ? { "X-Bharat-Device-Id": deviceId } : {}),
+        },
         body: JSON.stringify({
           platform: detectPlatform(),
           vehicleId: snap.vehicleId,
           mapZone: snap.mapZone,
+          ...(deviceId ? { deviceId } : {}),
         }),
       });
       if (!res.ok) return;
@@ -59,31 +72,18 @@
         if (Array.isArray(data.unlockedVehicles) && ApexSim.PlayerProfile && ApexSim.PlayerProfile.setServerUnlocks) {
           ApexSim.PlayerProfile.setServerUnlocks(data.unlockedVehicles);
         }
-        const intervalMs = Math.max(20, Number(data.heartbeatIntervalSec) || 45) * 1000;
-        if (_hbTimer) clearInterval(_hbTimer);
-        _hbTimer = setInterval(sendHeartbeat, intervalMs);
+        // Periodic session heartbeats intentionally disabled in device-first cloud-light mode
+        if (_hbTimer) {
+          clearInterval(_hbTimer);
+          _hbTimer = null;
+        }
       }
     } catch (_) {}
   }
 
   async function sendHeartbeat() {
-    if (!_sessionId || !_sessionToken || _ended) return;
-    if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
-    try {
-      const snap = getActivitySnapshot();
-      await fetch(`${ENDPOINT_BASE}/heartbeat`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          sessionId: _sessionId,
-          sessionToken: _sessionToken,
-          vehicleId: snap.vehicleId,
-          mapZone: snap.mapZone,
-          maxSpeedKmh: snap.maxSpeedKmh,
-          distanceKm: snap.distanceKm,
-        }),
-      });
-    } catch (_) {}
+    // Disabled: no continuous gameplay polling/heartbeats to Cloudflare.
+    return;
   }
 
   function endSession() {
