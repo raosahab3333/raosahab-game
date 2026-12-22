@@ -1002,7 +1002,7 @@
             const nowMs = performance.now ? performance.now() : Date.now();
             if (lat >= rCar + rAi * 0.55 && lat <= rCar + rAi + 2.5 && nowMs - (v._otLastMs || 0) >= 15000) {
               v._otLastMs = nowMs;
-              ApexSim.VehicleShop.awardCoins(ApexSim.VehicleShop.CLOSE_OVERTAKE_REWARD || 10, "");
+              ApexSim.VehicleShop.awardCoins(ApexSim.VehicleShop.CLOSE_OVERTAKE_REWARD || 5, "");
             }
           }
         }

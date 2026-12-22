@@ -10,11 +10,11 @@
   const IDB_NAME = "bharat_shop_db";
   const IDB_STORE = "wallet";
   const IDB_KEY = "state";
-  const COINS_PER_KM = 20;
+  const COINS_PER_KM = 10;
   const HIGH_SPEED_THRESHOLD_KMH = 150;
   const HIGH_SPEED_INTERVAL_SEC = 10;
   const HIGH_SPEED_REWARD = 5;
-  const CLOSE_OVERTAKE_REWARD = 10;
+  const CLOSE_OVERTAKE_REWARD = 5;
 
   const CATALOGUE = Object.freeze([
     Object.freeze({ order: 1, id: "scorpio_n_z8l_4wd", name: "Mahindra Scorpio-N", price: 0, free: true, assetUrl: "assets/vehicles/scorpio_n.glb" }),
