@@ -348,65 +348,40 @@
       if (els.menuActiveVehSub && activeSpec) els.menuActiveVehSub.textContent = activeSpec.subtitle;
       if (luxVehName && activeSpec) luxVehName.textContent = activeSpec.shortName.toUpperCase();
       if (activeSpec) {
-        const sub = String(activeSpec.subtitle || "");
-        const eng = activeSpec.engine || {};
-        const dt = activeSpec.drivetrain || {};
-        const ch = activeSpec.chassis || {};
-        const tr = activeSpec.tires && activeSpec.tires.rear ? activeSpec.tires.rear : {};
-        // 1. Real peak HP from subtitle PS/HP or torque curve
-        let hp = 0;
-        const hpMatch = sub.match(/(\d+(?:\.\d+)?)\s*(?:HP|BHP|PS)/i);
-        if (hpMatch) {
-          hp = Math.round(Number(hpMatch[1]));
-        } else if (Array.isArray(eng.torqueCurve) && eng.torqueCurve.length) {
-          const boost = eng.turbo && eng.turbo.enabled ? (1 + (eng.turbo.maxBoostBar || 0) * (eng.turbo.torqueGainPerBar || 0)) : 1;
-          for (const pt of eng.torqueCurve) {
-            const pHp = (pt[1] * boost * pt[0]) / 7127;
-            if (pHp > hp) hp = pHp;
-          }
-          hp = Math.round(hp);
-        }
-        // 2. Real theoretical top speed (km/h) from actual gearRatios, finalDrive, limiterRpm & tyre radius
-        let topKmh = 140;
-        const gearArr = Array.isArray(dt.gearRatios) ? dt.gearRatios : (Array.isArray(dt.ratios) ? dt.ratios : null);
-        if (gearArr && gearArr.length && dt.finalDrive && eng.limiterRpm && tr.radiusM) {
-          const posGears = gearArr.filter((r) => r > 0);
-          if (posGears.length) {
-            const topRatio = Math.min(...posGears);
-            const theoKmh = (eng.limiterRpm / (topRatio * dt.finalDrive)) * (2 * Math.PI * tr.radiusM) * 0.06;
-            const dragCap = Math.min(340, Math.max(35, Math.round(theoKmh * 0.90)));
-            topKmh = dragCap;
-          }
-        }
-        // 3. Realistic 0-100 stability rating derived from actual chassis & suspension physics
-        const trackMean = ((ch.trackFront || 1.5) + (ch.trackRear || 1.5)) * 0.5;
-        const cgH = Math.max(0.35, ch.cgHeight || 0.65);
-        const wb = Math.max(1.2, ch.wheelbase || 2.5);
-        const ssf = trackMean / (2 * cgH); // Static Stability Factor
-        const wbBonus = Math.min(10, Math.max(-8, (wb - 2.4) * 9));
-        const suspF = activeSpec.suspension && activeSpec.suspension.front ? activeSpec.suspension.front : {};
-        const rollBonus = Math.min(8, Math.max(-4, ((suspF.arbRateNPerM || 0) - 18000) / 5000));
-        let rawStab = ((ssf - 0.55) / 1.15) * 82 + wbBonus + rollBonus;
-        if (activeSpec.isMotorcycle) {
-          rawStab = Math.min(rawStab, 42);
-          rawStab = Math.max(30, rawStab);
-        } else if (activeSpec.id === "swaraj_855") {
-          rawStab = Math.min(rawStab, 46);
-          rawStab = Math.max(34, rawStab);
-        }
-        const stabPct = Math.round(Math.max(25, Math.min(97, rawStab)));
+        // Real-world grounded 0-100 visual bar ratings (presentation only; zero numbers shown)
+        // [power, topSpeed, stability]
+        const REAL_BAR_STATS = {
+          hero_splendor:        [12, 28, 36], // 8 HP, ~90 km/h, commuter bike
+          re_bullet_350:        [18, 36, 42], // 20 HP, ~110 km/h, cruiser bike
+          swaraj_855:           [26, 16, 40], // 48 HP, ~35 km/h, tractor
+          mahindra_bolero:      [30, 46, 52], // 76 HP, ~125 km/h, tall ladder-frame utility SUV
+          maruti_swift:         [34, 56, 78], // 90 HP, ~165 km/h, light low hatchback
+          maruti_baleno:        [35, 58, 80], // 90 HP, ~170 km/h, wider low hatchback
+          maruti_fronx:         [38, 60, 77], // 100 HP, ~175 km/h, compact crossover
+          maruti_brezza:        [40, 58, 70], // 105 HP, ~170 km/h, compact SUV
+          mahindra_thar_2door:  [46, 52, 50], // 132 HP, ~155 km/h, short-wheelbase off-roader
+          mahindra_scorpio_s11: [46, 55, 54], // 132 HP, ~165 km/h, tall ladder-frame SUV
+          toyota_innova:        [50, 58, 68], // 150 HP, ~170 km/h, long-wheelbase MPV
+          hyundai_creta:        [54, 65, 76], // 160 HP, ~190 km/h, monocoque crossover
+          tata_safari:          [56, 62, 66], // 170 HP, ~175 km/h, heavy 7-seat SUV
+          scorpio_n_z8l_4wd:    [58, 64, 62], // 175 HP, ~180 km/h, ladder-frame 4WD SUV
+          mahindra_thar_roxx:   [59, 60, 58], // 177 HP, ~170 km/h, 5-door off-road SUV
+          mahindra_xuv_7xo:     [62, 68, 75], // 185 HP, ~200 km/h, monocoque AWD SUV
+          ford_endeavour:       [66, 64, 63], // 200 HP, ~180 km/h, heavy body-on-frame SUV
+          fortuner_2021_4x4:    [68, 64, 60], // 204 HP, ~180 km/h, tall body-on-frame 4x4
+          fortuner_legender:    [68, 64, 61], // 204 HP, ~180 km/h, body-on-frame 4x4
+          toyota_hilux:         [68, 62, 58], // 204 HP, ~175 km/h, long pickup 4x4
+          defender_110_d300:    [78, 70, 66], // 300 HP, ~191 km/h, air-susp L663 diesel
+          defender_110_octa:    [96, 86, 72], // 635 HP, ~250 km/h, twin-turbo V8 6D Dynamics
+          bmw_m4:               [92, 97, 96], // 550 HP, ~307 km/h, low wide track coupe
+        };
+        const st = REAL_BAR_STATS[activeSpec.id] || [50, 55, 62];
         const pBar = document.getElementById("lux-stat-power-bar");
-        const pVal = document.getElementById("lux-stat-power-val");
         const sBar = document.getElementById("lux-stat-speed-bar");
-        const sVal = document.getElementById("lux-stat-speed-val");
         const stBar = document.getElementById("lux-stat-stab-bar");
-        const stVal = document.getElementById("lux-stat-stab-val");
-        if (pBar) pBar.style.width = `${Math.max(8, Math.min(100, (hp / 550) * 100))}%`;
-        if (pVal) pVal.textContent = `${hp || 100} HP`;
-        if (sBar) sBar.style.width = `${Math.max(12, Math.min(100, (topKmh / 310) * 100))}%`;
-        if (sVal) sVal.textContent = `${topKmh} km/h`;
-        if (stBar) stBar.style.width = `${stabPct}%`;
-        if (stVal) stVal.textContent = `${stabPct}%`;
+        if (pBar) pBar.style.width = `${st[0]}%`;
+        if (sBar) sBar.style.width = `${st[1]}%`;
+        if (stBar) stBar.style.width = `${st[2]}%`;
       }
       if (luxVehPills) {
         enableHorizontalDragScroll(luxVehPills);
