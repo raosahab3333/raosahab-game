@@ -941,8 +941,18 @@
     /* ─────────────────────────────────────────────────────────────── */
 
     const vehicleModifyState = {};
-    function selectVehicle(vehicleId) {
+    function selectVehicle(vehicleId, opts) {
       if (!ApexSim.VEHICLES[vehicleId]) return;
+      const previewOnly = !!(opts && opts.previewOnly);
+      if (!previewOnly && ApexSim.VehicleShop && !ApexSim.VehicleShop.isOwnedForDriving(vehicleId)) {
+        if (typeof ApexSim.VehicleShop.openShop === "function") {
+          ApexSim.VehicleShop.openShop();
+        }
+        return;
+      }
+      if (!previewOnly && ApexSim.VehicleShop && ApexSim.VehicleShop.clearPreviewFlag) {
+        ApexSim.VehicleShop.clearPreviewFlag();
+      }
       if (cinematicActive) toggleCinematic(true);
       const prevPos = { ...sim.pos };
       const prevQuat = { ...sim.quat };
@@ -1087,6 +1097,9 @@
           _garageMutedAudio = false;
         }
         clearAllDrivingInputs();
+        if (ApexSim.VehicleShop && !ApexSim.VehicleShop.isOwnedForDriving(currentVehicleId)) {
+          selectVehicle(ApexSim.VehicleShop.FREE_VEHICLE_ID || "scorpio_n_z8l_4wd");
+        }
         if (ApexSim.BGM) ApexSim.BGM.enterDrivingGameplay();
         document.body.classList.remove("showroom-active");
         if (renderer.setShowroomMode) renderer.setShowroomMode(false);
@@ -1108,6 +1121,10 @@
       onSelectVehicle(vehicleId) {
         sim.lighting.policeStrobe = false;
         sim.lighting.policeSiren = false;
+        if (ApexSim.VehicleShop && !ApexSim.VehicleShop.isOwnedForDriving(vehicleId)) {
+          ApexSim.VehicleShop.openShop();
+          return;
+        }
         selectVehicle(vehicleId);
       },
       onZoneChange(zid) {
@@ -1898,6 +1915,27 @@
     renderer.resize();
     document.body.classList.add("showroom-active");
     if (renderer.setShowroomMode) renderer.setShowroomMode(false);
+    if (ApexSim.VehicleShop) {
+      ApexSim.VehicleShop.configureCallbacks({
+        onPreviewVehicle(vid) {
+          if (sim && sim.lighting) {
+            sim.lighting.policeStrobe = false;
+            sim.lighting.policeSiren = false;
+          }
+          selectVehicle(vid, { previewOnly: true });
+        },
+        onSelectOwnedVehicle(vid) {
+          if (sim && sim.lighting) {
+            sim.lighting.policeStrobe = false;
+            sim.lighting.policeSiren = false;
+          }
+          selectVehicle(vid);
+        },
+      });
+      const btnLuxShop = document.getElementById("btn-lux-shop");
+      if (btnLuxShop) btnLuxShop.addEventListener("click", () => ApexSim.VehicleShop.openShop());
+      ApexSim.VehicleShop.syncState();
+    }
 
     function toggleCarSiren() {
       if (!sim || !sim.spec || sim.spec.isMotorcycle || !sim.lighting) return;
