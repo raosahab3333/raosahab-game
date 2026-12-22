@@ -347,7 +347,50 @@
       if (els.menuActiveVehName && activeSpec) els.menuActiveVehName.textContent = `Active Vehicle: ${activeSpec.name}`;
       if (els.menuActiveVehSub && activeSpec) els.menuActiveVehSub.textContent = activeSpec.subtitle;
       if (luxVehName && activeSpec) luxVehName.textContent = activeSpec.shortName.toUpperCase();
-      if (luxVehSpecs && activeSpec) luxVehSpecs.textContent = activeSpec.subtitle;
+      if (activeSpec) {
+        const sub = String(activeSpec.subtitle || "");
+        const eng = activeSpec.engine || {};
+        const dt = activeSpec.drivetrain || {};
+        const ch = activeSpec.chassis || {};
+        const tr = activeSpec.tires && activeSpec.tires.rear ? activeSpec.tires.rear : {};
+        // 1. Real peak HP from subtitle PS/HP or torque curve
+        let hp = 0;
+        const hpMatch = sub.match(/(\d+(?:\.\d+)?)\s*(?:HP|BHP|PS)/i);
+        if (hpMatch) {
+          hp = Math.round(Number(hpMatch[1]));
+        } else if (Array.isArray(eng.torqueCurve) && eng.torqueCurve.length) {
+          const boost = eng.turbo && eng.turbo.enabled ? (1 + (eng.turbo.maxBoostBar || 0) * (eng.turbo.torqueGainPerBar || 0)) : 1;
+          for (const pt of eng.torqueCurve) {
+            const pHp = (pt[1] * boost * pt[0]) / 7127;
+            if (pHp > hp) hp = pHp;
+          }
+          hp = Math.round(hp);
+        }
+        // 2. Real theoretical top speed (km/h) from gearing, limiter RPM, tyre radius & aero
+        let topKmh = 140;
+        if (Array.isArray(dt.ratios) && dt.ratios.length && dt.finalDrive && eng.limiterRpm && tr.radiusM) {
+          const topRatio = Math.min(...dt.ratios.filter((r) => r > 0));
+          const theoKmh = (eng.limiterRpm / (topRatio * dt.finalDrive)) * (2 * Math.PI * tr.radiusM) * 0.06;
+          topKmh = Math.round(Math.max(40, Math.min(340, theoKmh * 0.92)));
+        }
+        // 3. Real static stability factor from track / (2 * cgHeight)
+        const trackMean = ((ch.trackFront || 1.5) + (ch.trackRear || 1.5)) * 0.5;
+        const cgH = Math.max(0.35, ch.cgHeight || 0.65);
+        const ssf = trackMean / (2 * cgH);
+        const stabPct = Math.round(Math.max(25, Math.min(98, ((ssf - 0.7) / 1.1) * 100)));
+        const pBar = document.getElementById("lux-stat-power-bar");
+        const pVal = document.getElementById("lux-stat-power-val");
+        const sBar = document.getElementById("lux-stat-speed-bar");
+        const sVal = document.getElementById("lux-stat-speed-val");
+        const stBar = document.getElementById("lux-stat-stab-bar");
+        const stVal = document.getElementById("lux-stat-stab-val");
+        if (pBar) pBar.style.width = `${Math.max(8, Math.min(100, (hp / 550) * 100))}%`;
+        if (pVal) pVal.textContent = `${hp || 100} HP`;
+        if (sBar) sBar.style.width = `${Math.max(12, Math.min(100, (topKmh / 310) * 100))}%`;
+        if (sVal) sVal.textContent = `${topKmh} km/h`;
+        if (stBar) stBar.style.width = `${stabPct}%`;
+        if (stVal) stVal.textContent = `${stabPct}%`;
+      }
       if (luxVehPills) {
         enableHorizontalDragScroll(luxVehPills);
         luxVehPills.innerHTML = "";
