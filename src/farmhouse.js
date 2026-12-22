@@ -274,7 +274,7 @@
     const lawnBase = new THREE.Mesh(new THREE.PlaneGeometry(152, 132), lawnMat);
     lawnBase.rotation.x = -Math.PI * 0.5;
     lawnBase.position.set(0, 0.02, -93);
-    lawnBase.receiveShadow = true;
+    lawnBase.receiveShadow = false;
     lawnBase.updateMatrix();
     lawnBase.matrixAutoUpdate = false;
     root.add(lawnBase);
@@ -282,7 +282,7 @@
     const entryApron = new THREE.Mesh(new THREE.PlaneGeometry(22, 12.2), asphaltMat);
     entryApron.rotation.x = -Math.PI * 0.5;
     entryApron.position.set(0, 0.03, -22.2);
-    entryApron.receiveShadow = true;
+    entryApron.receiveShadow = false;
     entryApron.updateMatrix();
     entryApron.matrixAutoUpdate = false;
     root.add(entryApron);
@@ -290,7 +290,7 @@
     const mainDrive = new THREE.Mesh(new THREE.PlaneGeometry(18, 25), cobbleMat);
     mainDrive.rotation.x = -Math.PI * 0.5;
     mainDrive.position.set(0, 0.04, -40);
-    mainDrive.receiveShadow = true;
+    mainDrive.receiveShadow = false;
     mainDrive.updateMatrix();
     mainDrive.matrixAutoUpdate = false;
     root.add(mainDrive);
@@ -298,7 +298,7 @@
     const courtyard = new THREE.Mesh(new THREE.PlaneGeometry(92, 55), cobbleMat);
     courtyard.rotation.x = -Math.PI * 0.5;
     courtyard.position.set(0, 0.04, -79.5);
-    courtyard.receiveShadow = true;
+    courtyard.receiveShadow = false;
     courtyard.updateMatrix();
     courtyard.matrixAutoUpdate = false;
     root.add(courtyard);
@@ -647,8 +647,10 @@
     }
 
     async function loadDisplayVehicles() {
-      if (displayCarsStarted) return;
+      // Disabled to eliminate heavy duplicate GLB downloads, texture decode spikes,
+      // and extra draw calls at the farmhouse while keeping all playable vehicles intact.
       displayCarsStarted = true;
+      return;
       const V = ApexSim.VEHICLES || {};
       const slots = [
         { url: "assets/env/fh_display_scorpio_s11.glb", color: (V.mahindra_scorpio_s11 && V.mahindra_scorpio_s11.color) || "#14161a", u: -13.0, v: 96.5, ry: Math.PI - 0.14, isFortuner: false },

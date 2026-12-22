@@ -1349,19 +1349,19 @@
             const hasSavedGfx = global.localStorage.getItem("bharatdrive_gfx_v2") || global.localStorage.getItem("bharatdrive_gfx");
             if (!hasSavedGfx) {
               renderer.applyGraphicsSettings({
-                preset: "low",
-                renderScale: 0.75,
-                shadowQuality: "off",
-                drawDistance: 850,
-                vegetationDensity: "low",
-                envDetail: "low",
+                preset: "medium",
+                renderScale: 1.0,
+                shadowQuality: "medium",
+                drawDistance: 1200,
+                vegetationDensity: "medium",
+                envDetail: "medium",
               });
-              if (ui.els.gfxPreset) ui.els.gfxPreset.value = "low";
+              if (ui.els.gfxPreset) ui.els.gfxPreset.value = "medium";
               if (ui.els.gfxScale) {
-                ui.els.gfxScale.value = 0.75;
-                ui.els.gfxScaleVal.textContent = "0.75x";
+                ui.els.gfxScale.value = 1.0;
+                ui.els.gfxScaleVal.textContent = "1.00x";
               }
-              if (ui.els.gfxShadows) ui.els.gfxShadows.value = "off";
+              if (ui.els.gfxShadows) ui.els.gfxShadows.value = "medium";
               if (ui.els.gfxDist) {
                 ui.els.gfxDist.value = 900;
                 ui.els.gfxDistVal.textContent = "900 m";
@@ -1599,11 +1599,11 @@
       if (savedRaw) {
         gs = JSON.parse(savedRaw);
       } else {
-        const autoProf = renderer.detectDeviceProfile ? renderer.detectDeviceProfile() : "medium";
+        const autoProf = "medium";
         const pr = (ApexSim.Renderer.GRAPHICS_PRESETS && ApexSim.Renderer.GRAPHICS_PRESETS[autoProf]) || {};
         gs = {
           preset: autoProf,
-          fpsCap: pr.fpsCap || (autoProf === "low" ? 60 : autoProf === "high" ? 120 : 90),
+          fpsCap: pr.fpsCap || 90,
           renderScale: pr.pixelRatioScale || 1.0,
           shadowQuality: pr.shadowQuality || "medium",
           shadowDistance: pr.shadowDistance || 75,

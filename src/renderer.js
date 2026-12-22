@@ -17,7 +17,7 @@
   const GRAPHICS_PRESETS = {
     low: {
       fpsCap: 60,
-      pixelRatioScale: 0.70,
+      pixelRatioScale: 0.75,
       shadowQuality: "off",
       shadowDistance: 40,
       shadows: false,
@@ -47,7 +47,7 @@
     },
     high: {
       fpsCap: 120,
-      pixelRatioScale: 1.0,
+      pixelRatioScale: 1.25,
       shadowQuality: "high",
       shadowDistance: 120,
       shadows: true,
@@ -367,7 +367,7 @@
       cockpitZoomOffset: 0,
       graphicsSettings: {
         preset: "medium",
-        renderScale: 0.9,
+        renderScale: 1.0,
         shadowQuality: "medium",
         drawDistance: 1200,
         vegetationDensity: "medium",
@@ -661,15 +661,15 @@
       const scale = gs.renderScale || preset.pixelRatioScale || 1.0;
       const isMobHw = (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0 && Math.min(global.screen ? global.screen.width : 1280, global.screen ? global.screen.height : 720) <= 900);
       const isMob = isMobHw || !!(document.body && document.body.classList.contains("mobile-mode"));
-      const maxDpr = (gs.preset === "ultra" || scale > 1.0)
-        ? 3.0
+      const maxDpr = gs.preset === "ultra"
+        ? 2.0
         : gs.preset === "high"
-        ? (isMob ? 1.50 : 1.75)
+        ? (isMob ? 1.35 : 1.50)
         : gs.preset === "low"
-        ? 1.05
-        : (isMob ? 1.20 : 1.35);
+        ? 1.0
+        : (isMob ? 1.25 : 1.50);
       const baseDpr = Math.min(global.devicePixelRatio || 1, maxDpr);
-      return Math.max(0.35, baseDpr * scale * _adaptiveScale);
+      return Math.max(0.5, baseDpr * scale * _adaptiveScale);
     }
 
     function detectDeviceProfile() {
