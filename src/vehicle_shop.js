@@ -1,135 +1,235 @@
-// Bharat by Vishal Yadav — Vehicle Shop & Free Preview Client
-// Security model: Server (/api/shop/* + D1) is the sole authority for coin balance,
-// prices, ownership, and purchase success. localStorage/IndexedDB/console edits
-// can NEVER grant driving ownership or deduct/mint coins.
+// Bharat by Vishal Yadav — Device-Managed Vehicle Shop & Free Preview
+// Single source of truth: IndexedDB ("bharat_shop_db" / store "wallet" / key "state").
+// Casual device-side economy (not cheat-proof against local browser tampering).
+// Preview access and driving access are strictly separated.
 (function (global) {
   "use strict";
 
   const ApexSim = (global.ApexSim = global.ApexSim || {});
   const FREE_VEHICLE_ID = "scorpio_n_z8l_4wd";
   const GLB_CACHE_NAME = "bharatdrive-glb-v2";
+  const IDB_NAME = "bharat_shop_db";
+  const IDB_STORE = "wallet";
+  const IDB_KEY = "state";
 
-  // Display order & fallback labels only — NEVER trusted as purchase price authority.
-  const DISPLAY_CATALOGUE = Object.freeze([
-    { order: 1, id: "scorpio_n_z8l_4wd", name: "Mahindra Scorpio-N", price: 0, free: true, assetUrl: "assets/vehicles/scorpio_n.glb" },
-    { order: 2, id: "maruti_swift", name: "Maruti Suzuki Swift", price: 2000, free: false, assetUrl: "assets/vehicles/maruti_swift.glb" },
-    { order: 3, id: "hero_splendor", name: "Hero Splendor Modified", price: 2000, free: false, assetUrl: "assets/vehicles/hero_splendor.glb" },
-    { order: 4, id: "maruti_baleno", name: "Maruti Suzuki Baleno", price: 2200, free: false, assetUrl: "assets/vehicles/maruti_baleno.glb" },
-    { order: 5, id: "re_bullet_350", name: "Royal Enfield Bullet 350", price: 2400, free: false, assetUrl: "assets/vehicles/re_bullet_350.glb" },
-    { order: 6, id: "mahindra_bolero", name: "Mahindra Bolero", price: 2600, free: false, assetUrl: "assets/vehicles/mahindra_bolero.glb" },
-    { order: 7, id: "toyota_innova", name: "Toyota Innova", price: 2800, free: false, assetUrl: "assets/vehicles/toyota_innova.glb" },
-    { order: 8, id: "maruti_brezza", name: "Maruti Brezza", price: 3000, free: false, assetUrl: "assets/vehicles/maruti_brezza.glb" },
-    { order: 9, id: "hyundai_creta", name: "Hyundai Creta", price: 3200, free: false, assetUrl: "assets/vehicles/hyundai_creta.glb" },
-    { order: 10, id: "maruti_fronx", name: "Maruti Fronx", price: 3400, free: false, assetUrl: "assets/vehicles/maruti_fronx.glb" },
-    { order: 11, id: "swaraj_855", name: "Swaraj 855", price: 3600, free: false, assetUrl: "assets/vehicles/swaraj_855.glb" },
-    { order: 12, id: "mahindra_thar_2door", name: "Thar 2 Door", price: 3800, free: false, assetUrl: "assets/vehicles/mahindra_thar_2door.glb" },
-    { order: 13, id: "tata_safari", name: "Tata Safari Kryotec", price: 4100, free: false, assetUrl: "assets/vehicles/tata_safari.glb" },
-    { order: 14, id: "mahindra_scorpio_s11", name: "Mahindra Scorpio S11", price: 4400, free: false, assetUrl: "assets/vehicles/scorpio_s11.glb" },
-    { order: 15, id: "mahindra_xuv_7xo", name: "Mahindra XUV 7XO", price: 4600, free: false, assetUrl: "assets/vehicles/mahindra_xuv_7xo.glb" },
-    { order: 16, id: "mahindra_thar_roxx", name: "Mahindra Thar ROXX Modified", price: 4900, free: false, assetUrl: "assets/vehicles/mahindra_thar_roxx.glb" },
-    { order: 17, id: "ford_endeavour", name: "Ford Endeavour", price: 5300, free: false, assetUrl: "assets/vehicles/ford_endeavour.glb" },
-    { order: 18, id: "fortuner_2021_4x4", name: "Toyota Fortuner", price: 5800, free: false, assetUrl: "assets/vehicles/fortuner_2021.glb" },
-    { order: 19, id: "fortuner_legender", name: "Toyota Fortuner Legender", price: 6300, free: false, assetUrl: "assets/vehicles/fortuner_legender.glb" },
-    { order: 20, id: "toyota_hilux", name: "Toyota Hilux", price: 6700, free: false, assetUrl: "assets/vehicles/toyota_hilux.glb" },
-    { order: 21, id: "bmw_m4", name: "BMW M4 CSL", price: 7000, free: false, assetUrl: "assets/vehicles/bmw_m4.glb" },
+  const CATALOGUE = Object.freeze([
+    Object.freeze({ order: 1, id: "scorpio_n_z8l_4wd", name: "Mahindra Scorpio-N", price: 0, free: true, assetUrl: "assets/vehicles/scorpio_n.glb" }),
+    Object.freeze({ order: 2, id: "maruti_swift", name: "Maruti Suzuki Swift", price: 2000, free: false, assetUrl: "assets/vehicles/maruti_swift.glb" }),
+    Object.freeze({ order: 3, id: "hero_splendor", name: "Hero Splendor Modified", price: 2000, free: false, assetUrl: "assets/vehicles/hero_splendor.glb" }),
+    Object.freeze({ order: 4, id: "maruti_baleno", name: "Maruti Suzuki Baleno", price: 2200, free: false, assetUrl: "assets/vehicles/maruti_baleno.glb" }),
+    Object.freeze({ order: 5, id: "re_bullet_350", name: "Royal Enfield Bullet 350", price: 2400, free: false, assetUrl: "assets/vehicles/re_bullet_350.glb" }),
+    Object.freeze({ order: 6, id: "mahindra_bolero", name: "Mahindra Bolero", price: 2600, free: false, assetUrl: "assets/vehicles/mahindra_bolero.glb" }),
+    Object.freeze({ order: 7, id: "toyota_innova", name: "Toyota Innova", price: 2800, free: false, assetUrl: "assets/vehicles/toyota_innova.glb" }),
+    Object.freeze({ order: 8, id: "maruti_brezza", name: "Maruti Brezza", price: 3000, free: false, assetUrl: "assets/vehicles/maruti_brezza.glb" }),
+    Object.freeze({ order: 9, id: "hyundai_creta", name: "Hyundai Creta", price: 3200, free: false, assetUrl: "assets/vehicles/hyundai_creta.glb" }),
+    Object.freeze({ order: 10, id: "maruti_fronx", name: "Maruti Fronx", price: 3400, free: false, assetUrl: "assets/vehicles/maruti_fronx.glb" }),
+    Object.freeze({ order: 11, id: "swaraj_855", name: "Swaraj 855", price: 3600, free: false, assetUrl: "assets/vehicles/swaraj_855.glb" }),
+    Object.freeze({ order: 12, id: "mahindra_thar_2door", name: "Thar 2 Door", price: 3800, free: false, assetUrl: "assets/vehicles/mahindra_thar_2door.glb" }),
+    Object.freeze({ order: 13, id: "tata_safari", name: "Tata Safari Kryotec", price: 4100, free: false, assetUrl: "assets/vehicles/tata_safari.glb" }),
+    Object.freeze({ order: 14, id: "mahindra_scorpio_s11", name: "Mahindra Scorpio S11", price: 4400, free: false, assetUrl: "assets/vehicles/scorpio_s11.glb" }),
+    Object.freeze({ order: 15, id: "mahindra_xuv_7xo", name: "Mahindra XUV 7XO", price: 4600, free: false, assetUrl: "assets/vehicles/mahindra_xuv_7xo.glb" }),
+    Object.freeze({ order: 16, id: "mahindra_thar_roxx", name: "Mahindra Thar ROXX Modified", price: 4900, free: false, assetUrl: "assets/vehicles/mahindra_thar_roxx.glb" }),
+    Object.freeze({ order: 17, id: "ford_endeavour", name: "Ford Endeavour", price: 5300, free: false, assetUrl: "assets/vehicles/ford_endeavour.glb" }),
+    Object.freeze({ order: 18, id: "fortuner_2021_4x4", name: "Toyota Fortuner", price: 5800, free: false, assetUrl: "assets/vehicles/fortuner_2021.glb" }),
+    Object.freeze({ order: 19, id: "fortuner_legender", name: "Toyota Fortuner Legender", price: 6300, free: false, assetUrl: "assets/vehicles/fortuner_legender.glb" }),
+    Object.freeze({ order: 20, id: "toyota_hilux", name: "Toyota Hilux", price: 6700, free: false, assetUrl: "assets/vehicles/toyota_hilux.glb" }),
+    Object.freeze({ order: 21, id: "bmw_m4", name: "BMW M4 CSL", price: 7000, free: false, assetUrl: "assets/vehicles/bmw_m4.glb" }),
   ]);
 
-  // Authoritative state lives strictly in closure memory (populated only from server responses)
-  let _serverSynced = false;
+  const CATALOGUE_MAP = new Map(CATALOGUE.map((v) => [v.id, v]));
+
+  let _initialized = false;
   let _coinBalance = 0;
   let _ownedSet = new Set([FREE_VEHICLE_ID]);
-  let _catalogue = DISPLAY_CATALOGUE.slice();
   let _previewingId = null;
   let _busyPurchaseId = null;
-  let _activeDownload = new Map(); // assetUrl -> Promise
-  let _cachedStatus = new Map(); // vehicleId -> boolean
+  let _readyPromise = null;
+  let _activeDownload = new Map();
+  let _cachedStatus = new Map();
   let _ui = null;
   let _callbacks = { onPreviewVehicle: null, onSelectOwnedVehicle: null };
 
-  function getDeviceHeader() {
-    try {
-      if (ApexSim.DeviceIdentity && ApexSim.DeviceIdentity.getId) {
-        return { "X-Bharat-Device-Id": ApexSim.DeviceIdentity.getId() };
-      }
-    } catch (_) {}
-    return {};
-  }
-
-  function genIdempotencyKey() {
-    if (global.crypto && typeof global.crypto.randomUUID === "function") {
-      return "tx_" + global.crypto.randomUUID();
-    }
-    return "tx_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 14);
-  }
-
   function fmtCoins(n) {
-    return Number(n || 0).toLocaleString("en-IN");
+    return Math.max(0, Math.floor(Number(n) || 0)).toLocaleString("en-IN");
   }
 
-  function isLocalDev() {
-    return typeof location !== "undefined" && (location.hostname === "127.0.0.1" || location.hostname === "localhost");
+  function sanitizeRecord(rec) {
+    const bal = rec && Number.isFinite(Number(rec.coinBalance)) ? Math.max(0, Math.floor(Number(rec.coinBalance))) : 0;
+    const owned = new Set([FREE_VEHICLE_ID]);
+    if (rec && Array.isArray(rec.ownedVehicles)) {
+      for (const vid of rec.ownedVehicles) {
+        if (typeof vid === "string" && CATALOGUE_MAP.has(vid)) owned.add(vid);
+      }
+    }
+    return {
+      initialized: true,
+      coinBalance: bal,
+      ownedVehicles: Array.from(owned),
+      updatedAt: Date.now(),
+    };
   }
 
-  // Strictly checks server-confirmed closure state — never reads localStorage/IndexedDB.
+  function openDb() {
+    return new Promise((resolve) => {
+      if (!global.indexedDB || typeof global.indexedDB.open !== "function") {
+        resolve(null);
+        return;
+      }
+      try {
+        const req = global.indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) {
+            db.createObjectStore(IDB_STORE);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+        req.onblocked = () => resolve(null);
+      } catch (_) {
+        resolve(null);
+      }
+    });
+  }
+
+  function applyState(rec) {
+    const clean = sanitizeRecord(rec);
+    _initialized = true;
+    _coinBalance = clean.coinBalance;
+    _ownedSet = new Set(clean.ownedVehicles);
+    return clean;
+  }
+
+  function syncState() {
+    if (_readyPromise) return _readyPromise;
+    _readyPromise = openDb().then((db) => {
+      if (!db) {
+        applyState({ coinBalance: 0, ownedVehicles: [FREE_VEHICLE_ID] });
+        renderShop();
+        return { ok: true, coinBalance: _coinBalance, ownedVehicles: Array.from(_ownedSet) };
+      }
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction(IDB_STORE, "readwrite");
+          const store = tx.objectStore(IDB_STORE);
+          const getReq = store.get(IDB_KEY);
+          getReq.onsuccess = () => {
+            const existing = getReq.result;
+            let state;
+            if (existing && existing.initialized === true) {
+              state = applyState(existing);
+            } else {
+              // New player initialization: strictly 0 coins, Scorpio-N free only
+              state = applyState({ initialized: true, coinBalance: 0, ownedVehicles: [FREE_VEHICLE_ID] });
+              store.put(state, IDB_KEY);
+            }
+            tx.oncomplete = () => {
+              db.close();
+              renderShop();
+              resolve({ ok: true, coinBalance: state.coinBalance, ownedVehicles: state.ownedVehicles });
+            };
+            tx.onerror = () => {
+              db.close();
+              renderShop();
+              resolve({ ok: false, coinBalance: _coinBalance, ownedVehicles: Array.from(_ownedSet) });
+            };
+          };
+          getReq.onerror = () => {
+            db.close();
+            applyState({ coinBalance: 0, ownedVehicles: [FREE_VEHICLE_ID] });
+            renderShop();
+            resolve({ ok: false, coinBalance: _coinBalance, ownedVehicles: Array.from(_ownedSet) });
+          };
+        } catch (_) {
+          try { db.close(); } catch (__) {}
+          applyState({ coinBalance: 0, ownedVehicles: [FREE_VEHICLE_ID] });
+          renderShop();
+          resolve({ ok: false, coinBalance: _coinBalance, ownedVehicles: Array.from(_ownedSet) });
+        }
+      });
+    });
+    return _readyPromise;
+  }
+
   function isOwnedForDriving(vehicleId) {
     if (!vehicleId) return false;
     if (vehicleId === FREE_VEHICLE_ID) return true;
-    return _serverSynced && _ownedSet.has(vehicleId);
+    return _ownedSet.has(vehicleId);
   }
 
-  async function verifyDrivingPermissionOnServer(vehicleId) {
-    if (vehicleId === FREE_VEHICLE_ID) return true;
-    if (isLocalDev()) return _ownedSet.has(vehicleId);
-    try {
-      const res = await fetch("/api/shop/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...getDeviceHeader() },
-        body: JSON.stringify({ vehicleId }),
-      });
-      if (!res.ok) return false;
-      const data = await res.json();
-      if (data && data.ok && data.allowed === true) {
-        _ownedSet.add(vehicleId);
-        _serverSynced = true;
-        return true;
-      }
-      _ownedSet.delete(vehicleId);
-      return false;
-    } catch (_) {
-      return false;
+  // Atomic IndexedDB read-check-deduct-grant transaction
+  async function purchaseVehicle(vehicleId) {
+    if (_busyPurchaseId) return { ok: false, error: "Purchase in progress" };
+    await syncState();
+    const item = CATALOGUE_MAP.get(vehicleId);
+    if (!item) {
+      setStatus("Unknown vehicle.");
+      return { ok: false, error: "Unknown vehicle" };
     }
-  }
+    if (isOwnedForDriving(vehicleId)) {
+      setStatus(`${item.name} is already owned.`);
+      return { ok: true, alreadyOwned: true };
+    }
+    if (_coinBalance < item.price) {
+      setStatus(`Insufficient balance: need ${fmtCoins(item.price)} coins (have ${fmtCoins(_coinBalance)}).`);
+      return { ok: false, error: "Insufficient balance" };
+    }
+    const okConfirm = global.confirm(`Buy ${item.name} for ${fmtCoins(item.price)} coins?`);
+    if (!okConfirm) return { ok: false, cancelled: true };
 
-  async function syncState() {
-    if (isLocalDev()) {
-      _serverSynced = true;
-      renderShop();
-      return { ok: true, coinBalance: _coinBalance, unlockedVehicles: Array.from(_ownedSet) };
-    }
-    try {
-      const res = await fetch("/api/shop/state", { cache: "no-store", headers: getDeviceHeader() });
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      const data = await res.json();
-      if (data && data.ok) {
-        _serverSynced = true;
-        _coinBalance = Math.max(0, Math.floor(Number(data.coinBalance) || 0));
-        _ownedSet = new Set(Array.isArray(data.unlockedVehicles) ? data.unlockedVehicles : [FREE_VEHICLE_ID]);
-        _ownedSet.add(FREE_VEHICLE_ID);
-        if (Array.isArray(data.catalogue) && data.catalogue.length === DISPLAY_CATALOGUE.length) {
-          const urlMap = new Map(DISPLAY_CATALOGUE.map((c) => [c.id, c.assetUrl]));
-          _catalogue = data.catalogue.map((c) => ({ ...c, assetUrl: urlMap.get(c.id) || "" }));
-        }
-        if (ApexSim.PlayerProfile && ApexSim.PlayerProfile.setServerUnlocks) {
-          ApexSim.PlayerProfile.setServerUnlocks(Array.from(_ownedSet));
-        }
-        renderShop();
-        return data;
-      }
-    } catch (_) {
-      setStatus("Could not reach shop server. Showing cached status.");
-    }
+    _busyPurchaseId = vehicleId;
     renderShop();
-    return null;
+    try {
+      const db = await openDb();
+      if (!db) {
+        setStatus("Device storage unavailable. Purchase cancelled safely.");
+        return { ok: false, error: "IndexedDB unavailable" };
+      }
+      const result = await new Promise((resolve) => {
+        try {
+          const tx = db.transaction(IDB_STORE, "readwrite");
+          const store = tx.objectStore(IDB_STORE);
+          const getReq = store.get(IDB_KEY);
+          let outcome = { ok: false, error: "Transaction failed" };
+          getReq.onsuccess = () => {
+            const current = sanitizeRecord(getReq.result || { coinBalance: 0, ownedVehicles: [FREE_VEHICLE_ID] });
+            if (current.ownedVehicles.includes(vehicleId)) {
+              outcome = { ok: true, alreadyOwned: true, state: current };
+              return;
+            }
+            if (current.coinBalance < item.price) {
+              outcome = { ok: false, error: "Insufficient balance", state: current };
+              return;
+            }
+            const nextState = {
+              initialized: true,
+              coinBalance: current.coinBalance - item.price,
+              ownedVehicles: [...current.ownedVehicles, vehicleId],
+              updatedAt: Date.now(),
+            };
+            store.put(nextState, IDB_KEY);
+            outcome = { ok: true, state: nextState };
+          };
+          tx.oncomplete = () => { db.close(); resolve(outcome); };
+          tx.onerror = () => { db.close(); resolve({ ok: false, error: "Storage write failed" }); };
+          tx.onabort = () => { db.close(); resolve({ ok: false, error: "Transaction aborted" }); };
+        } catch (_) {
+          try { db.close(); } catch (__) {}
+          resolve({ ok: false, error: "Transaction error" });
+        }
+      });
+
+      if (result.state) applyState(result.state);
+      if (result.ok) {
+        setStatus(result.alreadyOwned ? `${item.name} is already owned.` : `Purchased ${item.name}!`);
+      } else {
+        setStatus(result.error || "Purchase failed. No coins deducted.");
+      }
+      return result;
+    } finally {
+      _busyPurchaseId = null;
+      renderShop();
+    }
   }
 
   async function checkAssetCached(vehicle) {
@@ -185,14 +285,12 @@
   async function downloadVehicleWithProgress(vehicle) {
     const url = vehicle.assetUrl;
     if (!url) return true;
-    const isCached = await checkAssetCached(vehicle);
-    if (isCached) {
+    if (await checkAssetCached(vehicle)) {
       showDownloadOverlay(vehicle.name, "ready", 0, 0);
       return true;
     }
-    if (_activeDownload.has(url)) {
-      return _activeDownload.get(url);
-    }
+    if (_activeDownload.has(url)) return _activeDownload.get(url);
+
     const p = (async () => {
       try {
         const useGz = typeof DecompressionStream !== "undefined";
@@ -204,9 +302,7 @@
           resp = await fetch(url);
           actualGz = false;
         }
-        if (!resp || !resp.ok) {
-          throw new Error(`HTTP ${resp ? resp.status : "network"}`);
-        }
+        if (!resp || !resp.ok) throw new Error(`HTTP ${resp ? resp.status : "network"}`);
         const total = Number(resp.headers.get("content-length") || 0);
         let loaded = 0;
         let bytes;
@@ -224,23 +320,16 @@
           }
           bytes = new Uint8Array(loaded);
           let off = 0;
-          for (const c of chunks) {
-            bytes.set(c, off);
-            off += c.byteLength;
-          }
+          for (const c of chunks) { bytes.set(c, off); off += c.byteLength; }
         } else {
           const ab = await resp.arrayBuffer();
           bytes = new Uint8Array(ab);
           loaded = bytes.byteLength;
         }
         showDownloadOverlay(vehicle.name, "loading", loaded, total || loaded);
-        let finalBuf;
-        if (actualGz) {
-          const ds = new DecompressionStream("gzip");
-          finalBuf = await new Response(new Blob([bytes]).stream().pipeThrough(ds)).arrayBuffer();
-        } else {
-          finalBuf = bytes.buffer;
-        }
+        const finalBuf = actualGz
+          ? await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()
+          : bytes.buffer;
         if (typeof caches !== "undefined") {
           try {
             const cache = await caches.open(GLB_CACHE_NAME);
@@ -263,8 +352,9 @@
   }
 
   async function previewVehicle(vehicleId) {
-    const item = _catalogue.find((v) => v.id === vehicleId);
+    const item = CATALOGUE_MAP.get(vehicleId);
     if (!item) return;
+    ensureUi();
     _ui.dlRetry.onclick = () => previewVehicle(vehicleId);
     const ok = await downloadVehicleWithProgress(item);
     if (!ok) return;
@@ -274,58 +364,6 @@
     }
     setStatus(`Previewing ${item.name} (FREE — does not grant ownership).`);
     closeShop();
-  }
-
-  async function purchaseVehicle(vehicleId) {
-    if (_busyPurchaseId) return;
-    const item = _catalogue.find((v) => v.id === vehicleId);
-    if (!item) return;
-    if (isOwnedForDriving(vehicleId)) {
-      setStatus(`${item.name} is already owned.`);
-      return;
-    }
-    if (_coinBalance < item.price) {
-      setStatus(`Insufficient balance: need ${fmtCoins(item.price)} coins (have ${fmtCoins(_coinBalance)}).`);
-      return;
-    }
-    const okConfirm = global.confirm(`Buy ${item.name} for ${fmtCoins(item.price)} coins?`);
-    if (!okConfirm) return;
-    if (isLocalDev()) {
-      setStatus("Server database required for authoritative purchases (local preview mode).");
-      return;
-    }
-    _busyPurchaseId = vehicleId;
-    renderShop();
-    const idempotencyKey = genIdempotencyKey();
-    try {
-      const res = await fetch("/api/shop/purchase", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...getDeviceHeader() },
-        body: JSON.stringify({ vehicleId, idempotencyKey }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (data && typeof data.coinBalance === "number") {
-        _coinBalance = Math.max(0, Math.floor(data.coinBalance));
-      }
-      if (data && Array.isArray(data.unlockedVehicles)) {
-        _ownedSet = new Set(data.unlockedVehicles);
-        _ownedSet.add(FREE_VEHICLE_ID);
-        _serverSynced = true;
-        if (ApexSim.PlayerProfile && ApexSim.PlayerProfile.setServerUnlocks) {
-          ApexSim.PlayerProfile.setServerUnlocks(Array.from(_ownedSet));
-        }
-      }
-      if (res.ok && data && data.ok) {
-        setStatus(`Purchased ${item.name}!`);
-      } else {
-        setStatus((data && data.error) || "Purchase rejected by server.");
-      }
-    } catch (_) {
-      setStatus("Network error during purchase. No coins deducted without server confirmation.");
-    } finally {
-      _busyPurchaseId = null;
-      renderShop();
-    }
   }
 
   function setStatus(msg) {
@@ -422,7 +460,7 @@
     if (!_ui) return;
     _ui.bal.textContent = `${fmtCoins(_coinBalance)} COINS`;
     _ui.grid.innerHTML = "";
-    for (const v of _catalogue) {
+    for (const v of CATALOGUE) {
       const owned = isOwnedForDriving(v.id);
       const cached = _cachedStatus.get(v.id) === true;
       const canAfford = _coinBalance >= v.price;
@@ -435,12 +473,12 @@
         </div>
         <div class="bs-name">${v.name}</div>
         <div class="bs-price">${v.free ? "FREE" : `${fmtCoins(v.price)} COINS`}</div>
-        <div class="bs-cache">${cached ? "CACHED / READY" : "Free preview available"}</div>
+        <div class="bs-cache">${cached ? "READY / CACHED" : "Free preview available"}</div>
         <div class="bs-actions">
           <button type="button" class="bs-btn preview" data-act="preview">PREVIEW</button>
           ${owned
             ? `<button type="button" class="bs-btn drive" data-act="drive">DRIVE</button>`
-            : `<button type="button" class="bs-btn buy" data-act="buy" ${_busyPurchaseId === v.id ? "disabled" : ""}>${_busyPurchaseId === v.id ? "BUYING..." : canAfford ? `BUY` : `${fmtCoins(v.price)}`}</button>`}
+            : `<button type="button" class="bs-btn buy" data-act="buy" ${_busyPurchaseId === v.id ? "disabled" : ""}>${_busyPurchaseId === v.id ? "BUYING..." : canAfford ? `BUY • ${fmtCoins(v.price)}` : `${fmtCoins(v.price)} COINS`}</button>`}
         </div>
       `;
       card.querySelector('[data-act="preview"]').addEventListener("click", () => previewVehicle(v.id));
@@ -454,9 +492,7 @@
         });
       }
       const buyBtn = card.querySelector('[data-act="buy"]');
-      if (buyBtn) {
-        buyBtn.addEventListener("click", () => purchaseVehicle(v.id));
-      }
+      if (buyBtn) buyBtn.addEventListener("click", () => purchaseVehicle(v.id));
       _ui.grid.appendChild(card);
     }
   }
@@ -466,7 +502,7 @@
     _ui.overlay.classList.remove("hidden");
     renderShop();
     syncState();
-    for (const v of _catalogue) {
+    for (const v of CATALOGUE) {
       checkAssetCached(v).then(() => {
         if (_ui && !_ui.overlay.classList.contains("hidden")) renderShop();
       });
@@ -484,24 +520,23 @@
   }
 
   function configureCallbacks(cbs) {
-    if (cbs && typeof cbs === "object") {
-      _callbacks = { ..._callbacks, ...cbs };
-    }
+    if (cbs && typeof cbs === "object") _callbacks = { ..._callbacks, ...cbs };
   }
 
   ApexSim.VehicleShop = {
     FREE_VEHICLE_ID,
+    IDB_NAME,
     configureCallbacks,
     syncState,
     openShop,
     closeShop,
     toggleShop,
     isOwnedForDriving,
-    verifyDrivingPermissionOnServer,
     previewVehicle,
     purchaseVehicle,
     getCoinBalance: () => _coinBalance,
-    getCatalogue: () => _catalogue.slice(),
+    isInitialized: () => _initialized,
+    getCatalogue: () => CATALOGUE.slice(),
     isPreviewing: () => !!_previewingId,
     clearPreviewFlag: () => { _previewingId = null; },
   };
