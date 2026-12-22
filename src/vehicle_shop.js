@@ -11,6 +11,10 @@
   const IDB_STORE = "wallet";
   const IDB_KEY = "state";
   const COINS_PER_KM = 20;
+  const HIGH_SPEED_THRESHOLD_KMH = 150;
+  const HIGH_SPEED_INTERVAL_SEC = 10;
+  const HIGH_SPEED_REWARD = 5;
+  const CLOSE_OVERTAKE_REWARD = 10;
 
   const CATALOGUE = Object.freeze([
     Object.freeze({ order: 1, id: "scorpio_n_z8l_4wd", name: "Mahindra Scorpio-N", price: 0, free: true, assetUrl: "assets/vehicles/scorpio_n.glb" }),
@@ -50,7 +54,8 @@
   let _readyPromise = null;
   let _activeDownload = new Map();
   let _dlUi = null;
-  let _toastTimer = 0;
+  let _toastStack = 0;
+  let _highSpeedSec = 0;
   let _callbacks = { onPreviewVehicle: null, onSelectOwnedVehicle: null };
 
   function fmtCoins(n) {
@@ -129,12 +134,61 @@
   }
 
   function showCoinToast(text) {
-    const el = global.document && global.document.getElementById("coin-toast");
-    if (!el) return;
-    el.textContent = text;
-    el.style.opacity = "1";
-    clearTimeout(_toastTimer);
-    _toastTimer = setTimeout(() => { el.style.opacity = "0"; }, 1800);
+    const doc = global.document;
+    if (!doc || !doc.body) return;
+    const badge = doc.getElementById("hud-coin-badge");
+    const rect = badge && badge.getBoundingClientRect ? badge.getBoundingClientRect() : null;
+    const hasRect = rect && rect.width > 0 && rect.height > 0;
+    const slot = _toastStack++;
+    const topPx = hasRect ? Math.max(8, rect.top + slot * 22) : (56 + slot * 22);
+    const leftPx = hasRect ? Math.min(global.innerWidth - 115, rect.right + 8) : 112;
+    const pill = doc.createElement("div");
+    pill.textContent = text;
+    pill.style.cssText = `position:fixed;top:${Math.round(topPx)}px;left:${Math.round(leftPx)}px;z-index:12500;padding:3px 8px;border-radius:8px;background:rgba(22,163,74,.94);color:#fff;font:700 11px/1.15 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;white-space:nowrap;pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,.35);opacity:1;transform:translateY(0);transition:transform 1.35s ease-out,opacity 1.35s ease-out;`;
+    doc.body.appendChild(pill);
+    const raf = global.requestAnimationFrame || ((fn) => setTimeout(fn, 16));
+    raf(() => {
+      raf(() => {
+        pill.style.transform = "translateY(-22px)";
+        pill.style.opacity = "0";
+      });
+    });
+    setTimeout(() => {
+      _toastStack = Math.max(0, _toastStack - 1);
+      if (pill.parentNode) pill.parentNode.removeChild(pill);
+    }, 1450);
+  }
+
+  function awardCoins(amount, label) {
+    const pts = Math.floor(Number(amount) || 0);
+    if (pts <= 0 || pts > 500) return false;
+    _coinBalance += pts;
+    updateCoinBadges();
+    const suffix = label ? ` ${label}` : "";
+    showCoinToast(`+${fmtCoins(pts)} COINS${suffix}`);
+    persistState({
+      initialized: true,
+      coinBalance: _coinBalance,
+      distanceAccumKm: _distanceAccumKm,
+      ownedVehicles: Array.from(_ownedSet),
+      updatedAt: Date.now(),
+    });
+    return true;
+  }
+
+  function recordHighSpeed(speedKmh, dtSec) {
+    const spd = Math.abs(Number(speedKmh) || 0);
+    const dt = Number(dtSec) || 0;
+    if (!Number.isFinite(spd) || !Number.isFinite(dt) || dt <= 0 || dt > 1.0) return;
+    if (spd > HIGH_SPEED_THRESHOLD_KMH && spd < 450) {
+      _highSpeedSec += dt;
+      if (_highSpeedSec + 1e-9 >= HIGH_SPEED_INTERVAL_SEC) {
+        _highSpeedSec = Math.max(0, _highSpeedSec - HIGH_SPEED_INTERVAL_SEC);
+        awardCoins(HIGH_SPEED_REWARD, "");
+      }
+    } else {
+      _highSpeedSec = 0;
+    }
   }
 
   function updateGarageActionButton(vehicleId) {
@@ -207,18 +261,8 @@
     if (_distanceAccumKm + 1e-9 >= 1.0) {
       const wholeKm = Math.floor(_distanceAccumKm + 1e-9);
       _distanceAccumKm = Math.max(0, _distanceAccumKm - wholeKm);
-      const reward = wholeKm * COINS_PER_KM;
-      _coinBalance += reward;
       _lastPersistedDistKm = _distanceAccumKm;
-      updateCoinBadges();
-      showCoinToast(`+${fmtCoins(reward)} COINS`);
-      persistState({
-        initialized: true,
-        coinBalance: _coinBalance,
-        distanceAccumKm: _distanceAccumKm,
-        ownedVehicles: Array.from(_ownedSet),
-        updatedAt: Date.now(),
-      });
+      awardCoins(wholeKm * COINS_PER_KM, "");
     } else if (_distanceAccumKm - _lastPersistedDistKm >= 0.1) {
       _lastPersistedDistKm = _distanceAccumKm;
       persistState({
@@ -513,6 +557,8 @@
   ApexSim.VehicleShop = {
     FREE_VEHICLE_ID,
     COINS_PER_KM,
+    CLOSE_OVERTAKE_REWARD,
+    HIGH_SPEED_REWARD,
     IDB_NAME,
     configureCallbacks,
     syncState,
@@ -520,7 +566,9 @@
     closeShop: () => {},
     toggleShop: () => {},
     updateGarageActionButton,
+    awardCoins,
     recordDrivingDistance,
+    recordHighSpeed,
     isOwnedForDriving,
     previewVehicle,
     purchaseVehicle,

@@ -2072,8 +2072,12 @@
       if (!inShowroom && !inMenuOverlay) {
         readRawInputs();
         ApexSim.Physics.stepFrame(sim, dt);
-        if (ApexSim.VehicleShop && !sim.paused && Math.abs(sim.speedKmh || 0) > 1.5) {
-          ApexSim.VehicleShop.recordDrivingDistance((Math.abs(sim.speedKmh) / 3600) * dt);
+        if (ApexSim.VehicleShop && !sim.paused) {
+          const curSpdKmh = Math.abs(sim.speedKmh || 0);
+          if (curSpdKmh > 1.5) {
+            ApexSim.VehicleShop.recordDrivingDistance((curSpdKmh / 3600) * dt);
+          }
+          ApexSim.VehicleShop.recordHighSpeed(curSpdKmh, dt);
         }
         if (traffic && !sim.paused) {
           traffic.resolvePlayerCollisions(sim);

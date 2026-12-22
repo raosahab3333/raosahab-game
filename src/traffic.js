@@ -947,6 +947,7 @@
         const aiFwdX = Math.cos(v.yaw);
         const aiFwdY = Math.sin(v.yaw);
         const minSum = rCar + rAi;
+        let hitThisVehicle = false;
 
         for (let a = 0; a < sampleOffsets.length; a++) {
           const px = sim.pos.x + fwd.x * sampleOffsets[a];
@@ -960,6 +961,7 @@
           const dy = py - cy;
           const dist = Math.hypot(dx, dy);
           if (dist < minSum) {
+            hitThisVehicle = true;
             const nx = dist > 1e-4 ? dx / dist : (dx0 >= 0 ? 1 : -1);
             const ny = dist > 1e-4 ? dy / dist : (dy0 >= 0 ? 1 : -1);
             const pen = Math.min(0.65, minSum - dist);
@@ -984,6 +986,24 @@
               }
             }
             break;
+          }
+        }
+
+        // Safe close-overtake coin reward (+10 coins, 15s per-vehicle cooldown)
+        if (hitThisVehicle) {
+          v._otBehind = false;
+        } else if (Math.abs(sim.speedKmh || 0) >= 30 && ApexSim.VehicleShop && ApexSim.VehicleShop.awardCoins) {
+          const along = dx0 * aiFwdX + dy0 * aiFwdY;
+          const lat = Math.abs(dx0 * (-aiFwdY) + dy0 * aiFwdX);
+          if (along <= -hlAi * 0.6 && lat <= rCar + rAi + 2.6) {
+            v._otBehind = true;
+          } else if (v._otBehind && along >= hlAi + 0.6 && along <= hlAi + 6.5) {
+            v._otBehind = false;
+            const nowMs = performance.now ? performance.now() : Date.now();
+            if (lat >= rCar + rAi * 0.55 && lat <= rCar + rAi + 2.5 && nowMs - (v._otLastMs || 0) >= 15000) {
+              v._otLastMs = nowMs;
+              ApexSim.VehicleShop.awardCoins(ApexSim.VehicleShop.CLOSE_OVERTAKE_REWARD || 10, "");
+            }
           }
         }
       }
