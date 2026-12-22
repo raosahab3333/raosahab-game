@@ -178,7 +178,6 @@
       }
       _cachedId = chosen.id;
       _cachedCreatedAt = chosen.createdAt;
-      syncUi();
       return _cachedId;
     }).catch(() => {
       if (!_cachedId) {
@@ -186,7 +185,6 @@
         _cachedCreatedAt = Date.now();
         writeLocalStorage(_cachedId, _cachedCreatedAt);
       }
-      syncUi();
       return _cachedId;
     });
     return _readyPromise;
@@ -244,40 +242,7 @@
     return fallbackCopyText(id);
   }
 
-  function syncUi() {
-    const codeEl = document.getElementById("bharat-device-id-code");
-    if (codeEl && _cachedId) {
-      codeEl.textContent = formatDisplayCode(_cachedId);
-      codeEl.title = _cachedId;
-    }
-  }
-
-  function bindUi() {
-    syncUi();
-    const btn = document.getElementById("btn-copy-device-id");
-    if (!btn || btn.dataset.bound === "1") return;
-    btn.dataset.bound = "1";
-    btn.addEventListener("click", async () => {
-      const ok = await copyId();
-      const orig = btn.dataset.origLabel || btn.textContent || "COPY ID";
-      btn.dataset.origLabel = orig;
-      btn.textContent = ok ? "COPIED" : "COPY FAILED";
-      btn.classList.toggle("is-copied", ok);
-      setTimeout(() => {
-        btn.textContent = orig;
-        btn.classList.remove("is-copied");
-      }, 2000);
-    });
-  }
-
   ensureReady();
-  if (global.document) {
-    if (global.document.readyState === "loading") {
-      global.document.addEventListener("DOMContentLoaded", bindUi, { once: true });
-    } else {
-      bindUi();
-    }
-  }
 
   ApexSim.DeviceIdentity = {
     STORAGE_KEY: LS_KEY,
