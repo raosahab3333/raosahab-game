@@ -32,8 +32,10 @@
     Object.freeze({ order: 17, id: "ford_endeavour", name: "Ford Endeavour", price: 5300, free: false, assetUrl: "assets/vehicles/ford_endeavour.glb" }),
     Object.freeze({ order: 18, id: "fortuner_2021_4x4", name: "Toyota Fortuner", price: 5800, free: false, assetUrl: "assets/vehicles/fortuner_2021.glb" }),
     Object.freeze({ order: 19, id: "fortuner_legender", name: "Toyota Fortuner Legender", price: 6300, free: false, assetUrl: "assets/vehicles/fortuner_legender.glb" }),
-    Object.freeze({ order: 20, id: "toyota_hilux", name: "Toyota Hilux", price: 6700, free: false, assetUrl: "assets/vehicles/toyota_hilux.glb" }),
-    Object.freeze({ order: 21, id: "bmw_m4", name: "BMW M4 CSL", price: 7000, free: false, assetUrl: "assets/vehicles/bmw_m4.glb" }),
+    Object.freeze({ order: 20, id: "defender_110_d300", name: "Land Rover Defender 110 Diesel", price: 6400, free: false, assetUrl: "assets/vehicles/defender_110.glb" }),
+    Object.freeze({ order: 21, id: "defender_110_octa", name: "Land Rover Defender OCTA", price: 6600, free: false, assetUrl: "assets/vehicles/defender_110.glb" }),
+    Object.freeze({ order: 22, id: "toyota_hilux", name: "Toyota Hilux", price: 6700, free: false, assetUrl: "assets/vehicles/toyota_hilux.glb" }),
+    Object.freeze({ order: 23, id: "bmw_m4", name: "BMW M4 CSL", price: 7000, free: false, assetUrl: "assets/vehicles/bmw_m4.glb" }),
   ]);
 
   const CATALOGUE_MAP = new Map(CATALOGUE.map((v) => [v.id, v]));
@@ -198,22 +200,88 @@
   }
 
   // Award 20 coins per full 1.0 km driven (never rewards stationary idling)
+  let _lastPersistedDistKm = 0;
   function recordDrivingDistance(deltaKm) {
     if (!Number.isFinite(deltaKm) || deltaKm <= 0 || deltaKm > 0.25) return;
     _distanceAccumKm += deltaKm;
-    if (_distanceAccumKm + 1e-9 < 1.0) return;
-    const wholeKm = Math.floor(_distanceAccumKm + 1e-9);
-    _distanceAccumKm = Math.max(0, _distanceAccumKm - wholeKm);
-    const reward = wholeKm * COINS_PER_KM;
-    _coinBalance += reward;
-    updateCoinBadges();
-    showCoinToast(`+${fmtCoins(reward)} COINS`);
-    persistState({
-      initialized: true,
-      coinBalance: _coinBalance,
-      distanceAccumKm: _distanceAccumKm,
-      ownedVehicles: Array.from(_ownedSet),
-      updatedAt: Date.now(),
+    if (_distanceAccumKm + 1e-9 >= 1.0) {
+      const wholeKm = Math.floor(_distanceAccumKm + 1e-9);
+      _distanceAccumKm = Math.max(0, _distanceAccumKm - wholeKm);
+      const reward = wholeKm * COINS_PER_KM;
+      _coinBalance += reward;
+      _lastPersistedDistKm = _distanceAccumKm;
+      updateCoinBadges();
+      showCoinToast(`+${fmtCoins(reward)} COINS`);
+      persistState({
+        initialized: true,
+        coinBalance: _coinBalance,
+        distanceAccumKm: _distanceAccumKm,
+        ownedVehicles: Array.from(_ownedSet),
+        updatedAt: Date.now(),
+      });
+    } else if (_distanceAccumKm - _lastPersistedDistKm >= 0.1) {
+      _lastPersistedDistKm = _distanceAccumKm;
+      persistState({
+        initialized: true,
+        coinBalance: _coinBalance,
+        distanceAccumKm: _distanceAccumKm,
+        ownedVehicles: Array.from(_ownedSet),
+        updatedAt: Date.now(),
+      });
+    }
+  }
+
+  let _modalEl = null;
+  function showCustomModal(opts) {
+    return new Promise((resolve) => {
+      if (!_modalEl) {
+        const ov = document.createElement("div");
+        ov.id = "bharat-coins-modal";
+        ov.style.cssText = "position:fixed;inset:0;z-index:14000;background:rgba(4,7,14,.74);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:20px;opacity:0;transition:opacity .18s ease;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;";
+        ov.innerHTML = `
+          <div style="width:100%;max-width:320px;background:linear-gradient(180deg,rgba(20,28,44,.98),rgba(11,16,28,.98));border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:22px 20px;text-align:center;color:#f8fafc;box-shadow:0 20px 50px rgba(0,0,0,.55);transform:scale(.96);transition:transform .18s ease;" id="bcm-card">
+            <div style="width:48px;height:48px;margin:0 auto 12px;border-radius:50%;background:rgba(245,158,11,.16);border:1px solid rgba(245,158,11,.4);display:flex;align-items:center;justify-content:center;font-size:24px;">&#x1FA99;</div>
+            <div id="bcm-title" style="font-size:18px;font-weight:700;margin-bottom:6px;letter-spacing:.01em;"></div>
+            <div id="bcm-veh" style="font-size:14px;font-weight:600;color:#cbd5e1;margin-bottom:12px;"></div>
+            <div id="bcm-body" style="font-size:13px;line-height:1.65;color:#94a3b8;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:10px 12px;margin-bottom:16px;"></div>
+            <div style="display:flex;gap:10px;justify-content:center;">
+              <button type="button" id="bcm-cancel" style="display:none;flex:1;padding:11px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#e2e8f0;font:700 13px/1 sans-serif;cursor:pointer;touch-action:manipulation;">CANCEL</button>
+              <button type="button" id="bcm-ok" style="flex:1;padding:11px 14px;border-radius:10px;border:none;background:linear-gradient(135deg,#f59e0b,#ea580c);color:#fff;font:700 13px/1 sans-serif;cursor:pointer;touch-action:manipulation;">OK</button>
+            </div>
+          </div>
+        `;
+        document.body.appendChild(ov);
+        _modalEl = {
+          ov,
+          card: ov.querySelector("#bcm-card"),
+          title: ov.querySelector("#bcm-title"),
+          veh: ov.querySelector("#bcm-veh"),
+          body: ov.querySelector("#bcm-body"),
+          cancel: ov.querySelector("#bcm-cancel"),
+          ok: ov.querySelector("#bcm-ok"),
+        };
+      }
+      const m = _modalEl;
+      m.title.textContent = opts.title || "";
+      m.veh.textContent = opts.vehicleName || "";
+      m.body.innerHTML = opts.bodyHtml || "";
+      m.ok.textContent = opts.okLabel || "OK";
+      m.cancel.style.display = opts.showCancel ? "inline-block" : "none";
+      m.cancel.textContent = opts.cancelLabel || "CANCEL";
+      const close = (val) => {
+        m.ov.style.opacity = "0";
+        m.card.style.transform = "scale(.96)";
+        setTimeout(() => { m.ov.style.display = "none"; }, 180);
+        resolve(val);
+      };
+      m.ok.onclick = () => close(true);
+      m.cancel.onclick = () => close(false);
+      m.ov.onclick = (e) => { if (e.target === m.ov) close(false); };
+      m.ov.style.display = "flex";
+      requestAnimationFrame(() => {
+        m.ov.style.opacity = "1";
+        m.card.style.transform = "scale(1)";
+      });
     });
   }
 
@@ -227,19 +295,37 @@
       return { ok: true, alreadyOwned: true };
     }
     if (_coinBalance < item.price) {
-      global.alert(`Insufficient coins!\n${item.name} requires ${fmtCoins(item.price)} coins.\nYou have ${fmtCoins(_coinBalance)} coins.`);
+      await showCustomModal({
+        title: "Not Enough Coins!",
+        vehicleName: item.name,
+        bodyHtml: `Required: <strong style="color:#fbbf24;">${fmtCoins(item.price)} coins</strong><br>Your balance: <strong style="color:#f8fafc;">${fmtCoins(_coinBalance)} coins</strong>`,
+        okLabel: "OK",
+        showCancel: false,
+      });
       return { ok: false, error: "Insufficient balance" };
     }
-    if (!global.confirm(`Buy ${item.name} for ${fmtCoins(item.price)} coins?`)) {
-      return { ok: false, cancelled: true };
-    }
+    const okConfirm = await showCustomModal({
+      title: "Confirm Purchase",
+      vehicleName: item.name,
+      bodyHtml: `Price: <strong style="color:#fbbf24;">${fmtCoins(item.price)} coins</strong><br>Your balance: <strong style="color:#f8fafc;">${fmtCoins(_coinBalance)} coins</strong>`,
+      okLabel: `BUY \u2022 ${fmtCoins(item.price)}`,
+      cancelLabel: "CANCEL",
+      showCancel: true,
+    });
+    if (!okConfirm) return { ok: false, cancelled: true };
 
     _busyPurchaseId = vehicleId;
     updateGarageActionButton(vehicleId);
     try {
       const db = await openDb();
       if (!db) {
-        global.alert("Device storage unavailable. Purchase cancelled.");
+        await showCustomModal({
+          title: "Storage Unavailable",
+          vehicleName: item.name,
+          bodyHtml: "Device storage is unavailable. No coins were deducted.",
+          okLabel: "OK",
+          showCancel: false,
+        });
         return { ok: false, error: "IndexedDB unavailable" };
       }
       const result = await new Promise((resolve) => {

@@ -2100,14 +2100,19 @@
     }
     const setTrafficDensity = document.getElementById("set-traffic-density");
     if (setTrafficDensity) {
-      const isCoarse = typeof global.matchMedia === "function" && global.matchMedia("(pointer: coarse)").matches;
-      let savedDens = isCoarse ? "low" : "normal";
-      try { savedDens = global.localStorage.getItem("bharatdrive_traffic_density_v1") || savedDens; } catch (_) {}
+      let savedDens = "low";
+      try { savedDens = global.localStorage.getItem("bharatdrive_traffic_density_v1") || "low"; } catch (_) {}
       if (savedDens === "medium") savedDens = "normal";
+      if (!savedDens || savedDens === "off" || savedDens === "none" || savedDens === "0") {
+        savedDens = "low";
+        try { global.localStorage.setItem("bharatdrive_traffic_density_v1", "low"); } catch (_) {}
+      }
       setTrafficDensity.value = savedDens;
       if (callbacks.onTrafficDensityChange) callbacks.onTrafficDensityChange(savedDens);
       setTrafficDensity.addEventListener("change", (e) => {
-        const val = e.target.value;
+        let val = e.target.value;
+        if (!val || val === "off" || val === "none" || val === "0") val = "low";
+        setTrafficDensity.value = val;
         try { global.localStorage.setItem("bharatdrive_traffic_density_v1", val); } catch (_) {}
         if (callbacks.onTrafficDensityChange) callbacks.onTrafficDensityChange(val);
       });
@@ -2452,8 +2457,8 @@
     const mobTrafficVal = document.getElementById("mob-traffic-val");
     if (mobTraffic) {
       const onMobTraffic = (e) => {
-        const idx = Math.max(0, Math.min(4, Math.round(Number(e.target.value) || 0)));
-        const val = TRAFFIC_LEVELS[idx];
+        const idx = Math.max(1, Math.min(4, Math.round(Number(e.target.value) || 1)));
+        const val = TRAFFIC_LEVELS[idx] || "low";
         if (mobTrafficVal) mobTrafficVal.textContent = TRAFFIC_LABELS[val];
         const tdSel = document.getElementById("set-traffic-density");
         if (tdSel) tdSel.value = val;
