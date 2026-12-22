@@ -366,18 +366,35 @@
           }
           hp = Math.round(hp);
         }
-        // 2. Real theoretical top speed (km/h) from gearing, limiter RPM, tyre radius & aero
+        // 2. Real theoretical top speed (km/h) from actual gearRatios, finalDrive, limiterRpm & tyre radius
         let topKmh = 140;
-        if (Array.isArray(dt.ratios) && dt.ratios.length && dt.finalDrive && eng.limiterRpm && tr.radiusM) {
-          const topRatio = Math.min(...dt.ratios.filter((r) => r > 0));
-          const theoKmh = (eng.limiterRpm / (topRatio * dt.finalDrive)) * (2 * Math.PI * tr.radiusM) * 0.06;
-          topKmh = Math.round(Math.max(40, Math.min(340, theoKmh * 0.92)));
+        const gearArr = Array.isArray(dt.gearRatios) ? dt.gearRatios : (Array.isArray(dt.ratios) ? dt.ratios : null);
+        if (gearArr && gearArr.length && dt.finalDrive && eng.limiterRpm && tr.radiusM) {
+          const posGears = gearArr.filter((r) => r > 0);
+          if (posGears.length) {
+            const topRatio = Math.min(...posGears);
+            const theoKmh = (eng.limiterRpm / (topRatio * dt.finalDrive)) * (2 * Math.PI * tr.radiusM) * 0.06;
+            const dragCap = Math.min(340, Math.max(35, Math.round(theoKmh * 0.90)));
+            topKmh = dragCap;
+          }
         }
-        // 3. Real static stability factor from track / (2 * cgHeight)
+        // 3. Realistic 0-100 stability rating derived from actual chassis & suspension physics
         const trackMean = ((ch.trackFront || 1.5) + (ch.trackRear || 1.5)) * 0.5;
         const cgH = Math.max(0.35, ch.cgHeight || 0.65);
-        const ssf = trackMean / (2 * cgH);
-        const stabPct = Math.round(Math.max(25, Math.min(98, ((ssf - 0.7) / 1.1) * 100)));
+        const wb = Math.max(1.2, ch.wheelbase || 2.5);
+        const ssf = trackMean / (2 * cgH); // Static Stability Factor
+        const wbBonus = Math.min(10, Math.max(-8, (wb - 2.4) * 9));
+        const suspF = activeSpec.suspension && activeSpec.suspension.front ? activeSpec.suspension.front : {};
+        const rollBonus = Math.min(8, Math.max(-4, ((suspF.arbRateNPerM || 0) - 18000) / 5000));
+        let rawStab = ((ssf - 0.55) / 1.15) * 82 + wbBonus + rollBonus;
+        if (activeSpec.isMotorcycle) {
+          rawStab = Math.min(rawStab, 42);
+          rawStab = Math.max(30, rawStab);
+        } else if (activeSpec.id === "swaraj_855") {
+          rawStab = Math.min(rawStab, 46);
+          rawStab = Math.max(34, rawStab);
+        }
+        const stabPct = Math.round(Math.max(25, Math.min(97, rawStab)));
         const pBar = document.getElementById("lux-stat-power-bar");
         const pVal = document.getElementById("lux-stat-power-val");
         const sBar = document.getElementById("lux-stat-speed-bar");
@@ -421,6 +438,16 @@
           ...(ApexSim.VEHICLES.toyota_hilux ? [{ id: "toyota_hilux", label: "TOYOTA HILUX", tag: "2.8D · 204 PS" }] : []),
           ...(ApexSim.VEHICLES.tata_safari ? [{ id: "tata_safari", label: "TATA SAFARI", tag: "2.0D · 170 PS" }] : []),
         ];
+        // Sort garage vehicle cards dynamically by ascending catalogue price (stable order for ties)
+        if (ApexSim.VehicleShop && typeof ApexSim.VehicleShop.getCatalogue === "function") {
+          const catMap = new Map(ApexSim.VehicleShop.getCatalogue().map((c, idx) => [c.id, { price: Number(c.price) || 0, order: c.order !== undefined ? c.order : idx }]));
+          choices.sort((a, b) => {
+            const ca = catMap.get(a.id) || { price: 999999, order: 999 };
+            const cb = catMap.get(b.id) || { price: 999999, order: 999 };
+            if (ca.price !== cb.price) return ca.price - cb.price;
+            return ca.order - cb.order;
+          });
+        }
         for (const ch of choices) {
           const vSpec = ApexSim.VEHICLES[ch.id];
           if (!vSpec) continue;
