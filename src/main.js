@@ -1011,9 +1011,82 @@
     audio.setVolumes({ master: audioVolPrefs.master, engine: audioVolPrefs.engine, sfx: audioVolPrefs.sfx });
     if (radio) radio.setVolume(audioVolPrefs.radio * audioVolPrefs.master);
 
+    let _garageMutedAudio = false;
+    function clearAllDrivingInputs() {
+      for (const k of Object.keys(keys)) {
+        delete keys[k];
+      }
+      if (typeof touchState === "object" && touchState) {
+        touchState.throttle = false;
+        touchState.brake = false;
+        touchState.left = false;
+        touchState.right = false;
+        touchState.handbrake = false;
+        touchState.horn = false;
+        touchState.wheelHorn = false;
+        touchState.wheelSteer = 0;
+      }
+      gpPrevUp = false;
+      gpPrevDown = false;
+      if (sim && sim.controls) {
+        sim.controls.throttle = 0;
+        sim.controls.brake = 0;
+        sim.controls.steer = 0;
+        sim.controls.handbrake = 0;
+        sim.controls.clutch = 0;
+        sim.controls.horn = false;
+        sim.controls.wheelHorn = false;
+        if ("rawThrottle" in sim.controls) sim.controls.rawThrottle = 0;
+        if ("rawBrake" in sim.controls) sim.controls.rawBrake = 0;
+        if ("rawSteer" in sim.controls) sim.controls.rawSteer = 0;
+        if ("targetSteer" in sim.controls) sim.controls.targetSteer = 0;
+      }
+    }
+
+    function haltVehicleForGarage(resetToHouse) {
+      clearAllDrivingInputs();
+      if (sim) {
+        if (resetToHouse) {
+          currentZoneId = "house";
+          if (ui && ui.els && ui.els.zoneSelect) ui.els.zoneSelect.value = "house";
+          ApexSim.Physics.resetToZone(sim, "house");
+        }
+        sim.vel = M.vec3(0, 0, 0);
+        sim.omegaBody = M.vec3(0, 0, 0);
+        sim.accelBody = M.vec3(0, 0, 0);
+        sim.speedKmh = 0;
+        sim.speedMs = 0;
+        sim.bodySteerRad = 0;
+        sim.rackAngleRad = 0;
+        sim.motoLeanRad = 0;
+        if (sim.wheels) {
+          for (let i = 0; i < sim.wheels.length; i++) {
+            const w = sim.wheels[i];
+            if (!w) continue;
+            w.omega = 0;
+            w.steerAngle = 0;
+            w.renderSteerAngle = 0;
+          }
+        }
+        if (sim.lighting) {
+          sim.lighting.policeStrobe = false;
+          sim.lighting.policeSiren = false;
+        }
+      }
+      if (audio && typeof audio.setMuted === "function") {
+        audio.setMuted(true);
+        _garageMutedAudio = true;
+      }
+    }
+
     const ui = ApexSim.UI.createUI({
       onStartDriving() {
         audio.init();
+        if (_garageMutedAudio && audio && typeof audio.setMuted === "function") {
+          audio.setMuted(false);
+          _garageMutedAudio = false;
+        }
+        clearAllDrivingInputs();
         if (ApexSim.BGM) ApexSim.BGM.enterDrivingGameplay();
         document.body.classList.remove("showroom-active");
         if (renderer.setShowroomMode) renderer.setShowroomMode(false);
@@ -1021,14 +1094,14 @@
       },
       onEnterGarage() {
         if (ApexSim.BGM) ApexSim.BGM.enterMenuContext();
+        haltVehicleForGarage(false);
+        document.body.classList.add("showroom-active");
         if (renderer.setShowroomMode) renderer.setShowroomMode(false);
       },
       onReturnHome() {
         if (ApexSim.BGM) ApexSim.BGM.enterMenuContext();
         if (cinematicActive) toggleCinematic(true);
-        currentZoneId = "house";
-        if (ui.els.zoneSelect) ui.els.zoneSelect.value = "house";
-        ApexSim.Physics.resetToZone(sim, "house");
+        haltVehicleForGarage(true);
         document.body.classList.add("showroom-active");
         if (renderer.setShowroomMode) renderer.setShowroomMode(false);
       },
@@ -1955,8 +2028,8 @@
 
       const inShowroom = !!(renderer.isShowroomMode && renderer.isShowroomMode());
       const inMenuOverlay = document.body.classList.contains("showroom-active");
-      if (!inShowroom) {
-        if (!inMenuOverlay) readRawInputs();
+      if (!inShowroom && !inMenuOverlay) {
+        readRawInputs();
         ApexSim.Physics.stepFrame(sim, dt);
         if (traffic && !sim.paused) {
           traffic.resolvePlayerCollisions(sim);
