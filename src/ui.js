@@ -1360,7 +1360,14 @@
       });
     }
 
-    els.btnStartDriving.addEventListener("click", () => {
+    els.btnStartDriving.addEventListener("click", async () => {
+      const vid = activeSimRef && activeSimRef.spec ? activeSimRef.spec.id : null;
+      if (vid && ApexSim.VehicleShop && !ApexSim.VehicleShop.isOwnedForDriving(vid)) {
+        const res = await ApexSim.VehicleShop.purchaseVehicle(vid);
+        if (!res || !res.ok) return;
+        ApexSim.VehicleShop.updateGarageActionButton(vid);
+        return;
+      }
       tryRequestFullscreen();
       if (luxShowroomUi) luxShowroomUi.classList.add("hidden");
       callbacks.onStartDriving();

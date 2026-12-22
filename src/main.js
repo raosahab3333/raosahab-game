@@ -953,6 +953,9 @@
       if (!previewOnly && ApexSim.VehicleShop && ApexSim.VehicleShop.clearPreviewFlag) {
         ApexSim.VehicleShop.clearPreviewFlag();
       }
+      if (ApexSim.VehicleShop && ApexSim.VehicleShop.updateGarageActionButton) {
+        ApexSim.VehicleShop.updateGarageActionButton(vehicleId);
+      }
       if (cinematicActive) toggleCinematic(true);
       const prevPos = { ...sim.pos };
       const prevQuat = { ...sim.quat };
@@ -1121,11 +1124,11 @@
       onSelectVehicle(vehicleId) {
         sim.lighting.policeStrobe = false;
         sim.lighting.policeSiren = false;
-        if (ApexSim.VehicleShop && !ApexSim.VehicleShop.isOwnedForDriving(vehicleId)) {
-          ApexSim.VehicleShop.openShop();
-          return;
+        const owned = !ApexSim.VehicleShop || ApexSim.VehicleShop.isOwnedForDriving(vehicleId);
+        selectVehicle(vehicleId, { previewOnly: !owned });
+        if (ApexSim.VehicleShop && ApexSim.VehicleShop.updateGarageActionButton) {
+          ApexSim.VehicleShop.updateGarageActionButton(vehicleId);
         }
-        selectVehicle(vehicleId);
       },
       onZoneChange(zid) {
         currentZoneId = zid;
@@ -1932,9 +1935,9 @@
           selectVehicle(vid);
         },
       });
-      const btnLuxShop = document.getElementById("btn-lux-shop");
-      if (btnLuxShop) btnLuxShop.addEventListener("click", () => ApexSim.VehicleShop.openShop());
-      ApexSim.VehicleShop.syncState();
+      ApexSim.VehicleShop.syncState().then(() => {
+        ApexSim.VehicleShop.updateGarageActionButton(currentVehicleId);
+      });
     }
 
     function toggleCarSiren() {
@@ -2069,6 +2072,9 @@
       if (!inShowroom && !inMenuOverlay) {
         readRawInputs();
         ApexSim.Physics.stepFrame(sim, dt);
+        if (ApexSim.VehicleShop && !sim.paused && Math.abs(sim.speedKmh || 0) > 1.5) {
+          ApexSim.VehicleShop.recordDrivingDistance((Math.abs(sim.speedKmh) / 3600) * dt);
+        }
         if (traffic && !sim.paused) {
           traffic.resolvePlayerCollisions(sim);
           const camObj = renderer.getCamera ? renderer.getCamera() : null;

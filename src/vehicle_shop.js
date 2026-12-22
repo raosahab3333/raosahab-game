@@ -1,7 +1,6 @@
-// Bharat by Vishal Yadav — Device-Managed Vehicle Shop & Free Preview
+// Bharat by Vishal Yadav — Garage-Integrated Device Coin Economy & Free Preview
 // Single source of truth: IndexedDB ("bharat_shop_db" / store "wallet" / key "state").
-// Casual device-side economy (not cheat-proof against local browser tampering).
-// Preview access and driving access are strictly separated.
+// No separate shop overlay or shop button — integrates directly into the existing garage.
 (function (global) {
   "use strict";
 
@@ -11,6 +10,7 @@
   const IDB_NAME = "bharat_shop_db";
   const IDB_STORE = "wallet";
   const IDB_KEY = "state";
+  const COINS_PER_KM = 20;
 
   const CATALOGUE = Object.freeze([
     Object.freeze({ order: 1, id: "scorpio_n_z8l_4wd", name: "Mahindra Scorpio-N", price: 0, free: true, assetUrl: "assets/vehicles/scorpio_n.glb" }),
@@ -40,13 +40,15 @@
 
   let _initialized = false;
   let _coinBalance = 0;
+  let _distanceAccumKm = 0;
   let _ownedSet = new Set([FREE_VEHICLE_ID]);
+  let _currentGarageVehicleId = FREE_VEHICLE_ID;
   let _previewingId = null;
   let _busyPurchaseId = null;
   let _readyPromise = null;
   let _activeDownload = new Map();
-  let _cachedStatus = new Map();
-  let _ui = null;
+  let _dlUi = null;
+  let _toastTimer = 0;
   let _callbacks = { onPreviewVehicle: null, onSelectOwnedVehicle: null };
 
   function fmtCoins(n) {
@@ -55,6 +57,7 @@
 
   function sanitizeRecord(rec) {
     const bal = rec && Number.isFinite(Number(rec.coinBalance)) ? Math.max(0, Math.floor(Number(rec.coinBalance))) : 0;
+    const dist = rec && Number.isFinite(Number(rec.distanceAccumKm)) ? Math.max(0, Number(rec.distanceAccumKm)) : 0;
     const owned = new Set([FREE_VEHICLE_ID]);
     if (rec && Array.isArray(rec.ownedVehicles)) {
       for (const vid of rec.ownedVehicles) {
@@ -64,6 +67,7 @@
     return {
       initialized: true,
       coinBalance: bal,
+      distanceAccumKm: dist,
       ownedVehicles: Array.from(owned),
       updatedAt: Date.now(),
     };
@@ -79,9 +83,7 @@
         const req = global.indexedDB.open(IDB_NAME, 1);
         req.onupgradeneeded = () => {
           const db = req.result;
-          if (!db.objectStoreNames.contains(IDB_STORE)) {
-            db.createObjectStore(IDB_STORE);
-          }
+          if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
         };
         req.onsuccess = () => resolve(req.result);
         req.onerror = () => resolve(null);
@@ -92,20 +94,72 @@
     });
   }
 
+  function persistState(state) {
+    openDb().then((db) => {
+      if (!db) return;
+      try {
+        const tx = db.transaction(IDB_STORE, "readwrite");
+        tx.objectStore(IDB_STORE).put(state, IDB_KEY);
+        tx.oncomplete = () => db.close();
+        tx.onerror = () => db.close();
+      } catch (_) {
+        try { db.close(); } catch (__) {}
+      }
+    });
+  }
+
   function applyState(rec) {
     const clean = sanitizeRecord(rec);
     _initialized = true;
     _coinBalance = clean.coinBalance;
+    _distanceAccumKm = clean.distanceAccumKm;
     _ownedSet = new Set(clean.ownedVehicles);
+    updateCoinBadges();
+    updateGarageActionButton(_currentGarageVehicleId);
     return clean;
+  }
+
+  function updateCoinBadges() {
+    const gEl = global.document && global.document.getElementById("garage-coin-badge");
+    if (gEl) gEl.textContent = `\u{1FA99} ${fmtCoins(_coinBalance)} COINS`;
+    const hEl = global.document && global.document.getElementById("hud-coin-badge");
+    if (hEl) hEl.textContent = `\u{1FA99} ${fmtCoins(_coinBalance)}`;
+  }
+
+  function showCoinToast(text) {
+    const el = global.document && global.document.getElementById("coin-toast");
+    if (!el) return;
+    el.textContent = text;
+    el.style.opacity = "1";
+    clearTimeout(_toastTimer);
+    _toastTimer = setTimeout(() => { el.style.opacity = "0"; }, 1800);
+  }
+
+  function updateGarageActionButton(vehicleId) {
+    if (vehicleId) _currentGarageVehicleId = vehicleId;
+    const vid = _currentGarageVehicleId;
+    updateCoinBadges();
+    const btn = global.document && global.document.getElementById("btn-start-driving");
+    if (!btn) return;
+    const item = CATALOGUE_MAP.get(vid);
+    const owned = isOwnedForDriving(vid);
+    if (!item || owned) {
+      btn.textContent = "DRIVE NOW";
+      btn.classList.remove("is-locked-buy");
+    } else if (_busyPurchaseId === vid) {
+      btn.textContent = "BUYING...";
+      btn.classList.add("is-locked-buy");
+    } else {
+      btn.textContent = `BUY \u2014 ${fmtCoins(item.price)} COINS`;
+      btn.classList.add("is-locked-buy");
+    }
   }
 
   function syncState() {
     if (_readyPromise) return _readyPromise;
     _readyPromise = openDb().then((db) => {
       if (!db) {
-        applyState({ coinBalance: 0, ownedVehicles: [FREE_VEHICLE_ID] });
-        renderShop();
+        applyState({ coinBalance: 0, distanceAccumKm: 0, ownedVehicles: [FREE_VEHICLE_ID] });
         return { ok: true, coinBalance: _coinBalance, ownedVehicles: Array.from(_ownedSet) };
       }
       return new Promise((resolve) => {
@@ -115,35 +169,21 @@
           const getReq = store.get(IDB_KEY);
           getReq.onsuccess = () => {
             const existing = getReq.result;
-            let state;
-            if (existing && existing.initialized === true) {
-              state = applyState(existing);
-            } else {
-              // New player initialization: strictly 0 coins, Scorpio-N free only
-              state = applyState({ initialized: true, coinBalance: 0, ownedVehicles: [FREE_VEHICLE_ID] });
-              store.put(state, IDB_KEY);
-            }
-            tx.oncomplete = () => {
-              db.close();
-              renderShop();
-              resolve({ ok: true, coinBalance: state.coinBalance, ownedVehicles: state.ownedVehicles });
-            };
-            tx.onerror = () => {
-              db.close();
-              renderShop();
-              resolve({ ok: false, coinBalance: _coinBalance, ownedVehicles: Array.from(_ownedSet) });
-            };
+            const state = existing && existing.initialized === true
+              ? applyState(existing)
+              : applyState({ initialized: true, coinBalance: 0, distanceAccumKm: 0, ownedVehicles: [FREE_VEHICLE_ID] });
+            if (!existing || existing.initialized !== true) store.put(state, IDB_KEY);
+            tx.oncomplete = () => { db.close(); resolve({ ok: true, coinBalance: state.coinBalance, ownedVehicles: state.ownedVehicles }); };
+            tx.onerror = () => { db.close(); resolve({ ok: false, coinBalance: _coinBalance, ownedVehicles: Array.from(_ownedSet) }); };
           };
           getReq.onerror = () => {
             db.close();
-            applyState({ coinBalance: 0, ownedVehicles: [FREE_VEHICLE_ID] });
-            renderShop();
+            applyState({ coinBalance: 0, distanceAccumKm: 0, ownedVehicles: [FREE_VEHICLE_ID] });
             resolve({ ok: false, coinBalance: _coinBalance, ownedVehicles: Array.from(_ownedSet) });
           };
         } catch (_) {
           try { db.close(); } catch (__) {}
-          applyState({ coinBalance: 0, ownedVehicles: [FREE_VEHICLE_ID] });
-          renderShop();
+          applyState({ coinBalance: 0, distanceAccumKm: 0, ownedVehicles: [FREE_VEHICLE_ID] });
           resolve({ ok: false, coinBalance: _coinBalance, ownedVehicles: Array.from(_ownedSet) });
         }
       });
@@ -157,32 +197,49 @@
     return _ownedSet.has(vehicleId);
   }
 
-  // Atomic IndexedDB read-check-deduct-grant transaction
+  // Award 20 coins per full 1.0 km driven (never rewards stationary idling)
+  function recordDrivingDistance(deltaKm) {
+    if (!Number.isFinite(deltaKm) || deltaKm <= 0 || deltaKm > 0.25) return;
+    _distanceAccumKm += deltaKm;
+    if (_distanceAccumKm + 1e-9 < 1.0) return;
+    const wholeKm = Math.floor(_distanceAccumKm + 1e-9);
+    _distanceAccumKm = Math.max(0, _distanceAccumKm - wholeKm);
+    const reward = wholeKm * COINS_PER_KM;
+    _coinBalance += reward;
+    updateCoinBadges();
+    showCoinToast(`+${fmtCoins(reward)} COINS`);
+    persistState({
+      initialized: true,
+      coinBalance: _coinBalance,
+      distanceAccumKm: _distanceAccumKm,
+      ownedVehicles: Array.from(_ownedSet),
+      updatedAt: Date.now(),
+    });
+  }
+
   async function purchaseVehicle(vehicleId) {
     if (_busyPurchaseId) return { ok: false, error: "Purchase in progress" };
     await syncState();
     const item = CATALOGUE_MAP.get(vehicleId);
-    if (!item) {
-      setStatus("Unknown vehicle.");
-      return { ok: false, error: "Unknown vehicle" };
-    }
+    if (!item) return { ok: false, error: "Unknown vehicle" };
     if (isOwnedForDriving(vehicleId)) {
-      setStatus(`${item.name} is already owned.`);
+      updateGarageActionButton(vehicleId);
       return { ok: true, alreadyOwned: true };
     }
     if (_coinBalance < item.price) {
-      setStatus(`Insufficient balance: need ${fmtCoins(item.price)} coins (have ${fmtCoins(_coinBalance)}).`);
+      global.alert(`Insufficient coins!\n${item.name} requires ${fmtCoins(item.price)} coins.\nYou have ${fmtCoins(_coinBalance)} coins.`);
       return { ok: false, error: "Insufficient balance" };
     }
-    const okConfirm = global.confirm(`Buy ${item.name} for ${fmtCoins(item.price)} coins?`);
-    if (!okConfirm) return { ok: false, cancelled: true };
+    if (!global.confirm(`Buy ${item.name} for ${fmtCoins(item.price)} coins?`)) {
+      return { ok: false, cancelled: true };
+    }
 
     _busyPurchaseId = vehicleId;
-    renderShop();
+    updateGarageActionButton(vehicleId);
     try {
       const db = await openDb();
       if (!db) {
-        setStatus("Device storage unavailable. Purchase cancelled safely.");
+        global.alert("Device storage unavailable. Purchase cancelled.");
         return { ok: false, error: "IndexedDB unavailable" };
       }
       const result = await new Promise((resolve) => {
@@ -192,7 +249,7 @@
           const getReq = store.get(IDB_KEY);
           let outcome = { ok: false, error: "Transaction failed" };
           getReq.onsuccess = () => {
-            const current = sanitizeRecord(getReq.result || { coinBalance: 0, ownedVehicles: [FREE_VEHICLE_ID] });
+            const current = sanitizeRecord(getReq.result || { coinBalance: 0, distanceAccumKm: 0, ownedVehicles: [FREE_VEHICLE_ID] });
             if (current.ownedVehicles.includes(vehicleId)) {
               outcome = { ok: true, alreadyOwned: true, state: current };
               return;
@@ -204,6 +261,7 @@
             const nextState = {
               initialized: true,
               coinBalance: current.coinBalance - item.price,
+              distanceAccumKm: current.distanceAccumKm,
               ownedVehicles: [...current.ownedVehicles, vehicleId],
               updatedAt: Date.now(),
             };
@@ -220,88 +278,94 @@
       });
 
       if (result.state) applyState(result.state);
-      if (result.ok) {
-        setStatus(result.alreadyOwned ? `${item.name} is already owned.` : `Purchased ${item.name}!`);
-      } else {
-        setStatus(result.error || "Purchase failed. No coins deducted.");
-      }
+      if (result.ok) showCoinToast(`UNLOCKED: ${item.name.toUpperCase()}`);
       return result;
     } finally {
       _busyPurchaseId = null;
-      renderShop();
+      updateGarageActionButton(vehicleId);
     }
   }
 
-  async function checkAssetCached(vehicle) {
-    if (!vehicle || !vehicle.assetUrl || typeof caches === "undefined") return false;
-    try {
-      const cache = await caches.open(GLB_CACHE_NAME);
-      const match = await cache.match(vehicle.assetUrl);
-      const cached = !!match;
-      _cachedStatus.set(vehicle.id, cached);
-      return cached;
-    } catch (_) {
-      return false;
-    }
+  function ensureDownloadUi() {
+    if (_dlUi) return;
+    const dlOv = document.createElement("div");
+    dlOv.id = "bharat-dl-overlay";
+    dlOv.style.cssText = "position:fixed;inset:0;z-index:13000;background:rgba(6,9,15,.86);display:none;align-items:center;justify-content:center;padding:20px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;";
+    dlOv.innerHTML = `
+      <div style="width:100%;max-width:340px;background:#0f172a;border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:20px;text-align:center;color:#f8fafc;">
+        <div id="bs-dl-title" style="font-size:15px;font-weight:700;margin-bottom:6px;"></div>
+        <div id="bs-dl-state" style="font-size:13px;color:#cbd5e1;"></div>
+        <div style="height:8px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden;margin:12px 0;"><div id="bs-dl-bar" style="height:100%;width:0;background:#f97316;transition:width .12s linear;"></div></div>
+        <div id="bs-dl-metrics" style="font-size:12px;color:#94a3b8;margin-bottom:10px;"></div>
+        <div style="display:flex;gap:8px;justify-content:center;">
+          <button type="button" id="bs-dl-retry" style="display:none;padding:8px 14px;border-radius:8px;border:none;background:#f97316;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">RETRY</button>
+          <button type="button" id="bs-dl-cancel" style="padding:8px 14px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;font-size:12px;font-weight:700;cursor:pointer;">CLOSE</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(dlOv);
+    _dlUi = {
+      ov: dlOv,
+      title: dlOv.querySelector("#bs-dl-title"),
+      state: dlOv.querySelector("#bs-dl-state"),
+      bar: dlOv.querySelector("#bs-dl-bar"),
+      metrics: dlOv.querySelector("#bs-dl-metrics"),
+      retry: dlOv.querySelector("#bs-dl-retry"),
+    };
+    dlOv.querySelector("#bs-dl-cancel").addEventListener("click", () => { dlOv.style.display = "none"; });
   }
 
-  function showDownloadOverlay(vehicleName, state, loadedBytes, totalBytes, errMsg) {
-    ensureUi();
-    const ov = _ui.dlOverlay;
-    ov.classList.remove("hidden");
-    _ui.dlTitle.textContent = String(vehicleName || "VEHICLE").toUpperCase();
-    const hasTotal = Number.isFinite(totalBytes) && totalBytes > 0;
+  function showDownloadOverlay(name, state, loaded, total, errMsg) {
+    ensureDownloadUi();
+    _dlUi.ov.style.display = "flex";
+    _dlUi.title.textContent = String(name || "VEHICLE").toUpperCase();
+    const hasTotal = Number.isFinite(total) && total > 0;
     if (state === "downloading") {
-      _ui.dlState.textContent = "Downloading vehicle...";
-      const mbDone = (loadedBytes / (1024 * 1024)).toFixed(1);
+      _dlUi.state.textContent = "Downloading vehicle...";
+      const mbDone = (loaded / (1024 * 1024)).toFixed(1);
       if (hasTotal) {
-        const mbTot = (totalBytes / (1024 * 1024)).toFixed(1);
-        const pct = Math.min(99, Math.floor((loadedBytes / totalBytes) * 100));
-        _ui.dlMetrics.textContent = `${mbDone} MB / ${mbTot} MB  •  ${pct}%`;
-        _ui.dlBar.style.width = `${pct}%`;
+        const pct = Math.min(99, Math.floor((loaded / total) * 100));
+        _dlUi.metrics.textContent = `${mbDone} MB / ${(total / (1024 * 1024)).toFixed(1)} MB \u2022 ${pct}%`;
+        _dlUi.bar.style.width = `${pct}%`;
       } else {
-        _ui.dlMetrics.textContent = `${mbDone} MB downloaded`;
-        _ui.dlBar.style.width = "35%";
+        _dlUi.metrics.textContent = `${mbDone} MB downloaded`;
+        _dlUi.bar.style.width = "35%";
       }
-      _ui.dlRetry.classList.add("hidden");
+      _dlUi.retry.style.display = "none";
     } else if (state === "loading") {
-      _ui.dlState.textContent = "Loading vehicle...";
-      _ui.dlMetrics.textContent = hasTotal ? `${(totalBytes / (1024 * 1024)).toFixed(1)} MB  •  Preparing model` : "Preparing model...";
-      _ui.dlBar.style.width = "100%";
-      _ui.dlRetry.classList.add("hidden");
+      _dlUi.state.textContent = "Loading vehicle...";
+      _dlUi.metrics.textContent = "Preparing model...";
+      _dlUi.bar.style.width = "100%";
+      _dlUi.retry.style.display = "none";
     } else if (state === "ready") {
-      _ui.dlState.textContent = "Ready";
-      _ui.dlMetrics.textContent = "Cached on device";
-      _ui.dlBar.style.width = "100%";
-      _ui.dlRetry.classList.add("hidden");
-      setTimeout(() => ov.classList.add("hidden"), 450);
+      _dlUi.state.textContent = "Ready";
+      _dlUi.metrics.textContent = "Cached on device";
+      _dlUi.bar.style.width = "100%";
+      _dlUi.retry.style.display = "none";
+      setTimeout(() => { _dlUi.ov.style.display = "none"; }, 400);
     } else if (state === "error") {
-      _ui.dlState.textContent = "Download failed";
-      _ui.dlMetrics.textContent = errMsg || "Check your internet connection and retry.";
-      _ui.dlRetry.classList.remove("hidden");
+      _dlUi.state.textContent = "Download failed";
+      _dlUi.metrics.textContent = errMsg || "Check your connection and retry.";
+      _dlUi.retry.style.display = "inline-block";
     }
   }
 
   async function downloadVehicleWithProgress(vehicle) {
     const url = vehicle.assetUrl;
     if (!url) return true;
-    if (await checkAssetCached(vehicle)) {
-      showDownloadOverlay(vehicle.name, "ready", 0, 0);
-      return true;
+    if (typeof caches !== "undefined") {
+      try {
+        const c = await caches.open(GLB_CACHE_NAME);
+        if (await c.match(url)) return true;
+      } catch (_) {}
     }
     if (_activeDownload.has(url)) return _activeDownload.get(url);
-
     const p = (async () => {
       try {
         const useGz = typeof DecompressionStream !== "undefined";
-        const fetchUrl = useGz ? `${url}.gz` : url;
-        showDownloadOverlay(vehicle.name, "downloading", 0, 0);
-        let resp = await fetch(fetchUrl);
+        let resp = await fetch(useGz ? `${url}.gz` : url);
         let actualGz = useGz;
-        if (!resp.ok && useGz) {
-          resp = await fetch(url);
-          actualGz = false;
-        }
+        if (!resp.ok && useGz) { resp = await fetch(url); actualGz = false; }
         if (!resp || !resp.ok) throw new Error(`HTTP ${resp ? resp.status : "network"}`);
         const total = Number(resp.headers.get("content-length") || 0);
         let loaded = 0;
@@ -312,18 +376,13 @@
           while (true) {
             const { done, value } = await reader.read();
             if (done) break;
-            if (value) {
-              chunks.push(value);
-              loaded += value.byteLength;
-              showDownloadOverlay(vehicle.name, "downloading", loaded, total);
-            }
+            if (value) { chunks.push(value); loaded += value.byteLength; showDownloadOverlay(vehicle.name, "downloading", loaded, total); }
           }
           bytes = new Uint8Array(loaded);
           let off = 0;
-          for (const c of chunks) { bytes.set(c, off); off += c.byteLength; }
+          for (const ch of chunks) { bytes.set(ch, off); off += ch.byteLength; }
         } else {
-          const ab = await resp.arrayBuffer();
-          bytes = new Uint8Array(ab);
+          bytes = new Uint8Array(await resp.arrayBuffer());
           loaded = bytes.byteLength;
         }
         showDownloadOverlay(vehicle.name, "loading", loaded, total || loaded);
@@ -336,9 +395,7 @@
             await cache.put(url, new Response(finalBuf, { headers: { "Content-Type": "model/gltf-binary" } }));
           } catch (_) {}
         }
-        _cachedStatus.set(vehicle.id, true);
         showDownloadOverlay(vehicle.name, "ready", loaded, total || loaded);
-        renderShop();
         return true;
       } catch (err) {
         showDownloadOverlay(vehicle.name, "error", 0, 0, err && err.message ? err.message : "Network error");
@@ -354,169 +411,13 @@
   async function previewVehicle(vehicleId) {
     const item = CATALOGUE_MAP.get(vehicleId);
     if (!item) return;
-    ensureUi();
-    _ui.dlRetry.onclick = () => previewVehicle(vehicleId);
+    ensureDownloadUi();
+    _dlUi.retry.onclick = () => previewVehicle(vehicleId);
     const ok = await downloadVehicleWithProgress(item);
     if (!ok) return;
     _previewingId = vehicleId;
-    if (typeof _callbacks.onPreviewVehicle === "function") {
-      _callbacks.onPreviewVehicle(vehicleId);
-    }
-    setStatus(`Previewing ${item.name} (FREE — does not grant ownership).`);
-    closeShop();
-  }
-
-  function setStatus(msg) {
-    if (_ui && _ui.status) _ui.status.textContent = msg || "";
-  }
-
-  function ensureUi() {
-    if (_ui) return;
-    const style = document.createElement("style");
-    style.textContent = `
-      .bharat-shop-overlay{position:fixed;inset:0;z-index:12000;background:rgba(6,9,15,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);display:flex;flex-direction:column;color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}
-      .bharat-shop-overlay.hidden{display:none!important;}
-      .bs-hdr{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.1);background:rgba(15,23,42,.8);}
-      .bs-title{font-size:16px;font-weight:700;letter-spacing:.05em;}
-      .bs-bal{padding:6px 12px;border-radius:999px;background:rgba(245,158,11,.15);border:1px solid rgba(245,158,11,.4);color:#fbbf24;font-size:13px;font-weight:700;}
-      .bs-close{padding:7px 14px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;font-size:12px;font-weight:700;cursor:pointer;}
-      .bs-status{padding:8px 16px;font-size:12px;color:#93c5fd;min-height:18px;border-bottom:1px solid rgba(255,255,255,.05);}
-      .bs-grid{flex:1;overflow-y:auto;padding:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;align-content:start;}
-      .bs-card{background:rgba(15,23,42,.85);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;}
-      .bs-card.is-owned{border-color:rgba(34,197,94,.45);}
-      .bs-top{display:flex;align-items:center;justify-content:space-between;gap:6px;}
-      .bs-ord{font-size:11px;color:#94a3b8;font-weight:600;}
-      .bs-badge{font-size:10px;font-weight:700;padding:3px 7px;border-radius:6px;letter-spacing:.05em;}
-      .bs-badge.owned{background:rgba(34,197,94,.18);color:#4ade80;border:1px solid rgba(34,197,94,.35);}
-      .bs-badge.locked{background:rgba(148,163,184,.12);color:#cbd5e1;border:1px solid rgba(148,163,184,.25);}
-      .bs-badge.free{background:rgba(56,189,248,.18);color:#38bdf8;border:1px solid rgba(56,189,248,.35);}
-      .bs-name{font-size:14px;font-weight:700;color:#f8fafc;}
-      .bs-price{font-size:12px;color:#fbbf24;font-weight:600;}
-      .bs-cache{font-size:10px;color:#64748b;}
-      .bs-actions{display:flex;gap:6px;margin-top:4px;}
-      .bs-btn{flex:1;padding:8px 8px;border-radius:8px;border:none;font-size:11px;font-weight:700;cursor:pointer;letter-spacing:.03em;touch-action:manipulation;}
-      .bs-btn.preview{background:rgba(255,255,255,.1);color:#f8fafc;border:1px solid rgba(255,255,255,.18);}
-      .bs-btn.buy{background:#f97316;color:#fff;}
-      .bs-btn.buy:disabled{background:#334155;color:#94a3b8;cursor:not-allowed;}
-      .bs-btn.drive{background:#16a34a;color:#fff;}
-      .bs-dl-ov{position:fixed;inset:0;z-index:13000;background:rgba(6,9,15,.86);display:flex;align-items:center;justify-content:center;padding:20px;}
-      .bs-dl-ov.hidden{display:none!important;}
-      .bs-dl-card{width:100%;max-width:340px;background:#0f172a;border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:20px;text-align:center;}
-      .bs-dl-track{height:8px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden;margin:12px 0;}
-      .bs-dl-bar{height:100%;width:0;background:#f97316;transition:width .12s linear;}
-    `;
-    document.head.appendChild(style);
-
-    const ov = document.createElement("div");
-    ov.id = "bharat-shop-overlay";
-    ov.className = "bharat-shop-overlay hidden";
-    ov.innerHTML = `
-      <div class="bs-hdr">
-        <div class="bs-title">VEHICLE SHOP</div>
-        <div style="display:flex;align-items:center;gap:10px;">
-          <div class="bs-bal" id="bs-coin-bal">0 COINS</div>
-          <button type="button" class="bs-close" id="bs-btn-close">CLOSE</button>
-        </div>
-      </div>
-      <div class="bs-status" id="bs-status"></div>
-      <div class="bs-grid" id="bs-grid"></div>
-    `;
-    document.body.appendChild(ov);
-
-    const dlOv = document.createElement("div");
-    dlOv.id = "bharat-dl-overlay";
-    dlOv.className = "bs-dl-ov hidden";
-    dlOv.innerHTML = `
-      <div class="bs-dl-card">
-        <div id="bs-dl-title" style="font-size:15px;font-weight:700;color:#fff;margin-bottom:6px;"></div>
-        <div id="bs-dl-state" style="font-size:13px;color:#cbd5e1;"></div>
-        <div class="bs-dl-track"><div id="bs-dl-bar" class="bs-dl-bar"></div></div>
-        <div id="bs-dl-metrics" style="font-size:12px;color:#94a3b8;margin-bottom:10px;"></div>
-        <div style="display:flex;gap:8px;justify-content:center;">
-          <button type="button" id="bs-dl-retry" class="bs-btn buy hidden" style="max-width:120px;">RETRY</button>
-          <button type="button" id="bs-dl-cancel" class="bs-close">CLOSE</button>
-        </div>
-      </div>
-    `;
-    document.body.appendChild(dlOv);
-
-    _ui = {
-      overlay: ov,
-      bal: ov.querySelector("#bs-coin-bal"),
-      status: ov.querySelector("#bs-status"),
-      grid: ov.querySelector("#bs-grid"),
-      dlOverlay: dlOv,
-      dlTitle: dlOv.querySelector("#bs-dl-title"),
-      dlState: dlOv.querySelector("#bs-dl-state"),
-      dlBar: dlOv.querySelector("#bs-dl-bar"),
-      dlMetrics: dlOv.querySelector("#bs-dl-metrics"),
-      dlRetry: dlOv.querySelector("#bs-dl-retry"),
-    };
-    ov.querySelector("#bs-btn-close").addEventListener("click", closeShop);
-    dlOv.querySelector("#bs-dl-cancel").addEventListener("click", () => dlOv.classList.add("hidden"));
-  }
-
-  function renderShop() {
-    if (!_ui) return;
-    _ui.bal.textContent = `${fmtCoins(_coinBalance)} COINS`;
-    _ui.grid.innerHTML = "";
-    for (const v of CATALOGUE) {
-      const owned = isOwnedForDriving(v.id);
-      const cached = _cachedStatus.get(v.id) === true;
-      const canAfford = _coinBalance >= v.price;
-      const card = document.createElement("div");
-      card.className = "bs-card" + (owned ? " is-owned" : "");
-      card.innerHTML = `
-        <div class="bs-top">
-          <span class="bs-ord">#${String(v.order).padStart(2, "0")}</span>
-          <span class="bs-badge ${v.free ? "free" : owned ? "owned" : "locked"}">${v.free ? "FREE • OWNED" : owned ? "OWNED" : "LOCKED"}</span>
-        </div>
-        <div class="bs-name">${v.name}</div>
-        <div class="bs-price">${v.free ? "FREE" : `${fmtCoins(v.price)} COINS`}</div>
-        <div class="bs-cache">${cached ? "READY / CACHED" : "Free preview available"}</div>
-        <div class="bs-actions">
-          <button type="button" class="bs-btn preview" data-act="preview">PREVIEW</button>
-          ${owned
-            ? `<button type="button" class="bs-btn drive" data-act="drive">DRIVE</button>`
-            : `<button type="button" class="bs-btn buy" data-act="buy" ${_busyPurchaseId === v.id ? "disabled" : ""}>${_busyPurchaseId === v.id ? "BUYING..." : canAfford ? `BUY • ${fmtCoins(v.price)}` : `${fmtCoins(v.price)} COINS`}</button>`}
-        </div>
-      `;
-      card.querySelector('[data-act="preview"]').addEventListener("click", () => previewVehicle(v.id));
-      const drvBtn = card.querySelector('[data-act="drive"]');
-      if (drvBtn) {
-        drvBtn.addEventListener("click", () => {
-          closeShop();
-          if (typeof _callbacks.onSelectOwnedVehicle === "function") {
-            _callbacks.onSelectOwnedVehicle(v.id);
-          }
-        });
-      }
-      const buyBtn = card.querySelector('[data-act="buy"]');
-      if (buyBtn) buyBtn.addEventListener("click", () => purchaseVehicle(v.id));
-      _ui.grid.appendChild(card);
-    }
-  }
-
-  function openShop() {
-    ensureUi();
-    _ui.overlay.classList.remove("hidden");
-    renderShop();
-    syncState();
-    for (const v of CATALOGUE) {
-      checkAssetCached(v).then(() => {
-        if (_ui && !_ui.overlay.classList.contains("hidden")) renderShop();
-      });
-    }
-  }
-
-  function closeShop() {
-    if (_ui && _ui.overlay) _ui.overlay.classList.add("hidden");
-  }
-
-  function toggleShop() {
-    ensureUi();
-    if (_ui.overlay.classList.contains("hidden")) openShop();
-    else closeShop();
+    if (typeof _callbacks.onPreviewVehicle === "function") _callbacks.onPreviewVehicle(vehicleId);
+    updateGarageActionButton(vehicleId);
   }
 
   function configureCallbacks(cbs) {
@@ -525,12 +426,15 @@
 
   ApexSim.VehicleShop = {
     FREE_VEHICLE_ID,
+    COINS_PER_KM,
     IDB_NAME,
     configureCallbacks,
     syncState,
-    openShop,
-    closeShop,
-    toggleShop,
+    openShop: () => updateGarageActionButton(_currentGarageVehicleId),
+    closeShop: () => {},
+    toggleShop: () => {},
+    updateGarageActionButton,
+    recordDrivingDistance,
     isOwnedForDriving,
     previewVehicle,
     purchaseVehicle,
