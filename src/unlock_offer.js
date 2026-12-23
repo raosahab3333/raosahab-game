@@ -157,6 +157,20 @@
     }
   }
 
+  async function getStableDeviceHeader() {
+    try {
+      if (ApexSim.DeviceIdentity) {
+        if (typeof ApexSim.DeviceIdentity.ensureReady === "function") {
+          await ApexSim.DeviceIdentity.ensureReady();
+        }
+        if (typeof ApexSim.DeviceIdentity.getId === "function") {
+          return { "X-Bharat-Device-Id": ApexSim.DeviceIdentity.getId() };
+        }
+      }
+    } catch (_) {}
+    return {};
+  }
+
   async function syncEntitlement() {
     // 1. Restore from IndexedDB backup if localStorage was cleared by an update
     if (!_allVehiclesUnlocked) {
@@ -169,9 +183,10 @@
       _checkedServer = true;
       return _allVehiclesUnlocked;
     }
-    // 2. Verify with server using stable X-Bharat-Device-Id + legacy IP fallback
+    // 2. Wait for stable device identity, then verify authoritatively with server
     try {
-      const res = await fetch("/api/redeem", { cache: "no-store", credentials: "same-origin", headers: getDeviceHeader() });
+      const headers = await getStableDeviceHeader();
+      const res = await fetch("/api/redeem", { cache: "no-store", credentials: "same-origin", headers });
       if (res && res.ok) {
         const data = await res.json();
         _checkedServer = true;
@@ -331,10 +346,11 @@
         msg.style.color = "#93c5fd";
         msg.textContent = "Verifying code...";
         try {
+          const devHeaders = await getStableDeviceHeader();
           const res = await fetch("/api/redeem", {
             method: "POST",
             credentials: "same-origin",
-            headers: { "Content-Type": "application/json", ...getDeviceHeader() },
+            headers: { "Content-Type": "application/json", ...devHeaders },
             body: JSON.stringify({ code }),
           });
           const data = await res.json().catch(() => ({}));
