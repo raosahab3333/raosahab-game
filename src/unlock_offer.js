@@ -8,6 +8,10 @@
   const QR_SRC = "assets/ui/unlock_all_qr.jpg?v=470";
   const INSTAGRAM_HANDLE = "@bharatsimulatorbyrao";
   const INSTAGRAM_DM_URL = "https://ig.me/m/bharatsimulatorbyrao";
+  const ENTITLEMENT_LS_KEY = "bharat_all_vehicles_v1";
+  const ENTITLEMENT_IDB_NAME = "bharat_device_db";
+  const ENTITLEMENT_IDB_STORE = "identity";
+  const ENTITLEMENT_IDB_KEY = "all_vehicles_entitlement";
 
   let _allVehiclesUnlocked = false;
   let _checkedServer = false;
@@ -15,8 +19,103 @@
   let _qrModal = null;
   let _redeemModal = null;
 
+  function getDeviceHeader() {
+    try {
+      if (ApexSim.DeviceIdentity && ApexSim.DeviceIdentity.getId) {
+        return { "X-Bharat-Device-Id": ApexSim.DeviceIdentity.getId() };
+      }
+    } catch (_) {}
+    return {};
+  }
+
+  function readLocalEntitlement() {
+    try {
+      const raw = global.localStorage && global.localStorage.getItem(ENTITLEMENT_LS_KEY);
+      if (raw === "1") return true;
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.allVehiclesUnlocked === true) return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function writeLocalEntitlement() {
+    const rec = { allVehiclesUnlocked: true, savedAt: Date.now() };
+    try {
+      if (global.localStorage) global.localStorage.setItem(ENTITLEMENT_LS_KEY, JSON.stringify(rec));
+    } catch (_) {}
+    if (!global.indexedDB || typeof global.indexedDB.open !== "function") return;
+    try {
+      const req = global.indexedDB.open(ENTITLEMENT_IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(ENTITLEMENT_IDB_STORE)) db.createObjectStore(ENTITLEMENT_IDB_STORE);
+      };
+      req.onsuccess = () => {
+        const db = req.result;
+        try {
+          const tx = db.transaction(ENTITLEMENT_IDB_STORE, "readwrite");
+          tx.objectStore(ENTITLEMENT_IDB_STORE).put(rec, ENTITLEMENT_IDB_KEY);
+          tx.oncomplete = () => db.close();
+          tx.onerror = () => db.close();
+        } catch (_) {
+          try { db.close(); } catch (__) {}
+        }
+      };
+    } catch (_) {}
+  }
+
+  function readIdbEntitlement() {
+    return new Promise((resolve) => {
+      if (!global.indexedDB || typeof global.indexedDB.open !== "function") { resolve(false); return; }
+      try {
+        const req = global.indexedDB.open(ENTITLEMENT_IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(ENTITLEMENT_IDB_STORE)) db.createObjectStore(ENTITLEMENT_IDB_STORE);
+        };
+        req.onsuccess = () => {
+          const db = req.result;
+          try {
+            const tx = db.transaction(ENTITLEMENT_IDB_STORE, "readonly");
+            const g = tx.objectStore(ENTITLEMENT_IDB_STORE).get(ENTITLEMENT_IDB_KEY);
+            g.onsuccess = () => {
+              db.close();
+              const v = g.result;
+              resolve(!!(v && v.allVehiclesUnlocked === true));
+            };
+            g.onerror = () => { db.close(); resolve(false); };
+          } catch (_) {
+            try { db.close(); } catch (__) {}
+            resolve(false);
+          }
+        };
+        req.onerror = () => resolve(false);
+      } catch (_) {
+        resolve(false);
+      }
+    });
+  }
+
+  function markAllVehiclesUnlocked() {
+    _allVehiclesUnlocked = true;
+    writeLocalEntitlement();
+    applyUnlockedState();
+  }
+
+  // Restore synchronously from localStorage immediately on script load so zero flicker happens after updates
+  if (readLocalEntitlement()) {
+    _allVehiclesUnlocked = true;
+  }
+
   function hasAllVehicles() {
-    return _allVehiclesUnlocked === true;
+    if (_allVehiclesUnlocked) return true;
+    if (readLocalEntitlement()) {
+      _allVehiclesUnlocked = true;
+      return true;
+    }
+    return false;
   }
 
   function applyUnlockedState() {
@@ -29,19 +128,27 @@
   }
 
   async function syncEntitlement() {
+    // 1. Restore from IndexedDB backup if localStorage was cleared by an update
+    if (!_allVehiclesUnlocked) {
+      const fromIdb = await readIdbEntitlement();
+      if (fromIdb) {
+        markAllVehiclesUnlocked();
+      }
+    }
     if (typeof location !== "undefined" && (location.hostname === "127.0.0.1" || location.hostname === "localhost")) {
       _checkedServer = true;
       return _allVehiclesUnlocked;
     }
+    // 2. Verify with server using stable X-Bharat-Device-Id + legacy IP fallback
     try {
-      const res = await fetch("/api/redeem", { cache: "no-store" });
+      const res = await fetch("/api/redeem", { cache: "no-store", headers: getDeviceHeader() });
       if (res && res.ok) {
         const data = await res.json();
         _checkedServer = true;
         if (data && data.ok && data.allVehiclesUnlocked === true) {
-          _allVehiclesUnlocked = true;
-          applyUnlockedState();
+          markAllVehiclesUnlocked();
         }
+        // Never overwrite a confirmed permanent local entitlement back to false on IP change or error
       }
     } catch (_) {}
     return _allVehiclesUnlocked;
@@ -194,15 +301,14 @@
         try {
           const res = await fetch("/api/redeem", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", ...getDeviceHeader() },
             body: JSON.stringify({ code }),
           });
           const data = await res.json().catch(() => ({}));
           if (res.ok && data && data.ok && data.allVehiclesUnlocked) {
-            _allVehiclesUnlocked = true;
+            markAllVehiclesUnlocked();
             msg.style.color = "#4ade80";
             msg.textContent = "Congratulations! All vehicles have been unlocked permanently.";
-            applyUnlockedState();
           } else {
             msg.style.color = "#f87171";
             msg.textContent = (data && data.error) || "Unable to verify code. Please try again.";
