@@ -7,7 +7,7 @@
   const UPI_ID = "rao000@slc";
   const QR_SRC = "assets/ui/upi_qr.png";
   // Owner can replace this placeholder with confirmed handle
-  const INSTAGRAM_HANDLE = "[INSTAGRAM HANDLE]";
+  const INSTAGRAM_HANDLE = "@bharatsimulatorbyrao";
 
   let _allVehiclesUnlocked = false;
   let _checkedServer = false;
