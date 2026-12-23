@@ -5,9 +5,9 @@
 
   const ApexSim = (global.ApexSim = global.ApexSim || {});
   const UPI_ID = "rao000@slc";
-  const QR_SRC = "assets/ui/upi_qr.png";
-  // Owner can replace this placeholder with confirmed handle
+  const QR_SRC = "assets/ui/unlock_all_qr.jpg?v=470";
   const INSTAGRAM_HANDLE = "@bharatsimulatorbyrao";
+  const INSTAGRAM_DM_URL = "https://ig.me/m/bharatsimulatorbyrao";
 
   let _allVehiclesUnlocked = false;
   let _checkedServer = false;
@@ -129,6 +129,7 @@
             <li>Enter the redeem code in the game to unlock all vehicles.</li>
           </ol>
           <p style="font-size:11px;color:#fbbf24;margin:10px 0 12px;line-height:1.4;">Payment does not automatically unlock vehicles. Unlocking happens after entering a valid redeem code.</p>
+          <a id="bof-dm-insta" href="${INSTAGRAM_DM_URL}" target="_blank" rel="noopener noreferrer" style="display:block;width:100%;box-sizing:border-box;padding:11px 14px;border-radius:10px;background:linear-gradient(135deg,#e1306c,#f56040,#fcaf45);color:#fff;font:800 12px/1 sans-serif;letter-spacing:.05em;text-decoration:none;text-align:center;margin-bottom:8px;touch-action:manipulation;">DM ON INSTAGRAM (${INSTAGRAM_HANDLE})</a>
           <div style="display:flex;gap:8px;">
             <button type="button" id="bof-qr-redeem" class="bof-btn-gold" style="flex:1;">ENTER REDEEM CODE</button>
             <button type="button" id="bof-qr-close" class="bof-btn-sec">CLOSE</button>
