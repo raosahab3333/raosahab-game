@@ -2016,6 +2016,8 @@
     };
     bindTap("mob-gear-up", () => callbacks.onShiftUp());
     bindTap("mob-gear-down", () => callbacks.onShiftDown());
+    bindTap("mob-tx-auto", () => callbacks.onGearboxMode("auto"));
+    bindTap("mob-tx-manual", () => callbacks.onGearboxMode("manual"));
     bindTap("mob-paint-btn", openCustomiseModal);
     bindTap("mob-engine", () => callbacks.onToggleEngine());
     bindTap("mob-drive-mode", () => { if (callbacks.onCycleEcoSportMode) callbacks.onCycleEcoSportMode(); });
@@ -3744,30 +3746,41 @@
       latestSimRef = sim;
 
       // Sync Mobile HUD when active
+      document.body.classList.toggle("is-fpp-view", camMode.id === "cockpit");
       if (isMobMode) {
         const isManMob = sim.controls.gearboxMode === "manual";
-        const hideMobCluster = camMode.id === "cockpit" || isCineHidden;
+        const hideMobCluster = isCineHidden;
         if (mobEls.cluster) {
           mobEls.cluster.classList.toggle("hidden", hideMobCluster);
         }
+        const txAutoBtn = document.getElementById("mob-tx-auto");
+        const txManBtn = document.getElementById("mob-tx-manual");
+        const gUpBtn = document.getElementById("mob-gear-up");
+        const gDnBtn = document.getElementById("mob-gear-down");
+        if (txAutoBtn) txAutoBtn.classList.toggle("active", !isManMob);
+        if (txManBtn) txManBtn.classList.toggle("active", isManMob);
+        if (gUpBtn) { gUpBtn.classList.toggle("hidden", !isManMob); gUpBtn.disabled = !isManMob; }
+        if (gDnBtn) { gDnBtn.classList.toggle("hidden", !isManMob); gDnBtn.disabled = !isManMob; }
         if (!hideMobCluster) {
           const gPrefMob = isManMob ? "M" : "D";
           const hasTwoRevMob = !!(sim.spec && sim.spec.drivetrain && sim.spec.drivetrain.reverseRatios && sim.spec.drivetrain.reverseRatios.length > 1);
           const revLabelMob = drv.gear === -2 ? "R2" : (hasTwoRevMob ? "R1" : "R");
           const gearText = drv.shiftTimer > 0 ? "-" : drv.gear < 0 ? revLabelMob : drv.gear === 0 ? "N" : `${gPrefMob}${drv.gear}`;
-          setText(mobEls.speed, String(Math.round(sim.speedKmh)));
           setText(mobEls.gear, gearText);
-          setText(mobEls.rpmVal, `${Math.round(drv.rpm)} RPM`);
-          setText(mobEls.torqueVal, `${Math.round(drv.engineTorqueNm)} Nm`);
-          setWidth(mobEls.barThr, `${Math.round(drv.throttleEffective * 100)}%`);
-          setWidth(mobEls.barBrk, `${Math.round(sim.controls.brake * 100)}%`);
-          if (mobEls.rpmArc) {
-            const redline = sim.spec.engine.redlineRpm || 5000;
-            const frac = M.clamp(drv.rpm / redline, 0, 1);
-            const dashOff = (126 - 126 * frac).toFixed(1);
-            if (mobEls.rpmArc._pOff !== dashOff) {
-              mobEls.rpmArc._pOff = dashOff;
-              mobEls.rpmArc.style.strokeDashoffset = dashOff;
+          if (camMode.id !== "cockpit") {
+            setText(mobEls.speed, String(Math.round(sim.speedKmh)));
+            setText(mobEls.rpmVal, `${Math.round(drv.rpm)} RPM`);
+            setText(mobEls.torqueVal, `${Math.round(drv.engineTorqueNm)} Nm`);
+            setWidth(mobEls.barThr, `${Math.round(drv.throttleEffective * 100)}%`);
+            setWidth(mobEls.barBrk, `${Math.round(sim.controls.brake * 100)}%`);
+            if (mobEls.rpmArc) {
+              const redline = sim.spec.engine.redlineRpm || 5000;
+              const frac = M.clamp(drv.rpm / redline, 0, 1);
+              const dashOff = (126 - 126 * frac).toFixed(1);
+              if (mobEls.rpmArc._pOff !== dashOff) {
+                mobEls.rpmArc._pOff = dashOff;
+                mobEls.rpmArc.style.strokeDashoffset = dashOff;
+              }
             }
           }
         }
