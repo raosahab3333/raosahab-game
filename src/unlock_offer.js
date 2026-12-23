@@ -109,7 +109,7 @@
       ov.className = "bof-modal-ov";
       ov.innerHTML = `
         <div class="bof-modal-card">
-          <div class="bof-badge">LIMITED OFFER &bull; ONLY 10 REDEEM CODES</div>
+          <div class="bof-badge">LIMITED OFFER</div>
           <h2 style="margin:4px 0 4px;font-size:18px;font-weight:800;color:#fff;">Unlock All Vehicles</h2>
           <div style="display:flex;align-items:baseline;justify-content:center;gap:8px;margin-bottom:6px;">
             <span style="font-size:14px;color:#94a3b8;text-decoration:line-through;">&#8377;499</span>
@@ -229,7 +229,7 @@
     wrap.id = "bharat-offer-wrap";
     wrap.innerHTML = `
       <button type="button" id="bharat-offer-card">
-        <div class="bof-badge">LIMITED OFFER &bull; 10 CODES</div>
+        <div class="bof-badge">LIMITED OFFER</div>
         <div class="bof-title">UNLOCK ALL VEHICLES</div>
         <div class="bof-price"><span class="bof-old">&#8377;499</span><span class="bof-new">&#8377;199</span></div>
         <div class="bof-sub">Unlock every vehicle with one purchase</div>
