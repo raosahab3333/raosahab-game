@@ -6,7 +6,7 @@
 
   <meta charset="UTF-8">
 
-  <meta name="bharat-version" content="471">
+  <meta name="bharat-version" content="472">
 
   <script>
     (function () {
@@ -115,73 +115,73 @@
 
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 
-  <link rel="stylesheet" href="styles.css?v=471">
+  <link rel="stylesheet" href="styles.css?v=472">
 
-  <script defer src="vendor/three.min.js?v=471"></script>
+  <script defer src="vendor/three.min.js?v=472"></script>
 
-  <script defer src="vendor/GLTFLoader.js?v=471"></script>
+  <script defer src="vendor/GLTFLoader.js?v=472"></script>
 
-  <script defer src="src/asset_config.js?v=471"></script>
+  <script defer src="src/asset_config.js?v=472"></script>
 
-  <script defer src="src/math.js?v=471"></script>
+  <script defer src="src/math.js?v=472"></script>
 
-  <script defer src="src/vehicles.js?v=471"></script>
-  <script defer src="src/calibration.js?v=471"></script>
+  <script defer src="src/vehicles.js?v=472"></script>
+  <script defer src="src/calibration.js?v=472"></script>
 
-  <script defer src="src/track.js?v=471"></script>
+  <script defer src="src/track.js?v=472"></script>
 
-  <script defer src="src/toll.js?v=471"></script>
+  <script defer src="src/toll.js?v=472"></script>
 
-  <script defer src="src/tire.js?v=471"></script>
+  <script defer src="src/tire.js?v=472"></script>
 
-  <script defer src="src/drivetrain.js?v=471"></script>
+  <script defer src="src/drivetrain.js?v=472"></script>
 
-  <script defer src="src/physics.js?v=471"></script>
+  <script defer src="src/physics.js?v=472"></script>
 
-  <script defer src="src/workshop.js?v=471"></script>
+  <script defer src="src/workshop.js?v=472"></script>
 
-  <script defer src="src/audio.js?v=471"></script>
+  <script defer src="src/audio.js?v=472"></script>
 
-  <script defer src="src/radio.js?v=471"></script>
+  <script defer src="src/radio.js?v=472"></script>
 
-  <script defer src="src/bgm.js?v=471"></script>
+  <script defer src="src/bgm.js?v=472"></script>
 
-  <script defer src="src/roadside_nature.js?v=471"></script>
+  <script defer src="src/roadside_nature.js?v=472"></script>
 
-  <script defer src="src/world_builder.js?v=471"></script>
+  <script defer src="src/world_builder.js?v=472"></script>
 
-  <script defer src="src/madhwa_mafi.js?v=471"></script>
-  <script defer src="src/farmhouse.js?v=471"></script>
+  <script defer src="src/madhwa_mafi.js?v=472"></script>
+  <script defer src="src/farmhouse.js?v=472"></script>
 
-  <script defer src="src/scorpio_displays.js?v=471"></script>
+  <script defer src="src/scorpio_displays.js?v=472"></script>
 
-  <script defer src="src/defender_displays.js?v=471"></script>
+  <script defer src="src/defender_displays.js?v=472"></script>
 
-  <script defer src="src/fortuner_displays.js?v=471"></script>
+  <script defer src="src/fortuner_displays.js?v=472"></script>
 
-  <script defer src="src/vehicle_models.js?v=471"></script>
+  <script defer src="src/vehicle_models.js?v=472"></script>
 
-  <script defer src="src/traffic.js?v=471"></script>
+  <script defer src="src/traffic.js?v=472"></script>
 
-  <script defer src="src/cinematic_camera.js?v=471"></script>
+  <script defer src="src/cinematic_camera.js?v=472"></script>
 
-  <script defer src="src/renderer.js?v=471"></script>
+  <script defer src="src/renderer.js?v=472"></script>
 
-  <script defer src="src/ui.js?v=471"></script>
+  <script defer src="src/ui.js?v=472"></script>
 
-  <script defer src="src/support_modal.js?v=471"></script>
+  <script defer src="src/support_modal.js?v=472"></script>
 
-  <script defer src="src/device_identity.js?v=471"></script>
+  <script defer src="src/device_identity.js?v=472"></script>
 
-  <script defer src="src/player_profile.js?v=471"></script>
+  <script defer src="src/player_profile.js?v=472"></script>
 
-  <script defer src="src/vehicle_shop.js?v=471"></script>
+  <script defer src="src/vehicle_shop.js?v=472"></script>
 
-  <script defer src="src/unlock_offer.js?v=471"></script>
+  <script defer src="src/unlock_offer.js?v=472"></script>
 
-  <script defer src="src/analytics_client.js?v=471"></script>
+  <script defer src="src/analytics_client.js?v=472"></script>
 
-  <script defer src="src/main.js?v=471"></script>
+  <script defer src="src/main.js?v=472"></script>
 
   <script>
 
@@ -235,7 +235,7 @@
         if (txt) txt.textContent = 'Updating Bharat...';
         _launchUpdTimer = setTimeout(() => {
           if (_launchUpdState === 'updating') setLaunchUpdateState('failed');
-        }, 25000);
+        }, 12000);
       } else if (mode === 'uptodate') {
         pill.classList.add('state-uptodate');
         if (txt) txt.textContent = "You're up to date";
@@ -509,13 +509,14 @@
 
           function watchWorker(nw, isGenuineUpdate) {
             if (!nw) return;
-            if (isGenuineUpdate) {
+            // Never show 'updating' if the loaded HTML already matches remote APP_VERSION
+            if (isGenuineUpdate && (!_versionCheckDone || _versionMismatch)) {
               hasUpdate = true;
               setLaunchUpdateState('updating');
             }
             nw.addEventListener('statechange', () => {
               if (nw.state === 'installed') {
-                if (navigator.serviceWorker.controller) {
+                if (navigator.serviceWorker.controller && (!_versionCheckDone || _versionMismatch)) {
                   hasUpdate = true;
                   setLaunchUpdateState('updating');
                   handleWaitingWorker(nw);
@@ -524,13 +525,13 @@
                 }
               } else if (nw.state === 'redundant' && !reg.waiting && !reg.installing) {
                 setLaunchUpdateState(hasUpdate ? 'failed' : 'uptodate');
-              } else if (nw.state === 'activated' && hasUpdate && !canAutoReload()) {
+              } else if (nw.state === 'activated' && (!_versionMismatch || !canAutoReload())) {
                 setLaunchUpdateState('uptodate');
               }
             });
           }
 
-          if (hasUpdate) {
+          if (hasUpdate && (!_versionCheckDone || _versionMismatch)) {
             setLaunchUpdateState('updating');
             handleWaitingWorker(reg.waiting);
           } else if (reg.installing) {
@@ -778,9 +779,9 @@
   <!-- 1. Cinematic All-Vehicle Lineup Start Screen -->
 
   <div id="bharat-start-screen" class="bharat-launch-screen" role="dialog" aria-label="Bharat by Vishal Yadav Start Screen">
-    <div id="bharat-garage-ver" aria-label="Version" style="position:absolute;right:14px;bottom:10px;z-index:20;font:500 11px/1 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.06em;color:rgba(255,255,255,.45);pointer-events:none;user-select:none;">v471</div>
+    <div id="bharat-garage-ver" aria-label="Version" style="position:absolute;right:14px;bottom:10px;z-index:20;font:500 11px/1 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.06em;color:rgba(255,255,255,.45);pointer-events:none;user-select:none;">v472</div>
 
-    <img class="bls-bg" src="assets/ui/launch_lineup.jpg?v=471" alt="Bharat by Vishal Yadav Vehicle Lineup" decoding="async" fetchpriority="high">
+    <img class="bls-bg" src="assets/ui/launch_lineup.jpg?v=472" alt="Bharat by Vishal Yadav Vehicle Lineup" decoding="async" fetchpriority="high">
 
     <div class="bls-vignette"></div>
 
@@ -801,7 +802,7 @@
     </button>
     <div id="bls-install-card" class="bls-install-card" role="region" aria-label="Install Bharat" hidden>
       <div class="bls-ic-head">
-        <img class="bls-ic-icon" src="icons/icon-192.png?v=471" alt="Bharat App Icon">
+        <img class="bls-ic-icon" src="icons/icon-192.png?v=472" alt="Bharat App Icon">
         <div class="bls-ic-copy">
           <div class="bls-ic-title">Install Bharat</div>
           <div class="bls-ic-sub">Get the full Indian driving experience directly on your home screen.</div>
