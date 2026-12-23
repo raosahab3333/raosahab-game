@@ -7489,7 +7489,15 @@
             wNode.getWorldScale(wScale);
             const mount = new THREE.Group();
             mount.quaternion.copy(wQuat);
-            mount.scale.set(wScale.x * 1.14, wScale.y * 0.90, wScale.z * 0.90);
+            mount.scale.set(wScale.x * 1.10, wScale.y * 0.95, wScale.z * 0.95);
+            const balenoBlackTyreMat = new THREE.MeshStandardMaterial({
+              color: 0x111214,
+              roughness: 0.88,
+              metalness: 0.04,
+              envMap: envTex || null,
+              envMapIntensity: 0.25,
+              side: THREE.DoubleSide,
+            });
             if (wNode.geometry) {
               const wm = new THREE.Mesh(wNode.geometry, wNode.material);
               wm.castShadow = false;
@@ -7499,6 +7507,19 @@
             for (const ch of wNode.children.slice()) {
               mount.add(ch);
             }
+            mount.traverse((o) => {
+              if (!o.isMesh || !o.material) return;
+              const swapTyre = (m) => {
+                const mn = (m && m.name ? m.name : "").toLowerCase();
+                if (mn.includes("tire") || mn.includes("tyre") || mn.includes("rubber") || !mn.includes("chrome")) {
+                  return balenoBlackTyreMat;
+                }
+                return m;
+              };
+              o.material = Array.isArray(o.material) ? o.material.map(swapTyre) : swapTyre(o.material);
+              o.castShadow = false;
+              o.receiveShadow = false;
+            });
             if (wNode.parent) wNode.parent.remove(wNode);
             c.spinGroup.add(mount);
           };
@@ -7758,8 +7779,8 @@
               const alloyUnit = new THREE.Group();
               mergedGroup.position.set(-aCtr.x, -aCtr.y, -aCtr.z);
               alloyUnit.add(mergedGroup);
-              const radScale = aSz.y > 0 ? (0.500 / aSz.y) : 0.502;
-              const widthScale = aSz.x > 0 ? (0.228 / aSz.x) : 0.455;
+              const radScale = aSz.y > 0 ? (0.526 / aSz.y) : 0.528;
+              const widthScale = aSz.x > 0 ? (0.220 / aSz.x) : 0.440;
               alloyUnit.scale.set(widthScale, radScale, radScale);
               for (let i = 0; i < 4; i++) {
                 if (corners[i] && corners[i].spinGroup) {
