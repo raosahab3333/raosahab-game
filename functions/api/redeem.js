@@ -6,7 +6,7 @@ import {
   timingSafeEqual,
 } from "../_lib/analytics.js";
 
-const CODE_RE = /^BHARAT-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/;
+const CODE_RE = /^(BHARAT|COIN)-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ENT_COOKIE_NAME = "bharat_ent";
 const ENT_COOKIE_MAX_AGE = 315360000; // 10 years
@@ -165,12 +165,37 @@ export async function onRequestPost(context) {
     const nowTs = nowSec();
 
     const existing = await env.DB
-      .prepare(`SELECT used, used_by, used_at FROM redeem_codes WHERE code_hash = ?`)
+      .prepare(`SELECT used, used_by, used_at, reward_type, coin_amount FROM redeem_codes WHERE code_hash = ?`)
       .bind(codeHash)
       .first();
 
     if (!existing) {
       return jsonResponse({ ok: false, error: "Invalid redeem code." }, 404);
+    }
+
+    const rewardType = existing.reward_type === "coins" || rawCode.startsWith("COIN-") ? "coins" : "all_vehicles";
+    const coinAmount = Number(existing.coin_amount || 0) || (rewardType === "coins" ? 10000 : 0);
+
+    // Coin pack codes: strictly one-time use across the entire game (never double-credited)
+    if (rewardType === "coins") {
+      if (existing.used === 1) {
+        return jsonResponse({ ok: false, error: "This code has already been used." }, 409);
+      }
+      const coinRes = await env.DB
+        .prepare(`UPDATE redeem_codes SET used = 1, used_by = ?, used_at = ? WHERE code_hash = ? AND used = 0`)
+        .bind(devKey, nowTs, codeHash)
+        .run();
+      const redeemed = coinRes && coinRes.meta && Number(coinRes.meta.changes) === 1;
+      if (!redeemed) {
+        return jsonResponse({ ok: false, error: "This code has already been used." }, 409);
+      }
+      return jsonResponse({
+        ok: true,
+        rewardType: "coins",
+        coinsAwarded: coinAmount,
+        allVehiclesUnlocked: false,
+        message: `+${coinAmount.toLocaleString("en-IN")} Coins added to your wallet!`,
+      });
     }
 
     if (existing.used === 1) {
