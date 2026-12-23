@@ -115,7 +115,10 @@ export async function onRequestGet(context) {
       .first();
 
     if (!row) {
-      return jsonResponse({ ok: true, allVehiclesUnlocked: false, unlockedAt: null });
+      const clearCookie = cookieKey
+        ? `${ENT_COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`
+        : null;
+      return jsonWithCookie({ ok: true, allVehiclesUnlocked: false, unlockedAt: null }, 200, clearCookie);
     }
 
     // Determine canonical active key for cookie refresh & legacy IP auto-migration

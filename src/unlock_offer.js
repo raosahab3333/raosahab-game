@@ -104,6 +104,36 @@
     applyUnlockedState();
   }
 
+  function clearLocalEntitlement() {
+    _allVehiclesUnlocked = false;
+    try {
+      if (global.localStorage) global.localStorage.removeItem(ENTITLEMENT_LS_KEY);
+    } catch (_) {}
+    if (!global.indexedDB || typeof global.indexedDB.open !== "function") {
+      applyUnlockedState();
+      return;
+    }
+    try {
+      const req = global.indexedDB.open(ENTITLEMENT_IDB_NAME, 1);
+      req.onsuccess = () => {
+        const db = req.result;
+        try {
+          if (db.objectStoreNames.contains(ENTITLEMENT_IDB_STORE)) {
+            const tx = db.transaction(ENTITLEMENT_IDB_STORE, "readwrite");
+            tx.objectStore(ENTITLEMENT_IDB_STORE).delete(ENTITLEMENT_IDB_KEY);
+            tx.oncomplete = () => db.close();
+            tx.onerror = () => db.close();
+          } else {
+            db.close();
+          }
+        } catch (_) {
+          try { db.close(); } catch (__) {}
+        }
+      };
+    } catch (_) {}
+    applyUnlockedState();
+  }
+
   // Restore synchronously from localStorage immediately on script load so zero flicker happens after updates
   if (readLocalEntitlement()) {
     _allVehiclesUnlocked = true;
@@ -147,8 +177,10 @@
         _checkedServer = true;
         if (data && data.ok && data.allVehiclesUnlocked === true) {
           markAllVehiclesUnlocked();
+        } else if (data && data.ok === true && data.allVehiclesUnlocked === false) {
+          // Authoritative server response: entitlement is not active for this device (e.g. transferred to another device)
+          clearLocalEntitlement();
         }
-        // Never overwrite a confirmed permanent local entitlement back to false on IP change or error
       }
     } catch (_) {}
     return _allVehiclesUnlocked;
