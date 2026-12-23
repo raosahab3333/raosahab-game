@@ -141,7 +141,7 @@
     }
     // 2. Verify with server using stable X-Bharat-Device-Id + legacy IP fallback
     try {
-      const res = await fetch("/api/redeem", { cache: "no-store", headers: getDeviceHeader() });
+      const res = await fetch("/api/redeem", { cache: "no-store", credentials: "same-origin", headers: getDeviceHeader() });
       if (res && res.ok) {
         const data = await res.json();
         _checkedServer = true;
@@ -301,6 +301,7 @@
         try {
           const res = await fetch("/api/redeem", {
             method: "POST",
+            credentials: "same-origin",
             headers: { "Content-Type": "application/json", ...getDeviceHeader() },
             body: JSON.stringify({ code }),
           });
