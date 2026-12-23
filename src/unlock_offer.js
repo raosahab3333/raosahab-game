@@ -79,8 +79,8 @@
       @keyframes bharatGoldGlow{0%,100%{box-shadow:0 0 12px rgba(245,158,11,.28),inset 0 0 10px rgba(251,191,36,.08);}50%{box-shadow:0 0 22px rgba(251,191,36,.52),inset 0 0 14px rgba(251,191,36,.16);}}
       @keyframes bharatOfferShine{0%{transform:translateX(-120%) skewX(-20deg);}100%{transform:translateX(220%) skewX(-20deg);}}
       @keyframes bharatOfferIn{from{opacity:0;transform:translateY(-6px) scale(.97);}to{opacity:1;transform:translateY(0) scale(1);}}
-      #bharat-offer-wrap{display:flex;flex-direction:column;gap:5px;margin-top:8px;max-width:210px;animation:bharatOfferIn .35s ease-out;}
-      #bharat-offer-card{position:relative;overflow:hidden;border:1px solid rgba(251,191,36,.6);border-radius:10px;padding:7px 10px;background:linear-gradient(135deg,rgba(24,20,12,.92),rgba(12,15,24,.94));color:#fef3c7;text-align:left;cursor:pointer;touch-action:manipulation;animation:bharatGoldGlow 2.8s ease-in-out infinite;}
+      #bharat-offer-wrap{display:flex;flex-direction:column;gap:5px;margin-top:8px;max-width:210px;pointer-events:auto;position:relative;z-index:30;animation:bharatOfferIn .35s ease-out;}
+      #bharat-offer-card{position:relative;overflow:hidden;border:1px solid rgba(251,191,36,.6);border-radius:10px;padding:7px 10px;background:linear-gradient(135deg,rgba(24,20,12,.92),rgba(12,15,24,.94));color:#fef3c7;text-align:left;cursor:pointer;pointer-events:auto;touch-action:manipulation;animation:bharatGoldGlow 2.8s ease-in-out infinite;}
       #bharat-offer-card::after{content:"";position:absolute;top:0;bottom:0;left:0;width:45%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.16),transparent);animation:bharatOfferShine 3.6s ease-in-out infinite;pointer-events:none;}
       .bof-badge{display:inline-block;font:800 8px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;letter-spacing:.08em;padding:2px 5px;border-radius:4px;background:rgba(245,158,11,.24);color:#fbbf24;border:1px solid rgba(251,191,36,.45);margin-bottom:3px;}
       .bof-title{font:800 11px/1.15 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;letter-spacing:.04em;color:#fff;}
@@ -88,8 +88,8 @@
       .bof-old{font:600 10px/1 sans-serif;color:#94a3b8;text-decoration:line-through;}
       .bof-new{font:800 14px/1 sans-serif;color:#fbbf24;}
       .bof-sub{font:500 9px/1.2 sans-serif;color:#cbd5e1;margin-top:2px;opacity:.9;}
-      #btn-open-redeem{padding:5px 9px;border-radius:8px;border:1px solid rgba(251,191,36,.38);background:rgba(15,23,42,.82);color:#fde68a;font:700 10px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;letter-spacing:.06em;cursor:pointer;touch-action:manipulation;text-align:center;}
-      .bof-modal-ov{position:fixed;inset:0;z-index:14500;background:rgba(4,7,14,.78);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);display:none;align-items:center;justify-content:center;padding:16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;}
+      #btn-open-redeem{padding:5px 9px;border-radius:8px;border:1px solid rgba(251,191,36,.38);background:rgba(15,23,42,.82);color:#fde68a;font:700 10px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;letter-spacing:.06em;cursor:pointer;pointer-events:auto;touch-action:manipulation;text-align:center;}
+      .bof-modal-ov{position:fixed;inset:0;z-index:14500;background:rgba(4,7,14,.78);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);display:none;align-items:center;justify-content:center;padding:16px;pointer-events:auto;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;}
       .bof-modal-ov.is-open{display:flex;}
       .bof-modal-card{width:100%;max-width:350px;max-height:90vh;overflow-y:auto;background:linear-gradient(180deg,rgba(20,24,36,.98),rgba(10,13,22,.98));border:1px solid rgba(251,191,36,.42);border-radius:16px;padding:18px;color:#f8fafc;box-shadow:0 24px 60px rgba(0,0,0,.6);text-align:center;}
       .bof-qr-img{width:176px;height:176px;object-fit:contain;border-radius:12px;background:#fff;padding:8px;margin:10px auto;display:block;}
