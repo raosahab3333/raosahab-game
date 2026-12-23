@@ -250,6 +250,7 @@
   function isOwnedForDriving(vehicleId) {
     if (!vehicleId) return false;
     if (vehicleId === FREE_VEHICLE_ID) return true;
+    if (ApexSim.UnlockOffer && ApexSim.UnlockOffer.hasAllVehicles && ApexSim.UnlockOffer.hasAllVehicles()) return true;
     return _ownedSet.has(vehicleId);
   }
 
