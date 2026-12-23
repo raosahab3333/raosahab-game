@@ -19,6 +19,7 @@
   let _offerUi = null;
   let _qrModal = null;
   let _coinsQrModal = null;
+  let _offersMenuModal = null;
   let _redeemModal = null;
 
   function getDeviceHeader() {
@@ -150,10 +151,31 @@
     return false;
   }
 
-  function applyUnlockedState() {
-    if (_offerUi && _offerUi.allCard) {
-      _offerUi.allCard.style.display = _allVehiclesUnlocked ? "none" : "block";
+  function updateMenuOwnedState() {
+    if (!_offersMenuModal) return;
+    const allBtn = _offersMenuModal.querySelector("#bom-pick-199");
+    const statusEl = _offersMenuModal.querySelector("#bom-199-status");
+    if (allBtn && statusEl) {
+      if (_allVehiclesUnlocked) {
+        allBtn.disabled = true;
+        allBtn.style.opacity = "0.65";
+        statusEl.textContent = "OWNED";
+        statusEl.style.background = "rgba(34,197,94,.24)";
+        statusEl.style.color = "#4ade80";
+        statusEl.style.borderColor = "rgba(74,222,128,.5)";
+      } else {
+        allBtn.disabled = false;
+        allBtn.style.opacity = "1";
+        statusEl.textContent = "LIMITED OFFER";
+        statusEl.style.background = "rgba(245,158,11,.24)";
+        statusEl.style.color = "#fbbf24";
+        statusEl.style.borderColor = "rgba(251,191,36,.45)";
+      }
     }
+  }
+
+  function applyUnlockedState() {
+    updateMenuOwnedState();
     if (ApexSim.VehicleShop && ApexSim.VehicleShop.updateGarageActionButton) {
       ApexSim.VehicleShop.updateGarageActionButton();
     }
@@ -258,6 +280,18 @@
       .bof-modal-card{width:100%;max-width:350px;max-height:90vh;overflow-y:auto;background:linear-gradient(180deg,rgba(20,24,36,.98),rgba(10,13,22,.98));border:1px solid rgba(251,191,36,.42);border-radius:16px;padding:18px;color:#f8fafc;box-shadow:0 24px 60px rgba(0,0,0,.6);text-align:center;}
       .bof-modal-card-coin{border-color:rgba(52,211,153,.5);}
       .bof-btn-coin{padding:11px 14px;border-radius:10px;border:none;background:linear-gradient(135deg,#10b981,#059669);color:#022c22;font:800 12px/1 sans-serif;letter-spacing:.05em;cursor:pointer;touch-action:manipulation;}
+      .bom-list{display:flex;flex-direction:column;gap:10px;margin:12px 0 14px;}
+      .bom-opt{width:100%;text-align:left;padding:12px 14px;border-radius:12px;cursor:pointer;pointer-events:auto;touch-action:manipulation;position:relative;overflow:hidden;border:1px solid rgba(255,255,255,.16);color:#fff;transition:transform .12s ease;}
+      .bom-opt:active{transform:scale(.98);}
+      .bom-opt-49{background:linear-gradient(135deg,rgba(6,44,33,.95),rgba(11,22,34,.95));border-color:rgba(52,211,153,.6);}
+      .bom-opt-199{background:linear-gradient(135deg,rgba(42,30,10,.95),rgba(16,18,28,.95));border-color:rgba(251,191,36,.65);}
+      .bom-opt-row{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+      .bom-opt-title{font:800 15px/1.15 sans-serif;color:#fff;}
+      .bom-opt-desc{font:500 11px/1.3 sans-serif;color:#cbd5e1;margin-top:3px;}
+      .bom-opt-price{text-align:right;flex-shrink:0;}
+      .bom-opt-old{display:block;font:600 11px/1 sans-serif;color:#94a3b8;text-decoration:line-through;}
+      .bom-opt-new-49{font:900 20px/1.1 sans-serif;color:#34d399;}
+      .bom-opt-new-199{font:900 20px/1.1 sans-serif;color:#fbbf24;}
       .bof-qr-img{width:176px;height:176px;object-fit:contain;border-radius:12px;background:#fff;padding:8px;margin:10px auto;display:block;}
       .bof-steps{margin:10px 0 0;padding:12px 12px 12px 28px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);text-align:left;font-size:12px;line-height:1.55;color:#cbd5e1;}
       .bof-input{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.22);background:rgba(2,6,23,.85);color:#fff;font:700 13px/1 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.08em;text-align:center;text-transform:uppercase;margin:12px 0;}
@@ -449,6 +483,73 @@
     _redeemModal.classList.add("is-open");
   }
 
+  function openOffersMenuModal() {
+    injectStyles();
+    if (!_offersMenuModal) {
+      const ov = document.createElement("div");
+      ov.id = "bharat-offers-menu-modal";
+      ov.className = "bof-modal-ov";
+      ov.innerHTML = `
+        <div class="bof-modal-card">
+          <div class="bof-badge">SPECIAL OFFERS</div>
+          <h2 style="margin:4px 0 2px;font-size:19px;font-weight:900;color:#fff;">Choose Your Pack</h2>
+          <p style="font-size:11px;color:#94a3b8;margin:0;">Select a plan below to pay via UPI &amp; get your code.</p>
+          <div class="bom-list">
+            <button type="button" id="bom-pick-49" class="bom-opt bom-opt-49">
+              <div class="bof-badge-coin">MOST POPULAR &bull; INSTANT</div>
+              <div class="bom-opt-row">
+                <div>
+                  <div class="bom-opt-title">10,000 Coins</div>
+                  <div class="bom-opt-desc">Buy your favourite car fast</div>
+                </div>
+                <div class="bom-opt-price">
+                  <span class="bom-opt-old">&#8377;149</span>
+                  <span class="bom-opt-new-49">&#8377;49</span>
+                </div>
+              </div>
+            </button>
+            <button type="button" id="bom-pick-199" class="bom-opt bom-opt-199">
+              <div id="bom-199-status" class="bof-badge">LIMITED OFFER</div>
+              <div class="bom-opt-row">
+                <div>
+                  <div class="bom-opt-title">Unlock All Vehicles</div>
+                  <div class="bom-opt-desc">Every car &amp; bike permanently</div>
+                </div>
+                <div class="bom-opt-price">
+                  <span class="bom-opt-old">&#8377;499</span>
+                  <span class="bom-opt-new-199">&#8377;199</span>
+                </div>
+              </div>
+            </button>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button type="button" id="bom-open-redeem" class="bof-btn-gold" style="flex:1;">REDEEM CODE</button>
+            <button type="button" id="bom-close" class="bof-btn-sec">CLOSE</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(ov);
+      ov.querySelector("#bom-close").addEventListener("click", () => ov.classList.remove("is-open"));
+      ov.addEventListener("click", (e) => { if (e.target === ov) ov.classList.remove("is-open"); });
+      ov.querySelector("#bom-pick-49").addEventListener("click", () => {
+        ov.classList.remove("is-open");
+        openCoinsQrModal();
+      });
+      ov.querySelector("#bom-pick-199").addEventListener("click", () => {
+        if (_allVehiclesUnlocked) return;
+        ov.classList.remove("is-open");
+        openQrModal();
+      });
+      ov.querySelector("#bom-open-redeem").addEventListener("click", () => {
+        ov.classList.remove("is-open");
+        openRedeemModal();
+      });
+      _offersMenuModal = ov;
+    }
+    updateMenuOwnedState();
+    _offersMenuModal.classList.add("is-open");
+  }
+
   function mountGarageOffer() {
     if (document.getElementById("bharat-offer-wrap")) return;
     const anchor = document.getElementById("lux-veh-specs");
@@ -458,31 +559,23 @@
     wrap.id = "bharat-offer-wrap";
     wrap.innerHTML = `
       <button type="button" id="bharat-offer-card">
-        <div class="bof-badge">LIMITED OFFER</div>
-        <div class="bof-title">UNLOCK ALL VEHICLES</div>
-        <div class="bof-price"><span class="bof-old">&#8377;499</span><span class="bof-new">&#8377;199</span></div>
-        <div class="bof-sub">Unlock every vehicle with one purchase</div>
-      </button>
-      <button type="button" id="bharat-coins-card">
-        <div class="bof-badge-coin">HOT DEAL &bull; INSTANT</div>
+        <div class="bof-badge">SPECIAL OFFERS &bull; UPI</div>
         <div class="bof-coin-row">
           <div>
-            <div class="bof-title">10,000 COINS</div>
-            <div class="bof-price"><span class="bof-old">&#8377;149</span><span class="bof-new-coin">&#8377;49</span></div>
+            <div class="bof-title">UNLOCK CARS &amp; COINS</div>
+            <div class="bof-price"><span class="bof-new-coin">&#8377;49</span><span style="font-size:10px;color:#94a3b8;">/</span><span class="bof-new">&#8377;199</span></div>
           </div>
           <span class="bof-coin-pill">&#8377;</span>
         </div>
-        <div class="bof-sub">Buy any dream car fast</div>
+        <div class="bof-sub">Tap to view both plans</div>
       </button>
       <button type="button" id="btn-open-redeem">REDEEM CODE</button>
     `;
     anchor.parentNode.appendChild(wrap);
-    const allCard = wrap.querySelector("#bharat-offer-card");
-    const coinsCard = wrap.querySelector("#bharat-coins-card");
-    allCard.addEventListener("click", openQrModal);
-    coinsCard.addEventListener("click", openCoinsQrModal);
+    const banner = wrap.querySelector("#bharat-offer-card");
+    banner.addEventListener("click", openOffersMenuModal);
     wrap.querySelector("#btn-open-redeem").addEventListener("click", openRedeemModal);
-    _offerUi = { wrap, allCard, coinsCard };
+    _offerUi = { wrap, banner };
     if (_allVehiclesUnlocked) applyUnlockedState();
   }
 
@@ -503,6 +596,8 @@
     hasAllVehicles,
     isChecked: () => _checkedServer,
     syncEntitlement,
+    openOffersMenuModal,
+    openCoinsQrModal,
     openQrModal,
     openRedeemModal,
   };
