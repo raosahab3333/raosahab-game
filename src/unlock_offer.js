@@ -8,9 +8,10 @@
   const QR_SRC = "assets/ui/unlock_all_qr.jpg?v=470";
   const COINS_QR_SRC = "assets/ui/coins_49_qr.jpg?v=480";
   const AD_DIRECT_LINK = "https://uplcm.com/4/12557793";
-  const AD_COIN_REWARD = 200;
-  const AD_COIN_COOLDOWN_MS = 60000;
-  const AD_COIN_CD_LS_KEY = "bharat_ad_coin_cd_v1";
+  const AD_COIN_REWARD = 100;
+  const AD_COIN_COOLDOWN_MS = 15 * 60 * 1000;
+  const AD_COIN_DAILY_MAX = 5;
+  const AD_COIN_CD_LS_KEY = "bharat_ad_coin_cd_v2";
   const INSTAGRAM_HANDLE = "@bharatsimulatorbyrao";
   const INSTAGRAM_DM_URL = "https://ig.me/m/bharatsimulatorbyrao";
   const ENTITLEMENT_LS_KEY = "bharat_all_vehicles_v1";
@@ -575,7 +576,7 @@
         </div>
         <div class="bof-sub">Tap to view both plans</div>
       </button>
-      <button type="button" id="btn-ad-free-coins">FREE +200 COINS</button>
+      <button type="button" id="btn-ad-free-coins">FREE +100 COINS (5/5)</button>
       <button type="button" id="btn-open-redeem">REDEEM CODE</button>
     `;
     anchor.parentNode.appendChild(wrap);
@@ -585,42 +586,81 @@
     wrap.querySelector("#btn-open-redeem").addEventListener("click", openRedeemModal);
 
     let _adCdTimer = null;
-    const getLastClaim = () => {
-      try { return Number(global.localStorage && global.localStorage.getItem(AD_COIN_CD_LS_KEY)) || 0; } catch (_) { return 0; }
+    const todayKey = () => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    };
+    const readAdState = () => {
+      try {
+        const raw = global.localStorage && global.localStorage.getItem(AD_COIN_CD_LS_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object") {
+            const count = parsed.day === todayKey() ? (Number(parsed.count) || 0) : 0;
+            return { lastAt: Number(parsed.lastAt) || 0, day: todayKey(), count };
+          }
+        }
+      } catch (_) {}
+      return { lastAt: 0, day: todayKey(), count: 0 };
+    };
+    const writeAdState = (st) => {
+      try { if (global.localStorage) global.localStorage.setItem(AD_COIN_CD_LS_KEY, JSON.stringify(st)); } catch (_) {}
+    };
+    const fmtLeft = (ms) => {
+      const total = Math.max(0, Math.ceil(ms / 1000));
+      const m = Math.floor(total / 60);
+      const s = total % 60;
+      return `${m}:${String(s).padStart(2, "0")}`;
     };
     const updateAdBtn = () => {
-      const leftMs = AD_COIN_COOLDOWN_MS - (Date.now() - getLastClaim());
-      if (leftMs > 0) {
+      const st = readAdState();
+      const remDaily = Math.max(0, AD_COIN_DAILY_MAX - st.count);
+      const leftMs = AD_COIN_COOLDOWN_MS - (Date.now() - st.lastAt);
+      if (remDaily <= 0) {
+        if (_adCdTimer) { clearInterval(_adCdTimer); _adCdTimer = null; }
         adBtn.disabled = true;
-        adBtn.textContent = `NEXT +200 IN ${Math.ceil(leftMs / 1000)}s`;
+        adBtn.textContent = `DAILY LIMIT (0/${AD_COIN_DAILY_MAX})`;
+      } else if (leftMs > 0) {
+        adBtn.disabled = true;
+        adBtn.textContent = `NEXT +${AD_COIN_REWARD} IN ${fmtLeft(leftMs)}`;
         if (!_adCdTimer) {
           _adCdTimer = setInterval(() => {
-            const rem = AD_COIN_COOLDOWN_MS - (Date.now() - getLastClaim());
-            if (rem <= 0) {
+            const cur = readAdState();
+            const rDaily = Math.max(0, AD_COIN_DAILY_MAX - cur.count);
+            const rem = AD_COIN_COOLDOWN_MS - (Date.now() - cur.lastAt);
+            if (rDaily <= 0) {
+              clearInterval(_adCdTimer);
+              _adCdTimer = null;
+              adBtn.disabled = true;
+              adBtn.textContent = `DAILY LIMIT (0/${AD_COIN_DAILY_MAX})`;
+            } else if (rem <= 0) {
               clearInterval(_adCdTimer);
               _adCdTimer = null;
               adBtn.disabled = false;
-              adBtn.textContent = "FREE +200 COINS";
+              adBtn.textContent = `FREE +${AD_COIN_REWARD} COINS (${rDaily}/${AD_COIN_DAILY_MAX})`;
             } else {
-              adBtn.textContent = `NEXT +200 IN ${Math.ceil(rem / 1000)}s`;
+              adBtn.textContent = `NEXT +${AD_COIN_REWARD} IN ${fmtLeft(rem)}`;
             }
           }, 1000);
         }
       } else {
+        if (_adCdTimer) { clearInterval(_adCdTimer); _adCdTimer = null; }
         adBtn.disabled = false;
-        adBtn.textContent = "FREE +200 COINS";
+        adBtn.textContent = `FREE +${AD_COIN_REWARD} COINS (${remDaily}/${AD_COIN_DAILY_MAX})`;
       }
     };
     updateAdBtn();
     adBtn.addEventListener("click", () => {
-      const leftMs = AD_COIN_COOLDOWN_MS - (Date.now() - getLastClaim());
-      if (leftMs > 0) { updateAdBtn(); return; }
-      try { if (global.localStorage) global.localStorage.setItem(AD_COIN_CD_LS_KEY, String(Date.now())); } catch (_) {}
+      const st = readAdState();
+      if (st.count >= AD_COIN_DAILY_MAX) { updateAdBtn(); return; }
+      if (AD_COIN_COOLDOWN_MS - (Date.now() - st.lastAt) > 0) { updateAdBtn(); return; }
+      const nextSt = { lastAt: Date.now(), day: todayKey(), count: st.count + 1 };
+      writeAdState(nextSt);
       try { global.open(AD_DIRECT_LINK, "_blank", "noopener,noreferrer"); } catch (_) {}
       if (ApexSim.VehicleShop && typeof ApexSim.VehicleShop.awardCoins === "function") {
         setTimeout(() => {
           ApexSim.VehicleShop.awardCoins(AD_COIN_REWARD, "");
-        }, 4000);
+        }, 10000);
       }
       updateAdBtn();
     });
