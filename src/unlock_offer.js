@@ -681,9 +681,101 @@
     if (_allVehiclesUnlocked) applyUnlockedState();
   }
 
+  function checkAdBlocker() {
+    return new Promise((resolve) => {
+      if (typeof location !== "undefined" && (location.hostname === "127.0.0.1" || location.hostname === "localhost")) {
+        resolve(false);
+        return;
+      }
+      if (global.navigator && global.navigator.onLine === false) {
+        resolve(false);
+        return;
+      }
+      let baitBlocked = false;
+      try {
+        const bait = document.createElement("div");
+        bait.className = "adsbox ad-banner ad-placement pub_300x250 text-ad";
+        bait.style.cssText = "position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;pointer-events:none;";
+        bait.innerHTML = "&nbsp;";
+        document.body.appendChild(bait);
+        const cs = global.getComputedStyle ? global.getComputedStyle(bait) : null;
+        if (bait.offsetHeight === 0 || (cs && (cs.display === "none" || cs.visibility === "hidden"))) {
+          baitBlocked = true;
+        }
+        bait.remove();
+      } catch (_) {}
+      if (baitBlocked) { resolve(true); return; }
+
+      if (typeof global.fetch !== "function") { resolve(false); return; }
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) { settled = true; resolve(false); }
+      }, 4000);
+      global.fetch("https://nap5k.com/tag.min.js", { mode: "no-cors", cache: "no-store" })
+        .then(() => {
+          if (!settled) { settled = true; clearTimeout(timer); resolve(false); }
+        })
+        .catch(() => {
+          if (!settled) {
+            settled = true;
+            clearTimeout(timer);
+            resolve(!(global.navigator && global.navigator.onLine === false));
+          }
+        });
+    });
+  }
+
+  let _adblockModal = null;
+  function showAdBlockerModal() {
+    injectStyles();
+    if (!_adblockModal) {
+      const ov = document.createElement("div");
+      ov.id = "bharat-adblock-modal";
+      ov.className = "bof-modal-ov";
+      ov.style.zIndex = "19000";
+      ov.innerHTML = `
+        <div class="bof-modal-card" style="border-color:rgba(248,113,113,.55);">
+          <div style="width:52px;height:52px;margin:0 auto 10px;border-radius:50%;background:rgba(239,68,68,.16);border:1.5px solid rgba(248,113,113,.55);display:flex;align-items:center;justify-content:center;font-size:24px;">&#x1F6AB;</div>
+          <div class="bof-badge" style="background:rgba(239,68,68,.2);color:#fca5a5;border-color:rgba(248,113,113,.45);">AD BLOCKER DETECTED</div>
+          <h2 style="margin:6px 0 8px;font-size:18px;font-weight:900;color:#fff;">Please Turn Off Ad Blocker</h2>
+          <p style="font-size:12px;line-height:1.55;color:#cbd5e1;margin:0 0 14px;">
+            Ads help keep <strong>Bharat by Vishal Yadav</strong> free for everyone.<br/>
+            Disable your Ad Blocker, Brave Shields, or Private DNS and tap below.
+          </p>
+          <div id="bab-status" style="min-height:16px;font-size:11px;color:#fca5a5;margin-bottom:10px;"></div>
+          <button type="button" id="bab-retry" class="bof-btn-gold" style="width:100%;">I TURNED IT OFF &bull; RELOAD</button>
+        </div>
+      `;
+      document.body.appendChild(ov);
+      const retryBtn = ov.querySelector("#bab-retry");
+      const statusEl = ov.querySelector("#bab-status");
+      retryBtn.addEventListener("click", async () => {
+        retryBtn.disabled = true;
+        retryBtn.textContent = "CHECKING...";
+        statusEl.textContent = "";
+        const blocked = await checkAdBlocker();
+        if (blocked) {
+          retryBtn.disabled = false;
+          retryBtn.textContent = "I TURNED IT OFF \u2022 RELOAD";
+          statusEl.textContent = "Ad blocker is still active. Please disable it and try again.";
+        } else {
+          ov.classList.remove("is-open");
+          global.location.reload();
+        }
+      });
+      _adblockModal = ov;
+    }
+    _adblockModal.classList.add("is-open");
+  }
+
   function init() {
     mountGarageOffer();
     syncEntitlement();
+    setTimeout(() => {
+      checkAdBlocker().then((blocked) => {
+        if (blocked) showAdBlockerModal();
+      });
+    }, 1800);
   }
 
   if (global.document) {
