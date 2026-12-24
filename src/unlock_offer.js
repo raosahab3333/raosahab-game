@@ -24,6 +24,7 @@
   let _qrModal = null;
   let _coinsQrModal = null;
   let _offersMenuModal = null;
+  let _earnGuideModal = null;
   let _redeemModal = null;
 
   function getDeviceHeader() {
@@ -279,6 +280,12 @@
       .bof-new-coin{font:900 14px/1 sans-serif;color:#34d399;}
       .bof-sub{font:500 9px/1.2 sans-serif;color:#cbd5e1;margin-top:2px;opacity:.9;}
       #btn-open-redeem{padding:5px 9px;border-radius:8px;border:1px solid rgba(251,191,36,.38);background:rgba(15,23,42,.82);color:#fde68a;font:700 10px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;letter-spacing:.06em;cursor:pointer;pointer-events:auto;touch-action:manipulation;text-align:center;}
+      #btn-how-to-earn{padding:5px 9px;border-radius:8px;border:1px solid rgba(148,163,184,.32);background:rgba(15,23,42,.72);color:#cbd5e1;font:700 9.5px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;letter-spacing:.05em;cursor:pointer;pointer-events:auto;touch-action:manipulation;text-align:center;}
+      .beg-list{display:flex;flex-direction:column;gap:8px;margin:12px 0 14px;text-align:left;}
+      .beg-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);}
+      .beg-label{font:700 12px/1.2 sans-serif;color:#f1f5f9;}
+      .beg-sub{font:500 10px/1.2 sans-serif;color:#94a3b8;margin-top:2px;}
+      .beg-val{font:800 12px/1 sans-serif;color:#fbbf24;white-space:nowrap;}
       @keyframes bharatAdHook{0%,72%,100%{transform:translateY(-50%) scale(1) rotate(0deg);}78%{transform:translateY(-56%) scale(1.09) rotate(-3deg);}84%{transform:translateY(-50%) scale(1.06) rotate(3deg);}90%{transform:translateY(-54%) scale(1.08) rotate(-2deg);}95%{transform:translateY(-50%) scale(1.02) rotate(1deg);}}
       @keyframes bharatAdGlow{0%,100%{box-shadow:0 0 16px rgba(251,191,36,.55),0 0 30px rgba(16,185,129,.35),0 8px 22px rgba(0,0,0,.45);}50%{box-shadow:0 0 28px rgba(251,191,36,.9),0 0 42px rgba(52,211,153,.6),0 10px 26px rgba(0,0,0,.55);}}
       #btn-ad-free-coins{position:absolute;top:56%;right:clamp(12px,2.8vw,26px);z-index:35;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:98px;padding:10px 14px;border-radius:16px;border:2px solid #fef08a;background:linear-gradient(145deg,#10b981,#059669 48%,#d97706);color:#fff;font:900 12px/1.1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;letter-spacing:.03em;text-align:center;cursor:pointer;pointer-events:auto;touch-action:manipulation;white-space:nowrap;text-shadow:0 1px 4px rgba(0,0,0,.55);animation:bharatAdHook 3.2s ease-in-out infinite,bharatAdGlow 1.9s ease-in-out infinite;transform:translateY(-50%);}
@@ -400,6 +407,46 @@
       _coinsQrModal = ov;
     }
     _coinsQrModal.classList.add("is-open");
+  }
+
+  function openEarnGuideModal() {
+    injectStyles();
+    if (!_earnGuideModal) {
+      const ov = document.createElement("div");
+      ov.id = "bharat-earn-guide-modal";
+      ov.className = "bof-modal-ov";
+      ov.innerHTML = `
+        <div class="bof-modal-card" style="border-color:rgba(52,211,153,.45);">
+          <div class="bof-badge-coin">FREE COINS GUIDE</div>
+          <h2 style="margin:5px 0 2px;font-size:18px;font-weight:900;color:#fff;">How to Earn Coins</h2>
+          <p style="font-size:11px;color:#94a3b8;margin:0;">Earn coins automatically while driving or in the garage.</p>
+          <div class="beg-list">
+            <div class="beg-row">
+              <div><div class="beg-label">&#x1F6E3; Drive Distance</div><div class="beg-sub">Keep driving any vehicle</div></div>
+              <div class="beg-val">+10 / km</div>
+            </div>
+            <div class="beg-row">
+              <div><div class="beg-label">&#x1F697; Close Overtake</div><div class="beg-sub">Safely pass traffic closely</div></div>
+              <div class="beg-val">+5 / pass</div>
+            </div>
+            <div class="beg-row">
+              <div><div class="beg-label">&#x26A1; High Speed (&gt;150 km/h)</div><div class="beg-sub">Hold speed above 150 km/h</div></div>
+              <div class="beg-val">+5 / 10s</div>
+            </div>
+            <div class="beg-row" style="border-color:rgba(52,211,153,.35);background:rgba(16,185,129,.08);">
+              <div><div class="beg-label" style="color:#6ee7b7;">&#x1F381; Garage Bonus</div><div class="beg-sub">Every 15 min &bull; max 5/day</div></div>
+              <div class="beg-val" style="color:#34d399;">+100</div>
+            </div>
+          </div>
+          <button type="button" id="beg-close" class="bof-btn-gold" style="width:100%;">GOT IT</button>
+        </div>
+      `;
+      document.body.appendChild(ov);
+      ov.querySelector("#beg-close").addEventListener("click", () => ov.classList.remove("is-open"));
+      ov.addEventListener("click", (e) => { if (e.target === ov) ov.classList.remove("is-open"); });
+      _earnGuideModal = ov;
+    }
+    _earnGuideModal.classList.add("is-open");
   }
 
   function openRedeemModal() {
@@ -563,6 +610,7 @@
         <div class="bof-sub">Tap to view both plans</div>
       </button>
       <button type="button" id="btn-open-redeem">REDEEM CODE</button>
+      <button type="button" id="btn-how-to-earn">? HOW TO EARN COINS</button>
     `;
     anchor.parentNode.appendChild(wrap);
     const garageStage = document.getElementById("lux-veh-select") || anchor.parentNode;
@@ -574,6 +622,7 @@
     const banner = wrap.querySelector("#bharat-offer-card");
     banner.addEventListener("click", openOffersMenuModal);
     wrap.querySelector("#btn-open-redeem").addEventListener("click", openRedeemModal);
+    wrap.querySelector("#btn-how-to-earn").addEventListener("click", openEarnGuideModal);
 
     let _adCdTimer = null;
     const todayKey = () => {
@@ -789,6 +838,7 @@
     isChecked: () => _checkedServer,
     syncEntitlement,
     openOffersMenuModal,
+    openEarnGuideModal,
     openCoinsQrModal,
     openQrModal,
     openRedeemModal,
