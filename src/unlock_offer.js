@@ -681,6 +681,24 @@
     if (_allVehiclesUnlocked) applyUnlockedState();
   }
 
+  function probeUrlBlocked(url, timeoutMs) {
+    return new Promise((resolve) => {
+      if (typeof global.fetch !== "function") { resolve(false); return; }
+      let settled = false;
+      const done = (blocked) => {
+        if (!settled) { settled = true; clearTimeout(timer); resolve(blocked); }
+      };
+      const timer = setTimeout(() => done(false), timeoutMs || 4500);
+      try {
+        global.fetch(url, { mode: "no-cors", cache: "no-store", credentials: "omit" })
+          .then(() => done(false))
+          .catch(() => done(!(global.navigator && global.navigator.onLine === false)));
+      } catch (_) {
+        done(true);
+      }
+    });
+  }
+
   function checkAdBlocker() {
     return new Promise((resolve) => {
       if (typeof location !== "undefined" && (location.hostname === "127.0.0.1" || location.hostname === "localhost")) {
@@ -691,6 +709,7 @@
         resolve(false);
         return;
       }
+      // 1. Cosmetic filter bait (catches uBlock / AdBlock / AdGuard extensions)
       let baitBlocked = false;
       try {
         const bait = document.createElement("div");
@@ -706,22 +725,24 @@
       } catch (_) {}
       if (baitBlocked) { resolve(true); return; }
 
-      if (typeof global.fetch !== "function") { resolve(false); return; }
-      let settled = false;
-      const timer = setTimeout(() => {
-        if (!settled) { settled = true; resolve(false); }
-      }, 4000);
-      global.fetch("https://nap5k.com/tag.min.js", { mode: "no-cors", cache: "no-store" })
-        .then(() => {
-          if (!settled) { settled = true; clearTimeout(timer); resolve(false); }
-        })
-        .catch(() => {
-          if (!settled) {
-            settled = true;
-            clearTimeout(timer);
-            resolve(!(global.navigator && global.navigator.onLine === false));
-          }
+      // 2. Network / Private DNS probe (catches AdGuard DNS, NextDNS, Control D, Pi-hole, Brave Shields)
+      // Uses fetch(no-cors) only — never injects a duplicate Monetag script tag.
+      Promise.all([
+        probeUrlBlocked("https://nap5k.com/tag.min.js?_=" + Date.now(), 4500),
+        probeUrlBlocked("https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?_=" + Date.now(), 4500),
+        probeUrlBlocked("https://securepubads.g.doubleclick.net/tag/js/gpt.js?_=" + Date.now(), 4500),
+      ]).then((results) => {
+        if (global.navigator && global.navigator.onLine === false) {
+          resolve(false);
+          return;
+        }
+        // Only trigger if the player really has internet (confirm with same-origin ping if needed)
+        const anyBlocked = results.some(Boolean);
+        if (!anyBlocked) { resolve(false); return; }
+        probeUrlBlocked(global.location.origin + "/sw.js?_adchk=" + Date.now(), 3000).then((originDown) => {
+          resolve(!originDown);
         });
+      });
     });
   }
 
