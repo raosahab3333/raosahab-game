@@ -4,7 +4,6 @@
   "use strict";
 
   const ApexSim = (global.ApexSim = global.ApexSim || {});
-  const UPI_ID = "rao000@slc";
   const QR_SRC = "assets/ui/unlock_all_qr.jpg?v=470";
   const COINS_QR_SRC = "assets/ui/coins_49_qr.jpg?v=480";
   const AD_DIRECT_LINK = "https://uplcm.com/4/12557793";
@@ -331,11 +330,7 @@
             <span style="font-size:14px;color:#94a3b8;text-decoration:line-through;">&#8377;499</span>
             <span style="font-size:24px;font-weight:900;color:#fbbf24;">&#8377;199</span>
           </div>
-          <img src="${QR_SRC}" alt="UPI QR Code (${UPI_ID})" class="bof-qr-img" decoding="async" />
-          <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-top:6px;">
-            <code style="padding:5px 10px;border-radius:8px;background:rgba(255,255,255,.08);color:#fde68a;font:700 13px/1 ui-monospace,monospace;">${UPI_ID}</code>
-            <button type="button" id="bof-copy-upi" class="bof-btn-sec" style="padding:6px 10px;font-size:10px;">COPY UPI ID</button>
-          </div>
+          <img src="${QR_SRC}" alt="UPI QR Code" class="bof-qr-img" decoding="async" />
           <ol class="bof-steps">
             <li>Scan the QR code.</li>
             <li>Pay &#8377;199.</li>
@@ -359,13 +354,6 @@
         ov.classList.remove("is-open");
         openRedeemModal();
       });
-      const copyBtn = ov.querySelector("#bof-copy-upi");
-      copyBtn.addEventListener("click", () => {
-        copyText(UPI_ID).then((ok) => {
-          copyBtn.textContent = ok ? "COPIED" : "FAILED";
-          setTimeout(() => { copyBtn.textContent = "COPY UPI ID"; }, 1800);
-        });
-      });
       _qrModal = ov;
     }
     _qrModal.classList.add("is-open");
@@ -385,11 +373,7 @@
             <span style="font-size:14px;color:#94a3b8;text-decoration:line-through;">&#8377;149</span>
             <span style="font-size:26px;font-weight:900;color:#34d399;">&#8377;49</span>
           </div>
-          <img src="${COINS_QR_SRC}" alt="UPI QR Code for 10,000 Coins (${UPI_ID})" class="bof-qr-img" decoding="async" />
-          <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-top:6px;">
-            <code style="padding:5px 10px;border-radius:8px;background:rgba(255,255,255,.08);color:#6ee7b7;font:700 13px/1 ui-monospace,monospace;">${UPI_ID}</code>
-            <button type="button" id="bof-coin-copy-upi" class="bof-btn-sec" style="padding:6px 10px;font-size:10px;">COPY UPI ID</button>
-          </div>
+          <img src="${COINS_QR_SRC}" alt="UPI QR Code for 10,000 Coins" class="bof-qr-img" decoding="async" />
           <ol class="bof-steps">
             <li>Scan the QR code.</li>
             <li>Pay &#8377;49.</li>
@@ -412,13 +396,6 @@
       ov.querySelector("#bof-coin-qr-redeem").addEventListener("click", () => {
         ov.classList.remove("is-open");
         openRedeemModal();
-      });
-      const copyBtn = ov.querySelector("#bof-coin-copy-upi");
-      copyBtn.addEventListener("click", () => {
-        copyText(UPI_ID).then((ok) => {
-          copyBtn.textContent = ok ? "COPIED" : "FAILED";
-          setTimeout(() => { copyBtn.textContent = "COPY UPI ID"; }, 1800);
-        });
       });
       _coinsQrModal = ov;
     }
