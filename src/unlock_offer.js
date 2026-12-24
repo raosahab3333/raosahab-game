@@ -7,6 +7,10 @@
   const UPI_ID = "rao000@slc";
   const QR_SRC = "assets/ui/unlock_all_qr.jpg?v=470";
   const COINS_QR_SRC = "assets/ui/coins_49_qr.jpg?v=480";
+  const AD_DIRECT_LINK = "https://uplcm.com/4/12557793";
+  const AD_COIN_REWARD = 200;
+  const AD_COIN_COOLDOWN_MS = 60000;
+  const AD_COIN_CD_LS_KEY = "bharat_ad_coin_cd_v1";
   const INSTAGRAM_HANDLE = "@bharatsimulatorbyrao";
   const INSTAGRAM_DM_URL = "https://ig.me/m/bharatsimulatorbyrao";
   const ENTITLEMENT_LS_KEY = "bharat_all_vehicles_v1";
@@ -275,6 +279,8 @@
       .bof-new-coin{font:900 14px/1 sans-serif;color:#34d399;}
       .bof-sub{font:500 9px/1.2 sans-serif;color:#cbd5e1;margin-top:2px;opacity:.9;}
       #btn-open-redeem{padding:5px 9px;border-radius:8px;border:1px solid rgba(251,191,36,.38);background:rgba(15,23,42,.82);color:#fde68a;font:700 10px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;letter-spacing:.06em;cursor:pointer;pointer-events:auto;touch-action:manipulation;text-align:center;}
+      #btn-ad-free-coins{padding:6px 9px;border-radius:8px;border:1px solid rgba(52,211,153,.55);background:linear-gradient(135deg,rgba(6,78,59,.9),rgba(15,23,42,.9));color:#6ee7b7;font:800 10px/1.1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;letter-spacing:.05em;cursor:pointer;pointer-events:auto;touch-action:manipulation;text-align:center;}
+      #btn-ad-free-coins:disabled{opacity:.6;cursor:default;}
       .bof-modal-ov{position:fixed;inset:0;z-index:14500;background:rgba(4,7,14,.78);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);display:none;align-items:center;justify-content:center;padding:16px;pointer-events:auto;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;}
       .bof-modal-ov.is-open{display:flex;}
       .bof-modal-card{width:100%;max-width:350px;max-height:90vh;overflow-y:auto;background:linear-gradient(180deg,rgba(20,24,36,.98),rgba(10,13,22,.98));border:1px solid rgba(251,191,36,.42);border-radius:16px;padding:18px;color:#f8fafc;box-shadow:0 24px 60px rgba(0,0,0,.6);text-align:center;}
@@ -569,13 +575,57 @@
         </div>
         <div class="bof-sub">Tap to view both plans</div>
       </button>
+      <button type="button" id="btn-ad-free-coins">FREE +200 COINS</button>
       <button type="button" id="btn-open-redeem">REDEEM CODE</button>
     `;
     anchor.parentNode.appendChild(wrap);
     const banner = wrap.querySelector("#bharat-offer-card");
+    const adBtn = wrap.querySelector("#btn-ad-free-coins");
     banner.addEventListener("click", openOffersMenuModal);
     wrap.querySelector("#btn-open-redeem").addEventListener("click", openRedeemModal);
-    _offerUi = { wrap, banner };
+
+    let _adCdTimer = null;
+    const getLastClaim = () => {
+      try { return Number(global.localStorage && global.localStorage.getItem(AD_COIN_CD_LS_KEY)) || 0; } catch (_) { return 0; }
+    };
+    const updateAdBtn = () => {
+      const leftMs = AD_COIN_COOLDOWN_MS - (Date.now() - getLastClaim());
+      if (leftMs > 0) {
+        adBtn.disabled = true;
+        adBtn.textContent = `NEXT +200 IN ${Math.ceil(leftMs / 1000)}s`;
+        if (!_adCdTimer) {
+          _adCdTimer = setInterval(() => {
+            const rem = AD_COIN_COOLDOWN_MS - (Date.now() - getLastClaim());
+            if (rem <= 0) {
+              clearInterval(_adCdTimer);
+              _adCdTimer = null;
+              adBtn.disabled = false;
+              adBtn.textContent = "FREE +200 COINS";
+            } else {
+              adBtn.textContent = `NEXT +200 IN ${Math.ceil(rem / 1000)}s`;
+            }
+          }, 1000);
+        }
+      } else {
+        adBtn.disabled = false;
+        adBtn.textContent = "FREE +200 COINS";
+      }
+    };
+    updateAdBtn();
+    adBtn.addEventListener("click", () => {
+      const leftMs = AD_COIN_COOLDOWN_MS - (Date.now() - getLastClaim());
+      if (leftMs > 0) { updateAdBtn(); return; }
+      try { if (global.localStorage) global.localStorage.setItem(AD_COIN_CD_LS_KEY, String(Date.now())); } catch (_) {}
+      try { global.open(AD_DIRECT_LINK, "_blank", "noopener,noreferrer"); } catch (_) {}
+      if (ApexSim.VehicleShop && typeof ApexSim.VehicleShop.awardCoins === "function") {
+        setTimeout(() => {
+          ApexSim.VehicleShop.awardCoins(AD_COIN_REWARD, "");
+        }, 4000);
+      }
+      updateAdBtn();
+    });
+
+    _offerUi = { wrap, banner, adBtn };
     if (_allVehiclesUnlocked) applyUnlockedState();
   }
 
