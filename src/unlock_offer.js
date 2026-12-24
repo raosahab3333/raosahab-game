@@ -280,9 +280,17 @@
       .bof-new-coin{font:900 14px/1 sans-serif;color:#34d399;}
       .bof-sub{font:500 9px/1.2 sans-serif;color:#cbd5e1;margin-top:2px;opacity:.9;}
       #btn-open-redeem{padding:5px 9px;border-radius:8px;border:1px solid rgba(251,191,36,.38);background:rgba(15,23,42,.82);color:#fde68a;font:700 10px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;letter-spacing:.06em;cursor:pointer;pointer-events:auto;touch-action:manipulation;text-align:center;}
-      #btn-ad-free-coins{position:absolute;top:clamp(56px,9vh,74px);right:clamp(12px,2.8vw,28px);z-index:35;display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:999px;border:1.5px solid rgba(52,211,153,.88);background:linear-gradient(135deg,#059669,#10b981 55%,#047857);color:#ecfdf5;font:900 11px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;letter-spacing:.05em;cursor:pointer;pointer-events:auto;touch-action:manipulation;white-space:nowrap;box-shadow:0 0 18px rgba(16,185,129,.55),0 6px 18px rgba(0,0,0,.4);animation:bharatCoinGlow 2.2s ease-in-out infinite;}
-      #btn-ad-free-coins:active{transform:scale(.96);}
-      #btn-ad-free-coins:disabled{opacity:.72;cursor:default;background:rgba(15,23,42,.88);border-color:rgba(148,163,184,.45);color:#cbd5e1;box-shadow:none;animation:none;}
+      @keyframes bharatAdHook{0%,72%,100%{transform:translateY(-50%) scale(1) rotate(0deg);}78%{transform:translateY(-56%) scale(1.09) rotate(-3deg);}84%{transform:translateY(-50%) scale(1.06) rotate(3deg);}90%{transform:translateY(-54%) scale(1.08) rotate(-2deg);}95%{transform:translateY(-50%) scale(1.02) rotate(1deg);}}
+      @keyframes bharatAdGlow{0%,100%{box-shadow:0 0 16px rgba(251,191,36,.55),0 0 30px rgba(16,185,129,.35),0 8px 22px rgba(0,0,0,.45);}50%{box-shadow:0 0 28px rgba(251,191,36,.9),0 0 42px rgba(52,211,153,.6),0 10px 26px rgba(0,0,0,.55);}}
+      #btn-ad-free-coins{position:absolute;top:56%;right:clamp(12px,2.8vw,26px);z-index:35;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:98px;padding:10px 14px;border-radius:16px;border:2px solid #fef08a;background:linear-gradient(145deg,#10b981,#059669 48%,#d97706);color:#fff;font:900 12px/1.1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;letter-spacing:.03em;text-align:center;cursor:pointer;pointer-events:auto;touch-action:manipulation;white-space:nowrap;text-shadow:0 1px 4px rgba(0,0,0,.55);animation:bharatAdHook 3.2s ease-in-out infinite,bharatAdGlow 1.9s ease-in-out infinite;transform:translateY(-50%);}
+      #btn-ad-free-coins::after{content:"";position:absolute;top:0;bottom:0;left:0;width:55%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.42),transparent);animation:bharatOfferShine 2.4s ease-in-out infinite;pointer-events:none;}
+      #btn-ad-free-coins .bac-tag{font:900 9px/1 sans-serif;letter-spacing:.08em;padding:2px 7px;border-radius:999px;background:#fef08a;color:#451a03;text-shadow:none;margin-bottom:1px;}
+      #btn-ad-free-coins .bac-main{font:900 14px/1.05 sans-serif;color:#fff;}
+      #btn-ad-free-coins .bac-sub{font:700 9px/1 sans-serif;color:#ecfdf5;opacity:.92;}
+      #btn-ad-free-coins:active{transform:translateY(-50%) scale(.94)!important;}
+      #btn-ad-free-coins:disabled{opacity:.78;cursor:default;background:rgba(15,23,42,.9);border-color:rgba(148,163,184,.45);color:#cbd5e1;box-shadow:none;animation:none;transform:translateY(-50%);}
+      #btn-ad-free-coins:disabled::after{display:none;}
+      #btn-ad-free-coins:disabled .bac-tag{background:rgba(148,163,184,.28);color:#cbd5e1;}
       .bof-modal-ov{position:fixed;inset:0;z-index:14500;background:rgba(4,7,14,.78);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);display:none;align-items:center;justify-content:center;padding:16px;pointer-events:auto;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;}
       .bof-modal-ov.is-open{display:flex;}
       .bof-modal-card{width:100%;max-width:350px;max-height:90vh;overflow-y:auto;background:linear-gradient(180deg,rgba(20,24,36,.98),rgba(10,13,22,.98));border:1px solid rgba(251,191,36,.42);border-radius:16px;padding:18px;color:#f8fafc;box-shadow:0 24px 60px rgba(0,0,0,.6);text-align:center;}
@@ -618,16 +626,18 @@
       return `${m}:${String(s).padStart(2, "0")}`;
     };
     const updateAdBtn = () => {
+      const render = (tag, main, sub, disabled) => {
+        adBtn.disabled = disabled;
+        adBtn.innerHTML = `<span class="bac-tag">${tag}</span><span class="bac-main">${main}</span><span class="bac-sub">${sub}</span>`;
+      };
       const st = readAdState();
       const remDaily = Math.max(0, AD_COIN_DAILY_MAX - st.count);
       const leftMs = AD_COIN_COOLDOWN_MS - (Date.now() - st.lastAt);
       if (remDaily <= 0) {
         if (_adCdTimer) { clearInterval(_adCdTimer); _adCdTimer = null; }
-        adBtn.disabled = true;
-        adBtn.textContent = `DAILY LIMIT (0/${AD_COIN_DAILY_MAX})`;
+        render("DONE", "LIMIT REACHED", `0/${AD_COIN_DAILY_MAX} TODAY`, true);
       } else if (leftMs > 0) {
-        adBtn.disabled = true;
-        adBtn.textContent = `NEXT +${AD_COIN_REWARD} IN ${fmtLeft(leftMs)}`;
+        render("WAIT", fmtLeft(leftMs), `NEXT +${AD_COIN_REWARD} COINS`, true);
         if (!_adCdTimer) {
           _adCdTimer = setInterval(() => {
             const cur = readAdState();
@@ -636,22 +646,19 @@
             if (rDaily <= 0) {
               clearInterval(_adCdTimer);
               _adCdTimer = null;
-              adBtn.disabled = true;
-              adBtn.textContent = `DAILY LIMIT (0/${AD_COIN_DAILY_MAX})`;
+              render("DONE", "LIMIT REACHED", `0/${AD_COIN_DAILY_MAX} TODAY`, true);
             } else if (rem <= 0) {
               clearInterval(_adCdTimer);
               _adCdTimer = null;
-              adBtn.disabled = false;
-              adBtn.textContent = `FREE +${AD_COIN_REWARD} COINS (${rDaily}/${AD_COIN_DAILY_MAX})`;
+              render("FREE", `+${AD_COIN_REWARD} COINS`, `${rDaily}/${AD_COIN_DAILY_MAX} LEFT`, false);
             } else {
-              adBtn.textContent = `NEXT +${AD_COIN_REWARD} IN ${fmtLeft(rem)}`;
+              render("WAIT", fmtLeft(rem), `NEXT +${AD_COIN_REWARD} COINS`, true);
             }
           }, 1000);
         }
       } else {
         if (_adCdTimer) { clearInterval(_adCdTimer); _adCdTimer = null; }
-        adBtn.disabled = false;
-        adBtn.textContent = `FREE +${AD_COIN_REWARD} COINS (${remDaily}/${AD_COIN_DAILY_MAX})`;
+        render("FREE", `+${AD_COIN_REWARD} COINS`, `${remDaily}/${AD_COIN_DAILY_MAX} LEFT`, false);
       }
     };
     updateAdBtn();
