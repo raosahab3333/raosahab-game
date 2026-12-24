@@ -280,8 +280,9 @@
       .bof-new-coin{font:900 14px/1 sans-serif;color:#34d399;}
       .bof-sub{font:500 9px/1.2 sans-serif;color:#cbd5e1;margin-top:2px;opacity:.9;}
       #btn-open-redeem{padding:5px 9px;border-radius:8px;border:1px solid rgba(251,191,36,.38);background:rgba(15,23,42,.82);color:#fde68a;font:700 10px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;letter-spacing:.06em;cursor:pointer;pointer-events:auto;touch-action:manipulation;text-align:center;}
-      #btn-ad-free-coins{padding:6px 9px;border-radius:8px;border:1px solid rgba(52,211,153,.55);background:linear-gradient(135deg,rgba(6,78,59,.9),rgba(15,23,42,.9));color:#6ee7b7;font:800 10px/1.1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;letter-spacing:.05em;cursor:pointer;pointer-events:auto;touch-action:manipulation;text-align:center;}
-      #btn-ad-free-coins:disabled{opacity:.6;cursor:default;}
+      #btn-ad-free-coins{position:absolute;top:clamp(56px,9vh,74px);right:clamp(12px,2.8vw,28px);z-index:35;display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:999px;border:1.5px solid rgba(52,211,153,.88);background:linear-gradient(135deg,#059669,#10b981 55%,#047857);color:#ecfdf5;font:900 11px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;letter-spacing:.05em;cursor:pointer;pointer-events:auto;touch-action:manipulation;white-space:nowrap;box-shadow:0 0 18px rgba(16,185,129,.55),0 6px 18px rgba(0,0,0,.4);animation:bharatCoinGlow 2.2s ease-in-out infinite;}
+      #btn-ad-free-coins:active{transform:scale(.96);}
+      #btn-ad-free-coins:disabled{opacity:.72;cursor:default;background:rgba(15,23,42,.88);border-color:rgba(148,163,184,.45);color:#cbd5e1;box-shadow:none;animation:none;}
       .bof-modal-ov{position:fixed;inset:0;z-index:14500;background:rgba(4,7,14,.78);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);display:none;align-items:center;justify-content:center;padding:16px;pointer-events:auto;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;}
       .bof-modal-ov.is-open{display:flex;}
       .bof-modal-card{width:100%;max-width:350px;max-height:90vh;overflow-y:auto;background:linear-gradient(180deg,rgba(20,24,36,.98),rgba(10,13,22,.98));border:1px solid rgba(251,191,36,.42);border-radius:16px;padding:18px;color:#f8fafc;box-shadow:0 24px 60px rgba(0,0,0,.6);text-align:center;}
@@ -576,12 +577,16 @@
         </div>
         <div class="bof-sub">Tap to view both plans</div>
       </button>
-      <button type="button" id="btn-ad-free-coins">FREE +100 COINS (5/5)</button>
       <button type="button" id="btn-open-redeem">REDEEM CODE</button>
     `;
     anchor.parentNode.appendChild(wrap);
+    const garageStage = document.getElementById("lux-veh-select") || anchor.parentNode;
+    const adBtn = document.createElement("button");
+    adBtn.type = "button";
+    adBtn.id = "btn-ad-free-coins";
+    adBtn.textContent = "FREE +100 COINS (5/5)";
+    garageStage.appendChild(adBtn);
     const banner = wrap.querySelector("#bharat-offer-card");
-    const adBtn = wrap.querySelector("#btn-ad-free-coins");
     banner.addEventListener("click", openOffersMenuModal);
     wrap.querySelector("#btn-open-redeem").addEventListener("click", openRedeemModal);
 
