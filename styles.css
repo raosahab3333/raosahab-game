@@ -5390,3 +5390,24 @@ body.is-fpp-view #mob-cluster {
 #mob-cluster {
   padding-bottom: max(4px, env(safe-area-inset-bottom));
 }
+
+/* Optional toggle to hide TPP speedometer / centre console */
+.mob-tpp-speedo-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: rgba(2, 6, 23, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  flex-shrink: 0;
+}
+.mob-tpp-speedo-seg .mob-tx-btn {
+  min-width: 42px;
+  padding: 6px 10px;
+  font-size: 10px;
+}
+body.hide-tpp-speedo:not(.is-fpp-view):not(.fpp-active) #mob-cluster,
+body.hide-tpp-speedo:not(.is-fpp-view):not(.fpp-active) #cluster-panel {
+  display: none !important;
+}

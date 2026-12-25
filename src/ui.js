@@ -2369,6 +2369,31 @@
       });
     }
 
+    // TPP Speedometer / Centre Console visibility toggle
+    const TPP_SPEEDO_KEY = "bharat_tpp_speedo_v1";
+    const mobTppOn = document.getElementById("mob-tpp-speedo-on");
+    const mobTppOff = document.getElementById("mob-tpp-speedo-off");
+    const deskTppSel = document.getElementById("set-tpp-speedo");
+    const applyTppSpeedoPref = (val) => {
+      const show = val !== "off";
+      if (document.body) {
+        document.body.classList.toggle("hide-tpp-speedo", !show);
+      }
+      if (mobTppOn) mobTppOn.classList.toggle("active", show);
+      if (mobTppOff) mobTppOff.classList.toggle("active", !show);
+      if (deskTppSel) deskTppSel.value = show ? "on" : "off";
+      try { global.localStorage.setItem(TPP_SPEEDO_KEY, show ? "on" : "off"); } catch (_) {}
+    };
+    let savedTppSpeedo = "on";
+    try {
+      const raw = global.localStorage.getItem(TPP_SPEEDO_KEY);
+      if (raw === "off" || raw === "on") savedTppSpeedo = raw;
+    } catch (_) {}
+    applyTppSpeedoPref(savedTppSpeedo);
+    if (mobTppOn) mobTppOn.addEventListener("click", () => applyTppSpeedoPref("on"));
+    if (mobTppOff) mobTppOff.addEventListener("click", () => applyTppSpeedoPref("off"));
+    if (deskTppSel) deskTppSel.addEventListener("change", (e) => applyTppSpeedoPref(e.target.value));
+
     // Live Driver Seat Height
     const mobSeatHeight = document.getElementById("mob-seat-height");
     const mobSeatReset = document.getElementById("mob-seat-reset");
