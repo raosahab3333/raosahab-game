@@ -46,6 +46,20 @@
     if (typeof location !== "undefined" && (location.hostname === "127.0.0.1" || location.hostname === "localhost") && !global.__ENABLE_LOCAL_ANALYTICS__) {
       return;
     }
+    // Reuse recent session across reloads / SW updates (30 min) to cut D1 writes ~65-70%
+    try {
+      const raw = global.sessionStorage && global.sessionStorage.getItem("bharat_sess_guard_v1");
+      if (raw) {
+        const g = JSON.parse(raw);
+        if (g && g.id && g.tok && (Date.now() - Number(g.at || 0)) < 30 * 60 * 1000) {
+          _started = true;
+          _ended = false;
+          _sessionId = g.id;
+          _sessionToken = g.tok;
+          return;
+        }
+      }
+    } catch (_) {}
     _started = true;
     _ended = false;
     try {
@@ -69,6 +83,11 @@
       if (data && data.ok) {
         _sessionId = data.sessionId;
         _sessionToken = data.sessionToken;
+        try {
+          if (global.sessionStorage && _sessionId && _sessionToken) {
+            global.sessionStorage.setItem("bharat_sess_guard_v1", JSON.stringify({ id: _sessionId, tok: _sessionToken, at: Date.now() }));
+          }
+        } catch (_) {}
         if (Array.isArray(data.unlockedVehicles) && ApexSim.PlayerProfile && ApexSim.PlayerProfile.setServerUnlocks) {
           ApexSim.PlayerProfile.setServerUnlocks(data.unlockedVehicles);
         }

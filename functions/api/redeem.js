@@ -98,7 +98,7 @@ function jsonWithCookie(data, status, setCookieValue) {
 export async function onRequestGet(context) {
   const { request, env } = context;
   if (!env || !env.DB) {
-    return jsonResponse({ ok: false, allVehiclesUnlocked: false, error: "Unable to verify code. Please try again." }, 503);
+    return jsonResponse({ ok: false, error: "Unable to verify code. Please try again." }, 503);
   }
   try {
     const devKey = getDeviceKey(request);
@@ -137,7 +137,7 @@ export async function onRequestGet(context) {
       cookieVal
     );
   } catch (_) {
-    return jsonResponse({ ok: false, allVehiclesUnlocked: false, error: "Unable to verify code. Please try again." }, 500);
+    return jsonResponse({ ok: false, error: "Unable to verify code. Please try again." }, 503);
   }
 }
 
@@ -258,6 +258,6 @@ export async function onRequestPost(context) {
       cookieVal
     );
   } catch (_) {
-    return jsonResponse({ ok: false, error: "Unable to verify code. Please try again." }, 500);
+    return jsonResponse({ ok: false, error: "Unable to verify code. Please try again." }, 503);
   }
 }

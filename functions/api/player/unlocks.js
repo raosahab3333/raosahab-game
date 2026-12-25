@@ -10,7 +10,11 @@ export async function onRequestGet(context) {
   if (!env || !env.DB) {
     return jsonResponse({ ok: false, error: "Analytics database not bound" }, 503);
   }
-  const playerKey = await deriveFixedIpPlayerKey(request, env);
-  const unlockedVehicles = await getPlayerUnlockedVehicles(env.DB, playerKey);
-  return jsonResponse({ ok: true, unlockedVehicles });
+  try {
+    const playerKey = await deriveFixedIpPlayerKey(request, env);
+    const unlockedVehicles = await getPlayerUnlockedVehicles(env.DB, playerKey);
+    return jsonResponse({ ok: true, unlockedVehicles });
+  } catch (_) {
+    return jsonResponse({ ok: false, error: "Unlock service temporarily unavailable" }, 503);
+  }
 }
