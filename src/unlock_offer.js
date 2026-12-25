@@ -193,7 +193,7 @@
   function applyUnlockedState() {
     updateMenuOwnedState();
     if (_offerUi && _offerUi.banner) {
-      _offerUi.banner.style.display = _allVehiclesUnlocked ? "none" : "block";
+      _offerUi.banner.style.display = "block";
     }
     if (ApexSim.VehicleShop && ApexSim.VehicleShop.updateGarageActionButton) {
       ApexSim.VehicleShop.updateGarageActionButton();
