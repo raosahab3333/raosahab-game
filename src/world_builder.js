@@ -1555,6 +1555,165 @@
       return gg;
     }
 
+    let _adBillboardShared = null;
+    function getAdBillboardShared() {
+      if (_adBillboardShared) return _adBillboardShared;
+      const can = document.createElement("canvas");
+      can.width = 2048;
+      can.height = 820;
+      const ctx = can.getContext("2d");
+
+      const grad = ctx.createLinearGradient(0, 0, 2048, 820);
+      grad.addColorStop(0, "#0a0f1d");
+      grad.addColorStop(0.55, "#111b30");
+      grad.addColorStop(1, "#0b1222");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 2048, 820);
+
+      ctx.fillStyle = "rgba(255,255,255,0.03)";
+      ctx.beginPath();
+      ctx.moveTo(1180, 0);
+      ctx.lineTo(1560, 0);
+      ctx.lineTo(1120, 820);
+      ctx.lineTo(740, 820);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = "#f59e0b";
+      ctx.lineWidth = 30;
+      ctx.strokeRect(24, 24, 2000, 772);
+      ctx.strokeStyle = "rgba(255,255,255,0.18)";
+      ctx.lineWidth = 5;
+      ctx.strokeRect(58, 58, 1932, 704);
+
+      ctx.fillStyle = "#f59e0b";
+      ctx.fillRect(674, 92, 700, 74);
+      ctx.fillStyle = "#0a0f1d";
+      ctx.font = "800 38px -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("PRIME HIGHWAY SPACE", 1024, 130);
+
+      ctx.shadowColor = "rgba(0,0,0,0.45)";
+      ctx.shadowBlur = 18;
+      ctx.shadowOffsetY = 6;
+      ctx.fillStyle = "#fde68a";
+      ctx.font = "900 184px -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif";
+      ctx.fillText("PLACE YOUR", 1024, 336);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "900 202px -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif";
+      ctx.fillText("AD HERE", 1024, 536);
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+
+      ctx.fillStyle = "rgba(245,158,11,0.55)";
+      ctx.fillRect(512, 646, 1024, 4);
+      ctx.fillStyle = "#fde68a";
+      ctx.font = "700 46px -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif";
+      ctx.fillText("DM  @bharatsimulatorbyrao", 1024, 708);
+
+      const tex = new THREE.CanvasTexture(can);
+      if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+
+      _adBillboardShared = {
+        steelMat: new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.78, roughness: 0.34 }),
+        steelDarkMat: new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.72, roughness: 0.42 }),
+        baseMat: new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.9 }),
+        frameMat: new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.62, roughness: 0.42 }),
+        trimGoldMat: new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.45, roughness: 0.38 }),
+        lampMat: new THREE.MeshBasicMaterial({ color: 0xfef9c3 }),
+        faceMat: new THREE.MeshStandardMaterial({
+          map: tex,
+          emissive: 0xffffff,
+          emissiveMap: tex,
+          emissiveIntensity: 0.24,
+          roughness: 0.52,
+        }),
+        faceGeo: new THREE.PlaneGeometry(24.0, 9.6),
+      };
+      return _adBillboardShared;
+    }
+
+    function makeHighwayAdBillboard(s) {
+      const pt = T.getPointAtS(s);
+      const prof = T.getExpresswayProfileAtS(s);
+      // Player drives on the left carriageway (India LHT): positive normal offset places it
+      // cleanly outside the player's outer left guardrail/shoulder.
+      const leftOuter = Number.isFinite(prof.leftShoulder) ? prof.leftShoulder : prof.rightShoulder;
+      const latOffset = leftOuter + 7.2;
+      const p3 = M.isoVecToThree({
+        x: pt.x + pt.nx * latOffset,
+        y: pt.y + pt.ny * latOffset,
+        z: pt.z,
+      });
+
+      const grp = new THREE.Group();
+      grp.position.set(p3.x, p3.y, p3.z);
+      // Angle the front face slightly further toward the highway and approaching traffic
+      grp.rotation.y = pt.yaw + 0.24;
+
+      const unitBox = getSharedUnitBox();
+      const sh = getAdBillboardShared();
+      const boardW = 24.0;
+      const boardH = 9.6;
+      const boardY = 10.6;
+
+      // Twin heavy-duty highway pillars with stepped concrete plinth footings (stop cleanly under frame)
+      for (const lx of [-7.6, 7.6]) {
+        const plinth = new THREE.Mesh(unitBox, sh.baseMat);
+        plinth.scale.set(2.4, 0.85, 2.4);
+        plinth.position.set(lx, 0.425, 0);
+        const collar = new THREE.Mesh(unitBox, sh.steelDarkMat);
+        collar.scale.set(1.5, 0.35, 1.5);
+        collar.position.set(lx, 1.0, 0);
+        const pillar = new THREE.Mesh(unitBox, sh.steelMat);
+        pillar.scale.set(0.95, 5.4, 0.95);
+        pillar.position.set(lx, 2.7, 0);
+        grp.add(plinth, collar, pillar);
+      }
+
+      // Sturdy beveled outer steel frame + subtle metallic gold trim lip
+      const frame = new THREE.Mesh(unitBox, sh.frameMat);
+      frame.scale.set(boardW + 1.0, boardH + 1.0, 0.56);
+      frame.position.set(0, boardY, 0);
+      grp.add(frame);
+
+      const trimTop = new THREE.Mesh(unitBox, sh.trimGoldMat);
+      trimTop.scale.set(boardW + 1.15, 0.24, 0.64);
+      trimTop.position.set(0, boardY + boardH * 0.5 + 0.48, 0);
+      const trimBot = new THREE.Mesh(unitBox, sh.trimGoldMat);
+      trimBot.scale.set(boardW + 1.15, 0.24, 0.64);
+      trimBot.position.set(0, boardY - boardH * 0.5 - 0.48, 0);
+      grp.add(trimTop, trimBot);
+
+      // Realistic maintenance catwalk ledge below the front face
+      const catwalk = new THREE.Mesh(unitBox, sh.steelDarkMat);
+      catwalk.scale.set(boardW + 0.4, 0.14, 0.85);
+      catwalk.position.set(0, boardY - boardH * 0.5 - 0.62, 0.62);
+      grp.add(catwalk);
+
+      // 5 highway floodlight arms mounted along the top edge
+      for (const lx of [-9.2, -4.6, 0.0, 4.6, 9.2]) {
+        const arm = new THREE.Mesh(unitBox, sh.steelMat);
+        arm.scale.set(0.16, 0.16, 1.9);
+        arm.position.set(lx, boardY + boardH * 0.5 + 0.62, 0.92);
+        const lamp = new THREE.Mesh(unitBox, sh.lampMat);
+        lamp.scale.set(0.7, 0.18, 0.3);
+        lamp.position.set(lx, boardY + boardH * 0.5 + 0.54, 1.82);
+        grp.add(arm, lamp);
+      }
+
+      const boardFace = new THREE.Mesh(sh.faceGeo, sh.faceMat);
+      boardFace.position.set(0, boardY, 0.30);
+      const boardBack = new THREE.Mesh(sh.faceGeo, sh.faceMat);
+      boardBack.position.set(0, boardY, -0.30);
+      boardBack.rotation.y = Math.PI;
+      grp.add(boardFace, boardBack);
+
+      return grp;
+    }
+
     const activeBarrierGroups = Object.create(null);
 
     function buildPlazaGeometry(plaza, disposables) {
@@ -2329,6 +2488,9 @@
         kmBoard.rotation.y = sp.yaw;
         grp.add(kmBoard);
 
+        if (km >= 1 && km <= 52 && (km - 1) % 3 === 0) {
+          grp.add(makeHighwayAdBillboard(km * 1000));
+        }
         if (km === 0) {
           grp.add(makeGantryMesh(65, "BHARAT EXPRESSWAY · 55 KM", "4+4 LANES · MAX 120 KM/H · FASTag MANDATORY", "#15803d", 35.0));
         } else if (km === 5) {
