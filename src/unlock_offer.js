@@ -5,7 +5,18 @@
 
   const ApexSim = (global.ApexSim = global.ApexSim || {});
   const QR_SRC = "assets/ui/unlock_all_qr.jpg?v=470";
+  const QR_99_SRC = "assets/ui/unlock_all_99_qr.jpg?v=492";
   const COINS_QR_SRC = "assets/ui/coins_49_qr.jpg?v=480";
+  // 12-hour 50% OFF Flash Sale ending 2026-12-25 23:59:59 IST
+  const FLASH_99_END_MS = Date.parse("2026-12-25T23:59:59+05:30");
+  const isFlashSaleActive = () => Date.now() < FLASH_99_END_MS;
+  const fmtFlashLeft = (ms) => {
+    const t = Math.max(0, Math.floor(ms / 1000));
+    const h = Math.floor(t / 3600);
+    const m = Math.floor((t % 3600) / 60);
+    const s = t % 60;
+    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  };
   const AD_DIRECT_LINK = "https://uplcm.com/4/12557793";
   const AD_COIN_REWARD = 100;
   const AD_COIN_COOLDOWN_MS = 15 * 60 * 1000;
@@ -325,22 +336,24 @@
 
   function openQrModal() {
     injectStyles();
+    const sale = isFlashSaleActive();
     if (!_qrModal) {
       const ov = document.createElement("div");
       ov.id = "bharat-offer-qr-modal";
       ov.className = "bof-modal-ov";
       ov.innerHTML = `
         <div class="bof-modal-card">
-          <div class="bof-badge">LIMITED OFFER</div>
+          <div id="bof-qr-badge" class="bof-badge">LIMITED OFFER</div>
           <h2 style="margin:4px 0 4px;font-size:18px;font-weight:800;color:#fff;">Unlock All Vehicles</h2>
-          <div style="display:flex;align-items:baseline;justify-content:center;gap:8px;margin-bottom:6px;">
-            <span style="font-size:14px;color:#94a3b8;text-decoration:line-through;">&#8377;499</span>
-            <span style="font-size:24px;font-weight:900;color:#fbbf24;">&#8377;199</span>
+          <div style="display:flex;align-items:baseline;justify-content:center;gap:8px;margin-bottom:4px;">
+            <span id="bof-qr-old" style="font-size:14px;color:#94a3b8;text-decoration:line-through;">&#8377;499</span>
+            <span id="bof-qr-new" style="font-size:26px;font-weight:900;color:#fbbf24;">&#8377;199</span>
           </div>
-          <img src="${QR_SRC}" alt="UPI QR Code" class="bof-qr-img" decoding="async" />
+          <div id="bof-qr-timer" style="display:none;font:800 11px/1 ui-monospace,monospace;color:#fca5a5;letter-spacing:.06em;margin-bottom:6px;"></div>
+          <img id="bof-qr-img" src="${QR_SRC}" alt="UPI QR Code" class="bof-qr-img" decoding="async" />
           <ol class="bof-steps">
             <li>Scan the QR code.</li>
-            <li>Pay &#8377;199.</li>
+            <li>Pay <strong id="bof-qr-pay">&#8377;199</strong>.</li>
             <li>Take a screenshot of successful payment.</li>
             <li>Send the payment screenshot to our Instagram account (<strong>${INSTAGRAM_HANDLE}</strong>).</li>
             <li>After manual payment verification, receive a redeem code.</li>
@@ -362,6 +375,34 @@
         openRedeemModal();
       });
       _qrModal = ov;
+    }
+    const badgeEl = _qrModal.querySelector("#bof-qr-badge");
+    const oldEl = _qrModal.querySelector("#bof-qr-old");
+    const newEl = _qrModal.querySelector("#bof-qr-new");
+    const timerEl = _qrModal.querySelector("#bof-qr-timer");
+    const imgEl = _qrModal.querySelector("#bof-qr-img");
+    const payEl = _qrModal.querySelector("#bof-qr-pay");
+    if (sale) {
+      badgeEl.textContent = "50% OFF \u2022 12-HOUR FLASH SALE";
+      badgeEl.style.background = "rgba(239,68,68,.24)";
+      badgeEl.style.color = "#fca5a5";
+      badgeEl.style.borderColor = "rgba(248,113,113,.55)";
+      oldEl.textContent = "\u20B9199";
+      newEl.textContent = "\u20B999";
+      imgEl.src = QR_99_SRC;
+      payEl.textContent = "\u20B999";
+      timerEl.style.display = "block";
+      timerEl.textContent = `ENDS IN ${fmtFlashLeft(FLASH_99_END_MS - Date.now())}`;
+    } else {
+      badgeEl.textContent = "LIMITED OFFER";
+      badgeEl.style.background = "";
+      badgeEl.style.color = "";
+      badgeEl.style.borderColor = "";
+      oldEl.textContent = "\u20B9499";
+      newEl.textContent = "\u20B9199";
+      imgEl.src = QR_SRC;
+      payEl.textContent = "\u20B9199";
+      timerEl.style.display = "none";
     }
     _qrModal.classList.add("is-open");
   }
@@ -626,7 +667,49 @@
     adBtn.textContent = "FREE +100 COINS (5/5)";
     garageStage.appendChild(adBtn);
     const banner = wrap.querySelector("#bharat-offer-card");
-    banner.addEventListener("click", openOffersMenuModal);
+    const renderBanner = () => {
+      if (isFlashSaleActive()) {
+        const left = fmtFlashLeft(FLASH_99_END_MS - Date.now());
+        banner.style.borderColor = "rgba(248,113,113,.85)";
+        banner.innerHTML = `
+          <div class="bof-badge" style="background:rgba(239,68,68,.28);color:#fca5a5;border-color:rgba(248,113,113,.6);">50% OFF &bull; FLASH SALE</div>
+          <div class="bof-coin-row">
+            <div>
+              <div class="bof-title">UNLOCK ALL VEHICLES</div>
+              <div class="bof-price"><span class="bof-old">&#8377;199</span><span class="bof-new">&#8377;99</span></div>
+            </div>
+            <span class="bof-coin-pill" style="background:radial-gradient(circle at 30% 30%,#fecaca,#ef4444);color:#fff;font-size:9px;width:28px;height:28px;">-50%</span>
+          </div>
+          <div class="bof-sub" style="color:#fca5a5;font-family:ui-monospace,monospace;font-weight:700;">ENDS IN ${left}</div>
+        `;
+        if (_qrModal && _qrModal.classList.contains("is-open")) {
+          const tEl = _qrModal.querySelector("#bof-qr-timer");
+          if (tEl) tEl.textContent = `ENDS IN ${left}`;
+        }
+      } else {
+        banner.style.borderColor = "";
+        banner.innerHTML = `
+          <div class="bof-badge">SPECIAL OFFERS &bull; UPI</div>
+          <div class="bof-coin-row">
+            <div>
+              <div class="bof-title">UNLOCK CARS &amp; COINS</div>
+              <div class="bof-price"><span class="bof-new-coin">&#8377;49</span><span style="font-size:10px;color:#94a3b8;">/</span><span class="bof-new">&#8377;199</span></div>
+            </div>
+            <span class="bof-coin-pill">&#8377;</span>
+          </div>
+          <div class="bof-sub">Tap to view both plans</div>
+        `;
+      }
+    };
+    renderBanner();
+    setInterval(renderBanner, 1000);
+    banner.addEventListener("click", () => {
+      if (isFlashSaleActive()) {
+        openQrModal();
+      } else {
+        openOffersMenuModal();
+      }
+    });
     wrap.querySelector("#btn-open-redeem").addEventListener("click", openRedeemModal);
     wrap.querySelector("#btn-how-to-earn").addEventListener("click", openEarnGuideModal);
 
