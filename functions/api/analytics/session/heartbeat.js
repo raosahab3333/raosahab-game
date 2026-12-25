@@ -13,6 +13,8 @@ import {
 } from "../../../_lib/analytics.js";
 
 export async function onRequestPost(context) {
+  // Analytics tracking disabled globally (0 D1 reads/writes).
+  return jsonResponse({ ok: true, disabled: true }, 200);
   const { request, env } = context;
   if (!env || !env.DB) {
     return jsonResponse({ ok: false, error: "Analytics database not bound" }, 503);
