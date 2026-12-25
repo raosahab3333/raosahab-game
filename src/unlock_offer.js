@@ -192,6 +192,9 @@
 
   function applyUnlockedState() {
     updateMenuOwnedState();
+    if (_offerUi && _offerUi.banner) {
+      _offerUi.banner.style.display = _allVehiclesUnlocked ? "none" : "block";
+    }
     if (ApexSim.VehicleShop && ApexSim.VehicleShop.updateGarageActionButton) {
       ApexSim.VehicleShop.updateGarageActionButton();
     }
@@ -646,15 +649,10 @@
     wrap.id = "bharat-offer-wrap";
     wrap.innerHTML = `
       <button type="button" id="bharat-offer-card">
-        <div class="bof-badge">SPECIAL OFFERS &bull; UPI</div>
-        <div class="bof-coin-row">
-          <div>
-            <div class="bof-title">UNLOCK CARS &amp; COINS</div>
-            <div class="bof-price"><span class="bof-new-coin">&#8377;49</span><span style="font-size:10px;color:#94a3b8;">/</span><span class="bof-new">&#8377;199</span></div>
-          </div>
-          <span class="bof-coin-pill">&#8377;</span>
-        </div>
-        <div class="bof-sub">Tap to view both plans</div>
+        <div class="bof-badge">LIMITED OFFER</div>
+        <div class="bof-title">UNLOCK ALL VEHICLES</div>
+        <div class="bof-price"><span class="bof-old">&#8377;499</span><span class="bof-new">&#8377;199</span></div>
+        <div class="bof-sub">Unlock every vehicle permanently</div>
       </button>
       <button type="button" id="btn-open-redeem">REDEEM CODE</button>
       <button type="button" id="btn-how-to-earn">? HOW TO EARN COINS</button>
@@ -689,26 +687,17 @@
       } else {
         banner.style.borderColor = "";
         banner.innerHTML = `
-          <div class="bof-badge">SPECIAL OFFERS &bull; UPI</div>
-          <div class="bof-coin-row">
-            <div>
-              <div class="bof-title">UNLOCK CARS &amp; COINS</div>
-              <div class="bof-price"><span class="bof-new-coin">&#8377;49</span><span style="font-size:10px;color:#94a3b8;">/</span><span class="bof-new">&#8377;199</span></div>
-            </div>
-            <span class="bof-coin-pill">&#8377;</span>
-          </div>
-          <div class="bof-sub">Tap to view both plans</div>
+          <div class="bof-badge">LIMITED OFFER</div>
+          <div class="bof-title">UNLOCK ALL VEHICLES</div>
+          <div class="bof-price"><span class="bof-old">&#8377;499</span><span class="bof-new">&#8377;199</span></div>
+          <div class="bof-sub">Unlock every vehicle permanently</div>
         `;
       }
     };
     renderBanner();
     setInterval(renderBanner, 1000);
     banner.addEventListener("click", () => {
-      if (isFlashSaleActive()) {
-        openQrModal();
-      } else {
-        openOffersMenuModal();
-      }
+      openQrModal();
     });
     wrap.querySelector("#btn-open-redeem").addEventListener("click", openRedeemModal);
     wrap.querySelector("#btn-how-to-earn").addEventListener("click", openEarnGuideModal);
