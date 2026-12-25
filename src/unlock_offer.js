@@ -496,12 +496,18 @@
           const data = await res.json().catch(() => ({}));
           if (res.ok && data && data.ok && data.rewardType === "coins" && Number(data.coinsAwarded) > 0) {
             const amt = Number(data.coinsAwarded);
-            if (ApexSim.VehicleShop && typeof ApexSim.VehicleShop.awardCoins === "function") {
-              ApexSim.VehicleShop.awardCoins(amt, "");
+            let credited = false;
+            if (ApexSim.VehicleShop && typeof ApexSim.VehicleShop.grantRedeemedCoins === "function") {
+              credited = await ApexSim.VehicleShop.grantRedeemedCoins(amt);
             }
-            msg.style.color = "#34d399";
-            msg.textContent = `+${amt.toLocaleString("en-IN")} Coins added to your wallet!`;
-            input.value = "";
+            if (credited) {
+              msg.style.color = "#34d399";
+              msg.textContent = `+${amt.toLocaleString("en-IN")} Coins added to your wallet!`;
+              input.value = "";
+            } else {
+              msg.style.color = "#f87171";
+              msg.textContent = "Wallet not ready. Please contact support with your code.";
+            }
           } else if (res.ok && data && data.ok && data.allVehiclesUnlocked) {
             markAllVehiclesUnlocked();
             msg.style.color = "#4ade80";

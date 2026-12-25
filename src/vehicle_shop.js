@@ -176,6 +176,23 @@
     return true;
   }
 
+  async function grantRedeemedCoins(amount) {
+    const pts = Math.floor(Number(amount) || 0);
+    if (pts <= 0 || pts > 100000) return false;
+    try { await syncState(); } catch (_) {}
+    _coinBalance += pts;
+    updateCoinBadges();
+    showCoinToast(`+${fmtCoins(pts)} COINS`);
+    await persistState({
+      initialized: true,
+      coinBalance: _coinBalance,
+      distanceAccumKm: _distanceAccumKm,
+      ownedVehicles: Array.from(_ownedSet),
+      updatedAt: Date.now(),
+    });
+    return true;
+  }
+
   function recordHighSpeed(speedKmh, dtSec) {
     const spd = Math.abs(Number(speedKmh) || 0);
     const dt = Number(dtSec) || 0;
@@ -568,6 +585,7 @@
     toggleShop: () => {},
     updateGarageActionButton,
     awardCoins,
+    grantRedeemedCoins,
     recordDrivingDistance,
     recordHighSpeed,
     isOwnedForDriving,
