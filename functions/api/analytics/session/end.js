@@ -5,7 +5,6 @@ import {
   jsonResponse,
   nowSec,
   readJsonBody,
-  refreshDailyRollup,
   sanitizeMapZone,
   sanitizeVehicleId,
   sha256Hex,
@@ -72,7 +71,8 @@ export async function onRequestPost(context) {
     .bind(now, now, durationSec, vehicleId, mapZone, maxSpeedKmh, distanceKm, body.sessionId)
     .run();
 
-  await refreshDailyRollup(env.DB, row.activity_date, now);
+  // Removed per-session refreshDailyRollup() to prevent O(N^2) D1 rows_read scans.
+  // Live daily totals are computed on-demand in /api/analytics/summary.
 
   return jsonResponse({ ok: true, durationSec });
 }
