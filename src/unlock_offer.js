@@ -18,9 +18,9 @@
     return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   };
   const AD_DIRECT_LINK = "https://uplcm.com/4/12557793";
-  const AD_COIN_REWARD = 100;
-  const AD_COIN_COOLDOWN_MS = 15 * 60 * 1000;
-  const AD_COIN_DAILY_MAX = 5;
+  const AD_COIN_REWARD = 60;
+  const AD_COIN_COOLDOWN_MS = 5 * 60 * 1000;
+  const AD_COIN_DAILY_MAX = 10;
   const AD_COIN_CD_LS_KEY = "bharat_ad_coin_cd_v2";
   const INSTAGRAM_HANDLE = "@bharatsimulatorbyrao";
   const INSTAGRAM_DM_URL = "https://ig.me/m/bharatsimulatorbyrao";
@@ -478,8 +478,8 @@
               <div class="beg-val">+5 / 10s</div>
             </div>
             <div class="beg-row" style="border-color:rgba(52,211,153,.35);background:rgba(16,185,129,.08);">
-              <div><div class="beg-label" style="color:#6ee7b7;">&#x1F381; Garage Bonus</div><div class="beg-sub">Every 15 min &bull; max 5/day</div></div>
-              <div class="beg-val" style="color:#34d399;">+100</div>
+              <div><div class="beg-label" style="color:#6ee7b7;">&#x1F381; Garage Bonus</div><div class="beg-sub">Every 5 min &bull; max 10/day</div></div>
+              <div class="beg-val" style="color:#34d399;">+60</div>
             </div>
           </div>
           <button type="button" id="beg-close" class="bof-btn-gold" style="width:100%;">GOT IT</button>
@@ -662,7 +662,7 @@
     const adBtn = document.createElement("button");
     adBtn.type = "button";
     adBtn.id = "btn-ad-free-coins";
-    adBtn.textContent = "FREE +100 COINS (5/5)";
+    adBtn.textContent = "FREE +60 COINS (10/10)";
     garageStage.appendChild(adBtn);
     const banner = wrap.querySelector("#bharat-offer-card");
     const renderBanner = () => {
