@@ -2038,6 +2038,10 @@
     bindTap("mob-radio-prev", () => { if (callbacks.onRadioPrev) callbacks.onRadioPrev(); });
     bindTap("mob-radio-play", () => { if (callbacks.onRadioToggle) callbacks.onRadioToggle(); });
     bindTap("mob-radio-next", () => { if (callbacks.onRadioNext) callbacks.onRadioNext(); });
+    bindTap("mob-radio-add", () => {
+      const inp = document.getElementById("radio-file-input");
+      if (inp) inp.click();
+    });
     bindTap("mob-menu", () => {
       releaseAllTouchInputs();
       toggleIngameMenu(true);
@@ -2688,6 +2692,23 @@
         if (callbacks.onRadioSelect) callbacks.onRadioSelect(val);
       });
     }
+    const radioAddBtn = document.getElementById("radio-add-song");
+    const radioFileInput = document.getElementById("radio-file-input");
+    if (radioAddBtn && radioFileInput) {
+      radioAddBtn.addEventListener("click", () => {
+        radioAddBtn.blur();
+        radioFileInput.click();
+      });
+    }
+    if (radioFileInput) {
+      radioFileInput.addEventListener("change", (e) => {
+        const files = e.target.files;
+        if (files && files.length > 0 && callbacks.onRadioAddFiles) {
+          callbacks.onRadioAddFiles(files);
+        }
+        radioFileInput.value = "";
+      });
+    }
     if (els.radioMute) {
       els.radioMute.addEventListener("click", () => {
         els.radioMute.blur();
@@ -2729,6 +2750,11 @@
         els.radioStatusText.textContent = state.statusText;
       }
       const active = state.wantPlaying || state.status === "live" || state.status === "buffering";
+      const eqPlaying = state.status === "live" && !state.muted;
+      const pcEq = document.getElementById("radio-eq");
+      if (pcEq) pcEq.classList.toggle("is-playing", eqPlaying);
+      const mobEq = document.getElementById("mob-radio-eq");
+      if (mobEq) mobEq.classList.toggle("is-playing", eqPlaying);
       if (els.radioPlay) {
         els.radioPlay.classList.toggle("active", active);
         els.radioPlay.title = active ? "Pause radio" : "Play radio";

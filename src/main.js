@@ -1562,6 +1562,9 @@
       onRadioSelect(id) {
         if (radio) radio.selectStation(id, true);
       },
+      onRadioAddFiles(files) {
+        if (radio && radio.addLocalFiles) radio.addLocalFiles(files);
+      },
       onRadioVolume(vol) {
         audioVolPrefs.radio = M.clamp(Number(vol) || 0, 0, 1);
         if (radio) radio.setVolume(audioVolPrefs.radio * audioVolPrefs.master);

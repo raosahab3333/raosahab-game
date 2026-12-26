@@ -211,14 +211,132 @@
       }
     }
 
+    let localTracks = [];
+    let stations = RADIO_STATIONS.slice();
+    const LOCAL_DB_NAME = "bharatdrive_custom_music_v1";
+    const LOCAL_DB_STORE = "tracks";
+
+    function openMusicDb() {
+      return new Promise((resolve) => {
+        try {
+          if (!global.indexedDB) { resolve(null); return; }
+          const req = global.indexedDB.open(LOCAL_DB_NAME, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(LOCAL_DB_STORE)) {
+              db.createObjectStore(LOCAL_DB_STORE, { keyPath: "id" });
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+        } catch (_) {
+          resolve(null);
+        }
+      });
+    }
+
+    function rebuildStations() {
+      stations = RADIO_STATIONS.concat(localTracks);
+      if (stationIndex >= stations.length) stationIndex = 0;
+    }
+
+    function cleanTrackName(rawName) {
+      return String(rawName || "Custom Song")
+        .replace(/\.[^./\\]+$/, "")
+        .replace(/[_]+/g, " ")
+        .trim()
+        .slice(0, 42) || "Custom Song";
+    }
+
+    // Load previously saved custom songs from browser IndexedDB (offline, ₹0 bandwidth)
+    openMusicDb().then((db) => {
+      if (!db) return;
+      try {
+        const tx = db.transaction(LOCAL_DB_STORE, "readonly");
+        const req = tx.objectStore(LOCAL_DB_STORE).getAll();
+        req.onsuccess = () => {
+          const rows = Array.isArray(req.result) ? req.result : [];
+          if (!rows.length) return;
+          for (const row of rows) {
+            if (!row || !row.id || !row.blob) continue;
+            if (localTracks.some((t) => t.id === row.id)) continue;
+            localTracks.push({
+              id: row.id,
+              name: row.name || "Custom Song",
+              genre: "My Music",
+              url: global.URL.createObjectURL(row.blob),
+              isLocal: true,
+            });
+          }
+          rebuildStations();
+          notify();
+        };
+      } catch (_) {}
+    });
+
+    const MAX_PER_IMPORT = 5;
+
+    function addLocalFiles(fileList) {
+      const files = Array.from(fileList || []).filter((f) => f && (f.type.startsWith("audio/") || /\.(mp3|m4a|wav|ogg|aac|flac|webm)$/i.test(f.name)));
+      if (!files.length) return 0;
+      // Unlimited total custom songs; max 5 imported in a single pick
+      const picked = files.slice(0, MAX_PER_IMPORT);
+      const firstNewIdx = RADIO_STATIONS.length + localTracks.length;
+      const added = [];
+      for (const f of picked) {
+        const id = `local_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        const name = cleanTrackName(f.name);
+        const url = global.URL.createObjectURL(f);
+        const track = { id, name, genre: "My Music", url, isLocal: true };
+        localTracks.push(track);
+        added.push({ id, name, blob: f });
+      }
+      rebuildStations();
+      // Persist in IndexedDB in background (never blocks playback)
+      openMusicDb().then((db) => {
+        if (!db) return;
+        try {
+          const tx = db.transaction(LOCAL_DB_STORE, "readwrite");
+          const store = tx.objectStore(LOCAL_DB_STORE);
+          for (const item of added) store.put(item);
+        } catch (_) {}
+      });
+      // Immediately switch to the first newly added song and play
+      stationIndex = firstNewIdx;
+      customTestUrl = null;
+      startCurrentStream();
+      return added.length;
+    }
+
+    function clearLocalTracks() {
+      for (const t of localTracks) {
+        try { global.URL.revokeObjectURL(t.url); } catch (_) {}
+      }
+      localTracks = [];
+      rebuildStations();
+      openMusicDb().then((db) => {
+        if (!db) return;
+        try {
+          const tx = db.transaction(LOCAL_DB_STORE, "readwrite");
+          tx.objectStore(LOCAL_DB_STORE).clear();
+        } catch (_) {}
+      });
+      if (stationIndex >= RADIO_STATIONS.length) {
+        stationIndex = 0;
+        pause();
+      } else {
+        notify();
+      }
+    }
+
     function currentStation() {
-      return RADIO_STATIONS[stationIndex] || RADIO_STATIONS[0];
+      return stations[stationIndex] || stations[0] || RADIO_STATIONS[0];
     }
 
     function getState() {
       const st = currentStation();
       return {
-        stations: RADIO_STATIONS,
+        stations,
         stationIndex,
         station: st,
         status,
@@ -230,6 +348,7 @@
         muted,
         audioPaused: audioEl.paused,
         currentSrc: audioEl.currentSrc || audioEl.src || "",
+        localCount: localTracks.length,
       };
     }
 
@@ -342,6 +461,15 @@
 
     audioEl.addEventListener("ended", () => {
       clearConnectTimer();
+      const st = currentStation();
+      if (wantPlaying && st && st.isLocal && stations.length > 0) {
+        // Loop custom local songs continuously while driving
+        const nextLocalIdx = localTracks.length > 0
+          ? RADIO_STATIONS.length + ((stationIndex - RADIO_STATIONS.length + 1) % localTracks.length)
+          : (stationIndex + 1) % stations.length;
+        selectStationByIndex(nextLocalIdx, true);
+        return;
+      }
       if (wantPlaying) {
         wantPlaying = false;
         setStatus("error", "UNAVAILABLE", "Stream ended");
@@ -376,11 +504,12 @@
     }
 
     function selectStationByIndex(idx, autoPlayIfActive) {
-      const len = RADIO_STATIONS.length;
+      const len = stations.length;
       if (!len) return;
       stationIndex = ((idx % len) + len) % len;
       customTestUrl = null;
-      saveStationId(currentStation().id);
+      const cur = currentStation();
+      if (cur && !cur.isLocal) saveStationId(cur.id);
       const shouldStart = autoPlayIfActive !== undefined ? !!autoPlayIfActive : (wantPlaying || status === "live" || status === "buffering");
       if (shouldStart) {
         startCurrentStream();
@@ -397,16 +526,31 @@
         selectStationByIndex(idOrIndex, autoPlayIfActive);
         return;
       }
-      const idx = RADIO_STATIONS.findIndex((s) => s.id === idOrIndex);
+      const idx = stations.findIndex((s) => s.id === idOrIndex);
       if (idx >= 0) selectStationByIndex(idx, autoPlayIfActive);
     }
 
     function nextStation() {
-      selectStationByIndex(stationIndex + 1, wantPlaying || status === "live" || status === "buffering" || status === "error");
+      const active = wantPlaying || status === "live" || status === "buffering" || status === "error";
+      const cur = currentStation();
+      if (cur && cur.isLocal && localTracks.length > 0) {
+        // Stay strictly inside custom music playlist (never jump back into online radio)
+        const nextIdx = RADIO_STATIONS.length + ((stationIndex - RADIO_STATIONS.length + 1) % localTracks.length);
+        selectStationByIndex(nextIdx, active);
+        return;
+      }
+      selectStationByIndex(stationIndex + 1, active);
     }
 
     function prevStation() {
-      selectStationByIndex(stationIndex - 1, wantPlaying || status === "live" || status === "buffering" || status === "error");
+      const active = wantPlaying || status === "live" || status === "buffering" || status === "error";
+      const cur = currentStation();
+      if (cur && cur.isLocal && localTracks.length > 0) {
+        const prevIdx = RADIO_STATIONS.length + ((stationIndex - RADIO_STATIONS.length - 1 + localTracks.length) % localTracks.length);
+        selectStationByIndex(prevIdx, active);
+        return;
+      }
+      selectStationByIndex(stationIndex - 1, active);
     }
 
     function setVolume(vol) {
@@ -447,7 +591,7 @@
     }
 
     return {
-      getStations: () => RADIO_STATIONS,
+      getStations: () => stations,
       getState,
       play,
       pause,
@@ -455,6 +599,8 @@
       selectStation,
       nextStation,
       prevStation,
+      addLocalFiles,
+      clearLocalTracks,
       setVolume,
       setMuted,
       toggleMute,
