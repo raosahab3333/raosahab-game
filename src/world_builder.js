@@ -1714,6 +1714,195 @@
       return grp;
     }
 
+    let _hanumanLandmarkLoaded = false;
+    function addHanumanJiLandmark(parentGrp) {
+      if (_hanumanLandmarkLoaded || !THREE.GLTFLoader) return;
+      _hanumanLandmarkLoaded = true;
+
+      const sPos = 37500; // Exactly 500 m before Toll Plaza 2 (s = 38000 m)
+      const pt = T.getPointAtS(sPos);
+      const prof = T.getExpresswayProfileAtS(sPos);
+      const leftOuter = Number.isFinite(prof.leftShoulder) ? prof.leftShoulder : prof.rightShoulder;
+      const latOffset = leftOuter + 44.0; // Clear roadside setback on same side as billboards
+      const p3 = M.isoVecToThree({
+        x: pt.x + pt.nx * latOffset,
+        y: pt.y + pt.ny * latOffset,
+        z: pt.z,
+      });
+
+      const landmark = new THREE.Group();
+      landmark.name = "hanuman_ji_landmark";
+      landmark.position.set(p3.x, p3.y, p3.z);
+      landmark.rotation.y = pt.yaw + 0.18; // Same roadside orientation convention as billboards, facing approaching traffic
+
+      // Dignified stepped stone pedestal (scaled to 60%: 4.8 m tall total) cleanly grounded at y = 0
+      const unitBox = getSharedUnitBox();
+      const baseStoneMat = new THREE.MeshStandardMaterial({ color: 0x9c8c7e, roughness: 0.85, metalness: 0.05 });
+      const midStoneMat = new THREE.MeshStandardMaterial({ color: 0xc98a12, roughness: 0.65, metalness: 0.20 });
+      const topStoneMat = new THREE.MeshStandardMaterial({ color: 0xb92b2b, roughness: 0.72, metalness: 0.08 });
+
+      const step1 = new THREE.Mesh(unitBox, baseStoneMat);
+      step1.scale.set(39.6, 1.8, 26.4);
+      step1.position.set(0, 0.9, 0);
+      const step2 = new THREE.Mesh(unitBox, topStoneMat);
+      step2.scale.set(34.8, 1.8, 22.8);
+      step2.position.set(0, 2.7, 0);
+      const step3 = new THREE.Mesh(unitBox, midStoneMat);
+      step3.scale.set(31.2, 1.2, 20.4);
+      step3.position.set(0, 4.2, 0);
+      landmark.add(step1, step2, step3);
+      parentGrp.add(landmark);
+
+      // Load the actual downloaded Hanuman Ji GLB once — exactly 60% of 122 m = 73.2 m tall
+      const targetHeightM = 122.0 * 0.6;
+      const pedestalTopY = 8.0 * 0.6;
+
+      const sstep = (e0, e1, x) => {
+        const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0 || 1e-6)));
+        return t * t * (3 - 2 * t);
+      };
+      const mixRGB = (out, r, g, b, w) => {
+        if (w <= 0) return;
+        out[0] += (r - out[0]) * w;
+        out[1] += (g - out[1]) * w;
+        out[2] += (b - out[2]) * w;
+      };
+
+      const onHanumanLoaded = (gltf) => {
+        const root = gltf.scene || (gltf.scenes && gltf.scenes[0]);
+        if (!root) return;
+
+        root.updateMatrixWorld(true);
+        const rawBox = new THREE.Box3().setFromObject(root);
+        const rawSize = new THREE.Vector3();
+        const rawCenter = new THREE.Vector3();
+        rawBox.getSize(rawSize);
+        rawBox.getCenter(rawCenter);
+
+        const yMin = rawBox.min.y;
+        const ySpan = Math.max(0.001, rawSize.y);
+        const xSpan = Math.max(0.001, rawSize.x);
+        const zSpan = Math.max(0.001, rawSize.z);
+        const matCache = new Map();
+
+        root.traverse((obj) => {
+          if (!obj.isMesh || !obj.geometry || !obj.geometry.attributes || !obj.geometry.attributes.position) return;
+          const geo = obj.geometry;
+          const pos = geo.attributes.position;
+          const count = pos.count;
+          const colors = new Float32Array(count * 3);
+          const v = new THREE.Vector3();
+          const rgb = [0, 0, 0];
+
+          for (let i = 0; i < count; i++) {
+            v.fromBufferAttribute(pos, i).applyMatrix4(obj.matrixWorld);
+            const ny = (v.y - yMin) / ySpan; // 0 = base/feet, 1 = crown tip
+            const nx = (v.x - rawCenter.x) / xSpan; // -0.5 .. +0.5
+            const ax = Math.abs(nx);
+            const nz = (v.z - rawCenter.z) / zSpan; // + front, - back
+
+            // Base: Vibrant, bright traditional Sindoori vermilion-orange (clearly visible in daylight)
+            const tone = 0.96 + 0.08 * sstep(0.15, 0.78, ny);
+            rgb[0] = Math.min(1, 1.0 * tone);
+            rgb[1] = Math.min(1, 0.44 * tone);
+            rgb[2] = Math.min(1, 0.15 * tone);
+
+            // Rock / feet base warm sandstone grounding
+            const baseW = 1 - sstep(0.025, 0.065, ny);
+            mixRGB(rgb, 0.80, 0.65, 0.49, baseW);
+
+            // Dhoti / lower clothing: richer, clearly visible crimson-red traditional fabric
+            const dhotiY = sstep(0.17, 0.21, ny) * (1 - sstep(0.46, 0.50, ny));
+            const dhotiX = 1 - sstep(0.19, 0.28, ax);
+            mixRGB(rgb, 0.82, 0.12, 0.14, dhotiY * dhotiX * 0.92);
+
+            // Bright golden borders on dhoti hem and waist belt (kamarbandh)
+            const hemGold = sstep(0.175, 0.19, ny) * (1 - sstep(0.205, 0.225, ny)) * dhotiX;
+            const waistGold = sstep(0.455, 0.475, ny) * (1 - sstep(0.50, 0.525, ny)) * (1 - sstep(0.18, 0.27, ax));
+            mixRGB(rgb, 1.0, 0.80, 0.24, Math.min(1, (hemGold + waistGold) * 0.96));
+
+            // Anklets / Payal bright gold accents
+            const ankleGold = sstep(0.065, 0.08, ny) * (1 - sstep(0.095, 0.11, ny)) * (1 - sstep(0.18, 0.26, ax));
+            mixRGB(rgb, 0.98, 0.78, 0.22, ankleGold * 0.90);
+
+            // Necklaces / chest ornaments / mala in bright temple gold
+            const neckGold = sstep(0.68, 0.715, ny) * (1 - sstep(0.745, 0.775, ny)) * (1 - sstep(0.15, 0.24, ax));
+            mixRGB(rgb, 1.0, 0.84, 0.26, neckGold * 0.95);
+
+            // Armlets & bracelets bright gold highlights
+            const armletGold = sstep(0.615, 0.635, ny) * (1 - sstep(0.65, 0.67, ny)) * sstep(0.13, 0.18, ax) * (1 - sstep(0.30, 0.36, ax));
+            mixRGB(rgb, 1.0, 0.82, 0.24, armletGold * 0.90);
+
+            // Outer Gada (mace) bright antique bronze-gold finish
+            const gadaSide = sstep(0.27, 0.34, ax) * (1 - sstep(0.08, 0.14, ny)) * (1 - sstep(0.68, 0.76, ny));
+            mixRGB(rgb, 0.96, 0.74, 0.22, gadaSide * 0.92);
+
+            // Face: brighter warm reddish-vermilion + clear traditional forehead tilak
+            const faceY = sstep(0.765, 0.795, ny) * (1 - sstep(0.865, 0.888, ny));
+            const faceX = 1 - sstep(0.09, 0.135, ax);
+            const faceFront = sstep(-0.05, 0.12, nz);
+            mixRGB(rgb, 1.0, 0.36, 0.13, faceY * faceX * faceFront * 0.72);
+
+            const tilakY = sstep(0.835, 0.848, ny) * (1 - sstep(0.868, 0.88, ny));
+            const tilakX = 1 - sstep(0.012, 0.024, ax);
+            const tilakFront = sstep(0.08, 0.22, nz);
+            mixRGB(rgb, 0.78, 0.06, 0.06, tilakY * tilakX * tilakFront * 0.92);
+
+            // Crown: bright gleaming traditional temple gold
+            const crownY = sstep(0.875, 0.905, ny);
+            const crownX = 1 - sstep(0.15, 0.23, ax);
+            mixRGB(rgb, 1.0, 0.86, 0.26, crownY * crownX * 1.0);
+
+            colors[i * 3] = rgb[0];
+            colors[i * 3 + 1] = rgb[1];
+            colors[i * 3 + 2] = rgb[2];
+          }
+
+          geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+
+          const srcMat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+          let mat = matCache.get(srcMat);
+          if (!mat) {
+            mat = new THREE.MeshStandardMaterial({
+              map: (srcMat && srcMat.map) || null,
+              vertexColors: true,
+              roughness: 0.50,
+              metalness: 0.14,
+              emissive: new THREE.Color(0x6e2a0c),
+              emissiveIntensity: 0.34,
+              color: 0xffffff,
+            });
+            matCache.set(srcMat, mat);
+          }
+          obj.material = mat;
+          obj.castShadow = false; // Avoid heavy mobile shadow-map cost on 411k-vertex landmark
+          obj.receiveShadow = false;
+        });
+
+        // Scale to monumental 122 m height, center horizontally, and seat flush on pedestal top
+        const scale = targetHeightM / ySpan;
+        root.scale.setScalar(scale);
+        root.position.set(
+          -rawCenter.x * scale,
+          pedestalTopY - rawBox.min.y * scale,
+          -rawCenter.z * scale
+        );
+        landmark.add(root);
+      };
+
+      // Fetch split chunks (<25 MB each for Cloudflare Pages) in parallel and parse losslessly
+      const loader = new THREE.GLTFLoader();
+      Promise.all([
+        fetch("assets/env/lord_hanuman.glb.p0").then((r) => { if (!r.ok) throw new Error("p0"); return r.arrayBuffer(); }),
+        fetch("assets/env/lord_hanuman.glb.p1").then((r) => { if (!r.ok) throw new Error("p1"); return r.arrayBuffer(); }),
+      ]).then(([b0, b1]) => {
+        const combined = new Uint8Array(b0.byteLength + b1.byteLength);
+        combined.set(new Uint8Array(b0), 0);
+        combined.set(new Uint8Array(b1), b0.byteLength);
+        loader.parse(combined.buffer, "", onHanumanLoaded, () => {});
+      }).catch(() => {});
+    }
+
     const activeBarrierGroups = Object.create(null);
 
     function buildPlazaGeometry(plaza, disposables) {
@@ -2488,8 +2677,11 @@
         kmBoard.rotation.y = sp.yaw;
         grp.add(kmBoard);
 
-        if (km >= 1 && km <= 52 && (km - 1) % 3 === 0) {
+        if (km >= 1 && km <= 52 && (km - 1) % 3 === 0 && km !== 37) {
           grp.add(makeHighwayAdBillboard(km * 1000));
+        }
+        if (km === 37) {
+          addHanumanJiLandmark(grp);
         }
         if (km === 0) {
           grp.add(makeGantryMesh(65, "BHARAT EXPRESSWAY · 55 KM", "4+4 LANES · MAX 120 KM/H · FASTag MANDATORY", "#15803d", 35.0));
