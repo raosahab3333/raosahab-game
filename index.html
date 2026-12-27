@@ -6,7 +6,7 @@
 
   <meta charset="UTF-8">
 
-  <meta name="bharat-version" content="503">
+  <meta name="bharat-version" content="505">
 
   <script>
     (function () {
@@ -115,73 +115,73 @@
 
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 
-  <link rel="stylesheet" href="styles.css?v=504">
+  <link rel="stylesheet" href="styles.css?v=505">
 
-  <script defer src="vendor/three.min.js?v=504"></script>
+  <script defer src="vendor/three.min.js?v=505"></script>
 
-  <script defer src="vendor/GLTFLoader.js?v=504"></script>
+  <script defer src="vendor/GLTFLoader.js?v=505"></script>
 
-  <script defer src="src/asset_config.js?v=504"></script>
+  <script defer src="src/asset_config.js?v=505"></script>
 
-  <script defer src="src/math.js?v=504"></script>
+  <script defer src="src/math.js?v=505"></script>
 
-  <script defer src="src/vehicles.js?v=504"></script>
-  <script defer src="src/calibration.js?v=504"></script>
+  <script defer src="src/vehicles.js?v=505"></script>
+  <script defer src="src/calibration.js?v=505"></script>
 
-  <script defer src="src/track.js?v=504"></script>
+  <script defer src="src/track.js?v=505"></script>
 
-  <script defer src="src/toll.js?v=504"></script>
+  <script defer src="src/toll.js?v=505"></script>
 
-  <script defer src="src/tire.js?v=504"></script>
+  <script defer src="src/tire.js?v=505"></script>
 
-  <script defer src="src/drivetrain.js?v=504"></script>
+  <script defer src="src/drivetrain.js?v=505"></script>
 
-  <script defer src="src/physics.js?v=504"></script>
+  <script defer src="src/physics.js?v=505"></script>
 
-  <script defer src="src/workshop.js?v=504"></script>
+  <script defer src="src/workshop.js?v=505"></script>
 
-  <script defer src="src/audio.js?v=504"></script>
+  <script defer src="src/audio.js?v=505"></script>
 
-  <script defer src="src/radio.js?v=504"></script>
+  <script defer src="src/radio.js?v=505"></script>
 
-  <script defer src="src/bgm.js?v=504"></script>
+  <script defer src="src/bgm.js?v=505"></script>
 
-  <script defer src="src/roadside_nature.js?v=504"></script>
+  <script defer src="src/roadside_nature.js?v=505"></script>
 
-  <script defer src="src/world_builder.js?v=504"></script>
+  <script defer src="src/world_builder.js?v=505"></script>
 
-  <script defer src="src/madhwa_mafi.js?v=504"></script>
-  <script defer src="src/farmhouse.js?v=504"></script>
+  <script defer src="src/madhwa_mafi.js?v=505"></script>
+  <script defer src="src/farmhouse.js?v=505"></script>
 
-  <script defer src="src/scorpio_displays.js?v=504"></script>
+  <script defer src="src/scorpio_displays.js?v=505"></script>
 
-  <script defer src="src/defender_displays.js?v=504"></script>
+  <script defer src="src/defender_displays.js?v=505"></script>
 
-  <script defer src="src/fortuner_displays.js?v=504"></script>
+  <script defer src="src/fortuner_displays.js?v=505"></script>
 
-  <script defer src="src/vehicle_models.js?v=504"></script>
+  <script defer src="src/vehicle_models.js?v=505"></script>
 
-  <script defer src="src/traffic.js?v=504"></script>
+  <script defer src="src/traffic.js?v=505"></script>
 
-  <script defer src="src/cinematic_camera.js?v=504"></script>
+  <script defer src="src/cinematic_camera.js?v=505"></script>
 
-  <script defer src="src/renderer.js?v=504"></script>
+  <script defer src="src/renderer.js?v=505"></script>
 
-  <script defer src="src/ui.js?v=504"></script>
+  <script defer src="src/ui.js?v=505"></script>
 
-  <script defer src="src/support_modal.js?v=504"></script>
+  <script defer src="src/support_modal.js?v=505"></script>
 
-  <script defer src="src/device_identity.js?v=504"></script>
+  <script defer src="src/device_identity.js?v=505"></script>
 
-  <script defer src="src/player_profile.js?v=504"></script>
+  <script defer src="src/player_profile.js?v=505"></script>
 
-  <script defer src="src/vehicle_shop.js?v=504"></script>
+  <script defer src="src/vehicle_shop.js?v=505"></script>
 
-  <script defer src="src/unlock_offer.js?v=504"></script>
+  <script defer src="src/unlock_offer.js?v=505"></script>
 
-  <script defer src="src/analytics_client.js?v=504"></script>
+  <script defer src="src/analytics_client.js?v=505"></script>
 
-  <script defer src="src/main.js?v=504"></script>
+  <script defer src="src/main.js?v=505"></script>
 
   <script>
 
@@ -289,23 +289,9 @@
 
 
         function showUpdateToast(applying, onClickNow) {
-
+          // Update button removed per player feedback — updates apply silently & automatically
           const toast = document.getElementById('sw-update-toast');
-
-          const textEl = document.getElementById('sw-update-text');
-
-          const btnEl = document.getElementById('sw-update-now');
-
-          if (!toast || !textEl || !btnEl) return;
-
-          textEl.textContent = applying ? 'Updating game...' : 'Update ready';
-
-          btnEl.classList.toggle('hidden', !!applying);
-
-          btnEl.onclick = onClickNow || null;
-
-          toast.classList.remove('hidden');
-
+          if (toast) toast.classList.add('hidden');
         }
 
 
@@ -784,7 +770,7 @@
   <div id="bharat-start-screen" class="bharat-launch-screen" role="dialog" aria-label="Bharat by Vishal Yadav Start Screen">
     <div id="bharat-garage-ver" aria-label="Version" style="position:absolute;right:14px;bottom:10px;z-index:20;font:500 11px/1 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.06em;color:rgba(255,255,255,.45);pointer-events:none;user-select:none;">v503</div>
 
-    <img class="bls-bg" src="assets/ui/launch_lineup.jpg?v=504" alt="Bharat by Vishal Yadav Vehicle Lineup" decoding="async" fetchpriority="high">
+    <img class="bls-bg" src="assets/ui/launch_lineup.jpg?v=505" alt="Bharat by Vishal Yadav Vehicle Lineup" decoding="async" fetchpriority="high">
 
     <div class="bls-vignette"></div>
 
@@ -805,7 +791,7 @@
     </button>
     <div id="bls-install-card" class="bls-install-card" role="region" aria-label="Install Bharat" hidden>
       <div class="bls-ic-head">
-        <img class="bls-ic-icon" src="icons/icon-192.png?v=504" alt="Bharat App Icon">
+        <img class="bls-ic-icon" src="icons/icon-192.png?v=505" alt="Bharat App Icon">
         <div class="bls-ic-copy">
           <div class="bls-ic-title">Install Bharat</div>
           <div class="bls-ic-sub">Get the full Indian driving experience directly on your home screen.</div>
@@ -3982,15 +3968,7 @@
 
   <!-- Subtle Service Worker Update Toast -->
 
-  <div id="sw-update-toast" class="sw-update-toast hidden" role="status" aria-live="polite">
-
-    <span class="sw-update-dot" aria-hidden="true"></span>
-
-    <span id="sw-update-text">Updating game...</span>
-
-    <button id="sw-update-now" class="sw-update-btn hidden" type="button">Update</button>
-
-  </div>
+  <!-- Update button removed: updates now apply silently and automatically -->
 
   <div id="coin-toast" aria-live="polite" style="position:fixed;top:64px;left:12px;z-index:46;padding:4px 9px;border-radius:8px;background:rgba(22,163,74,.92);color:#fff;font:700 11px/1.1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;pointer-events:none;opacity:0;transition:opacity .25s ease;">+20 COINS</div>
   <style>body.showroom-active #coin-toast,body.launch-active #coin-toast{display:none!important;}</style>
