@@ -7,9 +7,14 @@
   const QR_SRC = "assets/ui/unlock_all_qr.jpg?v=470";
   const QR_99_SRC = "assets/ui/unlock_all_99_qr.jpg?v=492";
   const COINS_QR_SRC = "assets/ui/coins_49_qr.jpg?v=480";
-  // 12-hour 50% OFF Flash Sale ending 2026-12-25 23:59:59 IST
-  const FLASH_99_END_MS = Date.parse("2026-12-25T23:59:59+05:30");
-  const isFlashSaleActive = () => Date.now() < FLASH_99_END_MS;
+  // Permanent ₹99 Unlock All Vehicles offer, always displayed as a live limited-time offer
+  const isFlashSaleActive = () => true;
+  const getFlashRemainingMs = () => {
+    const istOffsetMs = 5.5 * 3600 * 1000;
+    const istNow = Date.now() + istOffsetMs;
+    const nextMidnightIst = Math.ceil((istNow + 1) / 86400000) * 86400000;
+    return Math.max(0, nextMidnightIst - istNow);
+  };
   const fmtFlashLeft = (ms) => {
     const t = Math.max(0, Math.floor(ms / 1000));
     const h = Math.floor(t / 3600);
@@ -395,7 +400,7 @@
       imgEl.src = QR_99_SRC;
       payEl.textContent = "\u20B999";
       timerEl.style.display = "block";
-      timerEl.textContent = `ENDS IN ${fmtFlashLeft(FLASH_99_END_MS - Date.now())}`;
+      timerEl.textContent = `ENDS IN ${fmtFlashLeft(getFlashRemainingMs())}`;
     } else {
       badgeEl.textContent = "LIMITED OFFER";
       badgeEl.style.background = "";
@@ -667,7 +672,7 @@
     const banner = wrap.querySelector("#bharat-offer-card");
     const renderBanner = () => {
       if (isFlashSaleActive()) {
-        const left = fmtFlashLeft(FLASH_99_END_MS - Date.now());
+        const left = fmtFlashLeft(getFlashRemainingMs());
         banner.style.borderColor = "rgba(248,113,113,.85)";
         banner.innerHTML = `
           <div class="bof-badge" style="background:rgba(239,68,68,.28);color:#fca5a5;border-color:rgba(248,113,113,.6);">50% OFF &bull; FLASH SALE</div>

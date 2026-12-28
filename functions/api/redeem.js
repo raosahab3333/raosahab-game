@@ -7,6 +7,10 @@ import {
 } from "../_lib/analytics.js";
 
 const CODE_RE = /^(BHARAT|COIN)-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/;
+// Universal promo codes hashed via SHA-256 — unlimited total users, strictly 1x per device (D1 PRIMARY KEY)
+const MULTI_USE_PER_DEVICE_PROMOS = {
+  "84e244aff1e55e50daf31f5c65fc2c38ac908fa91028be4f92e2b5b4936d3449": 3000,
+};
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ENT_COOKIE_NAME = "bharat_ent";
 const ENT_COOKIE_MAX_AGE = 315360000; // 10 years
@@ -163,6 +167,34 @@ export async function onRequestPost(context) {
   try {
     const codeHash = await sha256Hex(rawCode);
     const nowTs = nowSec();
+
+    // Universal per-device promo codes (strictly 1x per device enforced atomically in D1)
+    const promoCoins = MULTI_USE_PER_DEVICE_PROMOS[codeHash];
+    if (promoCoins) {
+      await env.DB.prepare(
+        `CREATE TABLE IF NOT EXISTS promo_redemptions (
+          code_hash TEXT NOT NULL,
+          player_key TEXT NOT NULL,
+          used_at INTEGER NOT NULL,
+          PRIMARY KEY (code_hash, player_key)
+        )`
+      ).run();
+      const insRes = await env.DB
+        .prepare(`INSERT OR IGNORE INTO promo_redemptions (code_hash, player_key, used_at) VALUES (?, ?, ?)`)
+        .bind(codeHash, devKey, nowTs)
+        .run();
+      const claimed = insRes && insRes.meta && Number(insRes.meta.changes) === 1;
+      if (!claimed) {
+        return jsonResponse({ ok: false, error: "You have already used this code." }, 409);
+      }
+      return jsonResponse({
+        ok: true,
+        rewardType: "coins",
+        coinsAwarded: promoCoins,
+        allVehiclesUnlocked: false,
+        message: `+${promoCoins.toLocaleString("en-IN")} Coins added to your wallet!`,
+      });
+    }
 
     const existing = await env.DB
       .prepare(`SELECT used, used_by, used_at, reward_type, coin_amount FROM redeem_codes WHERE code_hash = ?`)
