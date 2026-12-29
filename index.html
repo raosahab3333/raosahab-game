@@ -6,7 +6,7 @@
 
   <meta charset="UTF-8">
 
-  <meta name="bharat-version" content="507">
+  <meta name="bharat-version" content="508">
 
   <script>
     (function () {
@@ -115,73 +115,73 @@
 
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 
-  <link rel="stylesheet" href="styles.css?v=507">
+  <link rel="stylesheet" href="styles.css?v=508">
 
-  <script defer src="vendor/three.min.js?v=507"></script>
+  <script defer src="vendor/three.min.js?v=508"></script>
 
-  <script defer src="vendor/GLTFLoader.js?v=507"></script>
+  <script defer src="vendor/GLTFLoader.js?v=508"></script>
 
-  <script defer src="src/asset_config.js?v=507"></script>
+  <script defer src="src/asset_config.js?v=508"></script>
 
-  <script defer src="src/math.js?v=507"></script>
+  <script defer src="src/math.js?v=508"></script>
 
-  <script defer src="src/vehicles.js?v=507"></script>
-  <script defer src="src/calibration.js?v=507"></script>
+  <script defer src="src/vehicles.js?v=508"></script>
+  <script defer src="src/calibration.js?v=508"></script>
 
-  <script defer src="src/track.js?v=507"></script>
+  <script defer src="src/track.js?v=508"></script>
 
-  <script defer src="src/toll.js?v=507"></script>
+  <script defer src="src/toll.js?v=508"></script>
 
-  <script defer src="src/tire.js?v=507"></script>
+  <script defer src="src/tire.js?v=508"></script>
 
-  <script defer src="src/drivetrain.js?v=507"></script>
+  <script defer src="src/drivetrain.js?v=508"></script>
 
-  <script defer src="src/physics.js?v=507"></script>
+  <script defer src="src/physics.js?v=508"></script>
 
-  <script defer src="src/workshop.js?v=507"></script>
+  <script defer src="src/workshop.js?v=508"></script>
 
-  <script defer src="src/audio.js?v=507"></script>
+  <script defer src="src/audio.js?v=508"></script>
 
-  <script defer src="src/radio.js?v=507"></script>
+  <script defer src="src/radio.js?v=508"></script>
 
-  <script defer src="src/bgm.js?v=507"></script>
+  <script defer src="src/bgm.js?v=508"></script>
 
-  <script defer src="src/roadside_nature.js?v=507"></script>
+  <script defer src="src/roadside_nature.js?v=508"></script>
 
-  <script defer src="src/world_builder.js?v=507"></script>
+  <script defer src="src/world_builder.js?v=508"></script>
 
-  <script defer src="src/madhwa_mafi.js?v=507"></script>
-  <script defer src="src/farmhouse.js?v=507"></script>
+  <script defer src="src/madhwa_mafi.js?v=508"></script>
+  <script defer src="src/farmhouse.js?v=508"></script>
 
-  <script defer src="src/scorpio_displays.js?v=507"></script>
+  <script defer src="src/scorpio_displays.js?v=508"></script>
 
-  <script defer src="src/defender_displays.js?v=507"></script>
+  <script defer src="src/defender_displays.js?v=508"></script>
 
-  <script defer src="src/fortuner_displays.js?v=507"></script>
+  <script defer src="src/fortuner_displays.js?v=508"></script>
 
-  <script defer src="src/vehicle_models.js?v=507"></script>
+  <script defer src="src/vehicle_models.js?v=508"></script>
 
-  <script defer src="src/traffic.js?v=507"></script>
+  <script defer src="src/traffic.js?v=508"></script>
 
-  <script defer src="src/cinematic_camera.js?v=507"></script>
+  <script defer src="src/cinematic_camera.js?v=508"></script>
 
-  <script defer src="src/renderer.js?v=507"></script>
+  <script defer src="src/renderer.js?v=508"></script>
 
-  <script defer src="src/ui.js?v=507"></script>
+  <script defer src="src/ui.js?v=508"></script>
 
-  <script defer src="src/support_modal.js?v=507"></script>
+  <script defer src="src/support_modal.js?v=508"></script>
 
-  <script defer src="src/device_identity.js?v=507"></script>
+  <script defer src="src/device_identity.js?v=508"></script>
 
-  <script defer src="src/player_profile.js?v=507"></script>
+  <script defer src="src/player_profile.js?v=508"></script>
 
-  <script defer src="src/vehicle_shop.js?v=507"></script>
+  <script defer src="src/vehicle_shop.js?v=508"></script>
 
-  <script defer src="src/unlock_offer.js?v=507"></script>
+  <script defer src="src/unlock_offer.js?v=508"></script>
 
-  <script defer src="src/analytics_client.js?v=507"></script>
+  <script defer src="src/analytics_client.js?v=508"></script>
 
-  <script defer src="src/main.js?v=507"></script>
+  <script defer src="src/main.js?v=508"></script>
 
   <script>
 
@@ -624,12 +624,32 @@
       }, 360);
     }
 
+    function _showInlineInstallGuide() {
+      const card = document.getElementById('bls-install-card');
+      const guide = document.getElementById('bls-fs-guide');
+      const main = document.getElementById('bls-fs-main');
+      if (!card || !guide) return;
+      if (main) main.hidden = true;
+      guide.hidden = false;
+      card.hidden = false;
+      card.classList.remove('is-leaving');
+      requestAnimationFrame(() => card.classList.add('is-visible'));
+    }
+
+    function _resetInstallCardView() {
+      const guide = document.getElementById('bls-fs-guide');
+      const main = document.getElementById('bls-fs-main');
+      if (guide) guide.hidden = true;
+      if (main) main.hidden = false;
+    }
+
     function _maybeShowAndroidInstallCard() {
       const card = document.getElementById('bls-install-card');
       if (!card) return;
-      if (_isIosDevice() || !_isAndroidDevice() || _isPwaInstalled() || _installedThisVisit || _dismissedThisVisit || !_pwaPrompt) {
+      if (_isIosDevice() || !_isAndroidDevice() || _isPwaInstalled() || _installedThisVisit || _dismissedThisVisit) {
         return;
       }
+      _resetInstallCardView();
       card.hidden = false;
       card.classList.remove('is-leaving');
       requestAnimationFrame(() => card.classList.add('is-visible'));
@@ -680,9 +700,15 @@
               _hideInstallCard(true);
             });
           } else {
-            _hideInstallCard(true);
-            alert('Install Bharat on Android:\nOpen your browser menu (three dots) and tap "Install app" or "Add to Home screen".');
+            _showInlineInstallGuide();
           }
+        });
+      }
+      const guideDoneBtn = document.getElementById('btn-bls-guide-done');
+      if (guideDoneBtn && !guideDoneBtn._bound) {
+        guideDoneBtn._bound = true;
+        guideDoneBtn.addEventListener('click', () => {
+          _hideInstallCard(true);
         });
       }
       if (dismissBtn && !dismissBtn._bound) {
@@ -732,7 +758,7 @@
           _syncInstallButtons();
         }).catch(() => {});
       } else if (_isAndroidDevice()) {
-        alert('Install Bharat on Android:\nOpen your browser menu (three dots) and tap "Install app" or "Add to Home screen".');
+        _showInlineInstallGuide();
       }
     };
   </script>
@@ -768,9 +794,9 @@
   <!-- 1. Cinematic All-Vehicle Lineup Start Screen -->
 
   <div id="bharat-start-screen" class="bharat-launch-screen" role="dialog" aria-label="Bharat by Vishal Yadav Start Screen">
-    <div id="bharat-garage-ver" aria-label="Version" style="position:absolute;right:14px;bottom:10px;z-index:20;font:500 11px/1 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.06em;color:rgba(255,255,255,.45);pointer-events:none;user-select:none;">v507</div>
+    <div id="bharat-garage-ver" aria-label="Version" style="position:absolute;right:14px;bottom:10px;z-index:20;font:500 11px/1 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.06em;color:rgba(255,255,255,.45);pointer-events:none;user-select:none;">v508</div>
 
-    <img class="bls-bg" src="assets/ui/launch_lineup.jpg?v=507" alt="Bharat by Vishal Yadav Vehicle Lineup" decoding="async" fetchpriority="high">
+    <img class="bls-bg" src="assets/ui/launch_lineup.jpg?v=508" alt="Bharat by Vishal Yadav Vehicle Lineup" decoding="async" fetchpriority="high">
 
     <div class="bls-vignette"></div>
 
@@ -789,17 +815,243 @@
       <span class="bls-start-label">START DRIVING</span>
 
     </button>
-    <div id="bls-install-card" class="bls-install-card" role="region" aria-label="Install Bharat" hidden>
-      <div class="bls-ic-head">
-        <img class="bls-ic-icon" src="icons/icon-192.png?v=507" alt="Bharat App Icon">
-        <div class="bls-ic-copy">
-          <div class="bls-ic-title">Install Bharat</div>
-          <div class="bls-ic-sub">Get the full Indian driving experience directly on your home screen.</div>
+    <style id="bls-fullscreen-install-css">
+      #bls-install-card.bls-install-fullscreen {
+        position: fixed !important;
+        inset: 0 !important;
+        z-index: 99990 !important;
+        width: 100vw !important;
+        height: 100vh !important;
+        max-width: none !important;
+        border-radius: 0 !important;
+        padding: 24px 20px !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        background: radial-gradient(circle at 50% 24%, rgba(245, 158, 11, 0.18), rgba(6, 10, 20, 0.96) 58%, #04070e 100%) !important;
+        backdrop-filter: blur(18px) !important;
+        -webkit-backdrop-filter: blur(18px) !important;
+        border: none !important;
+        box-shadow: none !important;
+        opacity: 0;
+        transform: scale(1.03);
+        transition: opacity 0.28s ease, transform 0.28s ease;
+      }
+      #bls-install-card.bls-install-fullscreen[hidden] { display: none !important; }
+      #bls-install-card.bls-install-fullscreen.is-visible { opacity: 1 !important; transform: scale(1) !important; }
+      #bls-install-card.bls-install-fullscreen.is-leaving { opacity: 0 !important; transform: scale(0.98) !important; }
+
+      .bls-fs-shell {
+        position: relative;
+        width: min(400px, 92vw);
+        padding: 32px 24px 26px;
+        border-radius: 26px;
+        background: linear-gradient(160deg, rgba(22, 30, 50, 0.88), rgba(9, 13, 24, 0.94));
+        border: 1.5px solid rgba(251, 191, 36, 0.42);
+        box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72), 0 0 40px rgba(245, 158, 11, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 14px;
+      }
+      .bls-fs-close {
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        border: 1px solid rgba(148, 163, 184, 0.30);
+        background: rgba(15, 23, 42, 0.55);
+        color: rgba(203, 213, 225, 0.72);
+        font: 600 15px/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        touch-action: manipulation;
+        padding: 0;
+        transition: opacity 0.15s ease, transform 0.12s ease;
+      }
+      .bls-fs-close:active { transform: scale(0.9); }
+      .bls-fs-badge {
+        font: 800 10px/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        letter-spacing: 0.14em;
+        padding: 5px 12px;
+        border-radius: 999px;
+        background: rgba(16, 185, 129, 0.18);
+        border: 1px solid rgba(52, 211, 153, 0.50);
+        color: #6ee7b7;
+      }
+      .bls-fs-icon {
+        width: 92px;
+        height: 92px;
+        border-radius: 22px;
+        border: 2px solid rgba(251, 191, 36, 0.58);
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 26px rgba(245, 158, 11, 0.25);
+        object-fit: cover;
+      }
+      .bls-fs-title {
+        font: 900 26px/1.1 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        letter-spacing: 0.02em;
+        color: #ffffff;
+        margin: 0;
+      }
+      .bls-fs-sub {
+        font: 500 13px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        color: rgba(226, 232, 240, 0.80);
+        max-width: 310px;
+        margin: 0;
+      }
+      .bls-fs-perks {
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        margin: 4px 0 6px;
+      }
+      .bls-fs-perk {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 13px;
+        border-radius: 12px;
+        background: rgba(15, 23, 42, 0.62);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        font: 700 12px/1.2 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        color: #f1f5f9;
+        text-align: left;
+      }
+      @keyframes blsInstallPulse {
+        0%, 100% { transform: scale(1); box-shadow: 0 10px 28px rgba(16, 185, 129, 0.42), 0 0 0 0 rgba(52, 211, 153, 0.45); }
+        50%      { transform: scale(1.028); box-shadow: 0 14px 36px rgba(16, 185, 129, 0.62), 0 0 0 10px rgba(52, 211, 153, 0); }
+      }
+      #bls-install-card.bls-install-fullscreen #btn-bls-install {
+        width: 100% !important;
+        padding: 16px 20px !important;
+        border-radius: 16px !important;
+        border: 2px solid #fef08a !important;
+        background: linear-gradient(135deg, #10b981, #059669 52%, #d97706) !important;
+        color: #ffffff !important;
+        font: 900 15px/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+        letter-spacing: 0.08em !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 10px !important;
+        cursor: pointer !important;
+        text-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+        animation: blsInstallPulse 2.1s ease-in-out infinite;
+      }
+      #bls-install-card.bls-install-fullscreen #btn-bls-install:active {
+        transform: scale(0.96) !important;
+        animation: none !important;
+      }
+      .bls-fs-note {
+        font: 500 10.5px/1.3 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        color: rgba(148, 163, 184, 0.72);
+        margin-top: -2px;
+      }
+      .bls-fs-guide {
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+      }
+      .bls-fs-guide[hidden], #bls-fs-main[hidden] { display: none !important; }
+      .bls-fs-steps {
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+        text-align: left;
+      }
+      .bls-fs-step {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        padding: 11px 13px;
+        border-radius: 13px;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(250, 204, 21, 0.22);
+        color: #f1f5f9;
+        font: 600 12.5px/1.35 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      }
+      .bls-fs-step-num {
+        flex: 0 0 26px;
+        height: 26px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(135deg, #10b981, #d97706);
+        color: #fff;
+        font: 900 12px/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      }
+      .bls-fs-step b { color: #fde68a; }
+      .bls-fs-dots {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1px 7px;
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.14);
+        color: #fff;
+        font-weight: 900;
+        font-size: 14px;
+        line-height: 1.1;
+        margin: 0 2px;
+      }
+      .bls-fs-guide-btn {
+        width: 100%;
+        padding: 13px 18px;
+        border-radius: 14px;
+        border: 1.5px solid rgba(254, 240, 138, 0.65);
+        background: linear-gradient(135deg, #10b981, #059669);
+        color: #fff;
+        font: 800 13.5px/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        letter-spacing: 0.06em;
+        cursor: pointer;
+      }
+      #bls-fs-main {
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 14px;
+      }
+    </style>
+    <div id="bls-install-card" class="bls-install-card bls-install-fullscreen" role="dialog" aria-modal="true" aria-label="Install Bharat App" hidden>
+      <div class="bls-fs-shell">
+        <button id="btn-bls-browser" class="bls-fs-close" type="button" aria-label="Close install screen">&#10005;</button>
+        <div class="bls-fs-badge">OFFICIAL ANDROID APP</div>
+        <img class="bls-fs-icon" src="icons/icon-192.png?v=508" alt="Bharat App Icon">
+        <div id="bls-fs-main">
+          <h2 class="bls-fs-title">Install Bharat</h2>
+          <p class="bls-fs-sub">Install Bharat on your phone for the real full-screen Indian driving experience.</p>
+          <div class="bls-fs-perks">
+            <div class="bls-fs-perk"><span>&#9889;</span><span>Smoother 60 FPS Full-Screen Gameplay</span></div>
+            <div class="bls-fs-perk"><span>&#128640;</span><span>Faster Loading &amp; Zero Browser Bar</span></div>
+            <div class="bls-fs-perk"><span>&#127918;</span><span>One-Tap Launch From Home Screen</span></div>
+          </div>
+          <button id="btn-bls-install" type="button">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>INSTALL NOW &middot; FREE</span>
+          </button>
+          <div class="bls-fs-note">Free &middot; Safe &middot; No Play Store needed</div>
         </div>
-      </div>
-      <div class="bls-ic-actions">
-        <button id="btn-bls-install" class="bls-ic-btn-primary" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>INSTALL BHARAT</span></button>
-        <button id="btn-bls-browser" class="bls-ic-btn-secondary" type="button">Continue in Browser</button>
+        <div id="bls-fs-guide" class="bls-fs-guide" hidden>
+          <h2 class="bls-fs-title">Almost Done!</h2>
+          <p class="bls-fs-sub">Complete these 3 quick steps in your browser:</p>
+          <div class="bls-fs-steps">
+            <div class="bls-fs-step"><span class="bls-fs-step-num">1</span><span>Tap the menu button <span class="bls-fs-dots">&#8942;</span> at the top right</span></div>
+            <div class="bls-fs-step"><span class="bls-fs-step-num">2</span><span>Tap <b>"Install app"</b> or <b>"Add to Home screen"</b></span></div>
+            <div class="bls-fs-step"><span class="bls-fs-step-num">3</span><span>Tap <b>"Install"</b> to play full-screen</span></div>
+          </div>
+          <button id="btn-bls-guide-done" class="bls-fs-guide-btn" type="button">GOT IT &middot; CONTINUE</button>
+        </div>
       </div>
     </div>
     <div id="bls-update-pill" class="bls-update-pill state-checking" aria-live="polite" hidden>
