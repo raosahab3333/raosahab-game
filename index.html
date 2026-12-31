@@ -37,7 +37,7 @@
         try { return localStorage.getItem(STORE_KEY) === '1'; } catch (e) { return false; }
       }
 
-      if (Date.now() >= END_MS || isBypassed()) return;
+      if (isBypassed()) return;
 
       document.documentElement.classList.add('maint-blocked');
       var st = document.createElement('style');
@@ -95,10 +95,10 @@
           '  <div class="bm-badge">&#128679; UNDER MAINTENANCE</div>',
           '  <img class="bm-icon" src="icons/icon-192.png?v=511" alt="Bharat">',
           '  <h1 class="bm-title">Maintenance Chal Raha Hai</h1>',
-          '  <p class="bm-msg">Game abhi update aur maintenance ke liye temporarily band hai.<br><strong>2 ghante ke baad</strong> game firse online aayega!</p>',
+          '  <p class="bm-msg">Game abhi update aur maintenance ke liye band hai.<br><strong>Jald hi online aayega!</strong></p>',
           '  <div class="bm-timer-wrap">',
-          '    <div class="bm-timer-lbl">Back Online In</div>',
-          '    <div id="bm-timer" class="bm-timer">' + fmt(END_MS - Date.now()) + '</div>',
+          '    <div class="bm-timer-lbl">Status</div>',
+          '    <div id="bm-timer" class="bm-timer">UPDATING...</div>',
           '  </div>',
           '  <p class="bm-sub">Thank you for your patience &mdash; Bharat by Vishal Yadav</p>',
           '  <button id="bm-admin-toggle" class="bm-admin-toggle" type="button">Admin Login</button>',
@@ -111,15 +111,7 @@
         ].join('');
         (document.body || document.documentElement).appendChild(gate);
 
-        var timerEl = document.getElementById('bm-timer');
-        timerId = setInterval(function () {
-          var left = END_MS - Date.now();
-          if (left <= 0) {
-            unlockGame();
-            return;
-          }
-          if (timerEl) timerEl.textContent = fmt(left);
-        }, 1000);
+        // Manual lock: maintenance stays ON until explicitly removed (no auto-unlock timer)
 
         var toggle = document.getElementById('bm-admin-toggle');
         var box = document.getElementById('bm-admin-box');
