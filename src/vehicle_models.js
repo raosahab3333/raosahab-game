@@ -15463,20 +15463,26 @@
             wn.visible = false;
           }
 
-          // Center the original steering wheel on its own hub pivot
+          // Center the original steering wheel on its exact rim hub & tilted column axis
+          // (NODE 60 'steeringwheel' has empty transform; 16.4 deg column tilt is baked into vertices)
           const swNode = findExact("steeringwheel");
           if (swNode) {
             swNode.updateMatrixWorld(true);
             tmpBox.setFromObject(swNode);
             tmpBox.getCenter(tmpCtr);
-            const swPivot = new THREE.Group();
-            swNode.parent.add(swPivot);
+            const colAxis = new THREE.Vector3(-0.00844, 0.28235, 0.95928).normalize();
+            const swTilt = new THREE.Group();
+            swNode.parent.add(swTilt);
             const pCtr = tmpCtr.clone();
             swNode.parent.worldToLocal(pCtr);
-            swPivot.position.copy(pCtr);
-            swPivot.updateMatrixWorld(true);
-            swPivot.attach(swNode);
-            parts.steeringWheel = swPivot;
+            swTilt.position.copy(pCtr);
+            swTilt.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), colAxis);
+            swTilt.updateMatrixWorld(true);
+            const swSpin = new THREE.Group();
+            swTilt.add(swSpin);
+            swSpin.updateMatrixWorld(true);
+            swSpin.attach(swNode);
+            parts.steeringWheel = swSpin;
             parts.steeringAxis = "z";
             parts.steeringDir = 1;
           }
