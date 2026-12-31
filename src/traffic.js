@@ -950,10 +950,13 @@
             detailCarsShown++;
           }
         }
-        if (nextLod !== v.lodLevel) {
+        // Always enforce visibility against cap every frame (not only on LOD transitions)
+        const wantLod1 = nextLod === 1;
+        const wantDetail = nextLod >= 2;
+        if (nextLod !== v.lodLevel || v.lod1Mesh.visible !== wantLod1 || v.detailMesh.visible !== wantDetail) {
           v.lodLevel = nextLod;
-          v.lod1Mesh.visible = nextLod === 1;
-          v.detailMesh.visible = nextLod >= 2;
+          v.lod1Mesh.visible = wantLod1;
+          v.detailMesh.visible = wantDetail;
         }
 
         if (nextLod !== 1 || ((i + state.frameCounter) & 7) === 0) {

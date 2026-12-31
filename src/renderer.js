@@ -1344,6 +1344,8 @@
     function prewarmTraffic(prototypes, pool) {
       if (!prototypes || !prototypes.length) return 0;
       const t0 = (typeof performance !== "undefined" && performance.now) ? performance.now() : 0;
+      const progsBefore = (renderer.info && renderer.info.programs) ? renderer.info.programs.length : 0;
+      const texBefore = (renderer.info && renderer.info.memory) ? renderer.info.memory.textures : 0;
       const seen = new Set();
       const restored = [];
       const src = pool && pool.length ? pool : [];
@@ -1356,23 +1358,37 @@
         v.detailMesh.visible = true;
         v.lod1Mesh.visible = true;
       }
-      try { renderer.compile(scene, camera); } catch (_) {}
-      for (let i = 0; i < restored.length; i++) {
-        const [v, gv, dv, lv] = restored[i];
-        v.group.visible = gv;
-        v.detailMesh.visible = dv;
-        v.lod1Mesh.visible = lv;
+      try {
+        renderer.compile(scene, camera);
+      } catch (_) {}
+      finally {
+        for (let i = 0; i < restored.length; i++) {
+          const [v, gv, dv, lv] = restored[i];
+          v.group.visible = gv;
+          v.detailMesh.visible = dv;
+          v.lod1Mesh.visible = lv;
+        }
       }
+      const progsAfter = (renderer.info && renderer.info.programs) ? renderer.info.programs.length : 0;
+      const texAfter = (renderer.info && renderer.info.memory) ? renderer.info.memory.textures : 0;
       const ms = t0 > 0 ? +(performance.now() - t0).toFixed(1) : 0;
       ApexSim._trafficPrewarmMs = ms;
+      ApexSim._prewarmProof = ApexSim._prewarmProof || {};
+      ApexSim._prewarmProof.traffic = { ms, progsBefore, progsAfter, texBefore, texAfter, protosCompiled: seen.size };
       return ms;
     }
 
     function prewarmScene() {
       const t0 = (typeof performance !== "undefined" && performance.now) ? performance.now() : 0;
+      const progsBefore = (renderer.info && renderer.info.programs) ? renderer.info.programs.length : 0;
+      const texBefore = (renderer.info && renderer.info.memory) ? renderer.info.memory.textures : 0;
       try { renderer.compile(scene, camera); } catch (_) {}
+      const progsAfter = (renderer.info && renderer.info.programs) ? renderer.info.programs.length : 0;
+      const texAfter = (renderer.info && renderer.info.memory) ? renderer.info.memory.textures : 0;
       const ms = t0 > 0 ? +(performance.now() - t0).toFixed(1) : 0;
       ApexSim._scenePrewarmMs = ms;
+      ApexSim._prewarmProof = ApexSim._prewarmProof || {};
+      ApexSim._prewarmProof.player = { ms, progsBefore, progsAfter, texBefore, texAfter };
       return ms;
     }
 
