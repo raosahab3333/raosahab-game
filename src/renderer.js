@@ -17,18 +17,19 @@
   const GRAPHICS_PRESETS = {
     low: {
       fpsCap: 60,
-      pixelRatioScale: 0.75,
+      pixelRatioScale: 0.72,
       shadowQuality: "off",
       shadowDistance: 40,
       shadows: false,
       shadowRes: 512,
-      drawDist: 850,
+      drawDist: 820,
       vegetationDensity: "low",
       envDetail: "low",
       envMap: false,
       postProcessing: false,
       fogDensity: 0.00088,
       antialias: false,
+      anisotropyCap: 4,
     },
     medium: {
       fpsCap: 90,
@@ -206,14 +207,20 @@
   }
 
   function readInitialAA() {
+    const isMobHw = (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0 && Math.min(global.screen ? global.screen.width : 1280, global.screen ? global.screen.height : 720) <= 900);
+    const mem = Number((typeof navigator !== "undefined" && navigator.deviceMemory) || 0);
+    const cores = Number((typeof navigator !== "undefined" && navigator.hardwareConcurrency) || 0);
     try {
       const raw = global.localStorage.getItem("bharatdrive_gfx_v2") || global.localStorage.getItem("bharatdrive_gfx");
       if (raw) {
         const parsed = JSON.parse(raw);
         if (typeof parsed.antialias === "boolean") return parsed.antialias;
         if (parsed.preset === "low") return false;
+        if (isMobHw && parsed.preset !== "high" && parsed.preset !== "ultra") return false;
       }
     } catch (_) {}
+    // Default antialias OFF on low/mid mobile devices to eliminate MSAA fill-rate cost
+    if (isMobHw || (mem > 0 && mem <= 4) || (cores > 0 && cores <= 4)) return false;
     return true;
   }
 
@@ -239,6 +246,9 @@
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.shadowMap.autoUpdate = false;
     renderer.shadowMap.needsUpdate = true;
+    // Cap texture anisotropy at 4 on mobile / low-tier hardware
+    const _initMobHw = (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0 && Math.min(global.screen ? global.screen.width : 1280, global.screen ? global.screen.height : 720) <= 900);
+    ApexSim._maxAnisotropy = _initMobHw ? Math.min(4, renderer.capabilities.getMaxAnisotropy()) : Math.min(8, renderer.capabilities.getMaxAnisotropy());
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.18;
 
