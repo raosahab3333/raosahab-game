@@ -330,10 +330,11 @@
           const fee = getTollFee(sim, pl.id);
 
           if (inDetectionZone && !ps.lock[laneDir] && !(ps.broken && ps.broken[bestLane.laneIdx])) {
-            const useFastag = t.paymentMethod === "fastag" && bestLane.kind === "fastag";
+            const carSpdMps = Math.hypot(sim.vel ? sim.vel.x : 0, sim.vel ? sim.vel.y : 0);
+            const useFastag = t.paymentMethod === "fastag" && bestLane.kind === "fastag" && carSpdMps <= 11.2;
             if (useFastag) {
               completeTollTransaction(sim, pl, bestLane, laneDir, "FASTag");
-            } else {
+            } else if (carSpdMps <= 11.2) {
               nextPending = {
                 plazaId: pl.id,
                 plazaName: pl.shortName,

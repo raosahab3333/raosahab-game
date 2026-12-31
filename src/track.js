@@ -1227,52 +1227,53 @@
       }
 
       const tState = sim.toll && sim.toll.plazas ? sim.toll.plazas[pl.id] : null;
+      const spdNow = Math.hypot(sim.vel.x, sim.vel.y);
+      const dxW = sim.pos.x - ox;
+      const dyW = sim.pos.y - oy;
+      const dsC = dxW * tx + dyW * ty;
+      const dlatC = dxW * nx + dyW * ny;
       for (let li = 0; li < pl.lanes.length; li++) {
         const lane = pl.lanes[li];
         if (tState && tState.broken && tState.broken[li]) continue;
         const openFrac = tState && tState.laneOpenFrac ? (tState.laneOpenFrac[li] || 0) : 0;
-        if (openFrac >= 0.65) continue;
+        // High-speed cars smash the barrier even if FASTag just started lifting it
+        if (openFrac >= 0.85 || (openFrac >= 0.65 && spdNow < 11.2)) continue;
         const bS = lane.dir === "east" ? 2.5 : -2.5;
-        const dxW = sim.pos.x - ox;
-        const dyW = sim.pos.y - oy;
-        const dsC = dxW * tx + dyW * ty;
-        const dlatC = dxW * nx + dyW * ny;
-        const inLat = dlatC >= (lane.latCenter - lane.halfWidth - 0.85) && dlatC <= (lane.latCenter + lane.halfWidth + 0.85);
-        const hitS = Math.abs(dsC - bS) <= 2.35;
-        const spd = Math.hypot(sim.vel.x, sim.vel.y);
-        if (inLat && hitS && spd >= 2.2 && tState && tState.broken) {
-          // Smash through boom barrier realistically — flies forward, spins, bounces & lands ahead
+        const inLat = dlatC >= (lane.latCenter - lane.halfWidth - 1.1) && dlatC <= (lane.latCenter + lane.halfWidth + 1.1);
+        const hitS = Math.abs(dsC - bS) <= 3.6;
+        if (inLat && hitS && spdNow >= 1.5 && tState && tState.broken) {
+          // Smash through boom barrier realistically — flies high forward, flips, bounces & lands ahead
           const vAlongS = sim.vel.x * tx + sim.vel.y * ty;
           const vAlongLat = sim.vel.x * nx + sim.vel.y * ny;
-          const dirZ = Math.abs(vAlongS) > 0.4 ? -Math.sign(vAlongS) : (lane.dir === "east" ? -1 : 1);
-          const launchSpd = Math.max(8.5, Math.min(26.0, spd * 1.12));
+          const dirZ = Math.abs(vAlongS) > 0.35 ? -Math.sign(vAlongS) : (lane.dir === "east" ? -1 : 1);
+          const launchSpd = Math.max(14.0, Math.min(32.0, spdNow * 1.25));
           tState.broken[li] = {
             active: true,
             settled: false,
             x: 0,
             y: 0,
             z: 0,
-            vx: -vAlongLat * 0.42 + (Math.random() - 0.5) * 2.2,
-            vy: Math.min(6.4, 2.8 + spd * 0.14),
+            vx: -vAlongLat * 0.50 + (Math.random() - 0.5) * 3.0,
+            vy: Math.min(8.5, 4.2 + spdNow * 0.16),
             vz: dirZ * launchSpd,
             rx: 0,
             ry: 0,
             rz: 0,
-            vrx: dirZ * (4.8 + Math.random() * 4.8),
-            vry: (Math.random() - 0.5) * 7.8,
-            vrz: (Math.random() - 0.5) * 4.2,
+            vrx: dirZ * (6.2 + Math.random() * 5.2),
+            vry: (Math.random() - 0.5) * 9.5,
+            vrz: (Math.random() - 0.5) * 5.0,
             timer: 0,
           };
-          // Slight realistic impact slowdown & thud impulse
-          sim.vel.x *= 0.92;
-          sim.vel.y *= 0.92;
-          sim.lastImpactImpulse = Math.max(sim.lastImpactImpulse || 0, Math.min(7.5, 3.6 + spd * 0.14));
+          // Slight realistic impact slowdown & crunch/thud impulse
+          sim.vel.x *= 0.91;
+          sim.vel.y *= 0.91;
+          sim.lastImpactImpulse = Math.max(sim.lastImpactImpulse || 0, Math.min(9.0, 4.8 + spdNow * 0.16));
           if (sim.toll) {
             sim.toll.pendingManual = null;
             sim.toll.notice = {
               type: "warn",
               title: "TOLL BARRIER BROKEN!",
-              detail: `${pl.shortName} (${lane.label}) · You smashed through the barrier!`,
+              detail: `${pl.shortName} (${lane.label}) · Barrier tod diya!`,
               timer: 4.5,
             };
           }

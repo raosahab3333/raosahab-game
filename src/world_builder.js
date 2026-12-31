@@ -399,7 +399,7 @@
     hubTerrainGeo.setAttribute("normal", new THREE.BufferAttribute(tNorm, 3));
     hubTerrainGeo.setIndex(new THREE.BufferAttribute(tIdx, 1));
     hubTerrainGeo.computeVertexNormals();
-    const hubTerrainMesh = new THREE.Mesh(hubTerrainGeo, new THREE.MeshStandardMaterial({ map: terrainTex, vertexColors: true, roughness: 0.96, metalness: 0.0 }));
+    const hubTerrainMesh = new THREE.Mesh(hubTerrainGeo, new THREE.MeshLambertMaterial({ map: terrainTex, vertexColors: true }));
     hubTerrainMesh.receiveShadow = true;
     scene.add(hubTerrainMesh);
 
@@ -407,7 +407,7 @@
     // Kept safely below deepest road valley (-3.31m) & drainage toe (-3.70m) so horizon plane never cuts road
     const farGround = new THREE.Mesh(
       new THREE.PlaneGeometry(7800, 7800),
-      new THREE.MeshStandardMaterial({ map: farTerrainTex, color: 0x5c7349, roughness: 0.98 })
+      new THREE.MeshLambertMaterial({ map: farTerrainTex, color: 0x5c7349 })
     );
     farGround.rotation.x = -Math.PI / 2;
     farGround.position.y = -6.5;
@@ -910,11 +910,7 @@
       pushBox(slateBuckets, sx, frontY - 1.52, 4.22, 0.14, 0.22, 0.08); // Balcony drainage scuppers
     }
 
-    // Lightweight Non-Shadow Warm Showcase Light under Covered Porch
-    const porchLight = new THREE.PointLight(0xffd699, 1.15, 22, 1.6);
-    const pl3 = M.isoVecToThree({ x: hb.cx, y: porchY, z: 3.7 });
-    porchLight.position.set(pl3.x, pl3.y, pl3.z);
-    detailGrp.add(porchLight);
+    // Emissive porch lamp glow replaces global PointLight (removes per-pixel point-light loop across all 55 km)
 
     // 4. Architectural Boundary Walls, Stone Pilasters & Automatic-Style Sliding Gate
     const wb = hc.wallBounds;
@@ -1178,9 +1174,9 @@
 
     // Shared GPU Materials & Unit Geometries (zero per-chunk shader churn!)
     const expMat = new THREE.MeshStandardMaterial({ map: darkAsphaltTex, vertexColors: true, roughness: 0.72, metalness: 0.08 });
-    const shoulderMat = new THREE.MeshStandardMaterial({ map: reg.shoulderTex || null, vertexColors: true, roughness: 0.94, metalness: 0.0 });
-    const turnMat = new THREE.MeshStandardMaterial({ map: darkAsphaltTex, color: 0x6e737c, roughness: 0.86, metalness: 0.02 });
-    const skirtMat = new THREE.MeshStandardMaterial({ map: reg.terrainTex || null, vertexColors: true, roughness: 0.96, metalness: 0.0 });
+    const shoulderMat = new THREE.MeshLambertMaterial({ map: reg.shoulderTex || null, vertexColors: true });
+    const turnMat = new THREE.MeshLambertMaterial({ map: darkAsphaltTex, color: 0x6e737c });
+    const skirtMat = new THREE.MeshLambertMaterial({ map: reg.terrainTex || null, vertexColors: true });
 
     const dashGeo = new THREE.BoxGeometry(0.18, 0.025, 3.2);
     const dashMat = new THREE.MeshBasicMaterial({ color: 0xe8edf2 });
@@ -1191,9 +1187,9 @@
     const studMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 1.1 });
 
     const medianCurbGeo = new THREE.BoxGeometry(3.60, 0.24, 1.03);
-    const medianCurbMat = new THREE.MeshStandardMaterial({ color: 0x4b5c43, roughness: 0.92 });
+    const medianCurbMat = new THREE.MeshLambertMaterial({ color: 0x4b5c43 });
     const medianWallGeo = new THREE.BoxGeometry(0.42, 0.78, 1.03);
-    const medianWallMat = new THREE.MeshStandardMaterial({ map: plasterTex, color: 0xcbd5e1, roughness: 0.82 });
+    const medianWallMat = new THREE.MeshLambertMaterial({ map: plasterTex, color: 0xcbd5e1 });
 
     const barrierGeo = new THREE.BoxGeometry(0.18, 0.38, 1.03);
     const barrierMat = new THREE.MeshStandardMaterial({ color: 0xc4ccd6, metalness: 0.56, roughness: 0.40 });
@@ -1218,19 +1214,19 @@
     const delineatorMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42 });
 
     const shrubGeo = new THREE.IcosahedronGeometry(0.62, 0);
-    const shrubMat = new THREE.MeshStandardMaterial({ map: reg.foliageTex || null, color: 0xdde8d2, roughness: 0.90 });
+    const shrubMat = new THREE.MeshLambertMaterial({ map: reg.foliageTex || null, color: 0xdde8d2 });
     const poleMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.68, roughness: 0.32 });
     const poleGeo = new THREE.CylinderGeometry(0.11, 0.16, 8.5, 6);
     const armGeo = new THREE.BoxGeometry(4.6, 0.14, 0.16);
     const fencePostGeo = new THREE.BoxGeometry(0.12, 1.45, 0.12);
     const fenceRailGeo = new THREE.BoxGeometry(0.06, 0.08, 12.0);
-    const fenceMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.7 });
+    const fenceMat = new THREE.MeshLambertMaterial({ color: 0x64748b });
     const treeTrunkGeo = mergeEntries([
       { geo: new THREE.CylinderGeometry(0.19, 0.38, 3.2, 6), matrix: new THREE.Matrix4().makeTranslation(0, 0, 0) },
       { geo: new THREE.CylinderGeometry(0.08, 0.15, 1.6, 5), matrix: new THREE.Matrix4().makeTranslation(-0.42, 1.45, 0.15).multiply(new THREE.Matrix4().makeRotationZ(0.48)) },
       { geo: new THREE.CylinderGeometry(0.08, 0.14, 1.5, 5), matrix: new THREE.Matrix4().makeTranslation(0.38, 1.38, -0.22).multiply(new THREE.Matrix4().makeRotationZ(-0.44)) },
     ], false);
-    const treeTrunkMat = new THREE.MeshStandardMaterial({ map: reg.barkTex || null, color: 0x8b735b, roughness: 0.95 });
+    const treeTrunkMat = new THREE.MeshLambertMaterial({ map: reg.barkTex || null, color: 0x8b735b });
     const treeCrownGeo = mergeEntries([
       { geo: new THREE.IcosahedronGeometry(2.15, 0), matrix: new THREE.Matrix4().makeTranslation(0, 0.45, 0) },
       { geo: new THREE.IcosahedronGeometry(1.70, 0), matrix: new THREE.Matrix4().makeTranslation(-1.25, -0.20, 0.60) },
@@ -1244,12 +1240,12 @@
       { geo: new THREE.IcosahedronGeometry(1.75, 0), matrix: new THREE.Matrix4().makeTranslation(-1.35, -0.1, 0.65).multiply(new THREE.Matrix4().makeScale(1.15, 0.62, 1.12)) },
       { geo: new THREE.IcosahedronGeometry(1.65, 0), matrix: new THREE.Matrix4().makeTranslation(1.25, -0.05, -0.55).multiply(new THREE.Matrix4().makeScale(1.12, 0.62, 1.10)) },
     ], false);
-    const treeCrownMat = new THREE.MeshStandardMaterial({ map: reg.foliageTex || null, color: 0xdde8d2, roughness: 0.90 });
+    const treeCrownMat = new THREE.MeshLambertMaterial({ map: reg.foliageTex || null, color: 0xdde8d2 });
     const pylonBodyGeo = new THREE.CylinderGeometry(0.35, 1.6, 26, 4);
     const pylonArmGeo = new THREE.BoxGeometry(10.5, 0.45, 0.6);
     const pylonMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.65, roughness: 0.42 });
 
-    const islandMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.75 });
+    const islandMat = new THREE.MeshLambertMaterial({ color: 0xcbd5e1 });
     const boothGlassMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.18, metalness: 0.65 });
     const boothWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.55 });
     const boothDarkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.50, metalness: 0.45 });
