@@ -1114,42 +1114,49 @@
           if (ic.dialMat) ic.dialMat.emissiveIntensity = engOn ? (hlOn ? 1.05 : 0.85) : 0.12;
         }
         state.screenFrameCounter++;
-        const screenFreq = isCockpit ? 8 : 30;
-        const infoFreq = isCockpit ? 24 : 60;
+        const nowDispMs = (typeof performance !== "undefined" && performance.now) ? performance.now() : 0;
+        const wantCluster = nowDispMs > 0
+          ? (nowDispMs - (state._lastClusterDispMs || 0) >= (isCockpit ? 62 : 500))
+          : (state.screenFrameCounter % (isCockpit ? 8 : 30) === 0);
+        const wantInfo = nowDispMs > 0
+          ? (nowDispMs - (state._lastInfoDispMs || 0) >= (isCockpit ? 260 : 1000))
+          : (state.screenFrameCounter % (isCockpit ? 24 : 60) === 3);
+        if (wantCluster) state._lastClusterDispMs = nowDispMs;
+        if (wantInfo) state._lastInfoDispMs = nowDispMs;
         if (parts.custom && parts.custom.isScorpioDisplay && ApexSim.ScorpioDisplays) {
           const hlOn = sim.lighting && sim.lighting.headlights > 0;
           if (parts.custom.clusterMat) parts.custom.clusterMat.emissiveIntensity = hlOn ? 1.05 : 0.92;
           if (parts.custom.infoMat) parts.custom.infoMat.emissiveIntensity = hlOn ? 1.02 : 0.92;
-          if (state.screenFrameCounter % screenFreq === 0) {
+          if (wantCluster) {
             if (typeof parts.custom.renderClusterFn === "function") {
               parts.custom.renderClusterFn(parts, sim);
             } else {
               ApexSim.ScorpioDisplays.renderCluster(parts, sim);
             }
           }
-          if (state.screenFrameCounter % infoFreq === 3) {
+          if (wantInfo) {
             ApexSim.ScorpioDisplays.renderInfotainment(parts, sim);
           }
         } else if (parts.custom && parts.custom.isDefenderDisplay && ApexSim.DefenderDisplays) {
           const hlOn = sim.lighting && sim.lighting.headlights > 0;
           if (parts.custom.clusterMat) parts.custom.clusterMat.emissiveIntensity = hlOn ? 1.05 : 0.92;
           if (parts.custom.infoMat) parts.custom.infoMat.emissiveIntensity = hlOn ? 1.02 : 0.92;
-          if (state.screenFrameCounter % screenFreq === 0) {
+          if (wantCluster) {
             ApexSim.DefenderDisplays.renderCluster(parts, sim);
           }
-          if (state.screenFrameCounter % infoFreq === 3) {
+          if (wantInfo) {
             ApexSim.DefenderDisplays.renderInfotainment(parts, sim);
           }
         } else if (parts.custom && typeof parts.custom.renderEndeavourCluster === "function") {
-          parts.custom.renderEndeavourCluster(parts, sim, frameDt);
+          if (wantCluster) parts.custom.renderEndeavourCluster(parts, sim, frameDt);
         } else if (parts.custom && parts.custom.isFortunerDisplay && ApexSim.FortunerDisplays) {
-          if (state.screenFrameCounter % screenFreq === 0) {
+          if (wantCluster) {
             ApexSim.FortunerDisplays.renderMid(parts, sim);
           }
-          if (state.screenFrameCounter % infoFreq === 3) {
+          if (wantInfo) {
             ApexSim.FortunerDisplays.renderInfotainment(parts, sim);
           }
-        } else if (state.screenFrameCounter % screenFreq === 0) {
+        } else if (wantCluster) {
           ApexSim.VehicleModels.updateInteriorScreens(parts, sim);
         }
       }

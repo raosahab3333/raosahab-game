@@ -2022,6 +2022,10 @@
     let frameMsSmoothed = 16.67;
     let fpsAccumSec = 0;
     let fpsFrames = 0;
+    let lastHudFullMs = 0;
+    let lastSpeedoMs = 0;
+    let lastSpeedoShown = -1;
+    const speedoValEl = document.getElementById("speed-val");
     function loop(nowMs) {
       requestAnimationFrame(loop);
 
@@ -2099,10 +2103,22 @@
           cineShotLbl.textContent = "CINEMATIC · " + (lbl || "Showcase");
         }
 
-        const perfData = ui.isPerfMonitorOpen()
-          ? { ...renderer.getPerfStats(), frameMs: frameMsSmoothed }
-          : null;
-        ui.updateHUD(sim, renderer.getCameraMode(), fpsSmoothed || (1 / realDt), perfData);
+        // Throttle full HUD DOM updates to ~20 Hz (50 ms); update speedometer at ~30 Hz (33 ms)
+        if (nowMs - lastHudFullMs >= 50) {
+          lastHudFullMs = nowMs;
+          lastSpeedoMs = nowMs;
+          const perfData = ui.isPerfMonitorOpen()
+            ? { ...renderer.getPerfStats(), frameMs: frameMsSmoothed }
+            : null;
+          ui.updateHUD(sim, renderer.getCameraMode(), fpsSmoothed || (1 / realDt), perfData);
+        } else if (speedoValEl && nowMs - lastSpeedoMs >= 33) {
+          const spInt = Math.round(sim.speedKmh || 0);
+          if (spInt !== lastSpeedoShown) {
+            lastSpeedoShown = spInt;
+            lastSpeedoMs = nowMs;
+            speedoValEl.textContent = String(spInt);
+          }
+        }
       }
     }
 
