@@ -439,6 +439,13 @@
         loader.parse(buf, basePath, (gltf) => {
           extractFleetFromGltf(gltf);
           state.loading = false;
+          // Prewarm ALL traffic prototype shaders immediately after load (avoids mid-drive spawn freezes)
+          try {
+            const rApp = ApexSim.app && ApexSim.app.getRenderer ? ApexSim.app.getRenderer() : null;
+            if (rApp && typeof rApp.prewarmTraffic === "function") {
+              rApp.prewarmTraffic(state.prototypes, state.pool);
+            }
+          } catch (_) {}
         }, (err) => {
           console.warn("Traffic GLB parse failed:", err);
           state.loading = false;
@@ -714,8 +721,11 @@
       const l2Exit = LOD2_EXIT_DIST * lodScale;
       const l3Enter = LOD3_ENTER_DIST * lodScale;
       const l3Exit = LOD3_EXIT_DIST * lodScale;
-      const isMobTraffic = (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0 && Math.min(global.screen ? global.screen.width : 1280, global.screen ? global.screen.height : 720) <= 900);
-      const maxDetailCars = isMobTraffic ? 6 : 12;
+      const gfxPreset = String(ApexSim._gfxPreset || "medium");
+      const minW = Math.min(global.screen ? global.screen.width : 1280, global.innerWidth || 1280);
+      const isMobTraffic = !!(document.body && document.body.classList.contains("mobile-mode")) ||
+        (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0 && minW <= 900);
+      const maxDetailCars = gfxPreset === "low" ? 4 : (isMobTraffic ? 6 : 10);
       let detailCarsShown = 0;
 
       for (let i = 0; i < state.pool.length; i++) {

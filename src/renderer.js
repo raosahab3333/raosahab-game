@@ -432,6 +432,7 @@
         Object.assign(state.graphicsSettings, patch);
       }
       const gs = state.graphicsSettings;
+      ApexSim._gfxPreset = gs.preset || "medium";
       const preset = GRAPHICS_PRESETS[gs.preset] || GRAPHICS_PRESETS.medium;
       const scale = gs.renderScale || preset.pixelRatioScale;
       const dist = gs.drawDistance || preset.drawDist;
@@ -1340,7 +1341,44 @@
       return disp.handleTouch(parts, sim, cx, cy);
     }
 
+    function prewarmTraffic(prototypes, pool) {
+      if (!prototypes || !prototypes.length) return 0;
+      const t0 = (typeof performance !== "undefined" && performance.now) ? performance.now() : 0;
+      const seen = new Set();
+      const restored = [];
+      const src = pool && pool.length ? pool : [];
+      for (let i = 0; i < src.length; i++) {
+        const v = src[i];
+        if (!v || !v.proto || seen.has(v.proto.id)) continue;
+        seen.add(v.proto.id);
+        restored.push([v, v.group.visible, v.detailMesh.visible, v.lod1Mesh.visible]);
+        v.group.visible = true;
+        v.detailMesh.visible = true;
+        v.lod1Mesh.visible = true;
+      }
+      try { renderer.compile(scene, camera); } catch (_) {}
+      for (let i = 0; i < restored.length; i++) {
+        const [v, gv, dv, lv] = restored[i];
+        v.group.visible = gv;
+        v.detailMesh.visible = dv;
+        v.lod1Mesh.visible = lv;
+      }
+      const ms = t0 > 0 ? +(performance.now() - t0).toFixed(1) : 0;
+      ApexSim._trafficPrewarmMs = ms;
+      return ms;
+    }
+
+    function prewarmScene() {
+      const t0 = (typeof performance !== "undefined" && performance.now) ? performance.now() : 0;
+      try { renderer.compile(scene, camera); } catch (_) {}
+      const ms = t0 > 0 ? +(performance.now() - t0).toFixed(1) : 0;
+      ApexSim._scenePrewarmMs = ms;
+      return ms;
+    }
+
     return {
+      prewarmScene,
+      prewarmTraffic,
       rebuildCar,
       applyCustomization,
       getScene: () => state.scene,
