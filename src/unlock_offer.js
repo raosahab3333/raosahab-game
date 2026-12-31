@@ -674,7 +674,6 @@
         <div class="bof-sub">Unlock every vehicle permanently</div>
       </button>
       <button type="button" id="btn-open-redeem">REDEEM CODE</button>
-      <button type="button" id="btn-how-to-earn">? HOW TO EARN COINS</button>
     `;
     anchor.parentNode.appendChild(wrap);
     const garageStage = document.getElementById("lux-veh-select") || anchor.parentNode;
@@ -722,7 +721,6 @@
       openQrModal();
     });
     wrap.querySelector("#btn-open-redeem").addEventListener("click", openRedeemModal);
-    wrap.querySelector("#btn-how-to-earn").addEventListener("click", openEarnGuideModal);
 
     let _adCdTimer = null;
     const todayKey = () => {
