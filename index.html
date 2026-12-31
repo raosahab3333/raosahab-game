@@ -6,7 +6,170 @@
 
   <meta charset="UTF-8">
 
-  <meta name="bharat-version" content="508">
+  <meta name="bharat-version" content="509">
+
+  <script id="bharat-maint-script">
+    (function () {
+      var END_MS = Date.parse('2026-12-31T22:50:00+05:30');
+      var ADMIN_HASH = '62627f8db0aec5f690f6f9476ea5692780bba6f7b6aa8cfe623e9a1ad2e6324d';
+      var STORE_KEY = 'bharat_maint_admin_v509';
+
+      function sha256Hex(str) {
+        if (!window.crypto || !crypto.subtle || !window.TextEncoder) {
+          return Promise.resolve('');
+        }
+        return crypto.subtle.digest('SHA-256', new TextEncoder().encode(str)).then(function (buf) {
+          return Array.from(new Uint8Array(buf)).map(function (b) {
+            return b.toString(16).padStart(2, '0');
+          }).join('');
+        }).catch(function () { return ''; });
+      }
+
+      function verifyAdmin(code) {
+        var norm = String(code || '').trim().toUpperCase();
+        if (!norm) return Promise.resolve(false);
+        return sha256Hex(norm).then(function (h) {
+          return h === ADMIN_HASH;
+        });
+      }
+
+      function isBypassed() {
+        try { return localStorage.getItem(STORE_KEY) === '1'; } catch (e) { return false; }
+      }
+
+      if (Date.now() >= END_MS || isBypassed()) return;
+
+      document.documentElement.classList.add('maint-blocked');
+      var st = document.createElement('style');
+      st.id = 'bharat-maint-css';
+      st.textContent = [
+        'html.maint-blocked,html.maint-blocked body{margin:0;padding:0;width:100%;height:100%;background:#050811;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#f8fafc;}',
+        'html.maint-blocked body>*:not(#bharat-maint-gate){display:none!important;}',
+        '#bharat-maint-gate{position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;background:radial-gradient(circle at 50% 20%,rgba(245,158,11,.20),rgba(5,8,17,.98) 60%,#03050b 100%);}',
+        '.bm-card{position:relative;width:min(420px,94vw);padding:34px 24px 26px;border-radius:26px;background:linear-gradient(160deg,rgba(20,28,48,.94),rgba(8,12,24,.97));border:1.5px solid rgba(251,191,36,.48);box-shadow:0 28px 80px rgba(0,0,0,.78),0 0 42px rgba(245,158,11,.18),inset 0 1px 0 rgba(255,255,255,.12);text-align:center;box-sizing:border-box;}',
+        '.bm-badge{display:inline-block;padding:6px 14px;border-radius:999px;background:rgba(245,158,11,.16);border:1px solid rgba(251,191,36,.52);color:#fcd34d;font:800 11px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:.14em;margin-bottom:16px;}',
+        '.bm-icon{width:76px;height:76px;margin:0 auto 14px;border-radius:20px;border:2px solid rgba(251,191,36,.55);object-fit:cover;display:block;box-shadow:0 12px 28px rgba(0,0,0,.55);}',
+        '.bm-title{margin:0 0 10px;font:900 26px/1.15 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#fff;}',
+        '.bm-msg{margin:0 0 20px;font:500 14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#cbd5e1;}',
+        '.bm-timer-wrap{padding:14px 16px;border-radius:16px;background:rgba(15,23,42,.72);border:1px solid rgba(251,191,36,.28);margin-bottom:18px;}',
+        '.bm-timer-lbl{font:700 10px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:.14em;color:#94a3b8;margin-bottom:8px;text-transform:uppercase;}',
+        '.bm-timer{font:900 32px/1 ui-monospace,SFMono-Regular,Consolas,monospace;color:#fde68a;letter-spacing:.06em;}',
+        '.bm-sub{font:500 11.5px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:rgba(148,163,184,.78);margin:0 0 16px;}',
+        '.bm-admin-toggle{background:rgba(255,255,255,.04);border:1px solid rgba(148,163,184,.22);color:rgba(148,163,184,.75);border-radius:999px;padding:6px 14px;font:600 11px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:.06em;cursor:pointer;}',
+        '.bm-admin-box{margin-top:14px;padding:14px;border-radius:14px;background:rgba(2,6,23,.65);border:1px solid rgba(148,163,184,.24);display:flex;flex-direction:column;gap:9px;}',
+        '.bm-admin-box[hidden]{display:none!important;}',
+        '.bm-admin-input{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid rgba(251,191,36,.35);background:rgba(15,23,42,.92);color:#fff;font:600 13px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;outline:none;text-align:center;letter-spacing:.08em;}',
+        '.bm-admin-btn{width:100%;padding:10px 14px;border-radius:10px;border:1px solid rgba(254,240,138,.6);background:linear-gradient(135deg,#10b981,#059669);color:#fff;font:800 12.5px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:.08em;cursor:pointer;}',
+        '.bm-admin-err{font:600 11.5px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#fca5a5;min-height:14px;}'
+      ].join('');
+      document.head.appendChild(st);
+
+      function unlockGame() {
+        document.documentElement.classList.remove('maint-blocked');
+        var gate = document.getElementById('bharat-maint-gate');
+        if (gate && gate.parentNode) gate.parentNode.removeChild(gate);
+        var styleEl = document.getElementById('bharat-maint-css');
+        if (styleEl && styleEl.parentNode) styleEl.parentNode.removeChild(styleEl);
+        if (timerId) { clearInterval(timerId); timerId = null; }
+      }
+
+      var timerId = null;
+
+      function fmt(ms) {
+        var s = Math.max(0, Math.floor(ms / 1000));
+        var h = Math.floor(s / 3600);
+        var m = Math.floor((s % 3600) / 60);
+        var sec = s % 60;
+        return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
+      }
+
+      function mountGate() {
+        if (document.getElementById('bharat-maint-gate')) return;
+        var gate = document.createElement('div');
+        gate.id = 'bharat-maint-gate';
+        gate.setAttribute('role', 'dialog');
+        gate.setAttribute('aria-modal', 'true');
+        gate.setAttribute('aria-label', 'Maintenance');
+        gate.innerHTML = [
+          '<div class="bm-card">',
+          '  <div class="bm-badge">&#128679; UNDER MAINTENANCE</div>',
+          '  <img class="bm-icon" src="icons/icon-192.png?v=509" alt="Bharat">',
+          '  <h1 class="bm-title">Maintenance Chal Raha Hai</h1>',
+          '  <p class="bm-msg">Game abhi update aur maintenance ke liye temporarily band hai.<br><strong>2 ghante ke baad</strong> game firse online aayega!</p>',
+          '  <div class="bm-timer-wrap">',
+          '    <div class="bm-timer-lbl">Back Online In</div>',
+          '    <div id="bm-timer" class="bm-timer">' + fmt(END_MS - Date.now()) + '</div>',
+          '  </div>',
+          '  <p class="bm-sub">Thank you for your patience &mdash; Bharat by Vishal Yadav</p>',
+          '  <button id="bm-admin-toggle" class="bm-admin-toggle" type="button">Admin Login</button>',
+          '  <div id="bm-admin-box" class="bm-admin-box" hidden>',
+          '    <input id="bm-admin-input" class="bm-admin-input" type="password" placeholder="Enter Admin Passcode" autocomplete="off">',
+          '    <button id="bm-admin-submit" class="bm-admin-btn" type="button">UNLOCK FOR TESTING</button>',
+          '    <div id="bm-admin-err" class="bm-admin-err"></div>',
+          '  </div>',
+          '</div>'
+        ].join('');
+        (document.body || document.documentElement).appendChild(gate);
+
+        var timerEl = document.getElementById('bm-timer');
+        timerId = setInterval(function () {
+          var left = END_MS - Date.now();
+          if (left <= 0) {
+            unlockGame();
+            return;
+          }
+          if (timerEl) timerEl.textContent = fmt(left);
+        }, 1000);
+
+        var toggle = document.getElementById('bm-admin-toggle');
+        var box = document.getElementById('bm-admin-box');
+        var input = document.getElementById('bm-admin-input');
+        var submit = document.getElementById('bm-admin-submit');
+        var err = document.getElementById('bm-admin-err');
+
+        if (toggle && box) {
+          toggle.addEventListener('click', function () {
+            box.hidden = !box.hidden;
+            if (!box.hidden && input) input.focus();
+          });
+        }
+        function tryLogin() {
+          if (!input || !err) return;
+          err.textContent = '';
+          verifyAdmin(input.value).then(function (ok) {
+            if (ok) {
+              try { localStorage.setItem(STORE_KEY, '1'); } catch (e) {}
+              unlockGame();
+            } else {
+              err.textContent = 'Wrong admin passcode';
+              input.value = '';
+              input.focus();
+            }
+          });
+        }
+        if (submit) submit.addEventListener('click', tryLogin);
+        if (input) input.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Enter') tryLogin();
+        });
+      }
+
+      var m = /[?&]admin=([^&#]+)/.exec(location.search || '');
+      if (m) {
+        verifyAdmin(decodeURIComponent(m[1])).then(function (ok) {
+          if (ok) {
+            try { localStorage.setItem(STORE_KEY, '1'); } catch (e) {}
+            unlockGame();
+          }
+        });
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', mountGate, { once: true });
+      } else {
+        mountGate();
+      }
+    })();
+  </script>
 
   <script>
     (function () {
@@ -115,73 +278,73 @@
 
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 
-  <link rel="stylesheet" href="styles.css?v=508">
+  <link rel="stylesheet" href="styles.css?v=509">
 
-  <script defer src="vendor/three.min.js?v=508"></script>
+  <script defer src="vendor/three.min.js?v=509"></script>
 
-  <script defer src="vendor/GLTFLoader.js?v=508"></script>
+  <script defer src="vendor/GLTFLoader.js?v=509"></script>
 
-  <script defer src="src/asset_config.js?v=508"></script>
+  <script defer src="src/asset_config.js?v=509"></script>
 
-  <script defer src="src/math.js?v=508"></script>
+  <script defer src="src/math.js?v=509"></script>
 
-  <script defer src="src/vehicles.js?v=508"></script>
-  <script defer src="src/calibration.js?v=508"></script>
+  <script defer src="src/vehicles.js?v=509"></script>
+  <script defer src="src/calibration.js?v=509"></script>
 
-  <script defer src="src/track.js?v=508"></script>
+  <script defer src="src/track.js?v=509"></script>
 
-  <script defer src="src/toll.js?v=508"></script>
+  <script defer src="src/toll.js?v=509"></script>
 
-  <script defer src="src/tire.js?v=508"></script>
+  <script defer src="src/tire.js?v=509"></script>
 
-  <script defer src="src/drivetrain.js?v=508"></script>
+  <script defer src="src/drivetrain.js?v=509"></script>
 
-  <script defer src="src/physics.js?v=508"></script>
+  <script defer src="src/physics.js?v=509"></script>
 
-  <script defer src="src/workshop.js?v=508"></script>
+  <script defer src="src/workshop.js?v=509"></script>
 
-  <script defer src="src/audio.js?v=508"></script>
+  <script defer src="src/audio.js?v=509"></script>
 
-  <script defer src="src/radio.js?v=508"></script>
+  <script defer src="src/radio.js?v=509"></script>
 
-  <script defer src="src/bgm.js?v=508"></script>
+  <script defer src="src/bgm.js?v=509"></script>
 
-  <script defer src="src/roadside_nature.js?v=508"></script>
+  <script defer src="src/roadside_nature.js?v=509"></script>
 
-  <script defer src="src/world_builder.js?v=508"></script>
+  <script defer src="src/world_builder.js?v=509"></script>
 
-  <script defer src="src/madhwa_mafi.js?v=508"></script>
-  <script defer src="src/farmhouse.js?v=508"></script>
+  <script defer src="src/madhwa_mafi.js?v=509"></script>
+  <script defer src="src/farmhouse.js?v=509"></script>
 
-  <script defer src="src/scorpio_displays.js?v=508"></script>
+  <script defer src="src/scorpio_displays.js?v=509"></script>
 
-  <script defer src="src/defender_displays.js?v=508"></script>
+  <script defer src="src/defender_displays.js?v=509"></script>
 
-  <script defer src="src/fortuner_displays.js?v=508"></script>
+  <script defer src="src/fortuner_displays.js?v=509"></script>
 
-  <script defer src="src/vehicle_models.js?v=508"></script>
+  <script defer src="src/vehicle_models.js?v=509"></script>
 
-  <script defer src="src/traffic.js?v=508"></script>
+  <script defer src="src/traffic.js?v=509"></script>
 
-  <script defer src="src/cinematic_camera.js?v=508"></script>
+  <script defer src="src/cinematic_camera.js?v=509"></script>
 
-  <script defer src="src/renderer.js?v=508"></script>
+  <script defer src="src/renderer.js?v=509"></script>
 
-  <script defer src="src/ui.js?v=508"></script>
+  <script defer src="src/ui.js?v=509"></script>
 
-  <script defer src="src/support_modal.js?v=508"></script>
+  <script defer src="src/support_modal.js?v=509"></script>
 
-  <script defer src="src/device_identity.js?v=508"></script>
+  <script defer src="src/device_identity.js?v=509"></script>
 
-  <script defer src="src/player_profile.js?v=508"></script>
+  <script defer src="src/player_profile.js?v=509"></script>
 
-  <script defer src="src/vehicle_shop.js?v=508"></script>
+  <script defer src="src/vehicle_shop.js?v=509"></script>
 
-  <script defer src="src/unlock_offer.js?v=508"></script>
+  <script defer src="src/unlock_offer.js?v=509"></script>
 
-  <script defer src="src/analytics_client.js?v=508"></script>
+  <script defer src="src/analytics_client.js?v=509"></script>
 
-  <script defer src="src/main.js?v=508"></script>
+  <script defer src="src/main.js?v=509"></script>
 
   <script>
 
@@ -794,9 +957,9 @@
   <!-- 1. Cinematic All-Vehicle Lineup Start Screen -->
 
   <div id="bharat-start-screen" class="bharat-launch-screen" role="dialog" aria-label="Bharat by Vishal Yadav Start Screen">
-    <div id="bharat-garage-ver" aria-label="Version" style="position:absolute;right:14px;bottom:10px;z-index:20;font:500 11px/1 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.06em;color:rgba(255,255,255,.45);pointer-events:none;user-select:none;">v508</div>
+    <div id="bharat-garage-ver" aria-label="Version" style="position:absolute;right:14px;bottom:10px;z-index:20;font:500 11px/1 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.06em;color:rgba(255,255,255,.45);pointer-events:none;user-select:none;">v509</div>
 
-    <img class="bls-bg" src="assets/ui/launch_lineup.jpg?v=508" alt="Bharat by Vishal Yadav Vehicle Lineup" decoding="async" fetchpriority="high">
+    <img class="bls-bg" src="assets/ui/launch_lineup.jpg?v=509" alt="Bharat by Vishal Yadav Vehicle Lineup" decoding="async" fetchpriority="high">
 
     <div class="bls-vignette"></div>
 
@@ -1027,7 +1190,7 @@
       <div class="bls-fs-shell">
         <button id="btn-bls-browser" class="bls-fs-close" type="button" aria-label="Close install screen">&#10005;</button>
         <div class="bls-fs-badge">OFFICIAL ANDROID APP</div>
-        <img class="bls-fs-icon" src="icons/icon-192.png?v=508" alt="Bharat App Icon">
+        <img class="bls-fs-icon" src="icons/icon-192.png?v=509" alt="Bharat App Icon">
         <div id="bls-fs-main">
           <h2 class="bls-fs-title">Install Bharat</h2>
           <p class="bls-fs-sub">Install Bharat on your phone for the real full-screen Indian driving experience.</p>
