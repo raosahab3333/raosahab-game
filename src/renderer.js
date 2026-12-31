@@ -483,6 +483,31 @@
         state.worldCtrl.applySettings(gs, state.envTexture);
         state.worldCtrl.update(camera.position, gs, true);
       }
+      // Mobile/low preset: raise hemisphere fill slightly so dark paint doesn't crush without envMap
+      // and enable lightweight baked contact-shadow blob under player vehicle (zero real-time shadow cost).
+      if (!state.lowMode) {
+        hemi.intensity = (gs.preset === "low") ? 1.78 : 1.32;
+        if (gs.preset === "low") hemi.groundColor.setHex(0xb8c0b4);
+        else hemi.groundColor.setHex(0xa8b0a4);
+      }
+      if (!state._lowContactShadow && state.aoBlobTex) {
+        const csGeo = new THREE.PlaneGeometry(2.65, 5.45);
+        const csMat = new THREE.MeshBasicMaterial({
+          map: state.aoBlobTex,
+          transparent: true,
+          opacity: 0.58,
+          depthWrite: false,
+        });
+        const csMesh = new THREE.Mesh(csGeo, csMat);
+        csMesh.rotation.x = -Math.PI / 2;
+        csMesh.visible = false;
+        csMesh.renderOrder = 1;
+        scene.add(csMesh);
+        state._lowContactShadow = csMesh;
+      }
+      if (state._lowContactShadow) {
+        state._lowContactShadow.visible = !shEnabled;
+      }
 
       if (scene.fog) scene.fog.density = preset.fogDensity;
       else if (state._savedFog) state._savedFog.density = preset.fogDensity;
@@ -1262,6 +1287,11 @@
           state._lastShadowX = sim.pos.x;
           state._lastShadowY = sim.pos.y;
         }
+      }
+      if (state._lowContactShadow && state._lowContactShadow.visible && sim && sim.pos) {
+        const cgH = (sim.spec && sim.spec.chassis && sim.spec.chassis.cgHeight) ? sim.spec.chassis.cgHeight : 0.72;
+        state._lowContactShadow.position.set(carRoot.position.x, carRoot.position.y - cgH + 0.04, carRoot.position.z);
+        state._lowContactShadow.rotation.y = (sim.yaw || 0) + Math.PI * 0.5;
       }
       renderer.render(scene, camera);
     }
