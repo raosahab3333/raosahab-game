@@ -428,8 +428,10 @@
       const shQual = gs.shadowQuality || preset.shadowQuality;
       const shDist = gs.shadowDistance || preset.shadowDistance || 75;
       const shEnabled = shQual !== "off";
-      const shRes = shQual === "low" ? 512 : shQual === "high" ? 2048 : 1024;
-      const useEnv = gs.postProcessing !== false && gs.preset !== "low" && (gs.envDetail || preset.envDetail) !== "low";
+      const isMobHwSh = (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0 && Math.min(global.screen ? global.screen.width : 1280, global.screen ? global.screen.height : 720) <= 900);
+      const maxShRes = isMobHwSh ? 512 : 1024;
+      const shRes = Math.min(maxShRes, shQual === "low" ? 512 : shQual === "high" ? 1024 : (isMobHwSh ? 512 : 1024));
+      const useEnv = gs.envMap !== false && gs.postProcessing !== false && gs.preset !== "low" && !(isMobHwSh && gs.preset === "medium") && (gs.envDetail || preset.envDetail) !== "low";
 
       const cw = canvas.clientWidth || global.innerWidth;
       const ch = canvas.clientHeight || global.innerHeight;
@@ -695,31 +697,75 @@
       return isMobHw ? "medium" : "medium";
     }
 
+    // Stepped adaptive quality ladder: 0=full, 1=lower DPR, 2=shadows off, 3=envMap off, 4=reduced traffic detail dist
+    let _qualityStep = 0;
+    let _lastLadderChangeMs = 0;
+    const LADDER_COOLDOWN_MS = 2800;
+    ApexSim._trafficLodScale = 1.0;
+
+    function applyQualityLadderStep(step) {
+      _qualityStep = Math.max(0, Math.min(4, step));
+      // Step 0: full | Step 1: reduced DPR (no abrupt resize flicker — applied smoothly on cooldown)
+      const targetScale = _qualityStep >= 1 ? 0.78 : 1.0;
+      if (Math.abs(_adaptiveScale - targetScale) > 0.01) {
+        _adaptiveScale = targetScale;
+        renderer.setPixelRatio(computeEffectivePixelRatio());
+      }
+      // Step 2: shadows off
+      const gs = state.graphicsSettings || {};
+      const baseSh = (gs.shadowQuality || (GRAPHICS_PRESETS[gs.preset] || GRAPHICS_PRESETS.medium).shadowQuality) !== "off";
+      const wantSh = baseSh && _qualityStep < 2;
+      if (renderer.shadowMap.enabled !== wantSh) {
+        renderer.shadowMap.enabled = wantSh;
+        sun.castShadow = wantSh;
+        if (wantSh) renderer.shadowMap.needsUpdate = true;
+      }
+      // Step 3: envMap off on reflective car materials
+      const isMobHwEnv = (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0 && Math.min(global.screen ? global.screen.width : 1280, global.screen ? global.screen.height : 720) <= 900);
+      const baseEnv = gs.envMap !== false && gs.postProcessing !== false && gs.preset !== "low" && !(isMobHwEnv && gs.preset === "medium");
+      const wantEnv = baseEnv && _qualityStep < 3;
+      if (state.carParts && state.carParts.custom && state.carParts.custom.envReflectiveMats) {
+        const targetEnv = wantEnv ? state.envTexture : null;
+        for (const rm of state.carParts.custom.envReflectiveMats) {
+          if (rm.envMap !== targetEnv) {
+            rm.envMap = targetEnv;
+            rm.needsUpdate = true;
+          }
+        }
+      }
+      // Step 4: tighter traffic high-detail distance
+      ApexSim._trafficLodScale = _qualityStep >= 4 ? 0.52 : (_qualityStep >= 2 ? 0.76 : 1.0);
+    }
+
     function updateAdaptiveScaler(frameMs) {
       if (state.showroomMode || document.hidden) return;
       if (state.graphicsSettings && state.graphicsSettings.preset === "custom") return;
       _adaptiveAccumMs += Math.min(100, Math.max(1, frameMs));
       _adaptiveSamples++;
-      if (_adaptiveSamples < 18 || _adaptiveAccumMs < 600) return;
+      // Sustained window (~1.2 s) before evaluating ladder transition
+      if (_adaptiveSamples < 36 || _adaptiveAccumMs < 1200) return;
 
       const avgMs = _adaptiveAccumMs / _adaptiveSamples;
       _adaptiveAccumMs = 0;
       _adaptiveSamples = 0;
 
-      if (avgMs > 20.5) {
+      const nowMs = performance.now();
+      if (nowMs - _lastLadderChangeMs < LADDER_COOLDOWN_MS) return;
+
+      if (avgMs > 22.5) {
         _adaptiveHighStreak = 0;
         _adaptiveLowStreak++;
-        if (_adaptiveLowStreak >= 1 && _adaptiveScale > 0.65) {
-          _adaptiveScale = Math.max(0.65, Number((_adaptiveScale - 0.06).toFixed(2)));
-          renderer.setPixelRatio(computeEffectivePixelRatio());
+        if (_adaptiveLowStreak >= 2 && _qualityStep < 4) {
+          applyQualityLadderStep(_qualityStep + 1);
+          _lastLadderChangeMs = nowMs;
           _adaptiveLowStreak = 0;
         }
-      } else if (avgMs < 14.8) {
+      } else if (avgMs < 14.5) {
         _adaptiveLowStreak = 0;
         _adaptiveHighStreak++;
-        if (_adaptiveHighStreak >= 4 && _adaptiveScale < 1.0) {
-          _adaptiveScale = Math.min(1.0, Number((_adaptiveScale + 0.04).toFixed(2)));
-          renderer.setPixelRatio(computeEffectivePixelRatio());
+        if (_adaptiveHighStreak >= 3 && _qualityStep > 0) {
+          applyQualityLadderStep(_qualityStep - 1);
+          _lastLadderChangeMs = nowMs;
           _adaptiveHighStreak = 0;
         }
       } else {
