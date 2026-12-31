@@ -17,18 +17,19 @@
   const GRAPHICS_PRESETS = {
     low: {
       fpsCap: 60,
-      pixelRatioScale: 0.75,
+      pixelRatioScale: 0.72,
       shadowQuality: "off",
       shadowDistance: 40,
       shadows: false,
       shadowRes: 512,
-      drawDist: 850,
+      drawDist: 820,
       vegetationDensity: "low",
       envDetail: "low",
       envMap: false,
       postProcessing: false,
       fogDensity: 0.00088,
       antialias: false,
+      anisotropyCap: 4,
     },
     medium: {
       fpsCap: 90,
@@ -206,14 +207,20 @@
   }
 
   function readInitialAA() {
+    const isMobHw = (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0 && Math.min(global.screen ? global.screen.width : 1280, global.screen ? global.screen.height : 720) <= 900);
+    const mem = Number((typeof navigator !== "undefined" && navigator.deviceMemory) || 0);
+    const cores = Number((typeof navigator !== "undefined" && navigator.hardwareConcurrency) || 0);
     try {
       const raw = global.localStorage.getItem("bharatdrive_gfx_v2") || global.localStorage.getItem("bharatdrive_gfx");
       if (raw) {
         const parsed = JSON.parse(raw);
         if (typeof parsed.antialias === "boolean") return parsed.antialias;
         if (parsed.preset === "low") return false;
+        if (isMobHw && parsed.preset !== "high" && parsed.preset !== "ultra") return false;
       }
     } catch (_) {}
+    // Default antialias OFF on low/mid mobile devices to eliminate MSAA fill-rate cost
+    if (isMobHw || (mem > 0 && mem <= 4) || (cores > 0 && cores <= 4)) return false;
     return true;
   }
 
@@ -239,6 +246,9 @@
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.shadowMap.autoUpdate = false;
     renderer.shadowMap.needsUpdate = true;
+    // Cap texture anisotropy at 4 on mobile / low-tier hardware
+    const _initMobHw = (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0 && Math.min(global.screen ? global.screen.width : 1280, global.screen ? global.screen.height : 720) <= 900);
+    ApexSim._maxAnisotropy = _initMobHw ? Math.min(4, renderer.capabilities.getMaxAnisotropy()) : Math.min(8, renderer.capabilities.getMaxAnisotropy());
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.18;
 
@@ -422,14 +432,17 @@
         Object.assign(state.graphicsSettings, patch);
       }
       const gs = state.graphicsSettings;
+      ApexSim._gfxPreset = gs.preset || "medium";
       const preset = GRAPHICS_PRESETS[gs.preset] || GRAPHICS_PRESETS.medium;
       const scale = gs.renderScale || preset.pixelRatioScale;
       const dist = gs.drawDistance || preset.drawDist;
       const shQual = gs.shadowQuality || preset.shadowQuality;
       const shDist = gs.shadowDistance || preset.shadowDistance || 75;
       const shEnabled = shQual !== "off";
-      const shRes = shQual === "low" ? 512 : shQual === "high" ? 2048 : 1024;
-      const useEnv = gs.postProcessing !== false && gs.preset !== "low" && (gs.envDetail || preset.envDetail) !== "low";
+      const isMobHwSh = (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0 && Math.min(global.screen ? global.screen.width : 1280, global.screen ? global.screen.height : 720) <= 900);
+      const maxShRes = isMobHwSh ? 512 : 1024;
+      const shRes = Math.min(maxShRes, shQual === "low" ? 512 : shQual === "high" ? 1024 : (isMobHwSh ? 512 : 1024));
+      const useEnv = gs.envMap !== false && gs.postProcessing !== false && gs.preset !== "low" && !(isMobHwSh && gs.preset === "medium") && (gs.envDetail || preset.envDetail) !== "low";
 
       const cw = canvas.clientWidth || global.innerWidth;
       const ch = canvas.clientHeight || global.innerHeight;
@@ -469,6 +482,31 @@
       if (state.worldCtrl) {
         state.worldCtrl.applySettings(gs, state.envTexture);
         state.worldCtrl.update(camera.position, gs, true);
+      }
+      // Mobile/low preset: raise hemisphere fill slightly so dark paint doesn't crush without envMap
+      // and enable lightweight baked contact-shadow blob under player vehicle (zero real-time shadow cost).
+      if (!state.lowMode) {
+        hemi.intensity = (gs.preset === "low") ? 1.78 : 1.32;
+        if (gs.preset === "low") hemi.groundColor.setHex(0xb8c0b4);
+        else hemi.groundColor.setHex(0xa8b0a4);
+      }
+      if (!state._lowContactShadow && state.aoBlobTex) {
+        const csGeo = new THREE.PlaneGeometry(2.65, 5.45);
+        const csMat = new THREE.MeshBasicMaterial({
+          map: state.aoBlobTex,
+          transparent: true,
+          opacity: 0.58,
+          depthWrite: false,
+        });
+        const csMesh = new THREE.Mesh(csGeo, csMat);
+        csMesh.rotation.x = -Math.PI / 2;
+        csMesh.visible = false;
+        csMesh.renderOrder = 1;
+        scene.add(csMesh);
+        state._lowContactShadow = csMesh;
+      }
+      if (state._lowContactShadow) {
+        state._lowContactShadow.visible = !shEnabled;
       }
 
       if (scene.fog) scene.fog.density = preset.fogDensity;
@@ -695,31 +733,75 @@
       return isMobHw ? "medium" : "medium";
     }
 
+    // Stepped adaptive quality ladder: 0=full, 1=lower DPR, 2=shadows off, 3=envMap off, 4=reduced traffic detail dist
+    let _qualityStep = 0;
+    let _lastLadderChangeMs = 0;
+    const LADDER_COOLDOWN_MS = 2800;
+    ApexSim._trafficLodScale = 1.0;
+
+    function applyQualityLadderStep(step) {
+      _qualityStep = Math.max(0, Math.min(4, step));
+      // Step 0: full | Step 1: reduced DPR (no abrupt resize flicker — applied smoothly on cooldown)
+      const targetScale = _qualityStep >= 1 ? 0.78 : 1.0;
+      if (Math.abs(_adaptiveScale - targetScale) > 0.01) {
+        _adaptiveScale = targetScale;
+        renderer.setPixelRatio(computeEffectivePixelRatio());
+      }
+      // Step 2: shadows off
+      const gs = state.graphicsSettings || {};
+      const baseSh = (gs.shadowQuality || (GRAPHICS_PRESETS[gs.preset] || GRAPHICS_PRESETS.medium).shadowQuality) !== "off";
+      const wantSh = baseSh && _qualityStep < 2;
+      if (renderer.shadowMap.enabled !== wantSh) {
+        renderer.shadowMap.enabled = wantSh;
+        sun.castShadow = wantSh;
+        if (wantSh) renderer.shadowMap.needsUpdate = true;
+      }
+      // Step 3: envMap off on reflective car materials
+      const isMobHwEnv = (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0 && Math.min(global.screen ? global.screen.width : 1280, global.screen ? global.screen.height : 720) <= 900);
+      const baseEnv = gs.envMap !== false && gs.postProcessing !== false && gs.preset !== "low" && !(isMobHwEnv && gs.preset === "medium");
+      const wantEnv = baseEnv && _qualityStep < 3;
+      if (state.carParts && state.carParts.custom && state.carParts.custom.envReflectiveMats) {
+        const targetEnv = wantEnv ? state.envTexture : null;
+        for (const rm of state.carParts.custom.envReflectiveMats) {
+          if (rm.envMap !== targetEnv) {
+            rm.envMap = targetEnv;
+            rm.needsUpdate = true;
+          }
+        }
+      }
+      // Step 4: tighter traffic high-detail distance
+      ApexSim._trafficLodScale = _qualityStep >= 4 ? 0.52 : (_qualityStep >= 2 ? 0.76 : 1.0);
+    }
+
     function updateAdaptiveScaler(frameMs) {
       if (state.showroomMode || document.hidden) return;
       if (state.graphicsSettings && state.graphicsSettings.preset === "custom") return;
       _adaptiveAccumMs += Math.min(100, Math.max(1, frameMs));
       _adaptiveSamples++;
-      if (_adaptiveSamples < 18 || _adaptiveAccumMs < 600) return;
+      // Sustained window (~1.2 s) before evaluating ladder transition
+      if (_adaptiveSamples < 36 || _adaptiveAccumMs < 1200) return;
 
       const avgMs = _adaptiveAccumMs / _adaptiveSamples;
       _adaptiveAccumMs = 0;
       _adaptiveSamples = 0;
 
-      if (avgMs > 20.5) {
+      const nowMs = performance.now();
+      if (nowMs - _lastLadderChangeMs < LADDER_COOLDOWN_MS) return;
+
+      if (avgMs > 22.5) {
         _adaptiveHighStreak = 0;
         _adaptiveLowStreak++;
-        if (_adaptiveLowStreak >= 1 && _adaptiveScale > 0.65) {
-          _adaptiveScale = Math.max(0.65, Number((_adaptiveScale - 0.06).toFixed(2)));
-          renderer.setPixelRatio(computeEffectivePixelRatio());
+        if (_adaptiveLowStreak >= 2 && _qualityStep < 4) {
+          applyQualityLadderStep(_qualityStep + 1);
+          _lastLadderChangeMs = nowMs;
           _adaptiveLowStreak = 0;
         }
-      } else if (avgMs < 14.8) {
+      } else if (avgMs < 14.5) {
         _adaptiveLowStreak = 0;
         _adaptiveHighStreak++;
-        if (_adaptiveHighStreak >= 4 && _adaptiveScale < 1.0) {
-          _adaptiveScale = Math.min(1.0, Number((_adaptiveScale + 0.04).toFixed(2)));
-          renderer.setPixelRatio(computeEffectivePixelRatio());
+        if (_adaptiveHighStreak >= 3 && _qualityStep > 0) {
+          applyQualityLadderStep(_qualityStep - 1);
+          _lastLadderChangeMs = nowMs;
           _adaptiveHighStreak = 0;
         }
       } else {
@@ -1058,42 +1140,49 @@
           if (ic.dialMat) ic.dialMat.emissiveIntensity = engOn ? (hlOn ? 1.05 : 0.85) : 0.12;
         }
         state.screenFrameCounter++;
-        const screenFreq = isCockpit ? 8 : 30;
-        const infoFreq = isCockpit ? 24 : 60;
+        const nowDispMs = (typeof performance !== "undefined" && performance.now) ? performance.now() : 0;
+        const wantCluster = nowDispMs > 0
+          ? (nowDispMs - (state._lastClusterDispMs || 0) >= (isCockpit ? 62 : 500))
+          : (state.screenFrameCounter % (isCockpit ? 8 : 30) === 0);
+        const wantInfo = nowDispMs > 0
+          ? (nowDispMs - (state._lastInfoDispMs || 0) >= (isCockpit ? 260 : 1000))
+          : (state.screenFrameCounter % (isCockpit ? 24 : 60) === 3);
+        if (wantCluster) state._lastClusterDispMs = nowDispMs;
+        if (wantInfo) state._lastInfoDispMs = nowDispMs;
         if (parts.custom && parts.custom.isScorpioDisplay && ApexSim.ScorpioDisplays) {
           const hlOn = sim.lighting && sim.lighting.headlights > 0;
           if (parts.custom.clusterMat) parts.custom.clusterMat.emissiveIntensity = hlOn ? 1.05 : 0.92;
           if (parts.custom.infoMat) parts.custom.infoMat.emissiveIntensity = hlOn ? 1.02 : 0.92;
-          if (state.screenFrameCounter % screenFreq === 0) {
+          if (wantCluster) {
             if (typeof parts.custom.renderClusterFn === "function") {
               parts.custom.renderClusterFn(parts, sim);
             } else {
               ApexSim.ScorpioDisplays.renderCluster(parts, sim);
             }
           }
-          if (state.screenFrameCounter % infoFreq === 3) {
+          if (wantInfo) {
             ApexSim.ScorpioDisplays.renderInfotainment(parts, sim);
           }
         } else if (parts.custom && parts.custom.isDefenderDisplay && ApexSim.DefenderDisplays) {
           const hlOn = sim.lighting && sim.lighting.headlights > 0;
           if (parts.custom.clusterMat) parts.custom.clusterMat.emissiveIntensity = hlOn ? 1.05 : 0.92;
           if (parts.custom.infoMat) parts.custom.infoMat.emissiveIntensity = hlOn ? 1.02 : 0.92;
-          if (state.screenFrameCounter % screenFreq === 0) {
+          if (wantCluster) {
             ApexSim.DefenderDisplays.renderCluster(parts, sim);
           }
-          if (state.screenFrameCounter % infoFreq === 3) {
+          if (wantInfo) {
             ApexSim.DefenderDisplays.renderInfotainment(parts, sim);
           }
         } else if (parts.custom && typeof parts.custom.renderEndeavourCluster === "function") {
-          parts.custom.renderEndeavourCluster(parts, sim, frameDt);
+          if (wantCluster) parts.custom.renderEndeavourCluster(parts, sim, frameDt);
         } else if (parts.custom && parts.custom.isFortunerDisplay && ApexSim.FortunerDisplays) {
-          if (state.screenFrameCounter % screenFreq === 0) {
+          if (wantCluster) {
             ApexSim.FortunerDisplays.renderMid(parts, sim);
           }
-          if (state.screenFrameCounter % infoFreq === 3) {
+          if (wantInfo) {
             ApexSim.FortunerDisplays.renderInfotainment(parts, sim);
           }
-        } else if (state.screenFrameCounter % screenFreq === 0) {
+        } else if (wantCluster) {
           ApexSim.VehicleModels.updateInteriorScreens(parts, sim);
         }
       }
@@ -1199,6 +1288,11 @@
           state._lastShadowY = sim.pos.y;
         }
       }
+      if (state._lowContactShadow && state._lowContactShadow.visible && sim && sim.pos) {
+        const cgH = (sim.spec && sim.spec.chassis && sim.spec.chassis.cgHeight) ? sim.spec.chassis.cgHeight : 0.72;
+        state._lowContactShadow.position.set(carRoot.position.x, carRoot.position.y - cgH + 0.04, carRoot.position.z);
+        state._lowContactShadow.rotation.y = (sim.yaw || 0) + Math.PI * 0.5;
+      }
       renderer.render(scene, camera);
     }
 
@@ -1277,7 +1371,60 @@
       return disp.handleTouch(parts, sim, cx, cy);
     }
 
+    function prewarmTraffic(prototypes, pool) {
+      if (!prototypes || !prototypes.length) return 0;
+      const t0 = (typeof performance !== "undefined" && performance.now) ? performance.now() : 0;
+      const progsBefore = (renderer.info && renderer.info.programs) ? renderer.info.programs.length : 0;
+      const texBefore = (renderer.info && renderer.info.memory) ? renderer.info.memory.textures : 0;
+      const seen = new Set();
+      const restored = [];
+      const src = pool && pool.length ? pool : [];
+      for (let i = 0; i < src.length; i++) {
+        const v = src[i];
+        if (!v || !v.proto || seen.has(v.proto.id)) continue;
+        seen.add(v.proto.id);
+        restored.push([v, v.group.visible, v.detailMesh.visible, v.lod1Mesh.visible]);
+        v.group.visible = true;
+        v.detailMesh.visible = true;
+        v.lod1Mesh.visible = true;
+      }
+      try {
+        renderer.compile(scene, camera);
+      } catch (_) {}
+      finally {
+        for (let i = 0; i < restored.length; i++) {
+          const [v, gv, dv, lv] = restored[i];
+          v.group.visible = gv;
+          v.detailMesh.visible = dv;
+          v.lod1Mesh.visible = lv;
+        }
+      }
+      const progsAfter = (renderer.info && renderer.info.programs) ? renderer.info.programs.length : 0;
+      const texAfter = (renderer.info && renderer.info.memory) ? renderer.info.memory.textures : 0;
+      const ms = t0 > 0 ? +(performance.now() - t0).toFixed(1) : 0;
+      ApexSim._trafficPrewarmMs = ms;
+      ApexSim._prewarmProof = ApexSim._prewarmProof || {};
+      ApexSim._prewarmProof.traffic = { ms, progsBefore, progsAfter, texBefore, texAfter, protosCompiled: seen.size };
+      return ms;
+    }
+
+    function prewarmScene() {
+      const t0 = (typeof performance !== "undefined" && performance.now) ? performance.now() : 0;
+      const progsBefore = (renderer.info && renderer.info.programs) ? renderer.info.programs.length : 0;
+      const texBefore = (renderer.info && renderer.info.memory) ? renderer.info.memory.textures : 0;
+      try { renderer.compile(scene, camera); } catch (_) {}
+      const progsAfter = (renderer.info && renderer.info.programs) ? renderer.info.programs.length : 0;
+      const texAfter = (renderer.info && renderer.info.memory) ? renderer.info.memory.textures : 0;
+      const ms = t0 > 0 ? +(performance.now() - t0).toFixed(1) : 0;
+      ApexSim._scenePrewarmMs = ms;
+      ApexSim._prewarmProof = ApexSim._prewarmProof || {};
+      ApexSim._prewarmProof.player = { ms, progsBefore, progsAfter, texBefore, texAfter };
+      return ms;
+    }
+
     return {
+      prewarmScene,
+      prewarmTraffic,
       rebuildCar,
       applyCustomization,
       getScene: () => state.scene,

@@ -2854,7 +2854,8 @@
         new THREE.Color(0x295926),
       ];
       const detailMeshes = [];
-      const addInst = (g, m, list, isVeg = false, varyColor = false, isDetail = false) => {
+      const pendingInst = [];
+      const _attachInst = (g, m, list, isVeg, varyColor, isDetail) => {
         if (!list.length) return;
         const im = new THREE.InstancedMesh(g, m, list.length);
         for (let k = 0; k < list.length; k++) {
@@ -2863,9 +2864,26 @@
         }
         if (varyColor && im.instanceColor) im.instanceColor.needsUpdate = true;
         im.frustumCulled = false;
+        im.updateMatrix();
+        im.matrixAutoUpdate = false;
         grp.add(im);
-        if (isVeg) localVeg.push({ mesh: im, baseCount: list.length });
-        if (isDetail) detailMeshes.push(im);
+        if (isVeg) {
+          im.count = Math.max(0, Math.round(list.length * curVegMult));
+          localVeg.push({ mesh: im, baseCount: list.length });
+        }
+        if (isDetail) {
+          im.visible = true;
+          detailMeshes.push(im);
+        }
+      };
+      const addInst = (g, m, list, isVeg = false, varyColor = false, isDetail = false) => {
+        if (!list.length) return;
+        // Core road markings/medians/barriers attach immediately; detail & foliage queue incrementally
+        if (chunkIdx === 0 || (!isVeg && !isDetail)) {
+          _attachInst(g, m, list, isVeg, varyColor, isDetail);
+        } else {
+          pendingInst.push([g, m, list, isVeg, varyColor, isDetail]);
+        }
       };
       addInst(dashGeo, dashMat, dashM);
       addInst(lineWhiteGeo, dashMat, whiteLineM);
@@ -2897,7 +2915,7 @@
       addInst(poleWireGeo, poleWireMat, poleWireM, false, false, true);
 
       rootGrp.add(grp);
-      return { chunkIdx, group: grp, center3: M.isoVecToThree(T.getPointAtS((s0 + s1) * 0.5)), disposables, localVeg, detailMeshes, detailVis: true, lastUsed: 0 };
+      return { chunkIdx, group: grp, center3: M.isoVecToThree(T.getPointAtS((s0 + s1) * 0.5)), disposables, localVeg, detailMeshes, pendingInst, _attachInst, detailVis: true, lastUsed: 0 };
     }
 
     const chunkMeta = [];
@@ -2969,6 +2987,19 @@
         }
       }
 
+      // Drain queued non-critical instanced layers incrementally (strict 4 ms/frame budget)
+      const CHUNK_INST_BUDGET_MS = 4.0;
+      const drainStartMs = (typeof performance !== "undefined" && performance.now) ? performance.now() : 0;
+      for (const obj of loadedChunks.values()) {
+        if (!obj.pendingInst || !obj.pendingInst.length) continue;
+        while (obj.pendingInst.length > 0) {
+          const item = obj.pendingInst.shift();
+          obj._attachInst(item[0], item[1], item[2], item[3], item[4], item[5]);
+          if (drainStartMs > 0 && performance.now() - drainStartMs >= CHUNK_INST_BUDGET_MS) break;
+        }
+        if (drainStartMs > 0 && performance.now() - drainStartMs >= CHUNK_INST_BUDGET_MS) break;
+      }
+
       // Per-frame exact camera frustum culling on already-loaded chunks (0.005ms, eliminates behind-camera draw calls safely)
       const movedFast = Math.hypot(camPos3.x - lastStreamX, camPos3.z - lastStreamZ) > 160;
       cullStep = (cullStep + 1) % 4;
@@ -3007,7 +3038,7 @@
       const drawDist = (gs && gs.drawDistance) || 1200;
       const activeR = Math.min(Math.max(drawDist + 140, 1000), 1220);
       const activeR2 = activeR * activeR;
-      const maxBuildPerFrame = movedFast ? 2 : 1;
+      const maxBuildPerFrame = 1;
       let builtThisFrame = 0;
 
       for (let ci = 0; ci < numChunks; ci++) {

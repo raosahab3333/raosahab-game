@@ -263,6 +263,36 @@
         const height = Math.max(1.0, finalSize.y);
         const lod1Proto = createLod1Silhouette(length, width, height, dominantColor.getHex(), cat);
 
+        // Convert traffic prototype materials to shared MeshLambertMaterial (cuts PBR shader cost & compile spikes; player cars untouched)
+        const _lambertCache = new Map();
+        protoRoot.traverse((obj) => {
+          if (!obj.isMesh || !obj.material) return;
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          const outMats = mats.map((m) => {
+            if (!m || m.isMeshLambertMaterial || m.isMeshBasicMaterial) return m;
+            const key = m.uuid;
+            let lm = _lambertCache.get(key);
+            if (!lm) {
+              lm = new THREE.MeshLambertMaterial({
+                name: m.name || "",
+                color: m.color ? m.color.clone() : new THREE.Color(0xffffff),
+                map: m.map || null,
+                transparent: !!m.transparent,
+                opacity: m.opacity !== undefined ? m.opacity : 1,
+                side: m.side,
+                emissive: m.emissive ? m.emissive.clone() : new THREE.Color(0x000000),
+                emissiveIntensity: m.emissiveIntensity || 0,
+                vertexColors: !!m.vertexColors,
+              });
+              _lambertCache.set(key, lm);
+            }
+            return lm;
+          });
+          obj.material = Array.isArray(obj.material) ? outMats : outMats[0];
+          obj.castShadow = false;
+          obj.receiveShadow = false;
+        });
+
         const proto = {
           id: node.name,
           category: cat,
@@ -409,6 +439,13 @@
         loader.parse(buf, basePath, (gltf) => {
           extractFleetFromGltf(gltf);
           state.loading = false;
+          // Prewarm ALL traffic prototype shaders immediately after load (avoids mid-drive spawn freezes)
+          try {
+            const rApp = ApexSim.app && ApexSim.app.getRenderer ? ApexSim.app.getRenderer() : null;
+            if (rApp && typeof rApp.prewarmTraffic === "function") {
+              rApp.prewarmTraffic(state.prototypes, state.pool);
+            }
+          } catch (_) {}
         }, (err) => {
           console.warn("Traffic GLB parse failed:", err);
           state.loading = false;
@@ -679,6 +716,17 @@
       }
       const pFwdOnce = playerOk ? M.quatRotateVec(sim.quat, _tmpUnitX, _tmpPFwd) : null;
       const pHalfLatOnce = pFwdOnce ? (1.15 + Math.abs(pFwdOnce.y) * 1.4) : 1.15;
+      const lodScale = Math.max(0.45, Math.min(1.0, Number(ApexSim._trafficLodScale) || 1.0));
+      const l2Enter = LOD2_ENTER_DIST * lodScale;
+      const l2Exit = LOD2_EXIT_DIST * lodScale;
+      const l3Enter = LOD3_ENTER_DIST * lodScale;
+      const l3Exit = LOD3_EXIT_DIST * lodScale;
+      const gfxPreset = String(ApexSim._gfxPreset || "medium");
+      const minW = Math.min(global.screen ? global.screen.width : 1280, global.innerWidth || 1280);
+      const isMobTraffic = !!(document.body && document.body.classList.contains("mobile-mode")) ||
+        (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0 && minW <= 900);
+      const maxDetailCars = gfxPreset === "low" ? 4 : (isMobTraffic ? 6 : 10);
+      let detailCarsShown = 0;
 
       for (let i = 0; i < state.pool.length; i++) {
         const v = state.pool[i];
@@ -883,22 +931,32 @@
         v.group.position.set(p3x, p3y, p3z);
         v.group.visible = true;
 
-        // 3-Tier LOD selection with hysteresis (zero popping/flickering)
+        // 3-Tier LOD selection with hysteresis + preset detail cap (zero popping/flickering)
         let nextLod = v.lodLevel || 1;
         if (nextLod === 0) {
-          nextLod = distSq <= LOD3_ENTER_DIST * LOD3_ENTER_DIST ? 3 : distSq <= LOD2_ENTER_DIST * LOD2_ENTER_DIST ? 2 : 1;
+          nextLod = distSq <= l3Enter * l3Enter ? 3 : distSq <= l2Enter * l2Enter ? 2 : 1;
         } else if (nextLod === 1) {
-          if (distSq <= LOD2_ENTER_DIST * LOD2_ENTER_DIST) nextLod = distSq <= LOD3_ENTER_DIST * LOD3_ENTER_DIST ? 3 : 2;
+          if (distSq <= l2Enter * l2Enter) nextLod = distSq <= l3Enter * l3Enter ? 3 : 2;
         } else if (nextLod === 2) {
-          if (distSq > LOD2_EXIT_DIST * LOD2_EXIT_DIST) nextLod = 1;
-          else if (distSq <= LOD3_ENTER_DIST * LOD3_ENTER_DIST) nextLod = 3;
+          if (distSq > l2Exit * l2Exit) nextLod = 1;
+          else if (distSq <= l3Enter * l3Enter) nextLod = 3;
         } else if (nextLod === 3) {
-          if (distSq > LOD3_EXIT_DIST * LOD3_EXIT_DIST) nextLod = distSq > LOD2_EXIT_DIST * LOD2_EXIT_DIST ? 1 : 2;
+          if (distSq > l3Exit * l3Exit) nextLod = distSq > l2Exit * l2Exit ? 1 : 2;
         }
-        if (nextLod !== v.lodLevel) {
+        if (nextLod >= 2) {
+          if (detailCarsShown >= maxDetailCars) {
+            nextLod = 1;
+          } else {
+            detailCarsShown++;
+          }
+        }
+        // Always enforce visibility against cap every frame (not only on LOD transitions)
+        const wantLod1 = nextLod === 1;
+        const wantDetail = nextLod >= 2;
+        if (nextLod !== v.lodLevel || v.lod1Mesh.visible !== wantLod1 || v.detailMesh.visible !== wantDetail) {
           v.lodLevel = nextLod;
-          v.lod1Mesh.visible = nextLod === 1;
-          v.detailMesh.visible = nextLod >= 2;
+          v.lod1Mesh.visible = wantLod1;
+          v.detailMesh.visible = wantDetail;
         }
 
         if (nextLod !== 1 || ((i + state.frameCounter) & 7) === 0) {

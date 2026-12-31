@@ -145,6 +145,11 @@
     const statusEl = document.getElementById("model-loading-status");
     if (!text) {
       stopLoadingFacts();
+      // Prewarm player vehicle + active scene shaders right before hiding the loading screen
+      try {
+        const rApp = ApexSim.app && ApexSim.app.getRenderer ? ApexSim.app.getRenderer() : null;
+        if (rApp && typeof rApp.prewarmScene === "function") rApp.prewarmScene();
+      } catch (_) {}
       if (barEl) barEl.style.width = "100%";
       el.classList.add("hidden");
       return;
