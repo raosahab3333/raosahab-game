@@ -619,6 +619,8 @@
     }
 
     const _tmpCamFwd = new THREE.Vector3();
+    const _tmpUnitX = { x: 1, y: 0, z: 0 };
+    const _tmpPFwd = { x: 1, y: 0, z: 0 };
     function update(dt, sim, camPos3, camObj) {
       if (!state.enabled || !state.ready || !sim || sim.paused) return;
       const clampedDt = Math.min(dt, 0.05);
@@ -675,7 +677,7 @@
           hasCamFwd = true;
         }
       }
-      const pFwdOnce = playerOk ? M.quatRotateVec(sim.quat, { x: 1, y: 0, z: 0 }) : null;
+      const pFwdOnce = playerOk ? M.quatRotateVec(sim.quat, _tmpUnitX, _tmpPFwd) : null;
       const pHalfLatOnce = pFwdOnce ? (1.15 + Math.abs(pFwdOnce.y) * 1.4) : 1.15;
 
       for (let i = 0; i < state.pool.length; i++) {
@@ -736,13 +738,15 @@
         }
 
         // Toll plaza approach, lane queueing & barrier clearance
+        // NOTE: In track.js TOLL_PLAZAS, "east" lanes are latCenter < 0 (-d, v.dir === -1)
+        // and "west" lanes are latCenter > 0 (+d, v.dir === +1).
         const plaza = getNearestPlazaInfo(v.s);
         let targetD = laneCenterOffset(v.targetLaneIdx, v.dir, profile);
         let tollCapSpeed = 999;
         if (plaza) {
-          const dirStr = v.dir === 1 ? "east" : "west";
-          if (v.assignedTollLane < 0) {
-            // Pick closest matching toll lane, avoiding player's active lane if possible
+          const dirStr = v.dir === 1 ? "west" : "east";
+          if (v.assignedTollLane < 0 || !plaza.lanes[v.assignedTollLane] || plaza.lanes[v.assignedTollLane].dir !== dirStr) {
+            // Pick closest matching toll lane on THIS vehicle's own carriageway
             let bestLi = -1, bestDist = 999;
             for (let li = 0; li < plaza.lanes.length; li++) {
               const ln = plaza.lanes[li];
@@ -755,16 +759,17 @@
           if (v.assignedTollLane >= 0) {
             const ln = plaza.lanes[v.assignedTollLane];
             targetD = ln.latCenter;
-            const barrierS = plaza.sCenter + (v.dir === 1 ? 2.5 : -2.5);
+            const barrierS = plaza.sCenter + (v.dir === 1 ? -2.5 : 2.5);
             const distToBarrier = (barrierS - v.s) * v.dir - v.proto.length * 0.5;
             if (distToBarrier > -1.5 && distToBarrier < 120) {
               tollCapSpeed = distToBarrier < 22 ? 6.0 : 12.0;
-              const tKey = `${plaza.id}_${v.assignedTollLane}`;
+              const tKey = plaza.id + "_" + v.assignedTollLane;
               const tState = sim.toll && sim.toll.plazas ? sim.toll.plazas[plaza.id] : null;
               const playerOpen = tState && tState.laneOpenFrac && tState.laneOpenFrac[v.assignedTollLane] >= 0.65;
+              const isBroken = !!(tState && tState.broken && tState.broken[v.assignedTollLane]);
               const aiOpen = (state.plazaGateTimers[tKey] || 0) > 0;
 
-              if (distToBarrier < 4.8 && !playerOpen && !aiOpen) {
+              if (distToBarrier < 4.8 && !playerOpen && !aiOpen && !isBroken) {
                 tollCapSpeed = 0;
                 v.tollWaitTimer += clampedDt;
                 if (v.tollWaitTimer > 1.8) {
@@ -803,7 +808,7 @@
           targetD = laneCenterOffset(v.targetLaneIdx, v.dir, profile);
         }
 
-        // Smooth gradual lateral glide
+        // Smooth gradual lateral glide + hard median guardrail clamp near toll plazas
         const dErr = targetD - v.d;
         if (Math.abs(dErr) > 0.04) {
           const latStep = Math.sign(dErr) * Math.min(Math.abs(dErr), 0.90 * clampedDt);
@@ -817,6 +822,11 @@
         } else {
           v.steerAngle = M.lerp(v.steerAngle, 0, Math.min(1, clampedDt * 6));
           v.indicatorDir = 0;
+        }
+        if (plaza) {
+          // Never allow oncoming/same-side cars to drift across the central divider at toll plazas
+          if (v.dir === 1 && v.d < 3.6) v.d = 3.6;
+          else if (v.dir === -1 && v.d > -3.6) v.d = -3.6;
         }
 
         // Natural speed micro-variation & smooth accel/braking

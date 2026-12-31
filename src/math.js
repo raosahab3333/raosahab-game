@@ -163,16 +163,16 @@
   /**
    * Rotate vector v from body frame to world frame using unit quaternion q.
    */
-  function quatRotateVec(q, v) {
+  function quatRotateVec(q, v, out) {
     const ux = q.x, uy = q.y, uz = q.z, s = q.w;
     const tx = 2 * (uy * v.z - uz * v.y);
     const ty = 2 * (uz * v.x - ux * v.z);
     const tz = 2 * (ux * v.y - uy * v.x);
-    return {
-      x: v.x + s * tx + (uy * tz - uz * ty),
-      y: v.y + s * ty + (uz * tx - ux * tz),
-      z: v.z + s * tz + (ux * ty - uy * tx),
-    };
+    const rx = v.x + s * tx + (uy * tz - uz * ty);
+    const ry = v.y + s * ty + (uz * tx - ux * tz);
+    const rz = v.z + s * tz + (ux * ty - uy * tx);
+    if (out) { out.x = rx; out.y = ry; out.z = rz; return out; }
+    return { x: rx, y: ry, z: rz };
   }
 
   /**

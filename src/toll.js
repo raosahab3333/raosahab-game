@@ -24,6 +24,7 @@
     for (const pl of T.TOLL_PLAZAS) {
       plazas[pl.id] = {
         laneOpenFrac: new Float32Array(pl.lanes.length),
+        broken: new Array(pl.lanes.length).fill(null),
         lock: { east: false, west: false },
         openLane: { east: -1, west: -1 },
       };
@@ -63,6 +64,7 @@
       ps.openLane.east = -1;
       ps.openLane.west = -1;
       ps.laneOpenFrac.fill(0);
+      if (ps.broken) ps.broken.fill(null);
     }
     sim.toll.pendingManual = null;
     sim.toll.activePlazaId = null;
@@ -293,12 +295,17 @@
       const ds = dxW * pl.pt.tx + dyW * pl.pt.ty;
       const dlat = dxW * pl.pt.nx + dyW * pl.pt.ny;
 
-      // Clear single-charge lock only when car has driven well clear (>420m away) of plaza
+      // Clear single-charge lock & repair broken barriers only when car has driven well clear (>420m away)
       if (Math.abs(ds) > 420) {
         ps.lock.east = false;
         ps.lock.west = false;
         ps.openLane.east = -1;
         ps.openLane.west = -1;
+        if (ps.broken) {
+          for (let bi = 0; bi < ps.broken.length; bi++) {
+            if (ps.broken[bi]) ps.broken[bi] = null;
+          }
+        }
       }
 
       if (Math.abs(ds) <= 95 && Math.abs(dlat) <= 38) {
@@ -322,7 +329,7 @@
           const inDetectionZone = distBeforeBarrier <= 11 && distBeforeBarrier >= -3.5;
           const fee = getTollFee(sim, pl.id);
 
-          if (inDetectionZone && !ps.lock[laneDir]) {
+          if (inDetectionZone && !ps.lock[laneDir] && !(ps.broken && ps.broken[bestLane.laneIdx])) {
             const useFastag = t.paymentMethod === "fastag" && bestLane.kind === "fastag";
             if (useFastag) {
               completeTollTransaction(sim, pl, bestLane, laneDir, "FASTag");
@@ -341,8 +348,45 @@
         }
       }
 
-      // Smoothly animate each lane's boom barrier arm (open=1.0, closed=0.0)
+      // Smoothly animate each lane's boom barrier arm (open=1.0, closed=0.0) & broken barrier physics
       for (let li = 0; li < pl.lanes.length; li++) {
+        const b = ps.broken && ps.broken[li];
+        if (b && b.active && !b.settled) {
+          b.timer += dt;
+          b.vy -= 18.5 * dt;
+          b.x += b.vx * dt;
+          b.y += b.vy * dt;
+          b.z += b.vz * dt;
+          b.rx += b.vrx * dt;
+          b.ry += b.vry * dt;
+          b.rz += b.vrz * dt;
+          if (b.y <= -0.98) {
+            b.y = -0.98;
+            if (Math.abs(b.vy) > 1.35) {
+              b.vy = -b.vy * 0.36;
+              b.vx *= 0.62;
+              b.vz *= 0.64;
+              b.vrx *= 0.56;
+              b.vry *= 0.58;
+              b.vrz *= 0.54;
+            } else {
+              b.vy = 0;
+              const damp = Math.exp(-5.8 * dt);
+              b.vx *= damp;
+              b.vz *= damp;
+              b.vry *= damp;
+              b.rx *= Math.exp(-8.0 * dt);
+              b.rz *= Math.exp(-8.0 * dt);
+              b.vrx = 0;
+              b.vrz = 0;
+              if (Math.hypot(b.vx, b.vz) < 0.08 && Math.abs(b.vry) < 0.08 && b.timer > 0.6) {
+                b.vx = 0; b.vz = 0; b.vry = 0; b.rx = 0; b.rz = 0;
+                b.settled = true;
+              }
+            }
+          }
+          continue;
+        }
         const ln = pl.lanes[li];
         const isUnlocked = ps.lock[ln.dir] && (ps.openLane[ln.dir] === li) && Math.abs(ds) < 160;
         const target = isUnlocked ? 1.0 : 0.0;

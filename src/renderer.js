@@ -706,19 +706,19 @@
       _adaptiveAccumMs = 0;
       _adaptiveSamples = 0;
 
-      if (avgMs > 23.5) {
+      if (avgMs > 20.5) {
         _adaptiveHighStreak = 0;
         _adaptiveLowStreak++;
-        if (_adaptiveLowStreak >= 2 && _adaptiveScale > 0.68) {
-          _adaptiveScale = Math.max(0.68, Number((_adaptiveScale - 0.08).toFixed(2)));
+        if (_adaptiveLowStreak >= 1 && _adaptiveScale > 0.65) {
+          _adaptiveScale = Math.max(0.65, Number((_adaptiveScale - 0.06).toFixed(2)));
           renderer.setPixelRatio(computeEffectivePixelRatio());
           _adaptiveLowStreak = 0;
         }
-      } else if (avgMs < 15.2) {
+      } else if (avgMs < 14.8) {
         _adaptiveLowStreak = 0;
         _adaptiveHighStreak++;
-        if (_adaptiveHighStreak >= 3 && _adaptiveScale < 1.0) {
-          _adaptiveScale = Math.min(1.0, Number((_adaptiveScale + 0.05).toFixed(2)));
+        if (_adaptiveHighStreak >= 4 && _adaptiveScale < 1.0) {
+          _adaptiveScale = Math.min(1.0, Number((_adaptiveScale + 0.04).toFixed(2)));
           renderer.setPixelRatio(computeEffectivePixelRatio());
           _adaptiveHighStreak = 0;
         }
@@ -1186,12 +1186,17 @@
       if (renderer.shadowMap.enabled) {
         state._shadowSkip = (state._shadowSkip || 0) + 1;
         const moving = Math.abs(sim.speedKmh) > 0.4 || state.showroomMode;
+        const lastSX = state._lastShadowX !== undefined ? state._lastShadowX : 1e9;
+        const lastSY = state._lastShadowY !== undefined ? state._lastShadowY : 1e9;
+        const movedSh = Math.hypot(sim.pos.x - lastSX, sim.pos.y - lastSY);
         const shInterval = isCockpit
-          ? (_adaptiveScale < 0.86 ? 36 : 28)
-          : (_adaptiveScale < 0.86 ? 28 : 20);
-        if (state.showroomMode || (moving && (state._shadowSkip % shInterval === 0)) || !state._shadowInitDone) {
+          ? (_adaptiveScale < 0.86 ? 48 : 36)
+          : (_adaptiveScale < 0.86 ? 40 : 28);
+        if (state.showroomMode || !state._shadowInitDone || (moving && (movedSh > 12 || (state._shadowSkip % shInterval === 0 && movedSh > 1.8)))) {
           renderer.shadowMap.needsUpdate = true;
           state._shadowInitDone = true;
+          state._lastShadowX = sim.pos.x;
+          state._lastShadowY = sim.pos.y;
         }
       }
       renderer.render(scene, camera);

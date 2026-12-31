@@ -2017,6 +2017,7 @@
 
         const pivot = new THREE.Group();
         pivot.position.set(lx + 1.95, 1.05, bZ);
+        pivot.userData.basePos = { x: lx + 1.95, y: 1.05, z: bZ };
         const arm = new THREE.Mesh(unitBox, armBarMat);
         arm.scale.set(3.9, 0.11, 0.10);
         arm.position.set(-1.95, 0, 0);
@@ -2942,6 +2943,10 @@
     let cullStep = 0;
     let lastStreamX = 1e9;
     let lastStreamZ = 1e9;
+    let lastCullX = 1e9;
+    let lastCullZ = 1e9;
+    let lastCullNx = 0;
+    let lastCullNz = 0;
     function update(camPos3, gs, detailLevel, sim, camFrustum) {
       frameSeq++;
       // Animate toll boom barriers every frame smoothly
@@ -2951,8 +2956,19 @@
           const pState = sim.toll.plazas[pl.id];
           if (!pivots || !pState) continue;
           for (let li = 0; li < pivots.length; li++) {
-            const frac = pState.laneOpenFrac[li] || 0;
-            pivots[li].rotation.z = -frac * 1.32;
+            const pv = pivots[li];
+            const bp = pv.userData && pv.userData.basePos;
+            const brk = pState.broken && pState.broken[li];
+            if (brk && brk.active && bp) {
+              pv.position.set(bp.x + brk.x, bp.y + brk.y, bp.z + brk.z);
+              pv.rotation.set(brk.rx, brk.ry, brk.rz);
+            } else {
+              if (bp && (pv.position.x !== bp.x || pv.position.y !== bp.y || pv.position.z !== bp.z)) {
+                pv.position.set(bp.x, bp.y, bp.z);
+              }
+              const frac = pState.laneOpenFrac[li] || 0;
+              pv.rotation.set(0, 0, -frac * 1.32);
+            }
           }
         }
       }
@@ -2964,16 +2980,25 @@
 
       if (!doStream) {
         if (camFrustum) {
-          for (const obj of loadedChunks.values()) {
-            const meta = chunkMeta[obj.chunkIdx];
-            const vis = obj._inRange && camFrustum.intersectsSphere(meta.sphere);
-            obj.group.visible = vis;
-            if (vis && obj.detailMeshes) {
-              const dx = camPos3.x - meta.center3.x, dz = camPos3.z - meta.center3.z;
-              const wantDetail = (dx * dx + dz * dz) <= 302500; // <= 550m
-              if (obj.detailVis !== wantDetail) {
-                obj.detailVis = wantDetail;
-                for (let di = 0; di < obj.detailMeshes.length; di++) obj.detailMeshes[di].visible = wantDetail;
+          const camMoved = Math.abs(camPos3.x - (lastCullX || 1e9)) + Math.abs(camPos3.z - (lastCullZ || 1e9));
+          const camRotDelta = Math.abs((camFrustum.planes[0] ? camFrustum.planes[0].normal.x : 0) - lastCullNx) +
+                              Math.abs((camFrustum.planes[0] ? camFrustum.planes[0].normal.z : 0) - lastCullNz);
+          if (camMoved > 1.2 || camRotDelta > 0.01 || frameSeq <= 8) {
+            lastCullX = camPos3.x;
+            lastCullZ = camPos3.z;
+            lastCullNx = camFrustum.planes[0] ? camFrustum.planes[0].normal.x : 0;
+            lastCullNz = camFrustum.planes[0] ? camFrustum.planes[0].normal.z : 0;
+            for (const obj of loadedChunks.values()) {
+              const meta = chunkMeta[obj.chunkIdx];
+              const vis = obj._inRange && camFrustum.intersectsSphere(meta.sphere);
+              obj.group.visible = vis;
+              if (vis && obj.detailMeshes) {
+                const dx = camPos3.x - meta.center3.x, dz = camPos3.z - meta.center3.z;
+                const wantDetail = (dx * dx + dz * dz) <= 302500; // <= 550m
+                if (obj.detailVis !== wantDetail) {
+                  obj.detailVis = wantDetail;
+                  for (let di = 0; di < obj.detailMeshes.length; di++) obj.detailMeshes[di].visible = wantDetail;
+                }
               }
             }
           }
