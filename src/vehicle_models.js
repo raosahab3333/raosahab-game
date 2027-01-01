@@ -15382,19 +15382,47 @@
 
           // Tune PBR response while preserving all original high-res Seltos textures (KiaIC, KiaLCD2, KiaLCD, fabrics)
           const seenMats = new Set();
+          let seltosFrontTintMat = null;
           rawScene.traverse((o) => {
             if (!o.isMesh || !o.material) return;
             o.castShadow = false;
             o.receiveShadow = !wheelSet.has(o);
+            const nodeNm = ((o.name || "") + " " + ((o.parent && o.parent.name) || "")).toLowerCase();
+            const isFrontWindowNode = /\b(windscreen|window_lf|window_rf)\b/.test(nodeNm) && !nodeNm.includes("windscreen_r");
             const mats = Array.isArray(o.material) ? o.material : [o.material];
             let isGlass = false;
-            for (const m of mats) {
+            for (let mi = 0; mi < mats.length; mi++) {
+              const m = mats[mi];
               if (!m) continue;
               const mn = (m.name || "").toLowerCase();
               const ud = m.userData || {};
               const diffName = (ud.samplers && ud.samplers.DiffuseSampler) ? String(ud.samplers.DiffuseSampler).toLowerCase() : "";
               const isOpaqueBlackTrim = mn.includes("vehglass") && !m.map && (diffName === "black" || !m.transparent);
               if (mn.includes("vehglass") && !isOpaqueBlackTrim) isGlass = true;
+              if (isFrontWindowNode && mn.includes("vehglass") && !isOpaqueBlackTrim) {
+                if (!seltosFrontTintMat) {
+                  seltosFrontTintMat = m.clone();
+                  if (envTex) seltosFrontTintMat.envMap = envTex;
+                  seltosFrontTintMat.color.setHex(0x1a1e24);
+                  seltosFrontTintMat.transparent = true;
+                  seltosFrontTintMat.opacity = 0.88;
+                  seltosFrontTintMat.roughness = 0.06;
+                  seltosFrontTintMat.metalness = 0.18;
+                  seltosFrontTintMat.envMapIntensity = 1.35;
+                  seltosFrontTintMat.depthWrite = true;
+                  seltosFrontTintMat.userData = Object.assign({}, m.userData, {
+                    exteriorTintHex: 0x1a1e24,
+                    userTintOpacity: 0.88,
+                    userTintActive: true,
+                  });
+                  seltosFrontTintMat.needsUpdate = true;
+                  if (parts.custom.glassMats.indexOf(seltosFrontTintMat) === -1) parts.custom.glassMats.push(seltosFrontTintMat);
+                }
+                if (Array.isArray(o.material)) o.material[mi] = seltosFrontTintMat;
+                else o.material = seltosFrontTintMat;
+                o.userData.baseGlassOpacity = 0.88;
+                continue;
+              }
               if (seenMats.has(m)) continue;
               seenMats.add(m);
               if (envTex) m.envMap = envTex;
@@ -15425,15 +15453,19 @@
                 m.metalness = 0.18;
                 m.envMapIntensity = 1.35;
                 m.depthWrite = true;
+                m.userData.exteriorTintHex = 0x1a1e24;
+                m.userData.userTintOpacity = 0.88;
+                m.userData.userTintActive = true;
+                o.userData.baseGlassOpacity = 0.88;
                 if (parts.custom.glassMats.indexOf(m) === -1) parts.custom.glassMats.push(m);
               } else if (mn.includes("vehglass")) {
+                // Clear light lenses (headlights/taillights/DRLs/indicators) — keep crystal clear, not tinted
                 m.transparent = true;
                 m.opacity = 0.34;
                 m.roughness = 0.08;
                 m.metalness = 0.12;
                 m.envMapIntensity = 1.30;
                 m.depthWrite = false;
-                if (parts.custom.glassMats.indexOf(m) === -1) parts.custom.glassMats.push(m);
               } else if (mn.includes("tire")) {
                 m.roughness = 0.85;
                 m.metalness = 0.04;
