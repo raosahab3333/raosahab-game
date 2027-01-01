@@ -321,6 +321,22 @@
       .bof-hero-cta:active{transform:scale(.96)!important;}
       .bof-mini-link{background:none;border:none;color:rgba(148,163,184,.72);font:600 10.5px/1 sans-serif;padding:5px 4px;cursor:pointer;text-decoration:none;touch-action:manipulation;}
       .bof-mini-link:hover{color:#e2e8f0;}
+      @keyframes bofComboGlow{0%,100%{box-shadow:0 0 14px rgba(16,185,129,.5),0 0 24px rgba(6,182,212,.25),0 6px 20px rgba(0,0,0,.55);}50%{box-shadow:0 0 22px rgba(52,211,153,.85),0 0 34px rgba(34,211,238,.42),0 8px 24px rgba(0,0,0,.65);}}
+      @keyframes bofComboPulse{0%,82%,100%{transform:translateY(-50%) scale(1);}88%{transform:translateY(-50%) scale(1.03);}94%{transform:translateY(-50%) scale(1.01);}}
+      #bharat-combo49-card{position:absolute;top:52%;right:clamp(10px,2.4vw,24px);z-index:35;width:168px;overflow:hidden;border:1.8px solid #34d399;border-radius:12px;padding:8px 9px;background:linear-gradient(145deg,rgba(4,47,46,.96),rgba(6,78,59,.94) 52%,rgba(12,24,38,.96));color:#ecfdf5;text-align:left;cursor:pointer;pointer-events:auto;touch-action:manipulation;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;animation:bofComboGlow 2.4s ease-in-out infinite,bofComboPulse 3.6s ease-in-out infinite;}
+      #bharat-combo49-card::after{content:"";position:absolute;top:0;bottom:0;left:0;width:48%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.26),transparent);animation:bharatOfferShine 3s ease-in-out infinite .6s;pointer-events:none;}
+      #bharat-combo49-card:active{transform:translateY(-50%) scale(.95)!important;}
+      .bc49-top{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-bottom:3px;}
+      .bc49-badge{font:900 7.5px/1 sans-serif;letter-spacing:.06em;padding:2.5px 5px;border-radius:999px;background:linear-gradient(90deg,#10b981,#06b6d4);color:#022c22;}
+      .bc49-tag{font:900 7.5px/1 sans-serif;letter-spacing:.04em;padding:2.5px 5px;border-radius:999px;background:#fef08a;color:#451a03;}
+      .bc49-img{display:block;width:100%;height:64px;object-fit:cover;object-position:center 68%;border-radius:7px;margin:2px 0 4px;border:1px solid rgba(52,211,153,.35);}
+      .bc49-price-row{display:flex;align-items:baseline;gap:5px;margin:1px 0;}
+      .bc49-new{font:900 20px/1 sans-serif;color:#fef08a;text-shadow:0 2px 8px rgba(250,204,21,.4);}
+      .bc49-old{font:700 10.5px/1 sans-serif;color:#99f6e4;text-decoration:line-through;opacity:.75;}
+      .bc49-save{font:800 7.5px/1 sans-serif;color:#6ee7b7;letter-spacing:.03em;}
+      .bc49-cars{font:700 8.5px/1.25 sans-serif;color:#f0fdfa;margin:2px 0 5px;white-space:nowrap;}
+      .bc49-cta{width:100%;box-sizing:border-box;text-align:center;padding:5px 6px;border-radius:7px;background:linear-gradient(90deg,#facc15,#f59e0b);color:#451a03;font:900 9px/1 sans-serif;letter-spacing:.05em;}
+      body.launch-active #bharat-combo49-card,body:not(.showroom-active) #bharat-combo49-card{display:none!important;}
       .bof-modal-ov{position:fixed;inset:0;z-index:14500;background:rgba(4,7,14,.78);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);display:none;align-items:center;justify-content:center;padding:16px;pointer-events:auto;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;}
       .bof-modal-ov.is-open{display:flex;}
       .bof-modal-card{width:100%;max-width:350px;max-height:90vh;overflow-y:auto;background:linear-gradient(180deg,rgba(20,24,36,.98),rgba(10,13,22,.98));border:1px solid rgba(251,191,36,.42);border-radius:16px;padding:18px;color:#f8fafc;box-shadow:0 24px 60px rgba(0,0,0,.6);text-align:center;}
@@ -565,6 +581,19 @@
               msg.style.color = "#f87171";
               msg.textContent = "Wallet not ready. Please contact support with your code.";
             }
+          } else if (res.ok && data && data.ok && data.rewardType === "combo_49" && Array.isArray(data.vehicles)) {
+            let unlocked = false;
+            if (ApexSim.VehicleShop && typeof ApexSim.VehicleShop.grantUnlockedVehicles === "function") {
+              unlocked = ApexSim.VehicleShop.grantUnlockedVehicles(data.vehicles);
+            }
+            if (unlocked) {
+              msg.style.color = "#34d399";
+              msg.textContent = "Fortuner, Scorpio S11 & Splendor unlocked permanently!";
+              input.value = "";
+            } else {
+              msg.style.color = "#f87171";
+              msg.textContent = "Garage not ready. Please try again.";
+            }
           } else if (res.ok && data && data.ok && data.allVehiclesUnlocked) {
             markAllVehiclesUnlocked();
             msg.style.color = "#4ade80";
@@ -670,6 +699,26 @@
       <button type="button" id="btn-open-redeem">REDEEM CODE</button>
     `;
     anchor.parentNode.appendChild(wrap);
+    const garageStage49 = document.getElementById("lux-veh-select") || anchor.parentNode;
+    const combo49Btn = document.createElement("button");
+    combo49Btn.type = "button";
+    combo49Btn.id = "bharat-combo49-card";
+    combo49Btn.innerHTML = `
+      <div class="bc49-top">
+        <span class="bc49-badge">&#9889; COMBO</span>
+        <span class="bc49-tag">3 RIDES</span>
+      </div>
+      <img src="assets/ui/combo_49_trio.jpg?v=1.5" alt="Fortuner, Scorpio S11, Splendor" class="bc49-img" decoding="async" />
+      <div class="bc49-price-row">
+        <span class="bc49-new">&#8377;49</span>
+        <span class="bc49-old">&#8377;149</span>
+        <span class="bc49-save">SAVE &#8377;100</span>
+      </div>
+      <div class="bc49-cars">Fortuner &bull; Scorpio S11 &bull; Splendor</div>
+      <div class="bc49-cta">UNLOCK 3 RIDES &rarr;</div>
+    `;
+    combo49Btn.addEventListener("click", openCombo49Modal);
+    garageStage49.appendChild(combo49Btn);
     const banner = wrap.querySelector("#bharat-offer-card");
     const renderBanner = () => {
       if (isFlashSaleActive()) {
@@ -713,6 +762,53 @@
 
     _offerUi = { wrap, banner };
     if (_allVehiclesUnlocked) applyUnlockedState();
+  }
+
+  let _combo49Modal = null;
+  function openCombo49Modal() {
+    injectStyles();
+    if (!_combo49Modal) {
+      const ov = document.createElement("div");
+      ov.id = "bharat-combo49-modal";
+      ov.className = "bof-modal-ov";
+      ov.innerHTML = `
+        <div class="bof-modal-card bof-modal-card-coin" style="position:relative;padding:22px 18px 16px;">
+          <button type="button" id="bc49-close" aria-label="Close" style="position:absolute;top:10px;right:10px;width:28px;height:28px;border-radius:50%;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#94a3b8;font:700 16px/1 sans-serif;cursor:pointer;">&times;</button>
+          <div class="bof-badge-coin">&#9889; 3-RIDE COMBO PACK</div>
+          <h2 style="margin:6px 0 4px;font-size:19px;font-weight:900;color:#fff;">Fortuner &bull; Scorpio S11 &bull; Splendor</h2>
+          <div style="display:flex;align-items:baseline;justify-content:center;gap:8px;margin-bottom:4px;">
+            <span style="font-size:14px;color:#94a3b8;text-decoration:line-through;">&#8377;149</span>
+            <span style="font-size:32px;font-weight:900;color:#34d399;">&#8377;49</span>
+          </div>
+          <img src="${COINS_QR_SRC}" alt="UPI QR Code" class="bof-qr-img" decoding="async" style="margin:6px auto 10px;" />
+          <div style="font:600 11px/1.4 sans-serif;color:#cbd5e1;margin-bottom:10px;">Scan or Save QR &rarr; Pay <strong>&#8377;49</strong> &rarr; Send SS</div>
+          <a href="${INSTAGRAM_DM_URL}" target="_blank" rel="noopener noreferrer" class="bof-hero-cta" style="background:linear-gradient(135deg,#e1306c,#f56040,#fcaf45);margin:0 0 10px;padding:13px 14px;font-size:13.5px;">SEND SCREENSHOT ON INSTAGRAM</a>
+          <div style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 12px;border-top:1px solid rgba(255,255,255,.07);padding-top:9px;">
+            <a href="${COINS_QR_SRC}" download="bharat-combo-49-qr.jpg" class="bof-mini-link">Save QR</a>
+            <button type="button" id="bc49-copy-upi" class="bof-mini-link">Copy UPI</button>
+            <button type="button" id="bc49-redeem" class="bof-mini-link" style="color:rgba(251,191,36,.85);">Have a Code?</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(ov);
+      ov.querySelector("#bc49-close").addEventListener("click", () => ov.classList.remove("is-open"));
+      const copyBtn = ov.querySelector("#bc49-copy-upi");
+      if (copyBtn) {
+        copyBtn.addEventListener("click", () => {
+          copyText(UPI_ID).then(() => {
+            copyBtn.textContent = "COPIED \u2713";
+            setTimeout(() => { copyBtn.textContent = "Copy UPI"; }, 1600);
+          });
+        });
+      }
+      ov.addEventListener("click", (e) => { if (e.target === ov) ov.classList.remove("is-open"); });
+      ov.querySelector("#bc49-redeem").addEventListener("click", () => {
+        ov.classList.remove("is-open");
+        openRedeemModal();
+      });
+      _combo49Modal = ov;
+    }
+    _combo49Modal.classList.add("is-open");
   }
 
   function init() {

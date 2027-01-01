@@ -585,6 +585,28 @@
     if (cbs && typeof cbs === "object") _callbacks = { ..._callbacks, ...cbs };
   }
 
+  function grantUnlockedVehicles(ids) {
+    if (!Array.isArray(ids) || !ids.length) return false;
+    let added = false;
+    for (const id of ids) {
+      if (typeof id === "string" && CATALOGUE_MAP.has(id) && !_ownedSet.has(id)) {
+        _ownedSet.add(id);
+        added = true;
+      }
+    }
+    try {
+      persistState({
+        initialized: true,
+        coinBalance: _coinBalance,
+        distanceAccumKm: _distanceAccumKm,
+        ownedVehicles: Array.from(_ownedSet),
+        updatedAt: Date.now(),
+      });
+    } catch (_) {}
+    updateGarageActionButton(_currentGarageVehicleId);
+    return added || ids.some((id) => _ownedSet.has(id));
+  }
+
   ApexSim.VehicleShop = {
     FREE_VEHICLE_ID,
     COINS_PER_KM,
@@ -599,6 +621,7 @@
     updateGarageActionButton,
     awardCoins,
     grantRedeemedCoins,
+    grantUnlockedVehicles,
     recordDrivingDistance,
     recordHighSpeed,
     isOwnedForDriving,

@@ -205,8 +205,46 @@ export async function onRequestPost(context) {
       return jsonResponse({ ok: false, error: "Invalid redeem code." }, 404);
     }
 
-    const rewardType = existing.reward_type === "coins" || rawCode.startsWith("COIN-") ? "coins" : "all_vehicles";
+    const rewardType =
+      existing.reward_type === "combo_49" || rawCode.startsWith("TRIO-")
+        ? "combo_49"
+        : existing.reward_type === "coins" || rawCode.startsWith("COIN-")
+          ? "coins"
+          : "all_vehicles";
     const coinAmount = Number(existing.coin_amount || 0) || (rewardType === "coins" ? 10000 : 0);
+
+    // 3-Ride Combo Pack codes (₹49): unlocks ONLY Fortuner (normal), Scorpio S11, and Splendor
+    if (rewardType === "combo_49") {
+      const COMBO_49_VEHICLES = ["fortuner_2021_4x4", "mahindra_scorpio_s11", "hero_splendor"];
+      if (existing.used === 1) {
+        if (existing.used_by === devKey) {
+          return jsonResponse({
+            ok: true,
+            rewardType: "combo_49",
+            vehicles: COMBO_49_VEHICLES,
+            allVehiclesUnlocked: false,
+            alreadyRedeemedByYou: true,
+            message: "Fortuner, Scorpio S11 & Splendor unlocked permanently!",
+          });
+        }
+        return jsonResponse({ ok: false, error: "This code has already been used." }, 409);
+      }
+      const cRes = await env.DB
+        .prepare(`UPDATE redeem_codes SET used = 1, used_by = ?, used_at = ? WHERE code_hash = ? AND used = 0`)
+        .bind(devKey, nowTs, codeHash)
+        .run();
+      const redeemed = cRes && cRes.meta && Number(cRes.meta.changes) === 1;
+      if (!redeemed) {
+        return jsonResponse({ ok: false, error: "This code has already been used." }, 409);
+      }
+      return jsonResponse({
+        ok: true,
+        rewardType: "combo_49",
+        vehicles: COMBO_49_VEHICLES,
+        allVehiclesUnlocked: false,
+        message: "Fortuner, Scorpio S11 & Splendor unlocked permanently!",
+      });
+    }
 
     // Coin pack codes: strictly one-time use across the entire game (never double-credited)
     if (rewardType === "coins") {
