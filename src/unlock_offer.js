@@ -280,9 +280,23 @@
       @keyframes bharatOfferShine{0%{transform:translateX(-120%) skewX(-20deg);}100%{transform:translateX(220%) skewX(-20deg);}}
       @keyframes bharatOfferIn{from{opacity:0;transform:translateY(-6px) scale(.97);}to{opacity:1;transform:translateY(0) scale(1);}}
       @keyframes bharatCoinPulse{0%,100%{transform:scale(1);}50%{transform:scale(1.08);}}
-      #bharat-offer-wrap{display:flex;flex-direction:column;gap:5px;margin-top:8px;max-width:210px;pointer-events:auto;position:relative;z-index:30;animation:bharatOfferIn .35s ease-out;}
-      #bharat-offer-card{position:relative;overflow:hidden;border:1px solid rgba(251,191,36,.6);border-radius:10px;padding:7px 10px;background:linear-gradient(135deg,rgba(24,20,12,.92),rgba(12,15,24,.94));color:#fef3c7;text-align:left;cursor:pointer;pointer-events:auto;touch-action:manipulation;animation:bharatGoldGlow 2.8s ease-in-out infinite;}
-      #bharat-offer-card::after{content:"";position:absolute;top:0;bottom:0;left:0;width:45%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.16),transparent);animation:bharatOfferShine 3.6s ease-in-out infinite;pointer-events:none;}
+      @keyframes bharatLootGlow{0%,100%{box-shadow:0 0 18px rgba(239,68,68,.55),0 0 34px rgba(250,204,21,.28),0 10px 26px rgba(0,0,0,.62),inset 0 1px 0 rgba(255,255,255,.22);}50%{box-shadow:0 0 28px rgba(250,204,21,.82),0 0 44px rgba(239,68,68,.62),0 12px 30px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.32);}}
+      @keyframes bharatLootPulse{0%,82%,100%{transform:scale(1);}88%{transform:scale(1.032);}94%{transform:scale(0.992);}}
+      @keyframes bharatTagBlink{0%,100%{opacity:1;}50%{opacity:.78;}}
+      #bharat-offer-wrap{display:flex;flex-direction:column;gap:6px;margin-top:8px;max-width:228px;pointer-events:auto;position:relative;z-index:30;animation:bharatOfferIn .35s ease-out;}
+      #bharat-offer-card{position:relative;overflow:hidden;border:2px solid #facc15;border-radius:14px;padding:9px 11px 10px;background:linear-gradient(145deg,#4c0a0a 0%,#1a0b11 45%,#451a03 100%);color:#fef3c7;text-align:left;cursor:pointer;pointer-events:auto;touch-action:manipulation;animation:bharatLootGlow 2.1s ease-in-out infinite,bharatLootPulse 3.6s ease-in-out infinite;}
+      #bharat-offer-card::after{content:"";position:absolute;top:0;bottom:0;left:0;width:48%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.28),transparent);animation:bharatOfferShine 2.5s ease-in-out infinite;pointer-events:none;}
+      #bharat-offer-card:active{transform:scale(.96)!important;}
+      .bof-top-row{display:flex;align-items:center;justify-content:space-between;gap:5px;margin-bottom:5px;}
+      .bof-loot-pill{display:inline-flex;align-items:center;gap:3px;font:900 8.5px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;letter-spacing:.07em;padding:3px 6px;border-radius:999px;background:linear-gradient(90deg,#ef4444,#dc2626);color:#fff;box-shadow:0 0 10px rgba(239,68,68,.75);animation:bharatTagBlink 1.3s ease-in-out infinite;}
+      .bof-per-car{font:900 8px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;letter-spacing:.05em;padding:3px 6px;border-radius:999px;background:#fef08a;color:#451a03;white-space:nowrap;}
+      .bof-hero-price{display:flex;align-items:baseline;gap:6px;margin:1px 0 2px;}
+      .bof-hero-old{font:700 13px/1 sans-serif;color:#fca5a5;text-decoration:line-through;opacity:.85;}
+      .bof-hero-new{font:900 28px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#fff;text-shadow:0 2px 12px rgba(250,204,21,.75);letter-spacing:-.02em;}
+      .bof-save-tag{font:800 8.5px/1 sans-serif;color:#4ade80;background:rgba(22,163,74,.24);border:1px solid rgba(74,222,128,.5);padding:2px 5px;border-radius:5px;margin-left:auto;white-space:nowrap;}
+      .bof-hero-title{font:900 10.5px/1.15 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;letter-spacing:.06em;color:#fde68a;margin-bottom:6px;text-transform:uppercase;}
+      .bof-cta-bar{display:flex;align-items:center;justify-content:center;gap:5px;width:100%;padding:7px 8px;border-radius:9px;background:linear-gradient(90deg,#10b981,#059669 50%,#d97706);border:1px solid #fef08a;color:#fff;font:900 10.5px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;letter-spacing:.07em;text-shadow:0 1px 3px rgba(0,0,0,.45);box-shadow:0 4px 12px rgba(16,185,129,.45);box-sizing:border-box;}
+      .bof-timer-line{margin-top:5px;text-align:center;font:800 9.5px/1 ui-monospace,SFMono-Regular,Consolas,monospace;color:#fde68a;letter-spacing:.06em;opacity:.95;}
       #bharat-coins-card{position:relative;overflow:hidden;border:1px solid rgba(52,211,153,.65);border-radius:10px;padding:7px 10px;background:linear-gradient(135deg,rgba(6,34,26,.94),rgba(10,20,32,.95));color:#d1fae5;text-align:left;cursor:pointer;pointer-events:auto;touch-action:manipulation;animation:bharatCoinGlow 2.6s ease-in-out infinite;}
       #bharat-coins-card::after{content:"";position:absolute;top:0;bottom:0;left:0;width:45%;background:linear-gradient(90deg,transparent,rgba(110,231,183,.22),transparent);animation:bharatOfferShine 3.1s ease-in-out infinite .8s;pointer-events:none;}
       .bof-badge{display:inline-block;font:800 8px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;letter-spacing:.08em;padding:2px 5px;border-radius:4px;background:rgba(245,158,11,.24);color:#fbbf24;border:1px solid rgba(251,191,36,.45);margin-bottom:3px;}
@@ -378,7 +392,7 @@
         copyUpiBtn.addEventListener("click", () => {
           copyText(UPI_ID).then(() => {
             copyUpiBtn.textContent = "COPIED \u2713";
-            setTimeout(() => { copyUpiBtn.textContent = "COPY UPI ID"; }, 1600);
+            setTimeout(() => { copyUpiBtn.textContent = "Copy UPI"; }, 1600);
           });
         });
       }
@@ -665,24 +679,26 @@
         <div class="bof-sub">Unlock every vehicle permanently</div>
       </button>
       <button type="button" id="btn-open-redeem">REDEEM CODE</button>
-      <button type="button" id="btn-how-to-earn">? HOW TO EARN COINS</button>
     `;
     anchor.parentNode.appendChild(wrap);
     const banner = wrap.querySelector("#bharat-offer-card");
     const renderBanner = () => {
       if (isFlashSaleActive()) {
         const left = fmtFlashLeft(getFlashRemainingMs());
-        banner.style.borderColor = "rgba(248,113,113,.85)";
+        banner.style.borderColor = "#facc15";
         banner.innerHTML = `
-          <div class="bof-badge" style="background:rgba(239,68,68,.28);color:#fca5a5;border-color:rgba(248,113,113,.6);">50% OFF &bull; FLASH SALE</div>
-          <div class="bof-coin-row">
-            <div>
-              <div class="bof-title">UNLOCK ALL VEHICLES</div>
-              <div class="bof-price"><span class="bof-old">&#8377;199</span><span class="bof-new">&#8377;99</span></div>
-            </div>
-            <span class="bof-coin-pill" style="background:radial-gradient(circle at 30% 30%,#fecaca,#ef4444);color:#fff;font-size:9px;width:28px;height:28px;">-50%</span>
+          <div class="bof-top-row">
+            <span class="bof-loot-pill">&#128293; 50% OFF</span>
+            <span class="bof-per-car">ONLY &#8377;5 / CAR</span>
           </div>
-          <div class="bof-sub" style="color:#fca5a5;font-family:ui-monospace,monospace;font-weight:700;">ENDS IN ${left}</div>
+          <div class="bof-hero-price">
+            <span class="bof-hero-new">&#8377;99</span>
+            <span class="bof-hero-old">&#8377;199</span>
+            <span class="bof-save-tag">SAVE &#8377;100</span>
+          </div>
+          <div class="bof-hero-title">ALL 20+ VEHICLES &bull; PERMANENT</div>
+          <div class="bof-cta-bar">&#9889; UNLOCK ALL NOW &rarr;</div>
+          <div class="bof-timer-line">DEAL ENDS IN ${left}</div>
         `;
         if (_qrModal && _qrModal.classList.contains("is-open")) {
           const tEl = _qrModal.querySelector("#bof-qr-timer");
@@ -704,7 +720,6 @@
       openQrModal();
     });
     wrap.querySelector("#btn-open-redeem").addEventListener("click", openRedeemModal);
-    wrap.querySelector("#btn-how-to-earn").addEventListener("click", openEarnGuideModal);
 
     _offerUi = { wrap, banner };
     if (_allVehiclesUnlocked) applyUnlockedState();
