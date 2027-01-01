@@ -2124,8 +2124,8 @@
       tightDist: 3.9,
       tightHeight: 1.50,
       hoodOffset: { x: 0.62, y: 0.0, z: 0.48 },
-      // LHD model (driver on -X -> iso +Y = 0.356), measured directly from steeringwheel node[25]
-      cockpitOffset: { x: -0.06, y: 0.356, z: 0.58 },
+      // LHD model (driver on -X -> iso +Y = 0.356), measured directly from steeringwheel node[25] (+12 cm default seat height)
+      cockpitOffset: { x: -0.06, y: 0.356, z: 0.70 },
       steeringWheelPos: { x: 0.436, y: 0.356, z: 0.364 },
     },
   };
