@@ -3644,7 +3644,7 @@
         }
 
         if (els.btnGrilleFlasher) {
-          const isBrezza = !!(sim.spec && sim.spec.id === "maruti_brezza");
+          const isBrezza = !!(sim.spec && (sim.spec.id === "maruti_brezza" || sim.spec.id === "kia_seltos"));
           els.btnGrilleFlasher.classList.toggle("hidden", !isBrezza);
           if (isBrezza) {
             const flOn = !!sim.lighting.policeStrobe;

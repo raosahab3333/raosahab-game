@@ -15782,12 +15782,12 @@
               pod.add(glow);
               strobeGroup.add(pod);
             };
-            makeStrobePod(-0.27, -2.345, redLedMat, redGlowMat);
-            makeStrobePod(-0.11, -2.365, redLedMat, redGlowMat);
-            makeStrobePod(0.11, -2.365, blueLedMat, blueGlowMat);
-            makeStrobePod(0.27, -2.345, blueLedMat, blueGlowMat);
+            makeStrobePod(-0.27, -2.292, redLedMat, redGlowMat);
+            makeStrobePod(-0.11, -2.306, redLedMat, redGlowMat);
+            makeStrobePod(0.11, -2.306, blueLedMat, blueGlowMat);
+            makeStrobePod(0.27, -2.292, blueLedMat, blueGlowMat);
             const strobeLight = new THREE.PointLight(0xff1a1a, 0, 5.5, 1.8);
-            strobeLight.position.set(0, -0.09, -2.44);
+            strobeLight.position.set(0, -0.09, -2.37);
             strobeGroup.add(strobeLight);
             rawScene.add(strobeGroup);
             parts.custom.policeStrobe = { redMat: redLedMat, blueMat: blueLedMat, redGlow: redGlowMat, blueGlow: blueGlowMat, pointLight: strobeLight };
