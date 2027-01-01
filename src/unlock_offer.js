@@ -686,6 +686,7 @@
             <span class="bof-save-tag">SAVE &#8377;100</span>
           </div>
           <div class="bof-hero-title">ALL 20+ VEHICLES &bull; PERMANENT</div>
+          <div style="font:800 9px/1.2 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#fef08a;letter-spacing:.03em;margin:-1px 0 3px;">+ Future Cars Included FREE</div>
           <div class="bof-cta-bar">&#9889; UNLOCK ALL NOW &rarr;</div>
           <div class="bof-timer-line">DEAL ENDS IN ${left}</div>
         `;
