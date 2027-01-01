@@ -15360,6 +15360,7 @@
             { names: ["indicator_rf", "indicator_rr", "indicator_rm"], target: indRightMats, color: 0xff9500 },
           ];
           for (const bkt of lightBuckets) {
+            const lightCloneCache = new Map();
             for (const nm of bkt.names) {
               for (const nd of findAll(nm)) {
                 nd.traverse((o) => {
@@ -15367,10 +15368,13 @@
                   const cloneLightMat = (m) => {
                     const mn = (m.name || "").toLowerCase();
                     if (!mn.includes("light") && !mn.includes("emissive")) return m;
+                    const cached = lightCloneCache.get(m.uuid);
+                    if (cached) return cached;
                     const cm = m.clone();
                     cm.vertexColors = false;
                     cm.emissive = new THREE.Color(bkt.color);
                     cm.emissiveIntensity = 0;
+                    lightCloneCache.set(m.uuid, cm);
                     bkt.target.push(cm);
                     return cm;
                   };
