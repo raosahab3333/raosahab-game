@@ -15198,6 +15198,298 @@
   }
 
   /**
+   * Build the Kia Seltos 1.5L T-GDi DCT from assets/vehicles/kia_seltos.glb (.gz)
+   */
+  function buildKiaSeltosModel(carRoot, spec, assets, onReady) {
+    const buildGen = _buildGeneration;
+    const L = spec.chassis.wheelbase;
+    const wf = spec.chassis.frontWeightBias;
+    const a = L * (1 - wf);
+    const b = L * wf;
+    const cgH = spec.chassis.cgHeight;
+    const len = spec.style.length;
+
+    // Exact measured GLB ground contact: wheel center y=-0.52253, radius=0.3588 -> lowest point -0.8813
+    // Wheelbase center Z = (-1.544 + 1.086) / 2 = -0.229 -> shift +0.229 to center wheelbase at z=0
+    const bodyTiltGroup = new THREE.Group();
+    bodyTiltGroup.position.set(0, 0.8813 - cgH, 0.229);
+    carRoot.add(bodyTiltGroup);
+
+    const corners = [0, 1, 2, 3].map(() => ({
+      hubGroup: new THREE.Group(),
+      knuckleYaw: new THREE.Group(),
+      knuckleCamber: new THREE.Group(),
+      spinGroup: new THREE.Group(),
+      rotorMat: new THREE.MeshStandardMaterial({ color: 0x565e69 }),
+    }));
+    const tf = spec.chassis.trackFront * 0.5;
+    const tr = spec.chassis.trackRear * 0.5;
+    const cornerPos = [
+      { x: -tf, y: spec.tires.front.radiusM - cgH, z: -b },
+      { x:  tf, y: spec.tires.front.radiusM - cgH, z: -b },
+      { x: -tr, y: spec.tires.rear.radiusM - cgH,  z:  a },
+      { x:  tr, y: spec.tires.rear.radiusM - cgH,  z:  a },
+    ];
+    for (let i = 0; i < 4; i++) {
+      corners[i].hubGroup.position.set(cornerPos[i].x, cornerPos[i].y, cornerPos[i].z);
+      corners[i].hubGroup.add(corners[i].knuckleYaw);
+      corners[i].knuckleYaw.add(corners[i].knuckleCamber);
+      corners[i].knuckleCamber.add(corners[i].spinGroup);
+      carRoot.add(corners[i].hubGroup);
+    }
+
+    const attachments = createAttachmentGroup(cgH);
+    carRoot.add(attachments.group);
+
+    // Lightweight 1-draw-call shadow proxy
+    const shadowProxyGrp = new THREE.Group();
+    const shadowProxyMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+    const proxyHull = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.86, len * 0.86), shadowProxyMat);
+    proxyHull.position.set(0, 0.88 - cgH, 0.0);
+    proxyHull.castShadow = true;
+    shadowProxyGrp.add(proxyHull);
+    carRoot.add(shadowProxyGrp);
+
+    const aoShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.35, len + 0.5),
+      new THREE.MeshBasicMaterial({ map: assets && assets.aoBlobTex ? assets.aoBlobTex : null, transparent: true, opacity: 0.78, depthWrite: false })
+    );
+    aoShadow.rotation.x = -Math.PI / 2;
+    aoShadow.position.set(0, 0.025 - cgH, 0.0);
+    aoShadow.visible = false;
+    carRoot.add(aoShadow);
+
+    const mechFrameGroup = new THREE.Group();
+    mechFrameGroup.visible = false;
+    carRoot.add(mechFrameGroup);
+
+    const wireOverlay = new THREE.Group();
+    wireOverlay.visible = false;
+    carRoot.add(wireOverlay);
+
+    const shellMeshes = [], glassMeshes = [], interiorMeshes = [];
+    const headMats = [], drlMats = [], brakeMats = [], tailMats = [], revMats = [], indLeftMats = [], indRightMats = [];
+
+    let _readyPromise = null;
+    const parts = {
+      bodyTiltGroup,
+      corners,
+      baseWheelRadius: spec.tires.front.radiusM,
+      specWidthMm: Math.round((spec.tires.front.widthM || 0.287) * 1000),
+      shellMeshes,
+      glassMeshes,
+      interiorMeshes,
+      shadowProxyGrp,
+      aoShadow,
+      mechFrameGroup,
+      wireOverlay,
+      attachments,
+      headLightMat: headMats,
+      drlMat: drlMats,
+      brakeLightMat: brakeMats,
+      tailLightMat: tailMats,
+      reverseLightMat: revMats,
+      indLeftMat: indLeftMats,
+      indRightMat: indRightMats,
+      steeringWheel: null,
+      steeringAxis: "z",
+      steeringDir: 1,
+      gearStickGroup: new THREE.Group(),
+      bodyPaintMat: null,
+      skipSetupWheelScale: true,
+      lockWheelConfig: true,
+      readyPromise: () => _readyPromise,
+      custom: { glassMats: [] },
+    };
+
+    const loader = new THREE.GLTFLoader();
+    carRoot.visible = false;
+    setModelLoadStatus("Loading Kia Seltos: 0%", 2);
+    _readyPromise = new Promise((resolve, reject) => {
+      loadGlbResilient(
+        loader,
+        "assets/vehicles/kia_seltos.glb",
+        "Kia Seltos",
+        13315630,
+        (gltf) => {
+          setModelLoadStatus("Preparing Kia Seltos...", 92);
+          if (buildGen !== _buildGeneration) { resolve(parts); return; }
+          const rawScene = gltf.scene;
+          const envTex = assets && assets.envTex ? assets.envTex : null;
+
+          bodyTiltGroup.add(rawScene);
+          carRoot.updateMatrixWorld(true);
+
+          const findAll = (name) => {
+            const list = [];
+            const target = name.toLowerCase();
+            rawScene.traverse((o) => {
+              if ((o.name || "").toLowerCase() === target) list.push(o);
+            });
+            return list;
+          };
+          const findExact = (name) => findAll(name)[0] || null;
+
+          // Hide unused GTA leftover/placeholder nodes
+          for (const unusedName of [
+            "phys_wheel_lf", "wheelmesh_lf", "wheelmesh_lf_l1", "wheelmesh_lf_l2", "wheelmesh_lf_ng",
+            "chassis_lowlod", "chassis_dummy", "interiorlight", "dashglow",
+          ]) {
+            const un = findExact(unusedName);
+            if (un) un.visible = false;
+          }
+
+          // Collect original 4 wheels so their materials aren't treated as shell
+          const wheelNodeNames = ["wheel_lf_wheel", "wheel_rf_wheel", "wheel_lr_wheel", "wheel_rr_wheel"];
+          const wNodes = wheelNodeNames.map((n) => findExact(n));
+          const wheelSet = new Set();
+          for (const wn of wNodes) {
+            if (wn) wn.traverse((o) => wheelSet.add(o));
+          }
+
+          // Wire independent light-emitter materials (both chassis & boot taillight pairs)
+          const lightBuckets = [
+            { names: ["headlight_l", "headlight_r", "fara"], target: headMats, color: 0xfff8ea },
+            { names: ["extralight_1", "extralight_2", "drl"], target: drlMats, color: 0xf8fbff },
+            { names: ["taillight_l", "taillight_r"], target: tailMats, color: 0xcc1818 },
+            { names: ["brakelight_l", "brakelight_r", "brakelight_m"], target: brakeMats, color: 0xff1e1e },
+            { names: ["reversinglight_l", "reversinglight_r"], target: revMats, color: 0xffffff },
+            { names: ["indicator_lf", "indicator_lr", "indicator_lm"], target: indLeftMats, color: 0xff9500 },
+            { names: ["indicator_rf", "indicator_rr", "indicator_rm"], target: indRightMats, color: 0xff9500 },
+          ];
+          for (const bkt of lightBuckets) {
+            for (const nm of bkt.names) {
+              for (const nd of findAll(nm)) {
+                nd.traverse((o) => {
+                  if (!o.isMesh || !o.material) return;
+                  const cloneLightMat = (m) => {
+                    const mn = (m.name || "").toLowerCase();
+                    if (!mn.includes("light") && !mn.includes("emissive")) return m;
+                    const cm = m.clone();
+                    cm.vertexColors = false;
+                    cm.emissive = new THREE.Color(bkt.color);
+                    cm.emissiveIntensity = 0;
+                    bkt.target.push(cm);
+                    return cm;
+                  };
+                  o.material = Array.isArray(o.material) ? o.material.map(cloneLightMat) : cloneLightMat(o.material);
+                });
+              }
+            }
+          }
+
+          // Tune PBR response while preserving all original high-res Seltos textures (KiaIC, KiaLCD2, KiaLCD, fabrics)
+          const seenMats = new Set();
+          rawScene.traverse((o) => {
+            if (!o.isMesh || !o.material) return;
+            o.castShadow = false;
+            o.receiveShadow = !wheelSet.has(o);
+            const mats = Array.isArray(o.material) ? o.material : [o.material];
+            let isGlass = false;
+            for (const m of mats) {
+              if (!m) continue;
+              const mn = (m.name || "").toLowerCase();
+              if (mn.includes("vehglass")) isGlass = true;
+              if (seenMats.has(m)) continue;
+              seenMats.add(m);
+              if (envTex) m.envMap = envTex;
+              if (mn.includes("paint1")) {
+                m.metalness = 0.40;
+                m.roughness = 0.22;
+                m.envMapIntensity = 1.25;
+                m.color.set(spec.color || "#e2e8f0");
+                if (!parts.bodyPaintMat) {
+                  parts.bodyPaintMat = m;
+                  parts.custom.stealthMat = m;
+                }
+              } else if (mn.includes("vehglass")) {
+                m.transparent = true;
+                m.opacity = 0.34;
+                m.roughness = 0.08;
+                m.metalness = 0.12;
+                m.envMapIntensity = 1.30;
+                m.depthWrite = false;
+                if (parts.custom.glassMats.indexOf(m) === -1) parts.custom.glassMats.push(m);
+              } else if (mn.includes("tire")) {
+                m.roughness = 0.85;
+                m.metalness = 0.04;
+              } else if (mn.includes("dash_emissive")) {
+                m.vertexColors = false;
+                m.color.setHex(0xffffff);
+                m.emissive.setHex(0xffffff);
+                if (m.map) m.emissiveMap = m.map;
+                m.emissiveIntensity = 0.90;
+                m.roughness = 0.32;
+                m.metalness = 0.05;
+                m.side = THREE.DoubleSide;
+              } else if (mn.includes("vehicle_mesh")) {
+                m.side = THREE.DoubleSide;
+                m.roughness = 0.56;
+                m.metalness = 0.10;
+                m.envMapIntensity = 1.0;
+              }
+              m.needsUpdate = true;
+            }
+            if (isGlass) glassMeshes.push(o);
+            else if (!wheelSet.has(o)) shellMeshes.push(o);
+          });
+
+          // Attach all 4 original wheels into corners[i].spinGroup centered on each wheel hub for spin + steer
+          const tmpBox = new THREE.Box3();
+          const tmpCtr = new THREE.Vector3();
+          carRoot.updateMatrixWorld(true);
+          for (let i = 0; i < 4; i++) {
+            const wn = wNodes[i];
+            if (!wn) continue;
+            wn.updateMatrixWorld(true);
+            tmpBox.setFromObject(wn);
+            tmpBox.getCenter(tmpCtr);
+            const localHub = tmpCtr.clone();
+            carRoot.worldToLocal(localHub);
+            corners[i].hubGroup.position.copy(localHub);
+            corners[i].hubGroup.updateMatrixWorld(true);
+            corners[i].spinGroup.attach(wn);
+          }
+
+          // Center original steeringwheel (node[25], mesh=16) on exact PCA column axis (18.47 deg tilt baked in vertices)
+          const swNode = findExact("steeringwheel");
+          if (swNode) {
+            swNode.updateMatrixWorld(true);
+            tmpBox.setFromObject(swNode);
+            tmpBox.getCenter(tmpCtr);
+            const colAxis = new THREE.Vector3(0.00110, 0.31688, 0.94847).normalize();
+            const swTilt = new THREE.Group();
+            swNode.parent.add(swTilt);
+            const pCtr = tmpCtr.clone();
+            swNode.parent.worldToLocal(pCtr);
+            swTilt.position.copy(pCtr);
+            swTilt.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), colAxis);
+            swTilt.updateMatrixWorld(true);
+            const swSpin = new THREE.Group();
+            swTilt.add(swSpin);
+            swSpin.updateMatrixWorld(true);
+            swSpin.attach(swNode);
+            parts.steeringWheel = swSpin;
+            parts.steeringAxis = "z";
+            parts.steeringDir = 1;
+          }
+
+          carRoot.visible = true;
+          setModelLoadStatus("", 100);
+          if (typeof onReady === "function") onReady(parts);
+          resolve(parts);
+        },
+        (err) => {
+          setModelLoadStatus("Failed to load Kia Seltos — please refresh", 100);
+          console.error("Failed to load kia_seltos.glb:", err);
+          reject(err);
+        }
+      );
+    });
+    return parts;
+  }
+
+  /**
    * Build the Toyota Hilux 2.8L GD-6 4x4 from assets/vehicles/toyota_hilux.glb (original uncompressed textures & geometry)
    */
   function buildToyotaHiluxModel(carRoot, spec, assets, onReady) {
@@ -16262,6 +16554,7 @@
     mahindra_scorpio_s11: buildScorpioS11Model,
     mahindra_xuv_7xo: buildXuv7xoModel,
     hyundai_creta: buildCretaModel,
+    kia_seltos: buildKiaSeltosModel,
     maruti_swift: buildSwiftModel,
     maruti_baleno: buildBalenoModel,
     toyota_innova: buildInnovaModel,

@@ -363,6 +363,7 @@
           mahindra_scorpio_s11: [46, 55, 54], // 132 HP, ~165 km/h, tall ladder-frame SUV
           toyota_innova:        [50, 58, 68], // 150 HP, ~170 km/h, long-wheelbase MPV
           hyundai_creta:        [54, 65, 76], // 160 HP, ~190 km/h, monocoque crossover
+          kia_seltos:           [55, 65, 77], // 160 HP, ~192 km/h, monocoque DCT crossover
           tata_safari:          [56, 62, 66], // 170 HP, ~175 km/h, heavy 7-seat SUV
           scorpio_n_z8l_4wd:    [58, 64, 62], // 175 HP, ~180 km/h, ladder-frame 4WD SUV
           mahindra_thar_roxx:   [59, 60, 58], // 177 HP, ~170 km/h, 5-door off-road SUV
@@ -398,6 +399,7 @@
           ...(ApexSim.VEHICLES.mahindra_scorpio_s11 ? [{ id: "mahindra_scorpio_s11", label: "SCORPIO S11", tag: "RWD · 132 PS" }] : []),
           ...(ApexSim.VEHICLES.mahindra_xuv_7xo ? [{ id: "mahindra_xuv_7xo", label: "XUV 7XO", tag: "AWD · 185 PS" }] : []),
           ...(ApexSim.VEHICLES.hyundai_creta ? [{ id: "hyundai_creta", label: "CRETA", tag: "TURBO · 160 PS" }] : []),
+          ...(ApexSim.VEHICLES.kia_seltos ? [{ id: "kia_seltos", label: "KIA SELTOS", tag: "1.5T DCT · 160 PS" }] : []),
           ...(ApexSim.VEHICLES.maruti_swift ? [{ id: "maruti_swift", label: "SWIFT", tag: "1.2L · 90 PS" }] : []),
           ...(ApexSim.VEHICLES.maruti_baleno ? [{ id: "maruti_baleno", label: "BALENO", tag: "1.2L · 90 PS" }] : []),
           ...(ApexSim.VEHICLES.toyota_innova ? [{ id: "toyota_innova", label: "INNOVA", tag: "2.4L · 150 PS" }] : []),
