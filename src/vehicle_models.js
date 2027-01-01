@@ -15418,8 +15418,12 @@
                 m.color.setHex(0xffffff);
                 m.emissive.setHex(0xffffff);
                 if (m.map) m.emissiveMap = m.map;
-                m.emissiveIntensity = 0.90;
-                m.roughness = 0.32;
+                // Keep KiaIC cluster dials legible in daylight (no white blowout) while LCD stays crisp
+                const imgW = (m.map && m.map.image) ? (m.map.image.width || 0) : 0;
+                const imgH = (m.map && m.map.image) ? (m.map.image.height || 0) : 0;
+                const isKiaIC = (imgW === 620 && imgH === 276) || (o.name || "").toLowerCase() === "dials";
+                m.emissiveIntensity = isKiaIC ? 0.28 : 0.48;
+                m.roughness = isKiaIC ? 0.50 : 0.36;
                 m.metalness = 0.05;
                 m.side = THREE.DoubleSide;
               } else if (mn.includes("vehicle_mesh")) {
