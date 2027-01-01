@@ -15389,7 +15389,10 @@
             for (const m of mats) {
               if (!m) continue;
               const mn = (m.name || "").toLowerCase();
-              if (mn.includes("vehglass")) isGlass = true;
+              const ud = m.userData || {};
+              const diffName = (ud.samplers && ud.samplers.DiffuseSampler) ? String(ud.samplers.DiffuseSampler).toLowerCase() : "";
+              const isOpaqueBlackTrim = mn.includes("vehglass") && !m.map && (diffName === "black" || !m.transparent);
+              if (mn.includes("vehglass") && !isOpaqueBlackTrim) isGlass = true;
               if (seenMats.has(m)) continue;
               seenMats.add(m);
               if (envTex) m.envMap = envTex;
@@ -15402,6 +15405,25 @@
                   parts.bodyPaintMat = m;
                   parts.custom.stealthMat = m;
                 }
+              } else if (isOpaqueBlackTrim) {
+                // mat=23: solid gloss-black roof/pillar/boot/door surround trim (GLB alphaMode=OPAQUE, DiffuseSampler="black")
+                m.color.setHex(0x111318);
+                m.transparent = false;
+                m.opacity = 1.0;
+                m.depthWrite = true;
+                m.roughness = 0.14;
+                m.metalness = 0.22;
+                m.envMapIntensity = 1.25;
+              } else if (mn.includes("vehglass") && diffName === "window_black_rear") {
+                // mat=35: factory dark-tinted rear windshield & rear quarter/door glass (GLB DiffuseSampler="window_black_rear")
+                m.color.setHex(0x1a1e24);
+                m.transparent = true;
+                m.opacity = 0.88;
+                m.roughness = 0.06;
+                m.metalness = 0.18;
+                m.envMapIntensity = 1.35;
+                m.depthWrite = true;
+                if (parts.custom.glassMats.indexOf(m) === -1) parts.custom.glassMats.push(m);
               } else if (mn.includes("vehglass")) {
                 m.transparent = true;
                 m.opacity = 0.34;
