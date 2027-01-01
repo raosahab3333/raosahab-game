@@ -1173,6 +1173,8 @@
           if (wantInfo) {
             ApexSim.DefenderDisplays.renderInfotainment(parts, sim);
           }
+        } else if (parts.custom && parts.custom.seltosCluster && typeof parts.custom.seltosCluster.update === "function") {
+          if (wantCluster) parts.custom.seltosCluster.update(sim);
         } else if (parts.custom && typeof parts.custom.renderEndeavourCluster === "function") {
           if (wantCluster) parts.custom.renderEndeavourCluster(parts, sim, frameDt);
         } else if (parts.custom && parts.custom.isFortunerDisplay && ApexSim.FortunerDisplays) {

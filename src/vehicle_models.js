@@ -15428,6 +15428,147 @@
                 m.roughness = isKiaIC ? 0.48 : 0.36;
                 m.metalness = 0.05;
                 m.side = THREE.DoubleSide;
+                if (isKiaIC && m.map && m.map.image) {
+                  const W = 620, H = 276;
+                  const baseC = document.createElement("canvas");
+                  baseC.width = W; baseC.height = H;
+                  const bCtx = baseC.getContext("2d");
+                  bCtx.drawImage(m.map.image, 0, 0, W, H);
+
+                  // Measured KiaIC dial bezels (verified via kia_ic_check.png):
+                  // Left Tacho: (112, 155, r=84) | Right Speedo: (508, 152, r=84) | MID untouched (x:200..420)
+                  const START_ANG = (145 * Math.PI) / 180;
+                  const SWEEP_ANG = (250 * Math.PI) / 180;
+
+                  const paintDialBase = (cx, cy, r, maxVal, stepMaj, stepMin, label, redFrom) => {
+                    bCtx.save();
+                    const g = bCtx.createRadialGradient(cx, cy, 4, cx, cy, r);
+                    g.addColorStop(0, "#10141c");
+                    g.addColorStop(0.86, "#06080c");
+                    g.addColorStop(1, "#1e2633");
+                    bCtx.fillStyle = g;
+                    bCtx.beginPath();
+                    bCtx.arc(cx, cy, r - 2, 0, Math.PI * 2);
+                    bCtx.fill();
+                    // Subtle metallic ring
+                    bCtx.strokeStyle = "rgba(180,196,220,0.45)";
+                    bCtx.lineWidth = 2;
+                    bCtx.beginPath();
+                    bCtx.arc(cx, cy, r - 2, 0, Math.PI * 2);
+                    bCtx.stroke();
+                    // Redline arc on tacho
+                    if (redFrom !== null) {
+                      const a0 = START_ANG + (redFrom / maxVal) * SWEEP_ANG;
+                      const a1 = START_ANG + SWEEP_ANG;
+                      bCtx.strokeStyle = "#ef4444";
+                      bCtx.lineWidth = 4;
+                      bCtx.beginPath();
+                      bCtx.arc(cx, cy, r - 10, a0, a1);
+                      bCtx.stroke();
+                    }
+                    // Minor & major ticks
+                    for (let v = 0; v <= maxVal; v += stepMin) {
+                      const isMaj = (v % stepMaj) === 0;
+                      const a = START_ANG + (v / maxVal) * SWEEP_ANG;
+                      const rOut = r - 7;
+                      const rIn = isMaj ? r - 18 : r - 12;
+                      bCtx.strokeStyle = (redFrom !== null && v >= redFrom) ? "#f87171" : (isMaj ? "#f8fafc" : "rgba(226,232,240,0.55)");
+                      bCtx.lineWidth = isMaj ? 2.4 : 1.1;
+                      bCtx.beginPath();
+                      bCtx.moveTo(cx + Math.cos(a) * rIn, cy + Math.sin(a) * rIn);
+                      bCtx.lineTo(cx + Math.cos(a) * rOut, cy + Math.sin(a) * rOut);
+                      bCtx.stroke();
+                    }
+                    // Crisp numerals
+                    bCtx.fillStyle = "#f8fafc";
+                    bCtx.font = "700 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+                    bCtx.textAlign = "center";
+                    bCtx.textBaseline = "middle";
+                    for (let v = 0; v <= maxVal; v += stepMaj) {
+                      const a = START_ANG + (v / maxVal) * SWEEP_ANG;
+                      const rTxt = r - 31;
+                      bCtx.fillStyle = (redFrom !== null && v >= redFrom) ? "#f87171" : "#f8fafc";
+                      bCtx.fillText(String(v), cx + Math.cos(a) * rTxt, cy + Math.sin(a) * rTxt);
+                    }
+                    // Unit label
+                    bCtx.fillStyle = "rgba(148,163,184,0.92)";
+                    bCtx.font = "700 10px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+                    bCtx.fillText(label, cx, cy - 26);
+                    bCtx.restore();
+                  };
+
+                  paintDialBase(112, 155, 84, 8, 1, 0.25, "x1000 RPM", 6);
+                  paintDialBase(508, 152, 84, 200, 20, 10, "km/h", null);
+
+                  const dCanvas = document.createElement("canvas");
+                  dCanvas.width = W; dCanvas.height = H;
+                  const dCtx = dCanvas.getContext("2d");
+                  dCtx.drawImage(baseC, 0, 0);
+
+                  const dTex = new THREE.CanvasTexture(dCanvas);
+                  dTex.flipY = m.map.flipY;
+                  dTex.colorSpace = m.map.colorSpace;
+                  dTex.minFilter = THREE.LinearFilter;
+                  dTex.magFilter = THREE.LinearFilter;
+                  dTex.generateMipmaps = false;
+
+                  m.map = dTex;
+                  m.emissiveMap = dTex;
+
+                  const drawNeedle = (cx, cy, r, frac) => {
+                    const f = Math.max(0, Math.min(1, frac));
+                    const a = START_ANG + f * SWEEP_ANG;
+                    dCtx.save();
+                    dCtx.strokeStyle = "#ff2e2e";
+                    dCtx.lineWidth = 3.2;
+                    dCtx.lineCap = "round";
+                    dCtx.shadowColor = "rgba(255,46,46,0.75)";
+                    dCtx.shadowBlur = 5;
+                    dCtx.beginPath();
+                    dCtx.moveTo(cx - Math.cos(a) * 12, cy - Math.sin(a) * 12);
+                    dCtx.lineTo(cx + Math.cos(a) * (r - 14), cy + Math.sin(a) * (r - 14));
+                    dCtx.stroke();
+                    dCtx.shadowBlur = 0;
+                    dCtx.fillStyle = "#1e293b";
+                    dCtx.strokeStyle = "#e2e8f0";
+                    dCtx.lineWidth = 1.8;
+                    dCtx.beginPath();
+                    dCtx.arc(cx, cy, 8, 0, Math.PI * 2);
+                    dCtx.fill();
+                    dCtx.stroke();
+                    dCtx.restore();
+                  };
+
+                  let lastSig = "";
+                  let smRpm = 0, smSpd = 0;
+                  const drawSeltosDials = (sim) => {
+                    const engOn = !!(sim && sim.drivetrain && sim.drivetrain.engineRunning);
+                    const rawRpm = engOn ? Math.max(0, Math.min(8000, (sim.drivetrain.rpm || 0))) : 0;
+                    const rawSpd = Math.max(0, Math.min(200, Math.abs((sim && sim.speedKmh) || 0)));
+                    smRpm += (rawRpm - smRpm) * 0.45;
+                    smSpd += (rawSpd - smSpd) * 0.45;
+                    const drv = sim && sim.drivetrain;
+                    const gear = !drv ? "P" : drv.gear < 0 ? "R" : drv.gear === 0 ? "N" : (`D${drv.gear}`);
+                    const sig = `${Math.round(smRpm / 25)}_${Math.round(smSpd)}_${gear}`;
+                    if (sig === lastSig) return;
+                    lastSig = sig;
+                    dCtx.drawImage(baseC, 0, 0);
+                    // Digital speed & gear pill inside bottom of right speedo
+                    dCtx.fillStyle = "#ffffff";
+                    dCtx.font = "800 18px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+                    dCtx.textAlign = "center";
+                    dCtx.textBaseline = "middle";
+                    dCtx.fillText(String(Math.round(smSpd)), 508, 194);
+                    dCtx.fillStyle = "#fbbf24";
+                    dCtx.font = "800 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+                    dCtx.fillText(gear, 112, 198);
+                    drawNeedle(112, 155, 84, smRpm / 8000);
+                    drawNeedle(508, 152, 84, smSpd / 200);
+                    dTex.needsUpdate = true;
+                  };
+                  drawSeltosDials(null);
+                  parts.custom.seltosCluster = { update: drawSeltosDials };
+                }
               } else if (mn.includes("vehicle_mesh")) {
                 m.side = THREE.DoubleSide;
                 m.roughness = 0.56;
