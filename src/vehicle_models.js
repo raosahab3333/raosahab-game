@@ -15383,6 +15383,17 @@
           // Tune PBR response while preserving all original high-res Seltos textures (KiaIC, KiaLCD2, KiaLCD, fabrics)
           const seenMats = new Set();
           let seltosFrontTintMat = null;
+          let seltosRearGlassMap = null;
+          // Grab the real factory dark rear-glass texture (mat=35 "window_black_rear") so front & rear match pixel-for-pixel
+          rawScene.traverse((o) => {
+            if (seltosRearGlassMap || !o.isMesh || !o.material) return;
+            const mats = Array.isArray(o.material) ? o.material : [o.material];
+            for (const m of mats) {
+              const ud = (m && m.userData) || {};
+              const ds = (ud.samplers && ud.samplers.DiffuseSampler) ? String(ud.samplers.DiffuseSampler).toLowerCase() : "";
+              if (ds === "window_black_rear" && m.map) { seltosRearGlassMap = m.map; break; }
+            }
+          });
           rawScene.traverse((o) => {
             if (!o.isMesh || !o.material) return;
             o.castShadow = false;
@@ -15403,6 +15414,9 @@
                 if (!seltosFrontTintMat) {
                   seltosFrontTintMat = m.clone();
                   if (envTex) seltosFrontTintMat.envMap = envTex;
+                  // Reuse window_black_rear map (or null) instead of low-alpha glass_clear so front matches rear darkness
+                  seltosFrontTintMat.map = seltosRearGlassMap || null;
+                  seltosFrontTintMat.side = THREE.FrontSide;
                   seltosFrontTintMat.color.setHex(0x1a1e24);
                   seltosFrontTintMat.transparent = true;
                   seltosFrontTintMat.opacity = 0.88;
@@ -15413,6 +15427,7 @@
                   seltosFrontTintMat.userData = Object.assign({}, m.userData, {
                     exteriorTintHex: 0x1a1e24,
                     userTintOpacity: 0.88,
+                    forceExteriorOpacity: 0.88,
                     userTintActive: true,
                   });
                   seltosFrontTintMat.needsUpdate = true;
@@ -15446,6 +15461,7 @@
                 m.envMapIntensity = 1.25;
               } else if (mn.includes("vehglass") && diffName === "window_black_rear") {
                 // mat=35: factory dark-tinted rear windshield & rear quarter/door glass (GLB DiffuseSampler="window_black_rear")
+                m.side = THREE.FrontSide;
                 m.color.setHex(0x1a1e24);
                 m.transparent = true;
                 m.opacity = 0.88;
@@ -15455,6 +15471,7 @@
                 m.depthWrite = true;
                 m.userData.exteriorTintHex = 0x1a1e24;
                 m.userData.userTintOpacity = 0.88;
+                m.userData.forceExteriorOpacity = 0.88;
                 m.userData.userTintActive = true;
                 o.userData.baseGlassOpacity = 0.88;
                 if (parts.custom.glassMats.indexOf(m) === -1) parts.custom.glassMats.push(m);
