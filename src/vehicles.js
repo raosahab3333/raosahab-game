@@ -1956,14 +1956,14 @@
     tollCategory: "car_suv",
     dimensions: {
       lengthMm: 4352,
-      widthMm: 1990,
+      widthMm: 1800,
       heightMm: 1500,
       wheelbaseMm: 2630,
       groundClearanceMm: 190,
     },
     style: {
       length: 4.352,
-      width: 1.99,
+      width: 1.80,
       height: 1.50,
       hoodHeight: 0.96,
       cabinHeight: 1.50,
