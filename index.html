@@ -4296,6 +4296,35 @@
       }
     })();
   </script>
+  <script id="local-devmode-pill-script">
+    (function () {
+      var h = location.hostname || '';
+      var isLocal = (h === '127.0.0.1' || h === 'localhost' || /^192\.168\./.test(h) || /^10\./.test(h));
+      if (!isLocal) return;
+      function mountPill() {
+        if (document.getElementById('local-pc-mob-pill')) return;
+        var d = document.createElement('div');
+        d.id = 'local-pc-mob-pill';
+        d.style.cssText = 'position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:99980;display:flex;align-items:center;gap:4px;padding:3px 6px;border-radius:999px;background:rgba(15,23,42,.88);border:1px solid rgba(251,191,36,.5);box-shadow:0 6px 18px rgba(0,0,0,.45);font:800 10px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#f8fafc;backdrop-filter:blur(8px);';
+        d.innerHTML = '<span style="color:#fde68a;padding:0 4px;">LOCAL</span><button type="button" id="lp-pc" style="padding:4px 8px;border-radius:999px;border:none;background:#f59e0b;color:#111827;font:800 10px/1 sans-serif;cursor:pointer;">PC MODE</button><button type="button" id="lp-mob" style="padding:4px 8px;border-radius:999px;border:none;background:transparent;color:#cbd5e1;font:800 10px/1 sans-serif;cursor:pointer;">MOBILE</button>';
+        document.body.appendChild(d);
+        var bPc = d.querySelector('#lp-pc'), bMob = d.querySelector('#lp-mob');
+        function setMode(mob) {
+          var target = document.getElementById(mob ? 'btn-set-mode-mobile' : 'btn-set-mode-pc') || document.getElementById(mob ? 'btn-mode-mobile' : 'btn-mode-pc');
+          if (target) target.click();
+          document.body.classList.toggle('mobile-mode', !!mob);
+          bPc.style.background = mob ? 'transparent' : '#f59e0b';
+          bPc.style.color = mob ? '#cbd5e1' : '#111827';
+          bMob.style.background = mob ? '#f59e0b' : 'transparent';
+          bMob.style.color = mob ? '#111827' : '#cbd5e1';
+        }
+        bPc.addEventListener('click', function () { setMode(false); });
+        bMob.addEventListener('click', function () { setMode(true); });
+      }
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountPill, { once: true });
+      else mountPill();
+    })();
+  </script>
 </body>
 
 </html>
