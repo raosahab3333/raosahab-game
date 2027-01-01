@@ -15330,10 +15330,10 @@
           };
           const findExact = (name) => findAll(name)[0] || null;
 
-          // Hide unused GTA leftover/placeholder nodes
+          // Hide unused GTA leftover/placeholder nodes + blank white 'dials' overlay covering KiaIC
           for (const unusedName of [
             "phys_wheel_lf", "wheelmesh_lf", "wheelmesh_lf_l1", "wheelmesh_lf_l2", "wheelmesh_lf_ng",
-            "chassis_lowlod", "chassis_dummy", "interiorlight", "dashglow",
+            "chassis_lowlod", "chassis_dummy", "interiorlight", "dashglow", "dials",
           ]) {
             const un = findExact(unusedName);
             if (un) un.visible = false;
@@ -15415,15 +15415,17 @@
                 m.metalness = 0.04;
               } else if (mn.includes("dash_emissive")) {
                 m.vertexColors = false;
-                m.color.setHex(0xffffff);
-                m.emissive.setHex(0xffffff);
-                if (m.map) m.emissiveMap = m.map;
+                if (m.map) {
+                  m.color.setHex(0xffffff);
+                  m.emissive.setHex(0xffffff);
+                  m.emissiveMap = m.map;
+                }
                 // Keep KiaIC cluster dials legible in daylight (no white blowout) while LCD stays crisp
                 const imgW = (m.map && m.map.image) ? (m.map.image.width || 0) : 0;
                 const imgH = (m.map && m.map.image) ? (m.map.image.height || 0) : 0;
-                const isKiaIC = (imgW === 620 && imgH === 276) || (o.name || "").toLowerCase() === "dials";
-                m.emissiveIntensity = isKiaIC ? 0.28 : 0.48;
-                m.roughness = isKiaIC ? 0.50 : 0.36;
+                const isKiaIC = (imgW === 620 && imgH === 276);
+                m.emissiveIntensity = isKiaIC ? 0.35 : (m.map ? 0.55 : 0.12);
+                m.roughness = isKiaIC ? 0.48 : 0.36;
                 m.metalness = 0.05;
                 m.side = THREE.DoubleSide;
               } else if (mn.includes("vehicle_mesh")) {
