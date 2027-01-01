@@ -23,7 +23,6 @@
     return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   };
   const UPI_ID = "vy807924@okhdfcbank";
-  const UPI_PAY_URL = "upi://pay?pa=vy807924@okhdfcbank&pn=Bharat%20Simulator&am=99&cu=INR&tn=Unlock%20All%20Vehicles";
   const INSTAGRAM_HANDLE = "@bharatsimulatorbyrao";
   const INSTAGRAM_DM_URL = "https://ig.me/m/bharatsimulatorbyrao";
   const ENTITLEMENT_LS_KEY = "bharat_all_vehicles_v1";
@@ -365,28 +364,18 @@
             <span id="bof-qr-new" style="font-size:32px;font-weight:900;color:#fbbf24;">&#8377;99</span>
           </div>
           <div id="bof-qr-timer" style="display:none;font:800 10.5px/1 ui-monospace,monospace;color:#fca5a5;letter-spacing:.06em;margin-bottom:6px;"></div>
-          <a id="bof-upi-pay" href="${UPI_PAY_URL}" class="bof-hero-cta">UNLOCK ALL CARS &bull; <span id="bof-qr-pay">&#8377;99</span></a>
-          <div style="font:600 11px/1.4 sans-serif;color:#cbd5e1;margin-bottom:10px;">Pay &#8377;99 &rarr; Send SS on Instagram &rarr; Get Code</div>
-          <img id="bof-qr-img" src="${QR_SRC}" alt="UPI QR Code" class="bof-qr-img" decoding="async" style="display:none;margin:0 auto 10px;" />
-          <div style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 10px;border-top:1px solid rgba(255,255,255,.07);padding-top:9px;">
-            <button type="button" id="bof-toggle-qr" class="bof-mini-link">Show QR</button>
+          <img id="bof-qr-img" src="${QR_SRC}" alt="UPI QR Code" class="bof-qr-img" decoding="async" style="margin:8px auto 10px;" />
+          <div style="font:600 11px/1.4 sans-serif;color:#cbd5e1;margin-bottom:10px;">Scan or Save QR &rarr; Pay <strong id="bof-qr-pay">&#8377;99</strong> &rarr; Send SS</div>
+          <a id="bof-dm-insta" href="${INSTAGRAM_DM_URL}" target="_blank" rel="noopener noreferrer" class="bof-hero-cta" style="background:linear-gradient(135deg,#e1306c,#f56040,#fcaf45);margin:0 0 10px;padding:13px 14px;font-size:13.5px;">SEND SCREENSHOT ON INSTAGRAM</a>
+          <div style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 12px;border-top:1px solid rgba(255,255,255,.07);padding-top:9px;">
+            <a id="bof-save-qr" href="${QR_99_SRC}" download="bharat-unlock-99-qr.jpg" class="bof-mini-link">Save QR</a>
             <button type="button" id="bof-copy-upi" class="bof-mini-link">Copy UPI</button>
-            <a id="bof-dm-insta" href="${INSTAGRAM_DM_URL}" target="_blank" rel="noopener noreferrer" class="bof-mini-link">Send SS</a>
             <button type="button" id="bof-qr-redeem" class="bof-mini-link" style="color:rgba(251,191,36,.85);">Have a Code?</button>
           </div>
         </div>
       `;
       document.body.appendChild(ov);
       ov.querySelector("#bof-qr-close").addEventListener("click", () => ov.classList.remove("is-open"));
-      const toggleQrBtn = ov.querySelector("#bof-toggle-qr");
-      const qrImgEl = ov.querySelector("#bof-qr-img");
-      if (toggleQrBtn && qrImgEl) {
-        toggleQrBtn.addEventListener("click", () => {
-          const showing = qrImgEl.style.display !== "none";
-          qrImgEl.style.display = showing ? "none" : "block";
-          toggleQrBtn.textContent = showing ? "SHOW QR CODE" : "HIDE QR CODE";
-        });
-      }
       const copyUpiBtn = ov.querySelector("#bof-copy-upi");
       if (copyUpiBtn) {
         copyUpiBtn.addEventListener("click", () => {
