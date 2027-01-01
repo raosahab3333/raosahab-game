@@ -624,10 +624,12 @@
         }
         gm.opacity = op;
         gm.transparent = true;
+        gm.userData.userTintOpacity = op;
         gm.needsUpdate = true;
         if (parts.glassMeshes) {
           for (const gmMesh of parts.glassMeshes) {
-            if (gmMesh.material === gm) gmMesh.userData.baseGlassOpacity = op;
+            const matches = gmMesh.material === gm || (Array.isArray(gmMesh.material) && gmMesh.material.indexOf(gm) !== -1);
+            if (matches) gmMesh.userData.baseGlassOpacity = op;
           }
         }
       }
@@ -15198,6 +15200,714 @@
   }
 
   /**
+   * Build the Kia Seltos 1.5L T-GDi DCT from assets/vehicles/kia_seltos.glb (.gz)
+   */
+  function buildKiaSeltosModel(carRoot, spec, assets, onReady) {
+    const buildGen = _buildGeneration;
+    const L = spec.chassis.wheelbase;
+    const wf = spec.chassis.frontWeightBias;
+    const a = L * (1 - wf);
+    const b = L * wf;
+    const cgH = spec.chassis.cgHeight;
+    const len = spec.style.length;
+
+    // Exact measured GLB ground contact: wheel center y=-0.52253, radius=0.3588 -> lowest point -0.8813
+    // Wheelbase center Z = (-1.544 + 1.086) / 2 = -0.229 -> shift +0.229 to center wheelbase at z=0
+    const bodyTiltGroup = new THREE.Group();
+    bodyTiltGroup.position.set(0, 0.8813 - cgH, 0.229);
+    carRoot.add(bodyTiltGroup);
+
+    const corners = [0, 1, 2, 3].map(() => ({
+      hubGroup: new THREE.Group(),
+      knuckleYaw: new THREE.Group(),
+      knuckleCamber: new THREE.Group(),
+      spinGroup: new THREE.Group(),
+      rotorMat: new THREE.MeshStandardMaterial({ color: 0x565e69 }),
+    }));
+    const tf = spec.chassis.trackFront * 0.5;
+    const tr = spec.chassis.trackRear * 0.5;
+    const cornerPos = [
+      { x: -tf, y: spec.tires.front.radiusM - cgH, z: -b },
+      { x:  tf, y: spec.tires.front.radiusM - cgH, z: -b },
+      { x: -tr, y: spec.tires.rear.radiusM - cgH,  z:  a },
+      { x:  tr, y: spec.tires.rear.radiusM - cgH,  z:  a },
+    ];
+    for (let i = 0; i < 4; i++) {
+      corners[i].hubGroup.position.set(cornerPos[i].x, cornerPos[i].y, cornerPos[i].z);
+      corners[i].hubGroup.add(corners[i].knuckleYaw);
+      corners[i].knuckleYaw.add(corners[i].knuckleCamber);
+      corners[i].knuckleCamber.add(corners[i].spinGroup);
+      carRoot.add(corners[i].hubGroup);
+    }
+
+    const attachments = createAttachmentGroup(cgH);
+    carRoot.add(attachments.group);
+
+    // Lightweight 1-draw-call shadow proxy
+    const shadowProxyGrp = new THREE.Group();
+    const shadowProxyMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+    const proxyHull = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.86, len * 0.86), shadowProxyMat);
+    proxyHull.position.set(0, 0.88 - cgH, 0.0);
+    proxyHull.castShadow = true;
+    shadowProxyGrp.add(proxyHull);
+    carRoot.add(shadowProxyGrp);
+
+    const aoShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.35, len + 0.5),
+      new THREE.MeshBasicMaterial({ map: assets && assets.aoBlobTex ? assets.aoBlobTex : null, transparent: true, opacity: 0.78, depthWrite: false })
+    );
+    aoShadow.rotation.x = -Math.PI / 2;
+    aoShadow.position.set(0, 0.025 - cgH, 0.0);
+    aoShadow.visible = false;
+    carRoot.add(aoShadow);
+
+    const mechFrameGroup = new THREE.Group();
+    mechFrameGroup.visible = false;
+    carRoot.add(mechFrameGroup);
+
+    const wireOverlay = new THREE.Group();
+    wireOverlay.visible = false;
+    carRoot.add(wireOverlay);
+
+    const shellMeshes = [], glassMeshes = [], interiorMeshes = [];
+    const headMats = [], drlMats = [], brakeMats = [], tailMats = [], revMats = [], indLeftMats = [], indRightMats = [];
+
+    let _readyPromise = null;
+    const parts = {
+      bodyTiltGroup,
+      corners,
+      baseWheelRadius: spec.tires.front.radiusM,
+      specWidthMm: Math.round((spec.tires.front.widthM || 0.287) * 1000),
+      shellMeshes,
+      glassMeshes,
+      interiorMeshes,
+      shadowProxyGrp,
+      aoShadow,
+      mechFrameGroup,
+      wireOverlay,
+      attachments,
+      headLightMat: headMats,
+      drlMat: drlMats,
+      brakeLightMat: brakeMats,
+      tailLightMat: tailMats,
+      reverseLightMat: revMats,
+      indLeftMat: indLeftMats,
+      indRightMat: indRightMats,
+      steeringWheel: null,
+      steeringAxis: "z",
+      steeringDir: 1,
+      gearStickGroup: new THREE.Group(),
+      bodyPaintMat: null,
+      skipSetupWheelScale: true,
+      lockWheelConfig: true,
+      readyPromise: () => _readyPromise,
+      custom: { glassMats: [] },
+    };
+
+    const loader = new THREE.GLTFLoader();
+    carRoot.visible = false;
+    setModelLoadStatus("Loading Kia Seltos: 0%", 2);
+    _readyPromise = new Promise((resolve, reject) => {
+      loadGlbResilient(
+        loader,
+        "assets/vehicles/kia_seltos.glb",
+        "Kia Seltos",
+        13315630,
+        (gltf) => {
+          setModelLoadStatus("Preparing Kia Seltos...", 92);
+          if (buildGen !== _buildGeneration) { resolve(parts); return; }
+          const rawScene = gltf.scene;
+          const envTex = assets && assets.envTex ? assets.envTex : null;
+
+          bodyTiltGroup.add(rawScene);
+          carRoot.updateMatrixWorld(true);
+
+          const findAll = (name) => {
+            const list = [];
+            const target = name.toLowerCase();
+            rawScene.traverse((o) => {
+              if ((o.name || "").toLowerCase() === target) list.push(o);
+            });
+            return list;
+          };
+          const findExact = (name) => findAll(name)[0] || null;
+
+          // Hide unused GTA leftover/placeholder nodes + blank white 'dials' overlay covering KiaIC
+          for (const unusedName of [
+            "phys_wheel_lf", "wheelmesh_lf", "wheelmesh_lf_l1", "wheelmesh_lf_l2", "wheelmesh_lf_ng",
+            "chassis_lowlod", "chassis_dummy", "interiorlight", "dashglow", "dials",
+          ]) {
+            const un = findExact(unusedName);
+            if (un) un.visible = false;
+          }
+
+          // Collect original 4 wheels so their materials aren't treated as shell
+          const wheelNodeNames = ["wheel_lf_wheel", "wheel_rf_wheel", "wheel_lr_wheel", "wheel_rr_wheel"];
+          const wNodes = wheelNodeNames.map((n) => findExact(n));
+          const wheelSet = new Set();
+          for (const wn of wNodes) {
+            if (wn) wn.traverse((o) => wheelSet.add(o));
+          }
+
+          // Wire independent light-emitter materials (both chassis & boot taillight pairs)
+          const lightBuckets = [
+            { names: ["headlight_l", "headlight_r", "fara"], target: headMats, color: 0xfff8ea },
+            { names: ["extralight_1", "extralight_2", "drl"], target: drlMats, color: 0xf8fbff },
+            { names: ["taillight_l", "taillight_r"], target: tailMats, color: 0xcc1818 },
+            { names: ["brakelight_l", "brakelight_r", "brakelight_m"], target: brakeMats, color: 0xff1e1e },
+            { names: ["reversinglight_l", "reversinglight_r"], target: revMats, color: 0xffffff },
+            { names: ["indicator_lf", "indicator_lr", "indicator_lm"], target: indLeftMats, color: 0xff9500 },
+            { names: ["indicator_rf", "indicator_rr", "indicator_rm"], target: indRightMats, color: 0xff9500 },
+          ];
+          for (const bkt of lightBuckets) {
+            const lightCloneCache = new Map();
+            for (const nm of bkt.names) {
+              for (const nd of findAll(nm)) {
+                nd.traverse((o) => {
+                  if (!o.isMesh || !o.material) return;
+                  const cloneLightMat = (m) => {
+                    const mn = (m.name || "").toLowerCase();
+                    if (!mn.includes("light") && !mn.includes("emissive")) return m;
+                    const cached = lightCloneCache.get(m.uuid);
+                    if (cached) return cached;
+                    const cm = m.clone();
+                    cm.vertexColors = false;
+                    cm.emissive = new THREE.Color(bkt.color);
+                    cm.emissiveIntensity = 0;
+                    lightCloneCache.set(m.uuid, cm);
+                    bkt.target.push(cm);
+                    return cm;
+                  };
+                  o.material = Array.isArray(o.material) ? o.material.map(cloneLightMat) : cloneLightMat(o.material);
+                });
+              }
+            }
+          }
+
+          // Tune PBR response while preserving all original high-res Seltos textures (KiaIC, KiaLCD2, KiaLCD, fabrics)
+          const seenMats = new Set();
+          let seltosFrontTintMat = null;
+          let seltosRearGlassMap = null;
+          // Grab the real factory dark rear-glass texture (mat=35 "window_black_rear") so front & rear match pixel-for-pixel
+          rawScene.traverse((o) => {
+            if (seltosRearGlassMap || !o.isMesh || !o.material) return;
+            const mats = Array.isArray(o.material) ? o.material : [o.material];
+            for (const m of mats) {
+              const ud = (m && m.userData) || {};
+              const ds = (ud.samplers && ud.samplers.DiffuseSampler) ? String(ud.samplers.DiffuseSampler).toLowerCase() : "";
+              if (ds === "window_black_rear" && m.map) { seltosRearGlassMap = m.map; break; }
+            }
+          });
+          rawScene.traverse((o) => {
+            if (!o.isMesh || !o.material) return;
+            o.castShadow = false;
+            o.receiveShadow = !wheelSet.has(o);
+            const nodeNm = ((o.name || "") + " " + ((o.parent && o.parent.name) || "")).toLowerCase();
+            const isFrontWindowNode = /\b(windscreen|window_lf|window_rf)\b/.test(nodeNm) && !nodeNm.includes("windscreen_r");
+            const mats = Array.isArray(o.material) ? o.material : [o.material];
+            let isGlass = false;
+            for (let mi = 0; mi < mats.length; mi++) {
+              const m = mats[mi];
+              if (!m) continue;
+              const mn = (m.name || "").toLowerCase();
+              const ud = m.userData || {};
+              const diffName = (ud.samplers && ud.samplers.DiffuseSampler) ? String(ud.samplers.DiffuseSampler).toLowerCase() : "";
+              const isOpaqueBlackTrim = mn.includes("vehglass") && !m.map && (diffName === "black" || !m.transparent);
+              if (mn.includes("vehglass") && !isOpaqueBlackTrim) isGlass = true;
+              if (isFrontWindowNode && mn.includes("vehglass") && !isOpaqueBlackTrim) {
+                if (!seltosFrontTintMat) {
+                  seltosFrontTintMat = m.clone();
+                  if (envTex) seltosFrontTintMat.envMap = envTex;
+                  // Reuse window_black_rear map (or null) instead of low-alpha glass_clear so front matches rear darkness
+                  seltosFrontTintMat.map = seltosRearGlassMap || null;
+                  seltosFrontTintMat.side = THREE.FrontSide;
+                  seltosFrontTintMat.color.setHex(0x1a1e24);
+                  seltosFrontTintMat.transparent = true;
+                  seltosFrontTintMat.opacity = 0.88;
+                  seltosFrontTintMat.roughness = 0.06;
+                  seltosFrontTintMat.metalness = 0.18;
+                  seltosFrontTintMat.envMapIntensity = 1.35;
+                  seltosFrontTintMat.depthWrite = true;
+                  seltosFrontTintMat.userData = Object.assign({}, m.userData, {
+                    exteriorTintHex: 0x1a1e24,
+                    userTintOpacity: 0.88,
+                    forceExteriorOpacity: 0.88,
+                    userTintActive: true,
+                  });
+                  seltosFrontTintMat.needsUpdate = true;
+                  if (parts.custom.glassMats.indexOf(seltosFrontTintMat) === -1) parts.custom.glassMats.push(seltosFrontTintMat);
+                }
+                if (Array.isArray(o.material)) o.material[mi] = seltosFrontTintMat;
+                else o.material = seltosFrontTintMat;
+                o.userData.baseGlassOpacity = 0.88;
+                continue;
+              }
+              if (seenMats.has(m)) continue;
+              seenMats.add(m);
+              if (envTex) m.envMap = envTex;
+              if (mn.includes("paint1")) {
+                m.metalness = 0.40;
+                m.roughness = 0.22;
+                m.envMapIntensity = 1.25;
+                m.color.set(spec.color || "#e2e8f0");
+                if (!parts.bodyPaintMat) {
+                  parts.bodyPaintMat = m;
+                  parts.custom.stealthMat = m;
+                }
+              } else if (isOpaqueBlackTrim) {
+                // mat=23: solid gloss-black roof/pillar/boot/door surround trim (GLB alphaMode=OPAQUE, DiffuseSampler="black")
+                m.color.setHex(0x111318);
+                m.transparent = false;
+                m.opacity = 1.0;
+                m.depthWrite = true;
+                m.roughness = 0.14;
+                m.metalness = 0.22;
+                m.envMapIntensity = 1.25;
+              } else if (mn.includes("vehglass") && diffName === "window_black_rear") {
+                // mat=35: factory dark-tinted rear windshield & rear quarter/door glass (GLB DiffuseSampler="window_black_rear")
+                m.side = THREE.FrontSide;
+                m.color.setHex(0x1a1e24);
+                m.transparent = true;
+                m.opacity = 0.88;
+                m.roughness = 0.06;
+                m.metalness = 0.18;
+                m.envMapIntensity = 1.35;
+                m.depthWrite = true;
+                m.userData.exteriorTintHex = 0x1a1e24;
+                m.userData.userTintOpacity = 0.88;
+                m.userData.forceExteriorOpacity = 0.88;
+                m.userData.userTintActive = true;
+                o.userData.baseGlassOpacity = 0.88;
+                if (parts.custom.glassMats.indexOf(m) === -1) parts.custom.glassMats.push(m);
+              } else if (mn.includes("vehglass")) {
+                // Clear light lenses (headlights/taillights/DRLs/indicators) — keep crystal clear, not tinted
+                m.transparent = true;
+                m.opacity = 0.34;
+                m.roughness = 0.08;
+                m.metalness = 0.12;
+                m.envMapIntensity = 1.30;
+                m.depthWrite = false;
+              } else if (mn.includes("tire")) {
+                m.roughness = 0.85;
+                m.metalness = 0.04;
+              } else if (mn.includes("dash_emissive")) {
+                m.vertexColors = false;
+                if (m.map) {
+                  m.color.setHex(0xffffff);
+                  m.emissive.setHex(0xffffff);
+                  m.emissiveMap = m.map;
+                }
+                // Keep KiaIC cluster dials legible in daylight (no white blowout) while LCD stays crisp
+                const imgW = (m.map && m.map.image) ? (m.map.image.width || 0) : 0;
+                const imgH = (m.map && m.map.image) ? (m.map.image.height || 0) : 0;
+                const isKiaIC = (imgW === 620 && imgH === 276);
+                m.emissiveIntensity = isKiaIC ? 0.35 : (m.map ? 0.55 : 0.12);
+                m.roughness = isKiaIC ? 0.48 : 0.36;
+                m.metalness = 0.05;
+                m.side = THREE.DoubleSide;
+                if (isKiaIC && m.map && m.map.image) {
+                  const W = 620, H = 276;
+                  const baseC = document.createElement("canvas");
+                  baseC.width = W; baseC.height = H;
+                  const bCtx = baseC.getContext("2d");
+                  bCtx.drawImage(m.map.image, 0, 0, W, H);
+
+                  // Measured KiaIC dial bezels (verified via kia_ic_check.png):
+                  // Left Tacho: (112, 155, r=84) | Right Speedo: (508, 152, r=84) | MID untouched (x:200..420)
+                  const START_ANG = (145 * Math.PI) / 180;
+                  const SWEEP_ANG = (250 * Math.PI) / 180;
+
+                  const paintDialBase = (cx, cy, r, maxVal, stepMaj, stepMin, label, redFrom) => {
+                    bCtx.save();
+                    const g = bCtx.createRadialGradient(cx, cy, 4, cx, cy, r);
+                    g.addColorStop(0, "#10141c");
+                    g.addColorStop(0.86, "#06080c");
+                    g.addColorStop(1, "#1e2633");
+                    bCtx.fillStyle = g;
+                    bCtx.beginPath();
+                    bCtx.arc(cx, cy, r - 2, 0, Math.PI * 2);
+                    bCtx.fill();
+                    // Subtle metallic ring
+                    bCtx.strokeStyle = "rgba(180,196,220,0.45)";
+                    bCtx.lineWidth = 2;
+                    bCtx.beginPath();
+                    bCtx.arc(cx, cy, r - 2, 0, Math.PI * 2);
+                    bCtx.stroke();
+                    // Redline arc on tacho
+                    if (redFrom !== null) {
+                      const a0 = START_ANG + (redFrom / maxVal) * SWEEP_ANG;
+                      const a1 = START_ANG + SWEEP_ANG;
+                      bCtx.strokeStyle = "#ef4444";
+                      bCtx.lineWidth = 4;
+                      bCtx.beginPath();
+                      bCtx.arc(cx, cy, r - 10, a0, a1);
+                      bCtx.stroke();
+                    }
+                    // Minor & major ticks
+                    for (let v = 0; v <= maxVal; v += stepMin) {
+                      const isMaj = (v % stepMaj) === 0;
+                      const a = START_ANG + (v / maxVal) * SWEEP_ANG;
+                      const rOut = r - 7;
+                      const rIn = isMaj ? r - 18 : r - 12;
+                      bCtx.strokeStyle = (redFrom !== null && v >= redFrom) ? "#f87171" : (isMaj ? "#f8fafc" : "rgba(226,232,240,0.55)");
+                      bCtx.lineWidth = isMaj ? 2.4 : 1.1;
+                      bCtx.beginPath();
+                      bCtx.moveTo(cx + Math.cos(a) * rIn, cy + Math.sin(a) * rIn);
+                      bCtx.lineTo(cx + Math.cos(a) * rOut, cy + Math.sin(a) * rOut);
+                      bCtx.stroke();
+                    }
+                    // Crisp numerals
+                    bCtx.fillStyle = "#f8fafc";
+                    bCtx.font = "700 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+                    bCtx.textAlign = "center";
+                    bCtx.textBaseline = "middle";
+                    for (let v = 0; v <= maxVal; v += stepMaj) {
+                      const a = START_ANG + (v / maxVal) * SWEEP_ANG;
+                      const rTxt = r - 31;
+                      bCtx.fillStyle = (redFrom !== null && v >= redFrom) ? "#f87171" : "#f8fafc";
+                      bCtx.fillText(String(v), cx + Math.cos(a) * rTxt, cy + Math.sin(a) * rTxt);
+                    }
+                    // Unit label
+                    bCtx.fillStyle = "rgba(148,163,184,0.92)";
+                    bCtx.font = "700 10px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+                    bCtx.fillText(label, cx, cy - 26);
+                    bCtx.restore();
+                  };
+
+                  paintDialBase(112, 155, 84, 8, 1, 0.25, "x1000 RPM", 6);
+                  paintDialBase(508, 152, 84, 200, 20, 10, "km/h", null);
+
+                  const dCanvas = document.createElement("canvas");
+                  dCanvas.width = W; dCanvas.height = H;
+                  const dCtx = dCanvas.getContext("2d");
+                  dCtx.drawImage(baseC, 0, 0);
+
+                  const dTex = new THREE.CanvasTexture(dCanvas);
+                  dTex.flipY = m.map.flipY;
+                  dTex.colorSpace = m.map.colorSpace;
+                  dTex.minFilter = THREE.LinearFilter;
+                  dTex.magFilter = THREE.LinearFilter;
+                  dTex.generateMipmaps = false;
+
+                  m.map = dTex;
+                  m.emissiveMap = dTex;
+
+                  const drawNeedle = (cx, cy, r, frac) => {
+                    const f = Math.max(0, Math.min(1, frac));
+                    const a = START_ANG + f * SWEEP_ANG;
+                    dCtx.save();
+                    dCtx.strokeStyle = "#ff2e2e";
+                    dCtx.lineWidth = 3.2;
+                    dCtx.lineCap = "round";
+                    dCtx.shadowColor = "rgba(255,46,46,0.75)";
+                    dCtx.shadowBlur = 5;
+                    dCtx.beginPath();
+                    dCtx.moveTo(cx - Math.cos(a) * 12, cy - Math.sin(a) * 12);
+                    dCtx.lineTo(cx + Math.cos(a) * (r - 14), cy + Math.sin(a) * (r - 14));
+                    dCtx.stroke();
+                    dCtx.shadowBlur = 0;
+                    dCtx.fillStyle = "#1e293b";
+                    dCtx.strokeStyle = "#e2e8f0";
+                    dCtx.lineWidth = 1.8;
+                    dCtx.beginPath();
+                    dCtx.arc(cx, cy, 8, 0, Math.PI * 2);
+                    dCtx.fill();
+                    dCtx.stroke();
+                    dCtx.restore();
+                  };
+
+                  let lastSig = "";
+                  let smRpm = 0, smSpd = 0;
+                  const drawSeltosDials = (sim) => {
+                    const engOn = !!(sim && sim.drivetrain && sim.drivetrain.engineRunning);
+                    const rawRpm = engOn ? Math.max(0, Math.min(8000, (sim.drivetrain.rpm || 0))) : 0;
+                    const rawSpd = Math.max(0, Math.min(200, Math.abs((sim && sim.speedKmh) || 0)));
+                    smRpm += (rawRpm - smRpm) * 0.45;
+                    smSpd += (rawSpd - smSpd) * 0.45;
+                    const drv = sim && sim.drivetrain;
+                    const gear = !drv ? "P" : drv.gear < 0 ? "R" : drv.gear === 0 ? "N" : (`D${drv.gear}`);
+                    const sig = `${Math.round(smRpm / 25)}_${Math.round(smSpd)}_${gear}`;
+                    if (sig === lastSig) return;
+                    lastSig = sig;
+                    dCtx.drawImage(baseC, 0, 0);
+                    // Digital speed & gear pill inside bottom of right speedo
+                    dCtx.fillStyle = "#ffffff";
+                    dCtx.font = "800 18px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+                    dCtx.textAlign = "center";
+                    dCtx.textBaseline = "middle";
+                    dCtx.fillText(String(Math.round(smSpd)), 508, 194);
+                    dCtx.fillStyle = "#fbbf24";
+                    dCtx.font = "800 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+                    dCtx.fillText(gear, 112, 198);
+                    drawNeedle(112, 155, 84, smRpm / 8000);
+                    drawNeedle(508, 152, 84, smSpd / 200);
+                    dTex.needsUpdate = true;
+                  };
+                  drawSeltosDials(null);
+                  parts.custom.seltosCluster = { update: drawSeltosDials };
+                }
+              } else if (mn.includes("vehicle_mesh")) {
+                m.side = THREE.DoubleSide;
+                m.roughness = 0.56;
+                m.metalness = 0.10;
+                m.envMapIntensity = 1.0;
+              }
+              m.needsUpdate = true;
+            }
+            if (isGlass) glassMeshes.push(o);
+            else if (!wheelSet.has(o)) shellMeshes.push(o);
+          });
+
+          // Attach all 4 original wheel hubs for exact center positions, then fit Brezza Vossen alloys
+          const tmpBox = new THREE.Box3();
+          const tmpCtr = new THREE.Vector3();
+          carRoot.updateMatrixWorld(true);
+          for (let i = 0; i < 4; i++) {
+            const wn = wNodes[i];
+            if (!wn) continue;
+            wn.updateMatrixWorld(true);
+            tmpBox.setFromObject(wn);
+            tmpBox.getCenter(tmpCtr);
+            const localHub = tmpCtr.clone();
+            carRoot.worldToLocal(localHub);
+            corners[i].hubGroup.position.copy(localHub);
+            corners[i].hubGroup.updateMatrixWorld(true);
+            corners[i].spinGroup.attach(wn);
+            wn.visible = false;
+          }
+
+          const installBrezzaVossenOnSeltos = (vGltf) => {
+            if (buildGen !== _buildGeneration) return;
+            const cEnvCan = document.createElement("canvas");
+            cEnvCan.width = 256; cEnvCan.height = 128;
+            const ce = cEnvCan.getContext("2d");
+            const skyG = ce.createLinearGradient(0, 0, 0, 66);
+            skyG.addColorStop(0, "#747e8a"); skyG.addColorStop(0.4, "#aeb8c4");
+            skyG.addColorStop(0.78, "#e6ecf2"); skyG.addColorStop(1, "#ffffff");
+            ce.fillStyle = skyG; ce.fillRect(0, 0, 256, 66);
+            const gndG = ce.createLinearGradient(0, 66, 0, 128);
+            gndG.addColorStop(0, "#5c6470"); gndG.addColorStop(1, "#323842");
+            ce.fillStyle = gndG; ce.fillRect(0, 66, 256, 62);
+            const vossenEnvTex = new THREE.CanvasTexture(cEnvCan);
+            vossenEnvTex.mapping = THREE.EquirectangularReflectionMapping;
+            vossenEnvTex.colorSpace = THREE.SRGBColorSpace;
+
+            const vossenSilverMat = new THREE.MeshPhysicalMaterial({
+              color: 0xe6ebf2, metalness: 0.92, roughness: 0.14,
+              clearcoat: 0.75, clearcoatRoughness: 0.06,
+              envMap: vossenEnvTex, envMapIntensity: 1.5, side: THREE.DoubleSide,
+            });
+            const alloyInner = new THREE.Group();
+            const vBox = new THREE.Box3(), vSize = new THREE.Vector3(), vMeshes = [];
+            vGltf.scene.traverse((o) => { if (o.isMesh && o.geometry) vMeshes.push(o); });
+            for (let mi = 0; mi < vMeshes.length; mi++) {
+              const m = vMeshes[mi];
+              m.geometry.computeBoundingBox();
+              vBox.copy(m.geometry.boundingBox); vBox.getSize(vSize);
+              const maxDim = Math.max(vSize.y, vSize.z);
+              const cloneM = m.clone();
+              cloneM.castShadow = false; cloneM.receiveShadow = false;
+              if (maxDim > 0.90) {
+                if (cloneM.material && cloneM.material.clone) {
+                  const tm = cloneM.material.clone();
+                  tm.vertexColors = false; tm.color.setHex(0xe0e4ea);
+                  tm.metalness = 0.03; tm.roughness = 0.78;
+                  if (envTex) { tm.envMap = envTex; tm.envMapIntensity = 0.32; }
+                  tm.side = THREE.DoubleSide; tm.needsUpdate = true;
+                  cloneM.material = tm;
+                }
+              } else if (mi === 0) {
+                if (cloneM.material && cloneM.material.clone) {
+                  const bm = cloneM.material.clone();
+                  bm.vertexColors = false; bm.metalness = 0.75; bm.roughness = 0.28;
+                  bm.envMap = vossenEnvTex; bm.envMapIntensity = 1.15;
+                  bm.side = THREE.DoubleSide; bm.needsUpdate = true;
+                  cloneM.material = bm;
+                }
+              } else if (mi === 1) {
+                if (cloneM.material && cloneM.material.clone) {
+                  const cm = cloneM.material.clone();
+                  cm.vertexColors = false; cm.color.setHex(0xffffff);
+                  cm.metalness = 0.45; cm.roughness = 0.25;
+                  cm.side = THREE.DoubleSide; cm.needsUpdate = true;
+                  cloneM.material = cm;
+                }
+              } else {
+                cloneM.material = vossenSilverMat;
+              }
+              alloyInner.add(cloneM);
+            }
+            const aBox = new THREE.Box3().setFromObject(alloyInner);
+            const aCtr = aBox.getCenter(new THREE.Vector3());
+            alloyInner.position.set(-aCtr.x, -aCtr.y, -aCtr.z);
+            const alloyUnit = new THREE.Group();
+            alloyUnit.add(alloyInner);
+            // Match exact Seltos outer diameter (1.0194 * 0.7038 = 0.7175m) & width (0.500 * 0.5736 = 0.2868m)
+            alloyUnit.scale.set(0.5736, 0.7038, 0.7038);
+            for (let i = 0; i < 4; i++) {
+              const c = parts.corners[i];
+              if (!c || !c.spinGroup) continue;
+              const isRight = (i === 1 || i === 3);
+              const rimClone = alloyUnit.clone(true);
+              rimClone.name = `seltos_vossen_alloy_${i}`;
+              rimClone.rotation.y = isRight ? Math.PI : 0;
+              c.spinGroup.add(rimClone);
+            }
+          };
+
+          // Center original steeringwheel (node[25], mesh=16) on exact PCA column axis (18.47 deg tilt baked in vertices)
+          const swNode = findExact("steeringwheel");
+          if (swNode) {
+            swNode.updateMatrixWorld(true);
+            tmpBox.setFromObject(swNode);
+            tmpBox.getCenter(tmpCtr);
+            const colAxis = new THREE.Vector3(0.00110, 0.31688, 0.94847).normalize();
+            const swTilt = new THREE.Group();
+            swNode.parent.add(swTilt);
+            const pCtr = tmpCtr.clone();
+            swNode.parent.worldToLocal(pCtr);
+            swTilt.position.copy(pCtr);
+            swTilt.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), colAxis);
+            swTilt.updateMatrixWorld(true);
+            const swSpin = new THREE.Group();
+            swTilt.add(swSpin);
+            swSpin.updateMatrixWorld(true);
+            swSpin.attach(swNode);
+            parts.steeringWheel = swSpin;
+            parts.steeringAxis = "z";
+            parts.steeringDir = 1;
+          }
+
+          // Remove yellow GTA plates (FrontPlate, RearPlate, vehicle_licenseplate) and mount OG Indian plates
+          for (const plateNodeName of ["frontplate", "rearplate"]) {
+            const pn = findExact(plateNodeName);
+            if (pn) pn.visible = false;
+          }
+          rawScene.traverse((o) => {
+            if (!o.isMesh || !o.material) return;
+            const mats = Array.isArray(o.material) ? o.material : [o.material];
+            if (mats.every((m) => m && (m.name || "").toLowerCase() === "vehicle_licenseplate")) {
+              o.visible = false;
+            }
+          });
+          const indPlateAssets = getIndPlateAssets();
+          if (indPlateAssets) {
+            const frontPlate = new THREE.Mesh(indPlateAssets.plateGeo, indPlateAssets.plateMats);
+            frontPlate.name = "seltos_plate_front";
+            frontPlate.position.set(0.001, -0.4082, -2.388);
+            frontPlate.rotation.set(0, Math.PI, 0);
+            frontPlate.scale.set(0.92, 0.92, 1.0);
+            frontPlate.castShadow = false;
+            frontPlate.receiveShadow = false;
+            rawScene.add(frontPlate);
+
+            const rearPlate = new THREE.Mesh(indPlateAssets.plateGeo, indPlateAssets.plateMats);
+            rearPlate.name = "seltos_plate_rear";
+            rearPlate.position.set(-0.0012, 0.0884, 1.930);
+            rearPlate.rotation.set(-0.15, 0, 0);
+            rearPlate.scale.set(0.92, 0.92, 1.0);
+            rearPlate.castShadow = false;
+            rearPlate.receiveShadow = false;
+            rawScene.add(rearPlate);
+          }
+
+          // Brezza-style central front grille red/blue LED flasher modules (4-pod symmetrical)
+          {
+            const strobeGroup = new THREE.Group();
+            const podGeo = new THREE.BoxGeometry(0.105, 0.028, 0.020);
+            const ledCellGeo = new THREE.BoxGeometry(0.018, 0.014, 0.008);
+            const lensGeo = new THREE.BoxGeometry(0.096, 0.020, 0.004);
+            const housingMat = new THREE.MeshStandardMaterial({ color: 0x090b10, roughness: 0.45, metalness: 0.45 });
+            const lensMat = new THREE.MeshStandardMaterial({
+              color: 0xdbeafe,
+              roughness: 0.12,
+              metalness: 0.10,
+              transparent: true,
+              opacity: 0.28,
+              depthWrite: false,
+            });
+            const redLedMat = new THREE.MeshStandardMaterial({ color: 0x3a0505, emissive: new THREE.Color(0xff1414), emissiveIntensity: 0, roughness: 0.15, toneMapped: false });
+            const blueLedMat = new THREE.MeshStandardMaterial({ color: 0x05153a, emissive: new THREE.Color(0x1e7bff), emissiveIntensity: 0, roughness: 0.15, toneMapped: false });
+            const glowCanvas = document.createElement("canvas");
+            glowCanvas.width = 64; glowCanvas.height = 64;
+            const gCtx = glowCanvas.getContext("2d");
+            const grad = gCtx.createRadialGradient(32, 32, 2, 32, 32, 30);
+            grad.addColorStop(0, "rgba(255,255,255,0.95)");
+            grad.addColorStop(0.45, "rgba(255,255,255,0.38)");
+            grad.addColorStop(1, "rgba(255,255,255,0)");
+            gCtx.fillStyle = grad; gCtx.fillRect(0, 0, 64, 64);
+            const glowTex = new THREE.CanvasTexture(glowCanvas);
+            const redGlowMat = new THREE.MeshBasicMaterial({ map: glowTex, color: 0xff2222, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+            const blueGlowMat = new THREE.MeshBasicMaterial({ map: glowTex, color: 0x2288ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+            const glowGeo = new THREE.PlaneGeometry(0.22, 0.12);
+            const ledOffsets = [-0.032, -0.011, 0.011, 0.032];
+            const makeStrobePod = (xPos, zPos, ledMat, glowMat) => {
+              const pod = new THREE.Group();
+              pod.position.set(xPos, -0.09, zPos);
+              const housing = new THREE.Mesh(podGeo, housingMat);
+              pod.add(housing);
+              for (let li = 0; li < ledOffsets.length; li++) {
+                const cell = new THREE.Mesh(ledCellGeo, ledMat);
+                cell.position.set(ledOffsets[li], 0, -0.009);
+                pod.add(cell);
+              }
+              const lens = new THREE.Mesh(lensGeo, lensMat);
+              lens.position.z = -0.013;
+              pod.add(lens);
+              const glow = new THREE.Mesh(glowGeo, glowMat);
+              glow.position.z = -0.017; glow.rotation.y = Math.PI;
+              pod.add(glow);
+              strobeGroup.add(pod);
+            };
+            makeStrobePod(-0.27, -2.292, redLedMat, redGlowMat);
+            makeStrobePod(-0.11, -2.306, redLedMat, redGlowMat);
+            makeStrobePod(0.11, -2.306, blueLedMat, blueGlowMat);
+            makeStrobePod(0.27, -2.292, blueLedMat, blueGlowMat);
+            const strobeLight = new THREE.PointLight(0xff1a1a, 0, 5.5, 1.8);
+            strobeLight.position.set(0, -0.09, -2.37);
+            strobeGroup.add(strobeLight);
+            rawScene.add(strobeGroup);
+            parts.custom.policeStrobe = { redMat: redLedMat, blueMat: blueLedMat, redGlow: redGlowMat, blueGlow: blueGlowMat, pointLight: strobeLight };
+          }
+
+          const finishSeltosReady = () => {
+            if (buildGen !== _buildGeneration) { resolve(parts); return; }
+            carRoot.visible = true;
+            setModelLoadStatus("", 100);
+            if (typeof onReady === "function") onReady(parts);
+            resolve(parts);
+          };
+          if (ApexSim._cachedBrezzaAlloyGltf) {
+            installBrezzaVossenOnSeltos(ApexSim._cachedBrezzaAlloyGltf);
+            finishSeltosReady();
+          } else {
+            setModelLoadStatus("Fitting Brezza Vossen alloys...", 96);
+            loader.load(
+              "assets/vehicles/brezza_vossen_alloy.glb",
+              (vGltf) => {
+                ApexSim._cachedBrezzaAlloyGltf = vGltf;
+                installBrezzaVossenOnSeltos(vGltf);
+                finishSeltosReady();
+              },
+              undefined,
+              () => {
+                for (let i = 0; i < 4; i++) { if (wNodes[i]) wNodes[i].visible = true; }
+                finishSeltosReady();
+              }
+            );
+          }
+        },
+        (err) => {
+          setModelLoadStatus("Failed to load Kia Seltos — please refresh", 100);
+          console.error("Failed to load kia_seltos.glb:", err);
+          reject(err);
+        }
+      );
+    });
+    return parts;
+  }
+
+  /**
    * Build the Toyota Hilux 2.8L GD-6 4x4 from assets/vehicles/toyota_hilux.glb (original uncompressed textures & geometry)
    */
   function buildToyotaHiluxModel(carRoot, spec, assets, onReady) {
@@ -16268,6 +16978,7 @@
     mahindra_scorpio_s11: buildScorpioS11Model,
     mahindra_xuv_7xo: buildXuv7xoModel,
     hyundai_creta: buildCretaModel,
+    kia_seltos: buildKiaSeltosModel,
     maruti_swift: buildSwiftModel,
     maruti_baleno: buildBalenoModel,
     toyota_innova: buildInnovaModel,

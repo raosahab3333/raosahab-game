@@ -1947,7 +1947,7 @@
       if (!sim || !sim.spec || sim.spec.isMotorcycle || !sim.lighting) return;
       const next = !sim.lighting.policeSiren;
       sim.lighting.policeSiren = next;
-      if (sim.spec.id === "hyundai_creta" || sim.spec.id === "mahindra_thar_2door" || sim.spec.id === "bmw_m4" || sim.spec.id === "maruti_brezza") {
+      if (sim.spec.id === "hyundai_creta" || sim.spec.id === "mahindra_thar_2door" || sim.spec.id === "bmw_m4" || sim.spec.id === "maruti_brezza" || sim.spec.id === "kia_seltos") {
         sim.lighting.policeStrobe = next;
       }
     }

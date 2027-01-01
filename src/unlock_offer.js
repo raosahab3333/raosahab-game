@@ -22,11 +22,6 @@
     const s = t % 60;
     return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   };
-  const AD_DIRECT_LINK = "https://uplcm.com/4/12557793";
-  const AD_COIN_REWARD = 60;
-  const AD_COIN_COOLDOWN_MS = 5 * 60 * 1000;
-  const AD_COIN_DAILY_MAX = 10;
-  const AD_COIN_CD_LS_KEY = "bharat_ad_coin_cd_v2";
   const INSTAGRAM_HANDLE = "@bharatsimulatorbyrao";
   const INSTAGRAM_DM_URL = "https://ig.me/m/bharatsimulatorbyrao";
   const ENTITLEMENT_LS_KEY = "bharat_all_vehicles_v1";
@@ -319,17 +314,6 @@
       .beg-label{font:700 12px/1.2 sans-serif;color:#f1f5f9;}
       .beg-sub{font:500 10px/1.2 sans-serif;color:#94a3b8;margin-top:2px;}
       .beg-val{font:800 12px/1 sans-serif;color:#fbbf24;white-space:nowrap;}
-      @keyframes bharatAdHook{0%,72%,100%{transform:translateY(-50%) scale(1) rotate(0deg);}78%{transform:translateY(-56%) scale(1.09) rotate(-3deg);}84%{transform:translateY(-50%) scale(1.06) rotate(3deg);}90%{transform:translateY(-54%) scale(1.08) rotate(-2deg);}95%{transform:translateY(-50%) scale(1.02) rotate(1deg);}}
-      @keyframes bharatAdGlow{0%,100%{box-shadow:0 0 16px rgba(251,191,36,.55),0 0 30px rgba(16,185,129,.35),0 8px 22px rgba(0,0,0,.45);}50%{box-shadow:0 0 28px rgba(251,191,36,.9),0 0 42px rgba(52,211,153,.6),0 10px 26px rgba(0,0,0,.55);}}
-      #btn-ad-free-coins{position:absolute;top:56%;right:clamp(12px,2.8vw,26px);z-index:35;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:98px;padding:10px 14px;border-radius:16px;border:2px solid #fef08a;background:linear-gradient(145deg,#10b981,#059669 48%,#d97706);color:#fff;font:900 12px/1.1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;letter-spacing:.03em;text-align:center;cursor:pointer;pointer-events:auto;touch-action:manipulation;white-space:nowrap;text-shadow:0 1px 4px rgba(0,0,0,.55);animation:bharatAdHook 3.2s ease-in-out infinite,bharatAdGlow 1.9s ease-in-out infinite;transform:translateY(-50%);}
-      #btn-ad-free-coins::after{content:"";position:absolute;top:0;bottom:0;left:0;width:55%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.42),transparent);animation:bharatOfferShine 2.4s ease-in-out infinite;pointer-events:none;}
-      #btn-ad-free-coins .bac-tag{font:900 9px/1 sans-serif;letter-spacing:.08em;padding:2px 7px;border-radius:999px;background:#fef08a;color:#451a03;text-shadow:none;margin-bottom:1px;}
-      #btn-ad-free-coins .bac-main{font:900 14px/1.05 sans-serif;color:#fff;}
-      #btn-ad-free-coins .bac-sub{font:700 9px/1 sans-serif;color:#ecfdf5;opacity:.92;}
-      #btn-ad-free-coins:active{transform:translateY(-50%) scale(.94)!important;}
-      #btn-ad-free-coins:disabled{opacity:.78;cursor:default;background:rgba(15,23,42,.9);border-color:rgba(148,163,184,.45);color:#cbd5e1;box-shadow:none;animation:none;transform:translateY(-50%);}
-      #btn-ad-free-coins:disabled::after{display:none;}
-      #btn-ad-free-coins:disabled .bac-tag{background:rgba(148,163,184,.28);color:#cbd5e1;}
       .bof-modal-ov{position:fixed;inset:0;z-index:14500;background:rgba(4,7,14,.78);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);display:none;align-items:center;justify-content:center;padding:16px;pointer-events:auto;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;}
       .bof-modal-ov.is-open{display:flex;}
       .bof-modal-card{width:100%;max-width:350px;max-height:90vh;overflow-y:auto;background:linear-gradient(180deg,rgba(20,24,36,.98),rgba(10,13,22,.98));border:1px solid rgba(251,191,36,.42);border-radius:16px;padding:18px;color:#f8fafc;box-shadow:0 24px 60px rgba(0,0,0,.6);text-align:center;}
@@ -676,12 +660,6 @@
       <button type="button" id="btn-open-redeem">REDEEM CODE</button>
     `;
     anchor.parentNode.appendChild(wrap);
-    const garageStage = document.getElementById("lux-veh-select") || anchor.parentNode;
-    const adBtn = document.createElement("button");
-    adBtn.type = "button";
-    adBtn.id = "btn-ad-free-coins";
-    adBtn.textContent = "FREE +60 COINS (10/10)";
-    garageStage.appendChild(adBtn);
     const banner = wrap.querySelector("#bharat-offer-card");
     const renderBanner = () => {
       if (isFlashSaleActive()) {
@@ -722,205 +700,13 @@
     });
     wrap.querySelector("#btn-open-redeem").addEventListener("click", openRedeemModal);
 
-    let _adCdTimer = null;
-    const todayKey = () => {
-      const d = new Date();
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    };
-    const readAdState = () => {
-      try {
-        const raw = global.localStorage && global.localStorage.getItem(AD_COIN_CD_LS_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && typeof parsed === "object") {
-            const count = parsed.day === todayKey() ? (Number(parsed.count) || 0) : 0;
-            return { lastAt: Number(parsed.lastAt) || 0, day: todayKey(), count };
-          }
-        }
-      } catch (_) {}
-      return { lastAt: 0, day: todayKey(), count: 0 };
-    };
-    const writeAdState = (st) => {
-      try { if (global.localStorage) global.localStorage.setItem(AD_COIN_CD_LS_KEY, JSON.stringify(st)); } catch (_) {}
-    };
-    const fmtLeft = (ms) => {
-      const total = Math.max(0, Math.ceil(ms / 1000));
-      const m = Math.floor(total / 60);
-      const s = total % 60;
-      return `${m}:${String(s).padStart(2, "0")}`;
-    };
-    const updateAdBtn = () => {
-      const render = (tag, main, sub, disabled) => {
-        adBtn.disabled = disabled;
-        adBtn.innerHTML = `<span class="bac-tag">${tag}</span><span class="bac-main">${main}</span><span class="bac-sub">${sub}</span>`;
-      };
-      const st = readAdState();
-      const remDaily = Math.max(0, AD_COIN_DAILY_MAX - st.count);
-      const leftMs = AD_COIN_COOLDOWN_MS - (Date.now() - st.lastAt);
-      if (remDaily <= 0) {
-        if (_adCdTimer) { clearInterval(_adCdTimer); _adCdTimer = null; }
-        render("DONE", "LIMIT REACHED", `0/${AD_COIN_DAILY_MAX} TODAY`, true);
-      } else if (leftMs > 0) {
-        render("WAIT", fmtLeft(leftMs), `NEXT +${AD_COIN_REWARD} COINS`, true);
-        if (!_adCdTimer) {
-          _adCdTimer = setInterval(() => {
-            const cur = readAdState();
-            const rDaily = Math.max(0, AD_COIN_DAILY_MAX - cur.count);
-            const rem = AD_COIN_COOLDOWN_MS - (Date.now() - cur.lastAt);
-            if (rDaily <= 0) {
-              clearInterval(_adCdTimer);
-              _adCdTimer = null;
-              render("DONE", "LIMIT REACHED", `0/${AD_COIN_DAILY_MAX} TODAY`, true);
-            } else if (rem <= 0) {
-              clearInterval(_adCdTimer);
-              _adCdTimer = null;
-              render("FREE", `+${AD_COIN_REWARD} COINS`, `${rDaily}/${AD_COIN_DAILY_MAX} LEFT`, false);
-            } else {
-              render("WAIT", fmtLeft(rem), `NEXT +${AD_COIN_REWARD} COINS`, true);
-            }
-          }, 1000);
-        }
-      } else {
-        if (_adCdTimer) { clearInterval(_adCdTimer); _adCdTimer = null; }
-        render("FREE", `+${AD_COIN_REWARD} COINS`, `${remDaily}/${AD_COIN_DAILY_MAX} LEFT`, false);
-      }
-    };
-    updateAdBtn();
-    adBtn.addEventListener("click", () => {
-      const st = readAdState();
-      if (st.count >= AD_COIN_DAILY_MAX) { updateAdBtn(); return; }
-      if (AD_COIN_COOLDOWN_MS - (Date.now() - st.lastAt) > 0) { updateAdBtn(); return; }
-      const nextSt = { lastAt: Date.now(), day: todayKey(), count: st.count + 1 };
-      writeAdState(nextSt);
-      try { global.open(AD_DIRECT_LINK, "_blank", "noopener,noreferrer"); } catch (_) {}
-      if (ApexSim.VehicleShop && typeof ApexSim.VehicleShop.awardCoins === "function") {
-        setTimeout(() => {
-          ApexSim.VehicleShop.awardCoins(AD_COIN_REWARD, "");
-        }, 10000);
-      }
-      updateAdBtn();
-    });
-
-    _offerUi = { wrap, banner, adBtn };
+    _offerUi = { wrap, banner };
     if (_allVehiclesUnlocked) applyUnlockedState();
-  }
-
-  function probeUrlBlocked(url, timeoutMs) {
-    return new Promise((resolve) => {
-      if (typeof global.fetch !== "function") { resolve(false); return; }
-      let settled = false;
-      const done = (blocked) => {
-        if (!settled) { settled = true; clearTimeout(timer); resolve(blocked); }
-      };
-      const timer = setTimeout(() => done(false), timeoutMs || 4500);
-      try {
-        global.fetch(url, { mode: "no-cors", cache: "no-store", credentials: "omit" })
-          .then(() => done(false))
-          .catch(() => done(!(global.navigator && global.navigator.onLine === false)));
-      } catch (_) {
-        done(true);
-      }
-    });
-  }
-
-  function checkAdBlocker() {
-    return new Promise((resolve) => {
-      if (typeof location !== "undefined" && (location.hostname === "127.0.0.1" || location.hostname === "localhost")) {
-        resolve(false);
-        return;
-      }
-      if (global.navigator && global.navigator.onLine === false) {
-        resolve(false);
-        return;
-      }
-      // 1. Cosmetic filter bait (catches uBlock / AdBlock / AdGuard extensions)
-      let baitBlocked = false;
-      try {
-        const bait = document.createElement("div");
-        bait.className = "adsbox ad-banner ad-placement pub_300x250 text-ad";
-        bait.style.cssText = "position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;pointer-events:none;";
-        bait.innerHTML = "&nbsp;";
-        document.body.appendChild(bait);
-        const cs = global.getComputedStyle ? global.getComputedStyle(bait) : null;
-        if (bait.offsetHeight === 0 || (cs && (cs.display === "none" || cs.visibility === "hidden"))) {
-          baitBlocked = true;
-        }
-        bait.remove();
-      } catch (_) {}
-      if (baitBlocked) { resolve(true); return; }
-
-      // 2. Network / Private DNS probe (catches AdGuard DNS, NextDNS, Control D, Pi-hole, Brave Shields)
-      // Uses fetch(no-cors) only — never injects a duplicate Monetag script tag.
-      Promise.all([
-        probeUrlBlocked("https://nap5k.com/tag.min.js?_=" + Date.now(), 4500),
-        probeUrlBlocked("https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?_=" + Date.now(), 4500),
-        probeUrlBlocked("https://securepubads.g.doubleclick.net/tag/js/gpt.js?_=" + Date.now(), 4500),
-      ]).then((results) => {
-        if (global.navigator && global.navigator.onLine === false) {
-          resolve(false);
-          return;
-        }
-        // Only trigger if the player really has internet (confirm with same-origin ping if needed)
-        const anyBlocked = results.some(Boolean);
-        if (!anyBlocked) { resolve(false); return; }
-        probeUrlBlocked(global.location.origin + "/sw.js?_adchk=" + Date.now(), 3000).then((originDown) => {
-          resolve(!originDown);
-        });
-      });
-    });
-  }
-
-  let _adblockModal = null;
-  function showAdBlockerModal() {
-    injectStyles();
-    if (!_adblockModal) {
-      const ov = document.createElement("div");
-      ov.id = "bharat-adblock-modal";
-      ov.className = "bof-modal-ov";
-      ov.style.zIndex = "19000";
-      ov.innerHTML = `
-        <div class="bof-modal-card" style="border-color:rgba(248,113,113,.55);">
-          <div style="width:52px;height:52px;margin:0 auto 10px;border-radius:50%;background:rgba(239,68,68,.16);border:1.5px solid rgba(248,113,113,.55);display:flex;align-items:center;justify-content:center;font-size:24px;">&#x1F6AB;</div>
-          <div class="bof-badge" style="background:rgba(239,68,68,.2);color:#fca5a5;border-color:rgba(248,113,113,.45);">AD BLOCKER DETECTED</div>
-          <h2 style="margin:6px 0 8px;font-size:18px;font-weight:900;color:#fff;">Please Turn Off Ad Blocker</h2>
-          <p style="font-size:12px;line-height:1.55;color:#cbd5e1;margin:0 0 14px;">
-            Ads help keep <strong>Bharat by Vishal Yadav</strong> free for everyone.<br/>
-            Disable your Ad Blocker, Brave Shields, or Private DNS and tap below.
-          </p>
-          <div id="bab-status" style="min-height:16px;font-size:11px;color:#fca5a5;margin-bottom:10px;"></div>
-          <button type="button" id="bab-retry" class="bof-btn-gold" style="width:100%;">I TURNED IT OFF &bull; RELOAD</button>
-        </div>
-      `;
-      document.body.appendChild(ov);
-      const retryBtn = ov.querySelector("#bab-retry");
-      const statusEl = ov.querySelector("#bab-status");
-      retryBtn.addEventListener("click", async () => {
-        retryBtn.disabled = true;
-        retryBtn.textContent = "CHECKING...";
-        statusEl.textContent = "";
-        const blocked = await checkAdBlocker();
-        if (blocked) {
-          retryBtn.disabled = false;
-          retryBtn.textContent = "I TURNED IT OFF \u2022 RELOAD";
-          statusEl.textContent = "Ad blocker is still active. Please disable it and try again.";
-        } else {
-          ov.classList.remove("is-open");
-          global.location.reload();
-        }
-      });
-      _adblockModal = ov;
-    }
-    _adblockModal.classList.add("is-open");
   }
 
   function init() {
     mountGarageOffer();
     syncEntitlement();
-    setTimeout(() => {
-      checkAdBlocker().then((blocked) => {
-        if (blocked) showAdBlockerModal();
-      });
-    }, 1800);
   }
 
   if (global.document) {

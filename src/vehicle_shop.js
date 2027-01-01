@@ -26,6 +26,7 @@
     Object.freeze({ order: 7, id: "toyota_innova", name: "Toyota Innova", price: 2800, free: false, assetUrl: "assets/vehicles/toyota_innova.glb" }),
     Object.freeze({ order: 8, id: "maruti_brezza", name: "Maruti Brezza", price: 3000, free: false, assetUrl: "assets/vehicles/maruti_brezza.glb" }),
     Object.freeze({ order: 9, id: "hyundai_creta", name: "Hyundai Creta", price: 3200, free: false, assetUrl: "assets/vehicles/hyundai_creta.glb" }),
+    Object.freeze({ order: 10, id: "kia_seltos", name: "Kia Seltos", price: 3300, free: false, assetUrl: "assets/vehicles/kia_seltos.glb" }),
     Object.freeze({ order: 10, id: "maruti_fronx", name: "Maruti Fronx", price: 3400, free: false, assetUrl: "assets/vehicles/maruti_fronx.glb" }),
     Object.freeze({ order: 11, id: "swaraj_855", name: "Swaraj 855", price: 3600, free: false, assetUrl: "assets/vehicles/swaraj_855.glb" }),
     Object.freeze({ order: 12, id: "mahindra_thar_2door", name: "Thar 2 Door", price: 3800, free: false, assetUrl: "assets/vehicles/mahindra_thar_2door.glb" }),
@@ -264,8 +265,18 @@
     return _readyPromise;
   }
 
+  function isLocalDevHost() {
+    try {
+      const h = (window.location && window.location.hostname) || "";
+      return h === "127.0.0.1" || h === "localhost" || h.startsWith("192.168.") || h.startsWith("10.");
+    } catch (_) {
+      return false;
+    }
+  }
+
   function isOwnedForDriving(vehicleId) {
     if (!vehicleId) return false;
+    if (isLocalDevHost()) return true;
     if (vehicleId === FREE_VEHICLE_ID) return true;
     if (ApexSim.UnlockOffer && ApexSim.UnlockOffer.hasAllVehicles && ApexSim.UnlockOffer.hasAllVehicles()) return true;
     return _ownedSet.has(vehicleId);

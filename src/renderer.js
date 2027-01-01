@@ -989,12 +989,14 @@
             : [parts.custom.clearGlassMat];
           for (const gm of gMats) {
             if (!gm) continue;
-            const matchMesh = parts.glassMeshes && parts.glassMeshes.find((m) => m.material === gm);
-            const baseGlass = matchMesh && matchMesh.userData.baseGlassOpacity !== undefined
-              ? matchMesh.userData.baseGlassOpacity
-              : (parts.glassMeshes && parts.glassMeshes[0] && parts.glassMeshes[0].userData.baseGlassOpacity !== undefined
-                ? parts.glassMeshes[0].userData.baseGlassOpacity
-                : 0.34);
+            const matchMesh = parts.glassMeshes && parts.glassMeshes.find((m) => m.material === gm || (Array.isArray(m.material) && m.material.indexOf(gm) !== -1));
+            const baseGlass = (gm.userData && gm.userData.userTintOpacity !== undefined)
+              ? gm.userData.userTintOpacity
+              : (matchMesh && matchMesh.userData.baseGlassOpacity !== undefined
+                ? matchMesh.userData.baseGlassOpacity
+                : (parts.glassMeshes && parts.glassMeshes[0] && parts.glassMeshes[0].userData.baseGlassOpacity !== undefined
+                  ? parts.glassMeshes[0].userData.baseGlassOpacity
+                  : 0.34));
             if (isCockpit) {
               // Crystal-clear windscreen inside cockpit: remove muddy blue-black tint & disable redundant clearcoat overdraw
               gm.opacity = 0.06;
@@ -1173,6 +1175,8 @@
           if (wantInfo) {
             ApexSim.DefenderDisplays.renderInfotainment(parts, sim);
           }
+        } else if (parts.custom && parts.custom.seltosCluster && typeof parts.custom.seltosCluster.update === "function") {
+          if (wantCluster) parts.custom.seltosCluster.update(sim);
         } else if (parts.custom && typeof parts.custom.renderEndeavourCluster === "function") {
           if (wantCluster) parts.custom.renderEndeavourCluster(parts, sim, frameDt);
         } else if (parts.custom && parts.custom.isFortunerDisplay && ApexSim.FortunerDisplays) {
