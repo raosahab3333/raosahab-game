@@ -15701,6 +15701,98 @@
             parts.steeringDir = 1;
           }
 
+          // Remove yellow GTA plates (FrontPlate, RearPlate, vehicle_licenseplate) and mount OG Indian plates
+          for (const plateNodeName of ["frontplate", "rearplate"]) {
+            const pn = findExact(plateNodeName);
+            if (pn) pn.visible = false;
+          }
+          rawScene.traverse((o) => {
+            if (!o.isMesh || !o.material) return;
+            const mats = Array.isArray(o.material) ? o.material : [o.material];
+            if (mats.every((m) => m && (m.name || "").toLowerCase() === "vehicle_licenseplate")) {
+              o.visible = false;
+            }
+          });
+          const indPlateAssets = getIndPlateAssets();
+          if (indPlateAssets) {
+            const frontPlate = new THREE.Mesh(indPlateAssets.plateGeo, indPlateAssets.plateMats);
+            frontPlate.name = "seltos_plate_front";
+            frontPlate.position.set(0.001, -0.4082, -2.388);
+            frontPlate.rotation.set(0, Math.PI, 0);
+            frontPlate.scale.set(0.92, 0.92, 1.0);
+            frontPlate.castShadow = false;
+            frontPlate.receiveShadow = false;
+            rawScene.add(frontPlate);
+
+            const rearPlate = new THREE.Mesh(indPlateAssets.plateGeo, indPlateAssets.plateMats);
+            rearPlate.name = "seltos_plate_rear";
+            rearPlate.position.set(-0.0012, 0.0884, 1.930);
+            rearPlate.rotation.set(-0.15, 0, 0);
+            rearPlate.scale.set(0.92, 0.92, 1.0);
+            rearPlate.castShadow = false;
+            rearPlate.receiveShadow = false;
+            rawScene.add(rearPlate);
+          }
+
+          // Brezza-style central front grille red/blue LED flasher modules (4-pod symmetrical)
+          {
+            const strobeGroup = new THREE.Group();
+            const podGeo = new THREE.BoxGeometry(0.105, 0.028, 0.020);
+            const ledCellGeo = new THREE.BoxGeometry(0.018, 0.014, 0.008);
+            const lensGeo = new THREE.BoxGeometry(0.096, 0.020, 0.004);
+            const housingMat = new THREE.MeshStandardMaterial({ color: 0x090b10, roughness: 0.45, metalness: 0.45 });
+            const lensMat = new THREE.MeshStandardMaterial({
+              color: 0xdbeafe,
+              roughness: 0.12,
+              metalness: 0.10,
+              transparent: true,
+              opacity: 0.28,
+              depthWrite: false,
+            });
+            const redLedMat = new THREE.MeshStandardMaterial({ color: 0x3a0505, emissive: new THREE.Color(0xff1414), emissiveIntensity: 0, roughness: 0.15, toneMapped: false });
+            const blueLedMat = new THREE.MeshStandardMaterial({ color: 0x05153a, emissive: new THREE.Color(0x1e7bff), emissiveIntensity: 0, roughness: 0.15, toneMapped: false });
+            const glowCanvas = document.createElement("canvas");
+            glowCanvas.width = 64; glowCanvas.height = 64;
+            const gCtx = glowCanvas.getContext("2d");
+            const grad = gCtx.createRadialGradient(32, 32, 2, 32, 32, 30);
+            grad.addColorStop(0, "rgba(255,255,255,0.95)");
+            grad.addColorStop(0.45, "rgba(255,255,255,0.38)");
+            grad.addColorStop(1, "rgba(255,255,255,0)");
+            gCtx.fillStyle = grad; gCtx.fillRect(0, 0, 64, 64);
+            const glowTex = new THREE.CanvasTexture(glowCanvas);
+            const redGlowMat = new THREE.MeshBasicMaterial({ map: glowTex, color: 0xff2222, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+            const blueGlowMat = new THREE.MeshBasicMaterial({ map: glowTex, color: 0x2288ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+            const glowGeo = new THREE.PlaneGeometry(0.22, 0.12);
+            const ledOffsets = [-0.032, -0.011, 0.011, 0.032];
+            const makeStrobePod = (xPos, zPos, ledMat, glowMat) => {
+              const pod = new THREE.Group();
+              pod.position.set(xPos, -0.09, zPos);
+              const housing = new THREE.Mesh(podGeo, housingMat);
+              pod.add(housing);
+              for (let li = 0; li < ledOffsets.length; li++) {
+                const cell = new THREE.Mesh(ledCellGeo, ledMat);
+                cell.position.set(ledOffsets[li], 0, -0.009);
+                pod.add(cell);
+              }
+              const lens = new THREE.Mesh(lensGeo, lensMat);
+              lens.position.z = -0.013;
+              pod.add(lens);
+              const glow = new THREE.Mesh(glowGeo, glowMat);
+              glow.position.z = -0.017; glow.rotation.y = Math.PI;
+              pod.add(glow);
+              strobeGroup.add(pod);
+            };
+            makeStrobePod(-0.27, -2.345, redLedMat, redGlowMat);
+            makeStrobePod(-0.11, -2.365, redLedMat, redGlowMat);
+            makeStrobePod(0.11, -2.365, blueLedMat, blueGlowMat);
+            makeStrobePod(0.27, -2.345, blueLedMat, blueGlowMat);
+            const strobeLight = new THREE.PointLight(0xff1a1a, 0, 5.5, 1.8);
+            strobeLight.position.set(0, -0.09, -2.44);
+            strobeGroup.add(strobeLight);
+            rawScene.add(strobeGroup);
+            parts.custom.policeStrobe = { redMat: redLedMat, blueMat: blueLedMat, redGlow: redGlowMat, blueGlow: blueGlowMat, pointLight: strobeLight };
+          }
+
           const finishSeltosReady = () => {
             if (buildGen !== _buildGeneration) { resolve(parts); return; }
             carRoot.visible = true;
