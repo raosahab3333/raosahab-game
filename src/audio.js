@@ -1105,9 +1105,9 @@
           engine.sampleIntakeGain.gain.setTargetAtTime(intakeAmt, now, 0.04);
         }
 
-        // Overrun exhaust burble: suppressed on all diesels and stock Swift (no throttle-lift crackle/pop)
+        // Overrun exhaust burble: only BMW M4 Sport and subtle OCTA (no weird crackle/pop on throttle lift for regular cars)
         if (engine.sampleBurbleSrc && engine.sampleBurbleGain) {
-          const burbleScale = isBmwM4 ? (isBmwSport ? 0.34 : 0) : isOcta ? 0.07 : (isDiesel || isSwift) ? 0 : 0.24;
+          const burbleScale = isBmwM4 ? (isBmwSport ? 0.34 : 0) : isOcta ? 0.07 : 0;
           const burbleOn = running && isDecel && rpm > 2500 ? burbleScale * (inCabin ? 0.30 : 1.0) : 0;
           engine.sampleBurbleSrc.playbackRate.setTargetAtTime(M.clamp(rpm / 2900, 0.58, 1.25), now, 0.05);
           engine.sampleBurbleGain.gain.setTargetAtTime(burbleOn, now, 0.06);
@@ -1182,8 +1182,8 @@
         engine.turboAirGain.gain.setTargetAtTime(0, now, 0.05);
       }
 
-      // Subtle wastegate/BOV flutter (suppressed on OCTA & common-rail diesels so throttle lift stays clean)
-      if (!isOcta && !isSuv4Diesel && drv.bovTrigger > 0.35 && now - engine.lastBovTime > 0.45) {
+      // Synthetic 640 Hz BOV click disabled so throttle lift-off stays smooth and natural
+      if (false && drv.bovTrigger > 0.35 && now - engine.lastBovTime > 0.45) {
         playClick(640, 0.042, inCabin ? 0.016 : 0.032);
         engine.lastBovTime = now;
       }

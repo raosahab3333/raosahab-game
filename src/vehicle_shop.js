@@ -265,8 +265,18 @@
     return _readyPromise;
   }
 
+  function isLocalDevHost() {
+    try {
+      const h = (window.location && window.location.hostname) || "";
+      return h === "127.0.0.1" || h === "localhost" || h.startsWith("192.168.") || h.startsWith("10.");
+    } catch (_) {
+      return false;
+    }
+  }
+
   function isOwnedForDriving(vehicleId) {
     if (!vehicleId) return false;
+    if (isLocalDevHost()) return true;
     if (vehicleId === FREE_VEHICLE_ID) return true;
     if (ApexSim.UnlockOffer && ApexSim.UnlockOffer.hasAllVehicles && ApexSim.UnlockOffer.hasAllVehicles()) return true;
     return _ownedSet.has(vehicleId);

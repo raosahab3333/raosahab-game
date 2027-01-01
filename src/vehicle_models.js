@@ -624,10 +624,12 @@
         }
         gm.opacity = op;
         gm.transparent = true;
+        gm.userData.userTintOpacity = op;
         gm.needsUpdate = true;
         if (parts.glassMeshes) {
           for (const gmMesh of parts.glassMeshes) {
-            if (gmMesh.material === gm) gmMesh.userData.baseGlassOpacity = op;
+            const matches = gmMesh.material === gm || (Array.isArray(gmMesh.material) && gmMesh.material.indexOf(gm) !== -1);
+            if (matches) gmMesh.userData.baseGlassOpacity = op;
           }
         }
       }
