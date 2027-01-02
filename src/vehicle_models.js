@@ -15496,7 +15496,87 @@
             corners[i].hubGroup.position.copy(localHub);
             corners[i].hubGroup.updateMatrixWorld(true);
             corners[i].spinGroup.attach(wn);
+            wn.visible = false;
           }
+
+          const installBrezzaVossenOnAlto = (vGltf) => {
+            if (buildGen !== _buildGeneration) return;
+            const cEnvCan = document.createElement("canvas");
+            cEnvCan.width = 256; cEnvCan.height = 128;
+            const ce = cEnvCan.getContext("2d");
+            const skyG = ce.createLinearGradient(0, 0, 0, 66);
+            skyG.addColorStop(0, "#747e8a"); skyG.addColorStop(0.4, "#aeb8c4");
+            skyG.addColorStop(0.78, "#e6ecf2"); skyG.addColorStop(1, "#ffffff");
+            ce.fillStyle = skyG; ce.fillRect(0, 0, 256, 66);
+            const gndG = ce.createLinearGradient(0, 66, 0, 128);
+            gndG.addColorStop(0, "#5c6470"); gndG.addColorStop(1, "#323842");
+            ce.fillStyle = gndG; ce.fillRect(0, 66, 256, 62);
+            const vossenEnvTex = new THREE.CanvasTexture(cEnvCan);
+            vossenEnvTex.mapping = THREE.EquirectangularReflectionMapping;
+            vossenEnvTex.colorSpace = THREE.SRGBColorSpace;
+
+            const vossenSilverMat = new THREE.MeshPhysicalMaterial({
+              color: 0xe6ebf2, metalness: 0.92, roughness: 0.14,
+              clearcoat: 0.75, clearcoatRoughness: 0.06,
+              envMap: vossenEnvTex, envMapIntensity: 1.5, side: THREE.DoubleSide,
+            });
+            const alloyInner = new THREE.Group();
+            const vBox = new THREE.Box3(), vSize = new THREE.Vector3(), vMeshes = [];
+            vGltf.scene.traverse((o) => { if (o.isMesh && o.geometry) vMeshes.push(o); });
+            for (let mi = 0; mi < vMeshes.length; mi++) {
+              const m = vMeshes[mi];
+              m.geometry.computeBoundingBox();
+              vBox.copy(m.geometry.boundingBox); vBox.getSize(vSize);
+              const maxDim = Math.max(vSize.y, vSize.z);
+              const cloneM = m.clone();
+              cloneM.castShadow = false; cloneM.receiveShadow = false;
+              if (maxDim > 0.90) {
+                if (cloneM.material && cloneM.material.clone) {
+                  const tm = cloneM.material.clone();
+                  tm.vertexColors = false; tm.color.setHex(0xe0e4ea);
+                  tm.metalness = 0.03; tm.roughness = 0.78;
+                  if (envTex) { tm.envMap = envTex; tm.envMapIntensity = 0.32; }
+                  tm.side = THREE.DoubleSide; tm.needsUpdate = true;
+                  cloneM.material = tm;
+                }
+              } else if (mi === 0) {
+                if (cloneM.material && cloneM.material.clone) {
+                  const bm = cloneM.material.clone();
+                  bm.vertexColors = false; bm.metalness = 0.75; bm.roughness = 0.28;
+                  bm.envMap = vossenEnvTex; bm.envMapIntensity = 1.15;
+                  bm.side = THREE.DoubleSide; bm.needsUpdate = true;
+                  cloneM.material = bm;
+                }
+              } else if (mi === 1) {
+                if (cloneM.material && cloneM.material.clone) {
+                  const cm = cloneM.material.clone();
+                  cm.vertexColors = false; cm.color.setHex(0xffffff);
+                  cm.metalness = 0.45; cm.roughness = 0.25;
+                  cm.side = THREE.DoubleSide; cm.needsUpdate = true;
+                  cloneM.material = cm;
+                }
+              } else {
+                cloneM.material = vossenSilverMat;
+              }
+              alloyInner.add(cloneM);
+            }
+            const aBox = new THREE.Box3().setFromObject(alloyInner);
+            const aCtr = aBox.getCenter(new THREE.Vector3());
+            alloyInner.position.set(-aCtr.x, -aCtr.y, -aCtr.z);
+            const alloyUnit = new THREE.Group();
+            alloyUnit.add(alloyInner);
+            // Exact Alto scaled diameter (0.7436 * 0.7936 = 0.5901m) & width (0.3195 * 0.7936 = 0.2536m)
+            alloyUnit.scale.set(0.5072, 0.5789, 0.5789);
+            for (let i = 0; i < 4; i++) {
+              const c = parts.corners[i];
+              if (!c || !c.spinGroup) continue;
+              const isRight = (i === 1 || i === 3);
+              const rimClone = alloyUnit.clone(true);
+              rimClone.name = `alto_vossen_alloy_${i}`;
+              rimClone.rotation.y = isRight ? Math.PI : 0;
+              c.spinGroup.add(rimClone);
+            }
+          };
 
           // Center original RHD steeringwheel (node[6], mesh=5) on exact PCA column axis (26.01 deg tilt)
           const swNode = findExact("steeringwheel");
@@ -15534,10 +15614,32 @@
             rawScene.add(rearPlate);
           }
 
-          carRoot.visible = true;
-          setModelLoadStatus("", 100);
-          if (typeof onReady === "function") onReady(parts);
-          resolve(parts);
+          const finishAltoReady = () => {
+            if (buildGen !== _buildGeneration) { resolve(parts); return; }
+            carRoot.visible = true;
+            setModelLoadStatus("", 100);
+            if (typeof onReady === "function") onReady(parts);
+            resolve(parts);
+          };
+          if (ApexSim._cachedBrezzaAlloyGltf) {
+            installBrezzaVossenOnAlto(ApexSim._cachedBrezzaAlloyGltf);
+            finishAltoReady();
+          } else {
+            setModelLoadStatus("Fitting Brezza Vossen alloys...", 96);
+            loader.load(
+              "assets/vehicles/brezza_vossen_alloy.glb",
+              (vGltf) => {
+                ApexSim._cachedBrezzaAlloyGltf = vGltf;
+                installBrezzaVossenOnAlto(vGltf);
+                finishAltoReady();
+              },
+              undefined,
+              () => {
+                for (let i = 0; i < 4; i++) { if (wNodes[i]) wNodes[i].visible = true; }
+                finishAltoReady();
+              }
+            );
+          }
         },
         (err) => {
           setModelLoadStatus("Failed to load Maruti Alto — please refresh", 100);
