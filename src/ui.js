@@ -355,6 +355,7 @@
           re_bullet_350:        [18, 36, 42], // 20 HP, ~110 km/h, cruiser bike
           swaraj_855:           [26, 16, 40], // 48 HP, ~35 km/h, tractor
           mahindra_bolero:      [30, 46, 52], // 76 HP, ~125 km/h, tall ladder-frame utility SUV
+          maruti_alto:          [24, 44, 72], // 48 PS, ~140 km/h, nimble entry hatchback
           maruti_swift:         [34, 56, 78], // 90 HP, ~165 km/h, light low hatchback
           maruti_baleno:        [35, 58, 80], // 90 HP, ~170 km/h, wider low hatchback
           maruti_fronx:         [38, 60, 77], // 100 HP, ~175 km/h, compact crossover
@@ -400,6 +401,7 @@
           ...(ApexSim.VEHICLES.mahindra_xuv_7xo ? [{ id: "mahindra_xuv_7xo", label: "XUV 7XO", tag: "AWD · 185 PS" }] : []),
           ...(ApexSim.VEHICLES.hyundai_creta ? [{ id: "hyundai_creta", label: "CRETA", tag: "TURBO · 160 PS" }] : []),
           ...(ApexSim.VEHICLES.kia_seltos ? [{ id: "kia_seltos", label: "KIA SELTOS", tag: "1.5T DCT · 160 PS", isNew: true }] : []),
+          ...(ApexSim.VEHICLES.maruti_alto ? [{ id: "maruti_alto", label: "MARUTI ALTO", tag: "0.8L · 48 PS", isNew: true }] : []),
           ...(ApexSim.VEHICLES.maruti_swift ? [{ id: "maruti_swift", label: "SWIFT", tag: "1.2L · 90 PS" }] : []),
           ...(ApexSim.VEHICLES.maruti_baleno ? [{ id: "maruti_baleno", label: "BALENO", tag: "1.2L · 90 PS" }] : []),
           ...(ApexSim.VEHICLES.toyota_innova ? [{ id: "toyota_innova", label: "INNOVA", tag: "2.4L · 150 PS" }] : []),

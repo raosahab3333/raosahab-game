@@ -15200,6 +15200,309 @@
   }
 
   /**
+   * Build the Maruti Suzuki Alto (0.8L F8D Petrol RHD) from assets/vehicles/maruti_alto.glb (.gz)
+   */
+  function buildMarutiAltoModel(carRoot, spec, assets, onReady) {
+    const buildGen = _buildGeneration;
+    const L = spec.chassis.wheelbase;
+    const wf = spec.chassis.frontWeightBias;
+    const a = L * (1 - wf);
+    const b = L * wf;
+    const cgH = spec.chassis.cgHeight;
+    const len = spec.style.length;
+    const ALTO_SCALE = 0.7936; // Raw wheelbase 2.9737 -> real Alto 2.360m
+
+    // Wheel lowest raw Y=-1.0985 -> scaled -0.8718m; wheelbase mid-Z raw=-0.17085 -> scaled -0.1356m
+    const bodyTiltGroup = new THREE.Group();
+    bodyTiltGroup.position.set(0, 0.8718 - cgH, 0.1356);
+    carRoot.add(bodyTiltGroup);
+
+    const corners = [0, 1, 2, 3].map(() => ({
+      hubGroup: new THREE.Group(),
+      steerGroup: new THREE.Group(),
+      spinGroup: new THREE.Group(),
+    }));
+    for (const c of corners) {
+      c.hubGroup.add(c.steerGroup);
+      c.steerGroup.add(c.spinGroup);
+      carRoot.add(c.hubGroup);
+    }
+
+    const headMats = [], drlMats = [], tailMats = [], brakeMats = [], revMats = [], indLeftMats = [], indRightMats = [];
+    const shellMeshes = [], glassMeshes = [];
+    const envTex = assets && assets.envTex ? assets.envTex : null;
+
+    const parts = {
+      bodyTiltGroup,
+      chassisGroup: bodyTiltGroup,
+      bodyPaintMat: null,
+      headMat: null, drlMat: null, tailMat: null, brakeMat: null, revMat: null,
+      indLeftMat: null, indRightMat: null,
+      headMats, drlMats, tailMats, brakeMats, revMats, indLeftMats, indRightMats,
+      shellMeshes, glassMeshes,
+      corners,
+      steeringWheel: null,
+      steeringAxis: "z",
+      steeringDir: 1,
+      headBeamGroup: new THREE.Group(),
+      brakeBeamGroup: new THREE.Group(),
+      custom: {
+        glassMats: [],
+        stealthMat: null,
+        chromeTrimMat: null,
+      },
+    };
+
+    const beamY = 0.62 - cgH;
+    const beamL = new THREE.PointLight(0xfff6e0, 0, 14, 1.8);
+    beamL.position.set(-0.50, beamY, -len * 0.50);
+    const beamR = new THREE.PointLight(0xfff6e0, 0, 14, 1.8);
+    beamR.position.set(0.50, beamY, -len * 0.50);
+    parts.headBeamGroup.add(beamL, beamR);
+    bodyTiltGroup.add(parts.headBeamGroup);
+    parts.headBeamGroup.visible = false;
+
+    const brakeGlow = new THREE.PointLight(0xff1e1e, 0, 6, 2.0);
+    brakeGlow.position.set(0, 0.72 - cgH, len * 0.52);
+    parts.brakeBeamGroup.add(brakeGlow);
+    bodyTiltGroup.add(parts.brakeBeamGroup);
+    parts.brakeBeamGroup.visible = false;
+
+    const loader = new THREE.GLTFLoader();
+    setModelLoadStatus("Loading Maruti Suzuki Alto...", 10);
+
+    new Promise((resolve, reject) => {
+      loader.load(
+        "assets/vehicles/maruti_alto.glb",
+        (gltf) => {
+          if (buildGen !== _buildGeneration) { resolve(parts); return; }
+          const rawScene = gltf.scene;
+          rawScene.scale.setScalar(ALTO_SCALE);
+          bodyTiltGroup.add(rawScene);
+          rawScene.updateMatrixWorld(true);
+
+          const findAll = (name) => {
+            const list = [], target = name.toLowerCase();
+            rawScene.traverse((o) => { if ((o.name || "").toLowerCase() === target) list.push(o); });
+            return list;
+          };
+          const findExact = (name) => findAll(name)[0] || null;
+
+          // Hide unused GTA placeholders and raw plate node (extra_1)
+          for (const unusedName of [
+            "phys_wheel_lf", "wheelmesh_lf", "wheelmesh_lf_l1", "wheelmesh_lf_l2", "wheelmesh_lf_ng",
+            "chassis_lowlod", "chassis_dummy", "interiorlight", "dashglow",
+            "neon_l", "neon_r", "neon_f", "neon_b", "slipstream_r", "slipstream_l", "overheat", "overheat_2",
+            "extra_1",
+          ]) {
+            const un = findExact(unusedName);
+            if (un) un.visible = false;
+          }
+
+          const wheelNodeNames = ["wheel_lf_wheel", "wheel_rf_wheel", "wheel_lr_wheel", "wheel_rr_wheel"];
+          const wNodes = wheelNodeNames.map((n) => findExact(n));
+          const wheelSet = new Set();
+          for (const wn of wNodes) { if (wn) wn.traverse((o) => wheelSet.add(o)); }
+
+          // Light buckets with lossless per-bucket material clone cache (Seltos 5be56cd pattern)
+          const lightBuckets = [
+            { names: ["headlight_l", "headlight_r"], target: headMats, color: 0xfff8ea },
+            { names: ["taillight_l", "taillight_r"], target: tailMats, color: 0xcc1818 },
+            { names: ["brakelight_m"], target: brakeMats, color: 0xff1e1e },
+            { names: ["reversinglight_l", "reversinglight_r"], target: revMats, color: 0xffffff },
+            { names: ["indicator_lf", "indicator_lr"], target: indLeftMats, color: 0xff9500 },
+            { names: ["indicator_rf", "indicator_rr"], target: indRightMats, color: 0xff9500 },
+          ];
+          for (const bkt of lightBuckets) {
+            const lightCloneCache = new Map();
+            for (const nm of bkt.names) {
+              for (const nd of findAll(nm)) {
+                nd.traverse((o) => {
+                  if (!o.isMesh || !o.material) return;
+                  const cloneLightMat = (m) => {
+                    const mn = (m.name || "").toLowerCase();
+                    if (!mn.includes("light") && !mn.includes("emissive")) return m;
+                    const cached = lightCloneCache.get(m.uuid);
+                    if (cached) return cached;
+                    const cm = m.clone();
+                    cm.vertexColors = false;
+                    cm.emissive = new THREE.Color(bkt.color);
+                    cm.emissiveIntensity = 0;
+                    lightCloneCache.set(m.uuid, cm);
+                    bkt.target.push(cm);
+                    return cm;
+                  };
+                  o.material = Array.isArray(o.material) ? o.material.map(cloneLightMat) : cloneLightMat(o.material);
+                });
+              }
+            }
+          }
+
+          // Per-sampler glass classification from Task 1 (NO flattening all vehglass to one opacity):
+          //   glass_red -> clear red taillight lens (excluded from glassMats)
+          //   glass on light nodes -> clear lens (excluded from glassMats)
+          //   glass on window nodes -> unified dark FrontSide tint (auto-clears to 0.06 in cockpit via glassMats)
+          const seenMats = new Set();
+          let altoWindowTintMat = null;
+          const isLightLensNode = (nm) => /(headlight|taillight|brakelight|reversinglight|indicator)/.test(nm);
+          const isWindowNode = (nm) => /(windscreen|window_|^glass|^gls|^glc)/.test(nm);
+
+          rawScene.traverse((o) => {
+            if (!o.isMesh || !o.material) return;
+            o.castShadow = false;
+            o.receiveShadow = !wheelSet.has(o);
+            const nodeNm = ((o.name || "") + " " + ((o.parent && o.parent.name) || "")).toLowerCase();
+            const mats = Array.isArray(o.material) ? o.material : [o.material];
+            let isGlass = false;
+            for (let mi = 0; mi < mats.length; mi++) {
+              const m = mats[mi];
+              if (!m) continue;
+              const mn = (m.name || "").toLowerCase();
+              const ud = m.userData || {};
+              const diffName = (ud.samplers && ud.samplers.DiffuseSampler) ? String(ud.samplers.DiffuseSampler).toLowerCase() : "";
+              if (mn.includes("vehglass") && diffName === "glass" && isWindowNode(nodeNm) && !isLightLensNode(nodeNm)) {
+                isGlass = true;
+                if (!altoWindowTintMat) {
+                  altoWindowTintMat = m.clone();
+                  if (envTex) altoWindowTintMat.envMap = envTex;
+                  altoWindowTintMat.map = null;
+                  altoWindowTintMat.side = THREE.FrontSide;
+                  altoWindowTintMat.color.setHex(0x1a1e24);
+                  altoWindowTintMat.transparent = true;
+                  altoWindowTintMat.opacity = 0.80;
+                  altoWindowTintMat.roughness = 0.06;
+                  altoWindowTintMat.metalness = 0.16;
+                  altoWindowTintMat.envMapIntensity = 1.32;
+                  altoWindowTintMat.depthWrite = true;
+                  altoWindowTintMat.userData = Object.assign({}, m.userData, {
+                    exteriorTintHex: 0x1a1e24,
+                    userTintOpacity: 0.80,
+                    forceExteriorOpacity: 0.80,
+                    userTintActive: true,
+                  });
+                  altoWindowTintMat.needsUpdate = true;
+                  parts.custom.glassMats.push(altoWindowTintMat);
+                }
+                if (Array.isArray(o.material)) o.material[mi] = altoWindowTintMat;
+                else o.material = altoWindowTintMat;
+                o.userData.baseGlassOpacity = 0.80;
+                continue;
+              }
+              if (seenMats.has(m)) continue;
+              seenMats.add(m);
+              if (envTex) m.envMap = envTex;
+              if (mn.includes("paint1")) {
+                m.metalness = 0.36;
+                m.roughness = 0.24;
+                m.envMapIntensity = 1.2;
+                m.color.set(spec.color || "#f8fafc");
+                if (!parts.bodyPaintMat) {
+                  parts.bodyPaintMat = m;
+                  parts.custom.stealthMat = m;
+                }
+              } else if (mn.includes("vehglass")) {
+                // Red taillight lenses & clear headlight lenses stay translucent and untouched by tint
+                m.transparent = true;
+                m.opacity = 0.34;
+                m.roughness = 0.08;
+                m.metalness = 0.12;
+                m.envMapIntensity = 1.25;
+                m.depthWrite = false;
+              } else if (mn.includes("tire")) {
+                m.roughness = 0.86;
+                m.metalness = 0.04;
+              } else if (mn.includes("dash_emissive")) {
+                m.vertexColors = false;
+                if (m.map) {
+                  m.color.setHex(0xffffff);
+                  m.emissive.setHex(0xffffff);
+                  m.emissiveMap = m.map;
+                }
+                m.emissiveIntensity = m.map ? 0.38 : 0.12;
+                m.roughness = 0.45;
+                m.metalness = 0.05;
+                m.side = THREE.DoubleSide;
+              } else if (mn.includes("vehicle_mesh")) {
+                m.side = THREE.DoubleSide;
+                m.roughness = 0.56;
+                m.metalness = 0.08;
+                m.envMapIntensity = 0.95;
+              }
+              m.needsUpdate = true;
+            }
+            if (isGlass) glassMeshes.push(o);
+            else if (!wheelSet.has(o)) shellMeshes.push(o);
+          });
+
+          // Attach all 4 original wheel hubs centered on each hub for spin + steer
+          const tmpBox = new THREE.Box3();
+          const tmpCtr = new THREE.Vector3();
+          carRoot.updateMatrixWorld(true);
+          for (let i = 0; i < 4; i++) {
+            const wn = wNodes[i];
+            if (!wn) continue;
+            wn.updateMatrixWorld(true);
+            tmpBox.setFromObject(wn);
+            tmpBox.getCenter(tmpCtr);
+            const localHub = tmpCtr.clone();
+            carRoot.worldToLocal(localHub);
+            corners[i].hubGroup.position.copy(localHub);
+            corners[i].hubGroup.updateMatrixWorld(true);
+            corners[i].spinGroup.attach(wn);
+          }
+
+          // Center original RHD steeringwheel (node[6], mesh=5) on exact PCA column axis (26.01 deg tilt)
+          const swNode = findExact("steeringwheel");
+          if (swNode) {
+            swNode.updateMatrixWorld(true);
+            tmpBox.setFromObject(swNode);
+            tmpBox.getCenter(tmpCtr);
+            const colAxis = new THREE.Vector3(0.01412, 0.43833, 0.89870).normalize();
+            const swTilt = new THREE.Group();
+            swNode.parent.add(swTilt);
+            const pCtr = tmpCtr.clone();
+            swNode.parent.worldToLocal(pCtr);
+            swTilt.position.copy(pCtr);
+            swTilt.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), colAxis);
+            swTilt.updateMatrixWorld(true);
+            const swSpin = new THREE.Group();
+            swTilt.add(swSpin);
+            swSpin.updateMatrixWorld(true);
+            swSpin.attach(swNode);
+            parts.steeringWheel = swSpin;
+            parts.steeringAxis = "z";
+            parts.steeringDir = 1;
+          }
+
+          // Mount OG Indian rear plate where extra_1 sat
+          const indPlateAssets = getIndPlateAssets();
+          if (indPlateAssets) {
+            const rearPlate = new THREE.Mesh(indPlateAssets.plateGeo, indPlateAssets.plateMats);
+            rearPlate.name = "alto_plate_rear";
+            rearPlate.position.set(0.0028, -0.5557, 1.882);
+            rearPlate.rotation.set(0, 0, 0);
+            rearPlate.scale.set(0.92, 0.92, 1.0);
+            rearPlate.castShadow = false;
+            rearPlate.receiveShadow = false;
+            rawScene.add(rearPlate);
+          }
+
+          carRoot.visible = true;
+          setModelLoadStatus("", 100);
+          if (typeof onReady === "function") onReady(parts);
+          resolve(parts);
+        },
+        (err) => {
+          setModelLoadStatus("Failed to load Maruti Alto — please refresh", 100);
+          console.error("Failed to load maruti_alto.glb:", err);
+          reject(err);
+        }
+      );
+    });
+    return parts;
+  }
+
+  /**
    * Build the Kia Seltos 1.5L T-GDi DCT from assets/vehicles/kia_seltos.glb (.gz)
    */
   function buildKiaSeltosModel(carRoot, spec, assets, onReady) {
@@ -16979,6 +17282,7 @@
     mahindra_xuv_7xo: buildXuv7xoModel,
     hyundai_creta: buildCretaModel,
     kia_seltos: buildKiaSeltosModel,
+    maruti_alto: buildMarutiAltoModel,
     maruti_swift: buildSwiftModel,
     maruti_baleno: buildBalenoModel,
     toyota_innova: buildInnovaModel,

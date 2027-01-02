@@ -18,7 +18,8 @@
 
   const CATALOGUE = Object.freeze([
     Object.freeze({ order: 1, id: "scorpio_n_z8l_4wd", name: "Mahindra Scorpio-N", price: 0, free: true, assetUrl: "assets/vehicles/scorpio_n.glb" }),
-    Object.freeze({ order: 2, id: "maruti_swift", name: "Maruti Suzuki Swift", price: 2000, free: false, assetUrl: "assets/vehicles/maruti_swift.glb" }),
+    Object.freeze({ order: 2, id: "maruti_alto", name: "Maruti Suzuki Alto", price: 1500, free: false, assetUrl: "assets/vehicles/maruti_alto.glb" }),
+    Object.freeze({ order: 3, id: "maruti_swift", name: "Maruti Suzuki Swift", price: 2000, free: false, assetUrl: "assets/vehicles/maruti_swift.glb" }),
     Object.freeze({ order: 3, id: "hero_splendor", name: "Hero Splendor Modified", price: 2000, free: false, assetUrl: "assets/vehicles/hero_splendor.glb" }),
     Object.freeze({ order: 4, id: "maruti_baleno", name: "Maruti Suzuki Baleno", price: 2200, free: false, assetUrl: "assets/vehicles/maruti_baleno.glb" }),
     Object.freeze({ order: 5, id: "re_bullet_350", name: "Royal Enfield Bullet 350", price: 2400, free: false, assetUrl: "assets/vehicles/re_bullet_350.glb" }),
