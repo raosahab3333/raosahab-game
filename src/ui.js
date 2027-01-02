@@ -399,8 +399,7 @@
           ...(ApexSim.VEHICLES.mahindra_scorpio_s11 ? [{ id: "mahindra_scorpio_s11", label: "SCORPIO S11", tag: "RWD · 132 PS" }] : []),
           ...(ApexSim.VEHICLES.mahindra_xuv_7xo ? [{ id: "mahindra_xuv_7xo", label: "XUV 7XO", tag: "AWD · 185 PS" }] : []),
           ...(ApexSim.VEHICLES.hyundai_creta ? [{ id: "hyundai_creta", label: "CRETA", tag: "TURBO · 160 PS" }] : []),
-          // Kia Seltos hidden & locked online until explicitly released by owner
-          ...((typeof window !== "undefined" && (window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost" || window.location.hostname.startsWith("192.168.") || window.location.hostname.startsWith("10.")) && ApexSim.VEHICLES.kia_seltos) ? [{ id: "kia_seltos", label: "KIA SELTOS", tag: "1.5T DCT · 160 PS" }] : []),
+          ...(ApexSim.VEHICLES.kia_seltos ? [{ id: "kia_seltos", label: "KIA SELTOS", tag: "1.5T DCT · 160 PS", isNew: true }] : []),
           ...(ApexSim.VEHICLES.maruti_swift ? [{ id: "maruti_swift", label: "SWIFT", tag: "1.2L · 90 PS" }] : []),
           ...(ApexSim.VEHICLES.maruti_baleno ? [{ id: "maruti_baleno", label: "BALENO", tag: "1.2L · 90 PS" }] : []),
           ...(ApexSim.VEHICLES.toyota_innova ? [{ id: "toyota_innova", label: "INNOVA", tag: "2.4L · 150 PS" }] : []),
@@ -434,7 +433,8 @@
           const isCur = currentCatalogVehicleId === ch.id || (ch.label === "DEFENDER OCTA" && currentCatalogVehicleId.startsWith("defender_110_"));
           btn.className = `lux-veh-pill ${isCur ? "active" : ""}`;
           const thumbFn = ch.id === "swaraj_855" ? tractorThumbSvg : suvThumbSvg;
-          btn.innerHTML = `${thumbFn(isCur ? (vSpec.accentColor || "#ffffff") : "rgba(255,255,255,0.65)")}<span class="lux-pill-text"><span class="lux-pill-name">${ch.label}</span><span class="lux-pill-tag">${ch.tag}</span></span>`;
+          const newBadge = ch.isNew ? '<span style="display:inline-block;margin-left:5px;padding:1.5px 4.5px;border-radius:4px;background:linear-gradient(90deg,#ef4444,#f59e0b);color:#fff;font:900 8px/1 sans-serif;letter-spacing:.06em;vertical-align:middle;">NEW</span>' : "";
+          btn.innerHTML = `${thumbFn(isCur ? (vSpec.accentColor || "#ffffff") : "rgba(255,255,255,0.65)")}<span class="lux-pill-text"><span class="lux-pill-name">${ch.label}${newBadge}</span><span class="lux-pill-tag">${ch.tag}</span></span>`;
           btn.addEventListener("click", () => {
             if (luxVehPills.dataset.justDragged) return;
             if (callbacks.onSelectVehicle) callbacks.onSelectVehicle(ch.id);
