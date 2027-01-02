@@ -15315,8 +15315,11 @@
     setModelLoadStatus("Loading Maruti Suzuki Alto...", 10);
 
     new Promise((resolve, reject) => {
-      loader.load(
+      loadGlbResilient(
+        loader,
         "assets/vehicles/maruti_alto.glb",
+        "Maruti Suzuki Alto",
+        11321408,
         (gltf) => {
           if (buildGen !== _buildGeneration) { resolve(parts); return; }
           const rawScene = gltf.scene;
