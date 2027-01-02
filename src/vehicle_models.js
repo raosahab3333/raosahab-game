@@ -15492,6 +15492,7 @@
             tmpBox.getCenter(tmpCtr);
             const localHub = tmpCtr.clone();
             carRoot.worldToLocal(localHub);
+            localHub.y = (i < 2 ? spec.tires.front.radiusM : spec.tires.rear.radiusM) - cgH;
             corners[i].hubGroup.position.copy(localHub);
             corners[i].hubGroup.updateMatrixWorld(true);
             corners[i].spinGroup.attach(wn);
