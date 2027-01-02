@@ -15219,13 +15219,25 @@
 
     const corners = [0, 1, 2, 3].map(() => ({
       hubGroup: new THREE.Group(),
-      steerGroup: new THREE.Group(),
+      knuckleYaw: new THREE.Group(),
+      knuckleCamber: new THREE.Group(),
       spinGroup: new THREE.Group(),
+      rotorMat: new THREE.MeshStandardMaterial({ color: 0x565e69 }),
     }));
-    for (const c of corners) {
-      c.hubGroup.add(c.steerGroup);
-      c.steerGroup.add(c.spinGroup);
-      carRoot.add(c.hubGroup);
+    const tf = spec.chassis.trackFront * 0.5;
+    const tr = spec.chassis.trackRear * 0.5;
+    const cornerPos = [
+      { x: -tf, y: spec.tires.front.radiusM - cgH, z: -b },
+      { x:  tf, y: spec.tires.front.radiusM - cgH, z: -b },
+      { x: -tr, y: spec.tires.rear.radiusM - cgH,  z:  a },
+      { x:  tr, y: spec.tires.rear.radiusM - cgH,  z:  a },
+    ];
+    for (let i = 0; i < 4; i++) {
+      corners[i].hubGroup.position.set(cornerPos[i].x, cornerPos[i].y, cornerPos[i].z);
+      corners[i].hubGroup.add(corners[i].knuckleYaw);
+      corners[i].knuckleYaw.add(corners[i].knuckleCamber);
+      corners[i].knuckleCamber.add(corners[i].spinGroup);
+      carRoot.add(corners[i].hubGroup);
     }
 
     const attachments = createAttachmentGroup(cgH);
@@ -15376,7 +15388,7 @@
           const seenMats = new Set();
           let altoWindowTintMat = null;
           const isLightLensNode = (nm) => /(headlight|taillight|brakelight|reversinglight|indicator)/.test(nm);
-          const isWindowNode = (nm) => /(windscreen|window_|^glass|^gls|^glc)/.test(nm);
+          const isWindowNode = (nm) => /(windscreen|window_|glass|gls|glc|glas)/.test(nm);
 
           rawScene.traverse((o) => {
             if (!o.isMesh || !o.material) return;
