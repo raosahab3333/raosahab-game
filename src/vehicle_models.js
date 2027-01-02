@@ -15228,18 +15228,49 @@
       carRoot.add(c.hubGroup);
     }
 
+    const attachments = createAttachmentGroup(cgH);
+    carRoot.add(attachments.group);
+
+    const shadowProxyGrp = new THREE.Group();
+    const shadowProxyMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+    const proxyHull = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.78, len * 0.86), shadowProxyMat);
+    proxyHull.position.set(0, 0.80 - cgH, 0.0);
+    proxyHull.castShadow = true;
+    shadowProxyGrp.add(proxyHull);
+    carRoot.add(shadowProxyGrp);
+
+    const aoShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.95, len + 0.45),
+      new THREE.MeshBasicMaterial({ map: assets && assets.aoBlobTex ? assets.aoBlobTex : null, transparent: true, opacity: 0.78, depthWrite: false })
+    );
+    aoShadow.rotation.x = -Math.PI / 2;
+    aoShadow.position.set(0, 0.025 - cgH, 0.0);
+    aoShadow.visible = false;
+    carRoot.add(aoShadow);
+
+    const mechFrameGroup = new THREE.Group();
+    mechFrameGroup.visible = false;
+    carRoot.add(mechFrameGroup);
+
+    const wireOverlay = new THREE.Group();
+    wireOverlay.visible = false;
+    carRoot.add(wireOverlay);
+
     const headMats = [], drlMats = [], tailMats = [], brakeMats = [], revMats = [], indLeftMats = [], indRightMats = [];
-    const shellMeshes = [], glassMeshes = [];
+    const shellMeshes = [], glassMeshes = [], interiorMeshes = [];
     const envTex = assets && assets.envTex ? assets.envTex : null;
 
     const parts = {
       bodyTiltGroup,
       chassisGroup: bodyTiltGroup,
       bodyPaintMat: null,
-      headMat: null, drlMat: null, tailMat: null, brakeMat: null, revMat: null,
-      indLeftMat: null, indRightMat: null,
+      headLightMat: headMats, drlMat: drlMats, tailLightMat: tailMats, brakeLightMat: brakeMats, revLightMat: revMats,
+      indLeftMat: indLeftMats, indRightMat: indRightMats,
       headMats, drlMats, tailMats, brakeMats, revMats, indLeftMats, indRightMats,
-      shellMeshes, glassMeshes,
+      shellMeshes, glassMeshes, interiorMeshes,
+      shadowProxyGrp, aoShadow, mechFrameGroup, wireOverlay, attachments,
+      baseWheelRadius: spec.tires.front.radiusM,
+      specWidthMm: Math.round((spec.tires.front.widthM || 0.145) * 1000),
       corners,
       steeringWheel: null,
       steeringAxis: "z",
